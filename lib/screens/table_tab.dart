@@ -28,6 +28,7 @@ import '../theme.dart';
 import '../widgets/abilities_card.dart';
 import '../widgets/common.dart';
 import '../widgets/drop.dart';
+import '../widgets/game_manual.dart';
 import '../widgets/game_popups.dart';
 import '../widgets/game_status.dart';
 
@@ -513,6 +514,7 @@ class _TableTabState extends State<TableTab> {
                 final ropes = ItemService.readInventory(uSnap.data)['fune'] ?? 0;
                 return Column(children: [
                   SectionTitle(table ? 'Tavolo' : 'Partita'),
+                  if (table) const GameManualButton(), // il manuale: regole di base, sempre in cima
                   // al tavolo gli strumenti del Master stanno in fondo (prima dell'avvio restano in cima)
                   if (_master && (!table || !started)) _masterTools(started, st, events),
                   if (!started)
