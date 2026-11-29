@@ -417,6 +417,9 @@ sta nella sezione dei movimenti: tab **Tavolo > Mappa** (tavolo) oppure tab **Ma
    se l'avversario ne ha).
 6. **Progressi pubblici.** Tutti vedono quanti dei propri indizi ha in mano ognuno ("Marco · 2/3"), così si può rallentare chi
    è vicino a vincere (spostando o prendendo i suoi indizi, sfidandolo).
+   In cima alla tab Tavolo, sopra Movimento / Strumenti / Esplorazione, la scheda **I tuoi indizi** mostra i tuoi ▲1 ▲2 ▲3
+   (pieni quelli che hai in mano, in arancione quelli che ha un altro) e in grande quanti ne hai trovati; testi e dettagli
+   stanno nella tab Party (`MyCluesStrip` in `lib/screens/table_tab.dart`).
 7. **Vittoria.** Vince **chi ha per primo in mano tutti e 3 i suoi indizi**. Se nessuno ci arriva, la partita finisce quando lo
    decide il tavolo: il Master preme **Fine partita**. Classifica: indizi propri in mano, poi badge, poi monete. A fine partita
    si apre a tutti il popup con la classifica e a ognuno lo **svelamento del suo Babbo Natale segreto**.

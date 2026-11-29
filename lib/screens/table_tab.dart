@@ -10,6 +10,7 @@ import '../abilities.dart';
 import '../mode.dart';
 import '../services/ability_service.dart';
 import '../services/battle_service.dart';
+import '../services/clue_service.dart';
 import '../services/item_service.dart';
 import '../services/live_service.dart';
 import '../services/location_service.dart';
@@ -525,6 +526,7 @@ class _TableTabState extends State<TableTab> {
                     )
                   else ...[
                     // le azioni stanno in tre pannelli che salgono dal basso: in cima, sopra il giorno
+                    if (table) MyCluesStrip(party: _party!, me: me),
                     if (table) _actionTiles(me),
                     if (table && !kTableTurns)
                       _phaseCard(st!, uSnap.data, me)
@@ -1715,4 +1717,79 @@ class ZoneEventsStrip extends StatelessWidget {
       ]),
     );
   }
+}
+
+
+/// Scheda compatta in cima alla tab Tavolo: quanti dei tuoi indizi hai già in mano (i tuoi ▲1 ▲2 ▲3, pieni quelli
+/// trovati). Testi e dettagli stanno nella tab Party.
+class MyCluesStrip extends StatelessWidget {
+  final String party, me;
+  const MyCluesStrip({super.key, required this.party, required this.me});
+
+  static const _colors = [Color(0xFF8E6BD8), Color(0xFFD08AE0)];
+
+  @override
+  Widget build(BuildContext context) => StreamBuilder<String?>(
+        stream: ClueService.watchPhase(party),
+        builder: (context, ph) {
+          if (ph.data != 'playing') return const SizedBox.shrink();
+          return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+            stream: ClueService.watchClues(party),
+            builder: (context, snap) {
+              final mine = [
+                for (final d in snap.data?.docs ?? const <QueryDocumentSnapshot<Map<String, dynamic>>>[])
+                  if (d.data()['targetUid'] == me) d.data(),
+              ]..sort((a, b) => ((a['number'] as num?) ?? 0).compareTo((b['number'] as num?) ?? 0));
+              final found = mine.where((c) => ClueService.holderOf(c) == me).length;
+              final total = mine.isEmpty ? kCluesPerPlayer : mine.length;
+              return Container(
+                margin: const EdgeInsets.only(top: 10),
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: Pal.line, width: 2),
+                ),
+                child: Row(children: [
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      const Text('I tuoi indizi', style: TextStyle(fontWeight: FontWeight.w800)),
+                      const SizedBox(height: 6),
+                      Wrap(spacing: 6, runSpacing: 4, children: [
+                        if (mine.isEmpty)
+                          const Text('Nessuno ti ha ancora assegnato indizi', style: TextStyle(color: Pal.sub, fontSize: 12)),
+                        for (final c in mine)
+                          Builder(builder: (_) {
+                            final inHand = ClueService.holderOf(c) == me;
+                            final taken = c['status'] == 'found' && !inHand; // ce l'ha un altro
+                            return Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                              decoration: BoxDecoration(
+                                gradient: inHand ? const LinearGradient(colors: _colors) : null,
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(color: inHand ? Colors.transparent : (taken ? Pal.warn : Pal.line), width: 2),
+                              ),
+                              child: Text('${c['symbol']}${c['number']}',
+                                  style: TextStyle(
+                                      fontWeight: FontWeight.w800, color: inHand ? Colors.white : (taken ? Pal.warn : Pal.sub))),
+                            );
+                          }),
+                      ]),
+                      const SizedBox(height: 6),
+                      const Text('Per leggerli e sapere dove cercare gli altri vai nella tab Party',
+                          style: TextStyle(color: Pal.sub, fontSize: 11)),
+                    ]),
+                  ),
+                  const SizedBox(width: 10),
+                  // il numero di quelli che hai già in mano, in evidenza
+                  Text.rich(TextSpan(children: [
+                    TextSpan(text: '$found', style: TextStyle(fontSize: 30, fontWeight: FontWeight.w900, color: _colors.first)),
+                    TextSpan(text: '/$total', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: Pal.sub)),
+                  ])),
+                ]),
+              );
+            },
+          );
+        },
+      );
 }
