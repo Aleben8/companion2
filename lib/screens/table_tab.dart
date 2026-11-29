@@ -505,6 +505,7 @@ class _TableTabState extends State<TableTab> {
                   TableLayout.biomes = started ? TableService.biomesOf(st) : null;
                 }
                 TableClock.actions = _i(st?['actions']); // fasi del giorno: azioni del gruppo
+                TableClock.state = st;
                 final wild = uSnap.data?['wildEncounter'] as Map?;
                 final locals = uSnap.data?['localsInfo'] as Map?;
                 final spotted = uSnap.data?['spotted'] as Map?;
@@ -776,8 +777,14 @@ class _TableTabState extends State<TableTab> {
     final round = max(1, _i(st['round']));
     final per = actionsPerPlayer(st);
     final used = usedActions(st, me);
-    final lostNow = used - min(used, _i((st['used'] as Map?)?[me])); // azioni perse in questa fase
+    final lostNow = min(used, lostActions(st, me)); // azioni perse in questa fase
+    final lostNext = lostNextActions(st, me);
     final waiting = waitingFor(st);
+    final hold = fightHold(st).where((p) => p != me).toList();
+    final fighting = [for (final p in phasePlayers(st)) if (isFighting(st, p) && p != me) p];
+    final concluded = hasConcluded(st, me);
+    final concludeWhy = concludeBlock(st, me);
+    _healFights(st);
     final general = actBlock(state: st, user: user, uid: me, kind: '_');
     final waitBlock = actBlock(state: st, user: user, uid: me, kind: ActKind.wait);
     final last = user?['lastKind'] as String?;
@@ -808,7 +815,10 @@ class _TableTabState extends State<TableTab> {
             ),
           ),
         ]),
-        if (lostActions(st, me) > 0 && (ItemService.readInventory(user)['fune'] ?? 0) > 0)
+        if (lostNext > 0)
+          Text('Nella prossima fase perdi ancora $lostNext ${lostNext == 1 ? 'azione' : 'azioni'}',
+              style: const TextStyle(color: Pal.bad, fontSize: 12, fontWeight: FontWeight.w700)),
+        if (lostActions(st, me) + lostNext > 0 && (ItemService.readInventory(user)['fune'] ?? 0) > 0)
           Padding(
             padding: const EdgeInsets.only(top: 6),
             child: DropButton(
@@ -822,12 +832,18 @@ class _TableTabState extends State<TableTab> {
           ),
         const SizedBox(height: 4),
         Text(
-          waiting.isEmpty
-              ? 'Tutti hanno finito: si passa a ${phaseName(round + 1).toLowerCase()}'
-              : 'Per passare a ${phaseName(round + 1).toLowerCase()} mancano: '
-                  '${[for (final p in waiting) '${p == me ? 'tu' : p} (${actionsLeft(st, p)})'].join(', ')}',
-          style: const TextStyle(color: Pal.sub, fontSize: 12),
+          hold.isNotEmpty
+              ? 'Aspetta: ${hold.join(', ')} ${hold.length == 1 ? 'è' : 'sono'} in lotta (intanto ognuno fa al massimo 1 azione)'
+              : waiting.isEmpty
+                  ? 'Tutti hanno finito: si passa a ${phaseName(round + 1).toLowerCase()}'
+                  : waiting.length == 1 && waiting.first != me
+                      ? 'Si aspetta ${waiting.first}'
+                      : 'Per passare a ${phaseName(round + 1).toLowerCase()} mancano: '
+                          '${[for (final p in waiting) '${p == me ? 'tu' : p} (${actionsLeft(st, p) > 0 ? actionsLeft(st, p) : 'fermo'})'].join(', ')}',
+          style: TextStyle(color: hold.isNotEmpty ? Pal.bad : Pal.sub, fontSize: 12, fontWeight: hold.isNotEmpty ? FontWeight.w700 : null),
         ),
+        if (fighting.isNotEmpty && hold.isEmpty)
+          Text('In lotta: ${fighting.join(', ')} (la fase non li aspetta)', style: const TextStyle(color: Pal.sub, fontSize: 12)),
         const SizedBox(height: 10),
         Text(
           general == null ? '✅ Puoi agire' : '⏳ $general',
@@ -858,8 +874,39 @@ class _TableTabState extends State<TableTab> {
                     if (mounted) snack(context, msg);
                   }),
         ),
+        const SizedBox(height: 8),
+        // chiude la tua fase: le azioni rimaste diventano "stare fermo"; chi è fermo lo preme quando ha finito
+        DropButton(
+          label: concluded
+              ? 'Hai concluso la tua fase'
+              : concludeWhy != null
+                  ? 'Ho concluso · ${concludeWhy.toLowerCase()}'
+                  : actionsLeft(st, me) > 0
+                      ? 'Ho concluso (le ${actionsLeft(st, me)} azioni rimaste: stai fermo)'
+                      : 'Ho concluso',
+          icon: Icons.check_circle_outline,
+          colors: Pal.gold,
+          height: 42,
+          busy: _busy,
+          onTap: concludeWhy != null || user?['wildEncounter'] is Map || user?['spotted'] is Map
+              ? null
+              : () => _run(() async {
+                    final msg = await TableService.concludePhase(_party!, me);
+                    if (mounted) snack(context, msg);
+                  }),
+        ),
       ]),
     );
+  }
+
+  final _healed = <String>{};
+
+  /// Lotte segnate nello stato ma già finite (app chiusa a metà): si tolgono, una volta per lotta.
+  void _healFights(Map<String, dynamic> st) {
+    final f = (st['fighting'] as Map?) ?? const {};
+    final key = f.entries.map((e) => '${e.key}:${e.value}').join(',');
+    if (f.isEmpty || !_healed.add(key)) return;
+    Future.delayed(const Duration(seconds: 5), () => TableService.healFights(_party!, st));
   }
 
   Widget _turnCard(Map<String, dynamic> st, String me) {
@@ -1545,6 +1592,7 @@ class _TableWatcherState extends State<TableWatcher> {
     if (st == null) return;
     TableClock.round = _i(st['round']);
     TableClock.actions = _i(st['actions']);
+    TableClock.state = st;
     _started = st['started'] == true;
     if (!_started) return;
     if (kTableMode && !kTableTurns) {

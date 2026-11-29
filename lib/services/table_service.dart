@@ -168,6 +168,11 @@ class TableService {
       'actionsPerPlayer': (actionsPerPlayer ?? kDefaultActionsPerPlayer).clamp(kMinActionsPerPlayer, kMaxActionsPerPlayer),
       'used': <String, int>{},
       'lost': <String, int>{},
+      'lostNext': <String, int>{},
+      'done': <String, bool>{},
+      'fighting': <String, String>{},
+      'fightCarry': <String>[],
+      'priorityPairs': <String>[],
       'phaseActions': FieldValue.delete(),
       'lastUid': null,
       'order': order,
@@ -676,20 +681,21 @@ class TableService {
       final left = actionsLeft(s, uid);
       if (kind != ActKind.forced && s!['order'] is List && left < cost) return 'Non hai abbastanza azioni in questa fase';
       final used = {for (final e in ((s!['used'] as Map?) ?? const {}).entries) '${e.key}': _i(e.value)};
-      final lost = {for (final e in ((s['lost'] as Map?) ?? const {}).entries) '${e.key}': _i(e.value)};
-      // reazioni obbligate senza azioni rimaste: si perdono nella fase dopo
+      // reazioni obbligate senza azioni rimaste: si perdono nella fase dopo (contano nel limite delle azioni perse)
       final take = kind == ActKind.forced ? min(cost, left) : cost;
       used[uid] = (used[uid] ?? 0) + take;
-      if (cost > take) lost[uid] = (lost[uid] ?? 0) + cost - take;
+      var next = <String, dynamic>{...s, 'used': used};
+      if (cost > take) {
+        final l = loseIn(next, uid, cost - take);
+        next = {...next, 'lost': l.lost, 'lostNext': l.lostNext};
+      }
       from = _i(s['round'], 1);
-      final settled = s['order'] is List ? settlePhase(s, from, used, lost) : (round: from, used: used, lost: lost);
-      to = settled.round;
+      final settled = s['order'] is List ? settle(next).patch : {'used': used};
+      to = _i(settled['round'], from);
       tx.update(ref, {
         'actions': _i(s['actions']) + cost,
         'lastUid': uid,
-        'round': to,
-        'used': settled.used,
-        'lost': settled.lost,
+        ...settled, // contiene anche `lost` / `lostNext` aggiornati
       });
       tx.set(
         uref,
@@ -721,31 +727,132 @@ class TableService {
     }
   }
 
-  /// [uid] perde [n] azioni (Trappola, eventi, Spavento): contano come usate in questa fase e, se non bastano
-  /// quelle rimaste, nella prossima. Se così tutti hanno finito, la fase passa.
+  /// [uid] perde [n] azioni (Trappola, eventi, Spavento, sconfitta): contano come usate in questa fase e, se non bastano
+  /// quelle rimaste, nella prossima; al massimo [kMaxLostPerPhase] per fase (le altre si scartano). Se così tutti hanno
+  /// finito, la fase passa.
   static Future<void> loseActions(String party, String uid, int n) async {
     if (n <= 0) return;
+    await _phaseTx(party, (s) {
+      final l = loseIn(s, uid, n);
+      return {'lost': l.lost, 'lostNext': l.lostNext};
+    });
+  }
+
+  /// Cambia lo stato della fase con [change] (dentro una transazione), poi vede se la fase passa.
+  static Future<void> _phaseTx(String party, Map<String, dynamic>? Function(Map<String, dynamic> s) change) async {
     final ref = stateRef(party);
     var from = 0, to = 0;
     await _db.runTransaction<void>((tx) async {
       final s = (await tx.get(ref)).data();
-      if (s == null || s['started'] != true) return;
-      final used = {for (final e in ((s['used'] as Map?) ?? const {}).entries) '${e.key}': _i(e.value)};
-      final lost = {for (final e in ((s['lost'] as Map?) ?? const {}).entries) '${e.key}': _i(e.value)};
-      lost[uid] = (lost[uid] ?? 0) + n;
+      if (s == null || s['started'] != true || kTableTurns) return;
+      final c = change(s);
+      if (c == null) return;
+      final next = {...s, ...c};
       from = _i(s['round'], 1);
-      final settled = s['order'] is List ? settlePhase(s, from, used, lost) : (round: from, used: used, lost: lost);
-      to = settled.round;
-      tx.update(ref, {'round': to, 'used': settled.used, 'lost': settled.lost});
+      final settled = s['order'] is List ? settle(next).patch : const <String, dynamic>{};
+      to = _i(settled['round'], from);
+      tx.update(ref, {...c, ...settled});
     });
     for (var r = from + 1; r <= to; r++) {
       await _newPhase(party, r);
     }
   }
 
-  /// Fune di fuga contro la Trappola (fasi del giorno): ti restituisce le azioni perse.
+  /// Fune di fuga contro la Trappola, Revitalizzante dopo una sconfitta (fasi del giorno): ti restituiscono
+  /// le azioni perse.
   static Future<void> recoverLostActions(String party, String uid) =>
-      stateRef(party).update({'lost.$uid': FieldValue.delete()});
+      stateRef(party).update({'lost.$uid': FieldValue.delete(), 'lostNext.$uid': FieldValue.delete()});
+
+  /// "Ho concluso": chiudi la tua fase. Le azioni che ti restano diventano "stare fermo" (recuperi [kWaitHp] PS e
+  /// [kWaitEnergy] energie per ognuna, se non sei stato sconfitto). Chi è fermo (sconfitta, Trappola...) lo preme quando
+  /// ha finito con Borsa, scambi e crafting: fino ad allora la fase lo aspetta.
+  static Future<String> concludePhase(String party, String uid) async {
+    final s0 = (await stateRef(party).get()).data();
+    final why = concludeBlock(s0, uid);
+    if (why != null) throw Exception(why);
+    final me = (await ItemService.userRef(uid).get()).data();
+    if (me?['wildEncounter'] is Map) throw Exception('Prima affronta o sfuggi al Pokémon selvatico');
+    if (me?['spotted'] is Map) throw Exception('Ti hanno notato: prima decidi cosa fare');
+    var rest = 0;
+    await _phaseTx(party, (s) {
+      if (concludeBlock(s, uid) != null) return null;
+      rest = actionsLeft(s, uid);
+      return {
+        'used': {..._intMap(s['used']), uid: usedByChoice(s, uid) + rest},
+        'done': {...((s['done'] as Map?) ?? const {}), uid: true},
+      };
+    });
+    if (rest <= 0) return 'Hai concluso la tua fase';
+    final ko = defeatedUntil(me, _i(s0?['round'], 1));
+    final pk = ko ? null : await activePokemon(uid, me);
+    if (pk == null) return 'Hai concluso la tua fase';
+    final pref = ItemService.userRef(uid).collection('Pokemon').doc(pk);
+    final p = (await pref.get()).data() ?? {};
+    final hp = BattleService.currentHp(p), en = BattleService.startEnergy(p);
+    final nh = min(kBaseHp, hp + kWaitHp * rest), ne = min(kBaseEnergy, en + kWaitEnergy * rest);
+    await pref.set({'currentHp': nh, 'currentEnergy': ne}, SetOptions(merge: true));
+    return 'Hai concluso la tua fase: sei rimasto fermo ($rest ${rest == 1 ? 'azione' : 'azioni'}), +${nh - hp} PS, +${ne - en} energie';
+  }
+
+  static Map<String, int> _intMap(dynamic m) => {for (final e in ((m as Map?) ?? const {}).entries) '${e.key}': _i(e.value)};
+
+  /// Una lotta del tavolo è cominciata ([battleId]) o finita (null) per [uids]: chi lotta non blocca il cambio di fase.
+  static Future<void> setFighting(String? party, List<String> uids, String? battleId) async {
+    if (!kTableMode || kTableTurns || party == null) return;
+    final players = [for (final u in uids) if (!u.startsWith('gym:')) u];
+    if (players.isEmpty) return;
+    await _phaseTx(party, (s) {
+      final f = Map<String, dynamic>.from((s['fighting'] as Map?) ?? const {});
+      for (final u in players) {
+        if (battleId == null) {
+          f.remove(u);
+        } else {
+          f[u] = battleId;
+        }
+      }
+      return {'fighting': f};
+    });
+  }
+
+  /// Lotte rimaste segnate ma ormai finite (app chiusa a metà, battaglia cancellata): si tolgono, così la fase non
+  /// resta bloccata.
+  static Future<void> healFights(String party, Map<String, dynamic>? st) async {
+    final f = (st?['fighting'] as Map?) ?? const {};
+    final over = <String>[];
+    for (final e in f.entries) {
+      final b = (await BattleService.battleRef('${e.value}').get()).data();
+      if (b == null || (b['status'] != 'in_progress' && b['status'] != 'pending')) over.add('${e.key}');
+    }
+    if (over.isNotEmpty) await setFighting(party, over, null);
+  }
+
+  /// Sconfitta al tavolo (contro chiunque): vai subito nel rifugio della zona (o in quello dell'Hub), senza pagare
+  /// azioni né lasciare tracce, e resti fermo per una fase: perdi le azioni che ti restano, o se non ne hai quelle
+  /// della fase dopo. Con Tenacia vai al rifugio ma senza la fase da fermo.
+  static Future<String> onDefeat(String party, String uid, {bool tenacity = false}) async {
+    await loadLayout(party);
+    final uref = ItemService.userRef(uid);
+    final me = (await uref.get()).data();
+    final pos = me?['pos'] as Map?;
+    final zone = '${pos?['zone'] ?? 'hub'}';
+    var to = (zone: zone, sector: TableLayout.firstOf(zone, SectorType.rifugio));
+    if (to.sector == null) to = (zone: 'hub', sector: TableLayout.firstOf('hub', SectorType.rifugio));
+    final s = (await stateRef(party).get()).data();
+    final round = _i(s?['round'], 1);
+    final left = actionsLeft(s, uid);
+    await uref.set({
+      if (to.sector != null) 'pos': {'zone': to.zone, 'sector': to.sector},
+      if (to.sector != null && to.zone != zone) 'zoneSince': round,
+      'spotted': FieldValue.delete(),
+      'wildEncounter': FieldValue.delete(),
+      'priority': FieldValue.delete(),
+      // fermo fino alla fine di questa fase, o della prossima se in questa non hai più azioni
+      if (!tenacity) 'koUntil': left > 0 ? round : round + 1,
+    }, SetOptions(merge: true));
+    if (!tenacity) await loseActions(party, uid, left > 0 ? left : actionsPerPlayer(s));
+    final where = to.sector == null ? '' : ' nel rifugio (${zoneSpec(to.zone).name}, settore ${to.sector})';
+    return tenacity ? 'Sei tornato$where: Tenacia, riparti subito' : 'Sei tornato$where: resti fermo per una fase';
+  }
 
   /// "Stai fermo" (1 azione): non fai nulla, ma recuperi [kWaitHp] PS e [kWaitEnergy] energie.
   static Future<String> waitInPlace(String party, String uid) async {
@@ -1020,7 +1127,7 @@ class TableService {
       if (await _checkTrap(party, uid, zone, sector)) {
         msgs.add(kTableTurns
             ? 'Sei finito in una Trappola! Salterai il prossimo turno, a meno di usare una Fune di fuga.'
-            : 'Sei finito in una Trappola! Resti fermo finché gli altri non fanno $kTrapWaitActions azioni, '
+            : 'Sei finito in una Trappola! Perdi $kTrapWaitActions azioni (prima quelle di questa fase, poi della prossima), '
                 'a meno di usare una Fune di fuga.');
       }
     } else if (brambles) {
@@ -1072,21 +1179,26 @@ class TableService {
     debugPrint('Furtività: $uid entra in $zone/$sector con ${others.join(', ')}: '
         'tiro $roll, totale $total contro CD $cd → ${total >= cd ? 'non notato' : 'NOTATO'}');
     if (total >= cd) return false;
-    await ItemService.userRef(uid).set({
-      'spotted': {'zone': zone, 'sector': sector, 'by': others, 'roll': roll, 'total': total, 'cd': cd},
-    }, SetOptions(merge: true));
-    // chi ti ha notato ha la priorità: può reagire per primo (sfida, abilità, strumento...)
-    final group = _i((await stateRef(party).get()).data()?['actions']);
-    for (final o in others) {
+    // chi ti ha notato ha la priorità: può reagire per primo (sfida, abilità, strumento...). Una volta per coppia
+    // per fase: chi ti ha già avuto in questa fase ti nota, ma senza priorità.
+    final st = (await stateRef(party).get()).data();
+    final pairs = {for (final p in (st?['priorityPairs'] as List? ?? const [])) '$p'};
+    final withPriority = [for (final o in others) if (!pairs.contains(priorityPair(o, uid))) o];
+    if (withPriority.isNotEmpty) {
+      await ItemService.userRef(uid).set({
+        'spotted': {'zone': zone, 'sector': sector, 'by': withPriority, 'roll': roll, 'total': total, 'cd': cd},
+      }, SetOptions(merge: true));
+      await stateRef(party).update({'priorityPairs': FieldValue.arrayUnion([for (final o in withPriority) priorityPair(o, uid)])});
+    }
+    for (final o in withPriority) {
       await ItemService.userRef(o).set({
         // in sospeso: chi è entrato decide per primo se eludere o fuggire (vedi elude / face)
         'priority': {
           'target': uid,
           'zone': zone,
           'sector': sector,
-          'round': TableClock.round,
+          'round': _i(st?['round'], TableClock.round),
           'pending': true,
-          'untilAction': group + kPriorityActions,
         }, // quando vale, la prossima azione ignora "mai due volte di fila" (vedi actBlock)
       }, SetOptions(merge: true));
     }
@@ -1100,7 +1212,7 @@ class TableService {
       'round': TableClock.round,
       'at': FieldValue.serverTimestamp(),
     });
-    return true;
+    return withPriority.isNotEmpty; // senza priorità (già avuta in questa fase) chi entra non deve decidere nulla
   }
 
   /// Avvistamenti ricevuti da [uid] (eventi 'spotted' che lo hanno come destinatario).
@@ -1157,14 +1269,20 @@ class TableService {
     final uref = ItemService.userRef(uid);
     if ((await uref.get()).data()?['spotted'] is! Map) throw Exception('Nessuno ti ha notato');
     await uref.set({'spotted': FieldValue.delete()}, SetOptions(merge: true));
-    final group = await groupActions(party);
+    final st = (await stateRef(party).get()).data();
     final told = <String>[];
     for (final p in (await PartyService.players(party).get()).docs) {
       final u = (await ItemService.userRef(p.id).get()).data();
       final pr = u?['priority'];
       if (pr is! Map || pr['target'] != uid || pr['pending'] != true) continue;
+      // vale fino alla prossima azione di chi è entrato (o fino alla fine della fase)
       await ItemService.userRef(p.id).set({
-        'priority': {...Map<String, dynamic>.from(pr), 'pending': false, 'untilAction': group + kPriorityActions},
+        'priority': {
+          ...Map<String, dynamic>.from(pr),
+          'pending': false,
+          'round': _i(st?['round'], 1),
+          'targetUsed': usedByChoice(st, uid),
+        },
       }, SetOptions(merge: true));
       told.add(p.id);
     }
@@ -1198,18 +1316,16 @@ class TableService {
     ];
   }
 
-  /// La priorità di chi ti ha notato è ancora valida? (scade dopo [kPriorityActions] azioni del gruppo)
-  static bool priorityValid(Map<String, dynamic>? user, {int? groupActions}) {
-    final p = user?['priority'];
-    if (p is! Map || p['pending'] == true) return false; // chi è entrato sta ancora decidendo
-    return (groupActions ?? TableClock.actions) < _i(p['untilAction']);
-  }
+  /// La priorità di chi ti ha notato è ancora valida? Fino alla prossima azione di chi è stato notato, o fino alla
+  /// fine della fase ([priorityActive]). Senza [state] usa l'ultimo stato visto.
+  static bool priorityValid(Map<String, dynamic>? user, {Map<String, dynamic>? state}) =>
+      priorityActive(state ?? TableClock.state, user);
 
   /// Con la priorità: ingaggi in una sfida chi hai notato entrare (non può rifiutare; rifugi, Repellente e
   /// Ibernazione valgono sempre). Costa [kPriorityChallengeCost] azione, che ignora le regole di turno.
   static Future<String> priorityChallenge(String party, String uid) async {
     final me = (await ItemService.userRef(uid).get()).data();
-    if (!priorityValid(me, groupActions: await groupActions(party))) throw Exception('Non hai più la priorità');
+    if (!priorityValid(me, state: (await stateRef(party).get()).data())) throw Exception('Non hai più la priorità');
     final p = me!['priority'] as Map;
     final target = '${p['target']}';
     final tpos = (await ItemService.userRef(target).get()).data()?['pos'] as Map?;

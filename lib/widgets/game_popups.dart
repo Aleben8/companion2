@@ -310,7 +310,7 @@ class _GamePopupsWatcherState extends State<GamePopupsWatcher> {
     }
     final pr = u?['priority'];
     if (kTableMode && pr is Map && TableService.priorityValid(u)) {
-      final key = 'priority:${pr['target']}:${pr['untilAction']}';
+      final key = 'priority:${pr['target']}:${pr['round']}:${pr['zone']}:${pr['sector']}';
       _later(() => showGamePopup(context,
           key: key, title: 'Hai notato ${pr['target']}!', colors: _spotColors, content: _priority(party, '${pr['target']}')));
     }
@@ -350,12 +350,11 @@ class _GamePopupsWatcherState extends State<GamePopupsWatcher> {
           if (u != null && !TableService.priorityValid(u)) {
             return const Text('Non hai più la priorità: l’occasione è passata.', style: TextStyle(color: Pal.sub));
           }
-          final left = _i((u?['priority'] as Map?)?['untilAction']) - TableClock.actions;
           return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
             Text('$target è entrato nel tuo settore, ti ha visto e non si è nascosto. Hai la priorità: puoi reagire '
                 'subito, anche se hai appena agito.'),
             const SizedBox(height: 4),
-            Text('La priorità scade dopo ${left <= 1 ? 'la prossima azione' : 'altre $left azioni'} del gruppo.',
+            Text('La priorità vale finché $target non fa la sua prossima azione (o fino alla fine della fase).',
                 style: const TextStyle(color: Pal.sub, fontSize: 12)),
             _PopupButton(
               label: 'Sfida $target ($kPriorityChallengeCost azione)',

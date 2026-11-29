@@ -23,6 +23,7 @@ bool get kTableMode => AppMode.current != kModeLive;
 class TableClock {
   static int round = 0; // senza turni: la fase del giorno (vedi lib/table/phases.dart)
   static int actions = 0; // azioni fatte dal gruppo (fasi del giorno)
+  static Map<String, dynamic>? state; // ultimo stato del tavolo visto (per la priorità, vedi priorityActive)
 }
 
 // ---- Regole del tavolo (modificale qui) ------------------------------------

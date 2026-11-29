@@ -171,10 +171,18 @@ class ItemService {
         return {'repellentUntil': until(minutes: kRepellentMinutes, rounds: kRepellentRounds)};
       });
 
-  static Future<void> useRevive(String uid) => _consume(uid, ItemId.revitalizzante, effect: (u) {
-        if (!isActive(u['koUntil'])) throw Exception('Il tuo Pokémon non è esausto');
-        return {'koUntil': FieldValue.delete()};
-      });
+  /// Revitalizzante: il Pokémon sconfitto si rialza subito. Al tavolo annulla la fase da fermo dopo la sconfitta
+  /// (resti nel rifugio, ma hai di nuovo le tue azioni).
+  static Future<void> useRevive(String uid) async {
+    await _consume(uid, ItemId.revitalizzante, effect: (u) {
+      if (!isActive(u['koUntil'])) throw Exception('Il tuo Pokémon non è esausto');
+      return {'koUntil': FieldValue.delete()};
+    });
+    if (kTableMode && !kTableTurns) {
+      final party = await PartyService.actualParty(uid);
+      if (party != null) await TableService.recoverLostActions(party, uid);
+    }
+  }
 
   /// Fune di fuga contro la Trappola: annulla il blocco.
   /// Al tavolo con le fasi del giorno la Trappola ti fa perdere azioni: la Fune te le restituisce.
@@ -184,7 +192,7 @@ class ItemService {
       if (party == null) throw Exception('Entra prima in un party');
       final st = (await TableService.stateRef(party).get()).data();
       final u = (await userRef(uid).get()).data();
-      if (lostActions(st, uid) <= 0 && !isWaiting(u)) throw Exception('Non sei in una trappola');
+      if (lostActions(st, uid) + lostNextActions(st, uid) <= 0 && !isWaiting(u)) throw Exception('Non sei in una trappola');
       if ((readInventory(u)['fune'] ?? 0) <= 0) throw Exception('Non hai Funi di fuga');
       await _consume(uid, ItemId.fune, effect: (_) => {'waitUntilAction': FieldValue.delete()});
       await TableService.recoverLostActions(party, uid);

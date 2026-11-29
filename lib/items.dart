@@ -187,7 +187,7 @@ const List<ItemDef> kItems = [
     ItemId.trappola,
     'Trappola',
     'Posizionala nel tuo settore. Il primo party avversario che entrerà nel settore dovrà usare '
-        'una Fune di fuga o resterà fermo finché gli altri non avranno fatto 2 azioni.',
+        'una Fune di fuga o perderà 2 azioni (prima quelle della fase, poi della prossima).',
     'Si usa dalla borsa: la trappola viene piazzata nel settore in cui ti trovi.',
     [Color(0xFF6B5B95), Color(0xFFA79BD0)],
     liveDescription: 'Posizionala dove preferisci. Il primo party avversario che si avvicinerà alla zona dovrà usare '
@@ -216,7 +216,7 @@ const List<ItemDef> kItems = [
   ItemDef(
     ItemId.revitalizzante,
     'Revitalizzante',
-    'Il tuo Pokémon sconfitto recupera subito tutti i punti vita: non perdi il turno di recupero.',
+    'Dopo una sconfitta annulla la fase da fermo: resti nel rifugio, ma hai di nuovo le tue azioni e il Pokémon riparte pieno.',
     'Si usa dallo zaino, quando il tuo Pokémon è esausto.',
     [Color(0xFF5FA8E0), Color(0xFFB4DDF5)],
     liveDescription: 'Il tuo Pokémon sconfitto recupera subito tutti i punti vita: non perdi i $kKoMinutes minuti di recupero.',

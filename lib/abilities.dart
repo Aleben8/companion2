@@ -156,7 +156,7 @@ const List<AbilityDef> kAbilities = [
   AbilityDef(Ab.sfida, 'Lotta', 'Sfida',
       'Un giocatore nel tuo settore deve lottare subito con te (non può rifiutare; non vale nei rifugi né contro chi ha il Repellente).',
       cooldown: 2),
-  AbilityDef.passive(Ab.tenacia, 'Lotta', 'Tenacia', 'Dopo una sconfitta non aspetti il recupero ma riparti con metà PS.'),
+  AbilityDef.passive(Ab.tenacia, 'Lotta', 'Tenacia', 'Dopo una sconfitta vai comunque al rifugio, ma non resti fermo: riparti subito con metà PS.'),
   // ---- Veleno
   AbilityDef(Ab.escaTossica, 'Veleno', 'Esca tossica',
       'Per 2 giri nel tuo settore: il primo altro giocatore che entra ha il Pokémon avvelenato (Danno nel tempo).',
