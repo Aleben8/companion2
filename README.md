@@ -46,7 +46,8 @@ Entrambe le modalità usano lo stesso progetto Firebase (`lib/firebase_options.d
 - La collezione `Tipi` esiste già; se mancasse, la app la crea all'avvio della partita.
 
 ### Come funziona il tavolo
-- **Manuale nella app.** In cima alla tab Tavolo, "Come si gioca" apre il manuale a sezioni (scopo, fasi, regole per agire,
+- **Manuale nella app.** In cima alla tab Tavolo (dal vivo alla tab Partita, con un manuale apposta: giri di minuti, zone
+  GPS, attese al posto delle azioni, palestre), "Come si gioca" apre il manuale a sezioni (scopo, fasi, regole per agire,
   Stai fermo / Ho concluso, azioni perse, zone e settori, esplorazione, farsi notare, lotte, capipalestra, strumenti, popup).
   I numeri vengono dalle costanti del gioco. Testo in `lib/widgets/game_manual.dart`: se cambi una regola, aggiorna anche lì.
 - **Fasi del giorno (niente turni).** Chiunque agisce quando vuole. Ogni giocatore ha **N azioni per fase** (le sceglie il

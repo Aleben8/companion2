@@ -514,7 +514,7 @@ class _TableTabState extends State<TableTab> {
                 final ropes = ItemService.readInventory(uSnap.data)['fune'] ?? 0;
                 return Column(children: [
                   SectionTitle(table ? 'Tavolo' : 'Partita'),
-                  if (table) const GameManualButton(), // il manuale: regole di base, sempre in cima
+                  GameManualButton(live: !table), // il manuale: regole di base, sempre in cima (tavolo o dal vivo)
                   // al tavolo gli strumenti del Master stanno in fondo (prima dell'avvio restano in cima)
                   if (_master && (!table || !started)) _masterTools(started, st, events),
                   if (!started)

@@ -1,15 +1,21 @@
 import 'package:flutter/material.dart';
 
+import '../abilities.dart';
+import '../gyms.dart';
 import '../items.dart';
 import '../mode.dart';
+import '../services/clue_service.dart';
 import '../table/phases.dart';
 import '../table/sectors.dart';
+import '../table/zones.dart';
 import '../theme.dart';
 
 /// Manuale del tavolo: le regole di base in sezioni da aprire. I numeri vengono dalle costanti del gioco,
 /// così restano giusti se si cambia una regola.
 class GameManualButton extends StatelessWidget {
-  const GameManualButton({super.key});
+  /// true = manuale della partita dal vivo (GPS, minuti), false = del tavolo (fasi, azioni).
+  final bool live;
+  const GameManualButton({super.key, this.live = false});
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -19,20 +25,20 @@ class GameManualButton extends StatelessWidget {
           borderRadius: BorderRadius.circular(16),
           child: InkWell(
             borderRadius: BorderRadius.circular(16),
-            onTap: () => showGameManual(context),
+            onTap: () => showGameManual(context, live: live),
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(16),
                 border: Border.all(color: Pal.line, width: 2),
               ),
-              child: const Row(children: [
-                Icon(Icons.menu_book, color: Pal.sub), // icona provvisoria
-                SizedBox(width: 10),
-                Expanded(
+              child: Row(children: [
+                const Icon(Icons.menu_book, color: Pal.sub), // icona provvisoria
+                const SizedBox(width: 10),
+                const Expanded(
                   child: Text('Come si gioca', style: TextStyle(fontWeight: FontWeight.w800)),
                 ),
-                Text('il manuale', style: TextStyle(color: Pal.sub, fontSize: 12)),
+                Text(live ? 'il manuale dal vivo' : 'il manuale', style: const TextStyle(color: Pal.sub, fontSize: 12)),
                 Icon(Icons.chevron_right, color: Pal.sub),
               ]),
             ),
@@ -41,7 +47,7 @@ class GameManualButton extends StatelessWidget {
       );
 }
 
-Future<void> showGameManual(BuildContext context) => showModalBottomSheet<void>(
+Future<void> showGameManual(BuildContext context, {bool live = false}) => showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Pal.bg,
@@ -63,10 +69,11 @@ Future<void> showGameManual(BuildContext context) => showModalBottomSheet<void>(
               ),
             ),
             const SizedBox(height: 12),
-            const Text('Come si gioca', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
+            Text(live ? 'Come si gioca dal vivo' : 'Come si gioca',
+                style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
             const Text('Tocca una sezione per aprirla.', style: TextStyle(color: Pal.sub)),
             const SizedBox(height: 12),
-            for (final s in _sections) _Section(s.$1, s.$2, initiallyExpanded: s == _sections.first),
+            for (final s in live ? _liveSections : _sections) _Section(s.$1, s.$2, initiallyExpanded: s == (live ? _liveSections : _sections).first),
           ],
         ),
       ),
@@ -238,6 +245,97 @@ final List<(String, List<String>)> _sections = [
     [
       'Quello che richiede una scelta o va notato si apre in un popup: avvistamenti, sfide, cambio di fase, esito delle '
           'lotte, prove da approvare.',
+      '"Fissa sullo schermo" lascia il popup come scheda in cima alla Home finché non lo togli; "Chiudi" lo chiude.',
+    ],
+  ),
+];
+
+/// Dal vivo: niente fasi né azioni, si gioca camminando. Il tempo scorre in minuti e le azioni diventano attese.
+final List<(String, List<String>)> _liveSections = [
+  (
+    'Lo scopo: il Babbo Natale segreto',
+    [
+      'Prima di iniziare ognuno sceglie a chi nascondere 3 indizi e li nasconde camminando: "Piazza qui (GPS)" nel punto in '
+          'cui si trova. Diventa il suo Babbo Natale segreto, e chi sia resta segreto fino alla fine.',
+      'I tuoi indizi hanno il simbolo del tuo Babbo Natale (▲1, ▲2, ▲3) e formano una catena: ognuno aiuta a trovare il '
+          'successivo.',
+      'Vince chi ha per primo in mano tutti e 3 i suoi indizi. Se nessuno ci arriva, il Master chiude la partita: '
+          'classifica per indizi in mano, poi badge, poi monete. A fine partita scopri chi era il tuo Babbo Natale.',
+      'Quanti indizi ha in mano ognuno è pubblico ("Marco · 2/3"): puoi rallentare chi è vicino a vincere.',
+    ],
+  ),
+  (
+    'Il tempo: giri di minuti',
+    [
+      'Non ci sono turni né fasi: il giro avanza da solo ogni N minuti (li sceglie il Master, di solito '
+          '$kDefaultRoundMinutes).',
+      'Tutto ciò che dura "N giri" dura N giri di minuti: eventi delle zone, Repellente, effetti delle abilità.',
+      'L’orologio va avanti finché qualcuno ha la app aperta; se la chiudono tutti si ferma e alla riapertura recupera.',
+    ],
+  ),
+  (
+    'Zone e posizione',
+    [
+      'Le zone sono cerchi sulla mappa che il Master posiziona prima di iniziare. Ogni zona ha $kLiveSectors settori: '
+          'gli spicchi Nord, Est, Sud e Ovest del cerchio.',
+      'Dove sei lo dice il GPS: tieni la app aperta e la posizione attiva. Fuori dai cerchi non sei in nessuna zona.',
+      'Ci si sposta a piedi: dal vivo non ci sono Biglietto, treno e traghetto.',
+      'Gli eventi delle zone (bufera, eruzione, nebbia…) valgono anche dal vivo e si vedono in cima alla Home.',
+    ],
+  ),
+  (
+    'Le attese al posto delle azioni',
+    [
+      'Cerca indizi: una volta ogni $kLiveSearchCooldownMinutes minuti.',
+      'Entrare in una zona con un evento che costa di più: $kLiveEnterWaitMinutes minuto di attesa per ogni azione in più.',
+      'Azioni perse (per esempio un’eruzione con te nella zona): $kLivePenaltyMinutes minuti per ognuna.',
+      'Un’abilità attiva o la MT: $kLiveAbilityWaitMinutes minuto di attesa.',
+      'Durante un’attesa non cerchi, non compri e non prendi gli strumenti degli eventi. La Clessidra le azzera.',
+    ],
+  ),
+  (
+    'Cercare indizi',
+    [
+      'Cerca indizi (dal tab Mappa): trovi quello che c’è entro ${kClueRadiusMeters.round()} metri da te.',
+      'Un tuo indizio lo prendi e lo leggi.',
+      'Un indizio non tuo lo vedi solo come simbolo e numero, mai il testo. Puoi lasciarlo (e hai una possibilità di '
+          'trovare uno strumento) o prenderlo: lo sapranno tutti e ricevi monete e uno strumento. Dal vivo non si spostano.',
+      'Un tuo indizio preso da un altro lo recuperi con uno scambio o battendolo in lotta.',
+    ],
+  ),
+  (
+    'Le lotte',
+    [
+      'Contro un altro giocatore: uno crea la lotta dal tab Battaglia e l’altro si unisce con il codice.',
+      'Ogni turno scegli una mossa, Difesa o Schiva. Ogni attacco tira un d20: la statistica aiuta poco, conta di più come '
+          'gestisci le energie.',
+      'Difesa: danno dimezzato e +3 energie. Schiva: eviti i colpi che non sono imbloccabili.',
+      'PS ed energie restano tra una lotta e l’altra: si recuperano con gli strumenti (Pozioni, Elisir) dalla Borsa.',
+      'Sconfitta: il Pokémon è esausto per $kKoMinutes minuti (il Revitalizzante lo rimette in piedi subito).',
+      'Dopo una fuga con la Fune, per $kFleeBlockMinutes minuti non potete affrontarvi di nuovo.',
+    ],
+  ),
+  (
+    'Palestre, badge e abilità',
+    [
+      'Le palestre sono sulla mappa. Per sfidarne una devi essere entro ${kGymRadiusMeters.round()} metri.',
+      'La prima vittoria dà $kCoinsGymWin monete, la medaglia e la MT (cambia una mossa).',
+      'Ogni badge della partita sblocca un’abilità del tuo Pokémon: scegli tra quelle proposte nel popup.',
+    ],
+  ),
+  (
+    'Strumenti, monete ed emporio',
+    [
+      'Si parte con $kStartingCoins monete. Si guadagnano vincendo lotte, trovando e prendendo indizi.',
+      'Dentro una zona l’emporio è quello della zona; fuori dalle zone c’è quello delle palestre. La borsa tiene al '
+          'massimo $kBagLimit oggetti.',
+      'Gli strumenti si scambiano dalla Borsa; lì c’è anche il crafting.',
+    ],
+  ),
+  (
+    'Popup e avvisi',
+    [
+      'Quello che richiede una scelta o va notato si apre in un popup: sfide, esito delle lotte, nuova abilità.',
       '"Fissa sullo schermo" lascia il popup come scheda in cima alla Home finché non lo togli; "Chiudi" lo chiude.',
     ],
   ),
