@@ -177,8 +177,8 @@ Il bottone "Sfida il capopalestra" sta nella scheda "La tua posizione". Vittoria
 
 ### Azioni di settore (Esplorazione)
 
-Come "Parla con i locali": costano **1 azione**, il giocatore tira il dado al tavolo e il Master (in cima alla sua tab Tavolo,
-"Prove da approvare") vede **la CD completa** e risponde "Sì" o "No"; se è sì la app applica l'effetto. L'esito lo vede solo il
+Come "Parla con i locali": costano **1 azione**, il giocatore tira il dado al tavolo e l'**approvatore di turno** (vedi sotto)
+risponde "Sì" o "No" a "Marco: serve 12 o più?"; se è sì la app applica l'effetto. L'esito lo vede solo il
 giocatore, in una scheda con il titolo dell'azione. Se la prova fallisce si perde solo l'azione. Una prova alla volta.
 
 | Azione | Settore | CD | Se riesce |
@@ -225,12 +225,18 @@ Tavolo): non puoi muoverti né cercare finché non decidi. **Decidi tu per primo
 ### Tracce e informazioni dai locali
 
 - **Forza delle tracce.** Ogni spostamento e ogni ricerca lascia una traccia di forza 1–3: base 1, **+1 con la spunta "Lascia una traccia ben visibile"** (nel pannello di spostamento), più il modificatore del settore. La Lente vede una traccia per *forza × 2* giri e ne dice la forza (debole, chiara, evidente). Costanti in `lib/table/sectors.dart`.
-- **Parla con i locali** (Esplorazione, 1 azione, in **qualsiasi** settore). La richiesta arriva al Master in cima alla sua tab
-  Tavolo ("Richieste ai locali") con il settore del giocatore e solo il **modificatore di CD** (cittadino −2, rifugio −1,
-  selvaggio 0, impervio +2, passaggio 0). Il tiro si fa al tavolo e il Master risponde "Sì" o "No" a "ha superato la CD?".
-  Il racconto dei locali (chi è passato nella zona di recente con la forza della traccia, gli eventi in arrivo, se qualcuno ha
-  nascosto indizi lì) lo vede **solo il giocatore**, in una scheda nella sua tab Tavolo: il Master, che gioca, non lo legge.
-  Codice: `TableService.requestLocals`, `answerLocals` (richieste in `Party/{codice}/localsRequests`, risposta su
+- **Parla con i locali** (Esplorazione, 1 azione, in **qualsiasi** settore). La CD dipende dal settore (`kLocalsBaseCd` più
+  cittadino −2, rifugio −1, selvaggio 0, impervio +2, passaggio 0); il tiro si fa al tavolo e l'approvatore di turno risponde
+  **No**, **Sì** o **Sì, di 5 o più** (che dice di più sugli indizi). Il racconto dei locali (chi è passato nella zona di
+  recente con la forza della traccia, gli eventi in arrivo, se qualcuno ha nascosto indizi lì) lo vede **solo il giocatore**,
+  in una scheda nella sua tab Tavolo.
+- **Approvatore delle prove a rotazione** (locali e azioni di settore). Non approva il Master: la prova va al **successivo
+  nell'ordine del party** dopo l'ultimo approvatore, saltando chi l'ha chiesta e chi è in lotta o fermo
+  (`TableService._pickApprover`, `state.approverIdx`). All'approvatore si apre il popup "Prova da approvare" (e la scheda in
+  cima alla tab Tavolo) con **solo** "Marco: serve 12 o più?": niente azione, niente settore, niente modificatori, così nessuno,
+  Master compreso, ricava le posizioni degli altri. Il Master resta per la preparazione, gli eventi manuali e la fine della
+  partita.
+  Codice: `TableService.requestLocals`, `sectorAction`, `answerCheck` (richieste in `Party/{codice}/localsRequests`, risposta su
   `Users/{uid}.localsInfo`).
 
 ### Proposta per il futuro (non fatta): una mappa con più settori

@@ -276,7 +276,7 @@ class _ExploreSheetState extends State<_ExploreSheet> {
 
   Future<void> _locals() => _run(() async {
         await TableService.requestLocals(widget.party, widget.me);
-        if (mounted) snack(context, 'Richiesta inviata al Master: ti dirà se hai superato la CD');
+        if (mounted) snack(context, 'Tira il dado: un altro giocatore ti dirà se hai superato la CD');
       });
 
   /// Bottone di un'azione con il motivo per cui non si può fare (se non si può).
@@ -321,9 +321,9 @@ class _ExploreSheetState extends State<_ExploreSheet> {
             StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
               stream: TableService.watchLocalsRequests(widget.party),
               builder: (context, snap) {
-                // una prova alla volta: finché il Master non risponde le altre aspettano
+                // una prova alla volta: finché l'approvatore non risponde le altre aspettano
                 final waiting = (snap.data?.docs ?? const []).any((d) => d.data()['uid'] == widget.me);
-                const waitText = 'in attesa del Master';
+                const waitText = 'in attesa della risposta';
                 final pos = user['pos'] as Map?;
                 final type = pos == null ? null : TableLayout.typeOf('${pos['zone']}', _i(pos['sector']));
                 final here = [for (final id in SectorAction.all) if (SectorAction.allowed(id, type)) id];
@@ -334,7 +334,7 @@ class _ExploreSheetState extends State<_ExploreSheet> {
                     Pal.gold,
                     waiting ? waitText : block(ActKind.locals),
                     _locals,
-                    '1 azione: il Master ti chiede un tiro al tavolo; se superi la CD i locali ti raccontano '
+                    '1 azione: tiri il dado al tavolo e un altro giocatore ti dice se hai superato la CD; se sì i locali ti raccontano '
                     'chi è passato, gli eventi in arrivo e se c’è qualcosa di nascosto in zona.',
                   ),
                   if (here.isNotEmpty) ...[

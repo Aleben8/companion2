@@ -536,7 +536,7 @@ class _TableTabState extends State<TableTab> {
                     if (table && spotted != null) _spottedCard(spotted, ropes),
                     if (table && wild != null) _wildCard(wild),
                     if (table && locals != null) _localsCard(locals, me),
-                    if (table && _master) _localsRequests(),
+                    if (table) _localsRequests(),
                     if (table) ...[
                       _positionCard(pos, st: st, events: events, me: me, user: uSnap.data),
                     ] else ...[
@@ -1042,71 +1042,23 @@ class _TableTabState extends State<TableTab> {
     );
   }
 
-  /// Master: richieste "Parla con i locali" in attesa. Vede solo il modificatore di CD; il racconto
-  /// lo riceve solo il giocatore.
+  /// Prove da approvare (locali e azioni di settore): le approva un giocatore a rotazione, che vede solo chi tira e la CD
+  /// ("Marco: serve 12 o più?"), niente azione, settore o modificatori. Le vecchie richieste senza approvatore le vede il Master.
   Widget _localsRequests() => StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
         stream: TableService.watchLocalsRequests(_party!),
         builder: (context, snap) {
-          final reqs = snap.data?.docs ?? const <QueryDocumentSnapshot<Map<String, dynamic>>>[];
+          final me = _s.userName!;
+          final reqs = [
+            for (final r in snap.data?.docs ?? const <QueryDocumentSnapshot<Map<String, dynamic>>>[])
+              if (r.data()['approver'] == me || (r.data()['approver'] == null && _master)) r,
+          ];
           if (reqs.isEmpty) return const SizedBox.shrink();
           return DropCard(
             colors: Pal.gold,
             label: 'Prove da approvare',
             labelOnTop: true,
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              for (final r in reqs)
-                Builder(builder: (context) {
-                  final uid = '${r.data()['uid']}';
-                  final kind = r.data()['kind'] as String?;
-                  final locals = kind == null || kind == 'locals';
-                  Widget answer() => Row(children: [
-                        const Expanded(child: Text('Ha superato la CD?', style: TextStyle(fontSize: 13))),
-                        TextButton(
-                          onPressed: _busy
-                              ? null
-                              : () => _run(() => TableService.answerCheck(_party!, r.id, success: false),
-                                  ok: 'Risposta inviata a $uid'),
-                          child: const Text('No'),
-                        ),
-                        FilledButton(
-                          onPressed: _busy
-                              ? null
-                              : () => _run(() => TableService.answerCheck(_party!, r.id, success: true),
-                                  ok: 'Risposta inviata a $uid'),
-                          child: const Text('Sì'),
-                        ),
-                      ]);
-                  if (!locals) {
-                    // azione di settore: il Master vede la CD completa
-                    return Padding(
-                      padding: const EdgeInsets.only(bottom: 10),
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text('$uid vuole ${SectorAction.label(kind).toLowerCase()} · CD ${r.data()['cd']}',
-                            style: const TextStyle(fontWeight: FontWeight.w800)),
-                        Text('${r.data()['place'] ?? ''}', style: const TextStyle(color: Pal.sub, fontSize: 12)),
-                        const SizedBox(height: 4),
-                        answer(),
-                      ]),
-                    );
-                  }
-                  return FutureBuilder<LocalsCheck>(
-                    future: TableService.localsCheck(_party!, uid),
-                    builder: (context, c) {
-                      final m = c.data?.cdModifier ?? 0;
-                      return Padding(
-                        padding: const EdgeInsets.only(bottom: 10),
-                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          Text('$uid chiede ai locali', style: const TextStyle(fontWeight: FontWeight.w800)),
-                          if (c.data != null)
-                            Text('${c.data!.place} · modificatore di CD: ${m == 0 ? 'nessuno' : (m > 0 ? '+$m' : '−${-m}')}',
-                                style: const TextStyle(color: Pal.sub, fontSize: 12)),
-                          const SizedBox(height: 4),
-                          answer(),
-                        ]),
-                      );
-                    },
-                  );
-                }),
+              for (final r in reqs) CheckAnswer(party: _party!, id: r.id, data: r.data(), me: me),
             ]),
           );
         },

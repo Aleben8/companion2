@@ -24,7 +24,7 @@ import 'shared_stream.dart';
 /// Esito di [TableService.routeTo].
 enum MoveRoute { direct, passage, ticket }
 
-/// Dove si trova chi chiede ai locali (finestra del Master: vede solo il modificatore di CD).
+/// Dove si trova chi chiede ai locali e che tipo di settore è (per la CD).
 class LocalsCheck {
   final String uid;
   final String place;
@@ -1350,7 +1350,7 @@ class TableService {
   /// CD per avere informazioni dai locali nel settore del giocatore.
   static int localsCd(SectorType? type) => kLocalsBaseCd + (type?.localsCdModifier ?? 0);
 
-  /// Dove si trova [uid] e quale modificatore di CD vale lì (per la finestra del Master).
+  /// Dove si trova [uid] e quale modificatore di CD vale lì.
   static Future<LocalsCheck> localsCheck(String party, String uid) async {
     await loadLayout(party);
     final pos = (await ItemService.userRef(uid).get()).data()?['pos'] as Map?;
@@ -1361,16 +1361,44 @@ class TableService {
     return LocalsCheck(uid, place, type, zone);
   }
 
-  /// Il Master ha visto il tiro al tavolo e dice se [uid] ha superato la CD. Il racconto dei locali
-  /// (chi è passato nella zona di recente, eventi in arrivo, indizi nascosti) finisce su
-  /// `Users/{uid}.localsInfo` e lo vede solo quel giocatore: il Master, che gioca, non lo legge.
-  static Future<void> sendLocals(String party, String uid, {required bool success}) async {
+  /// L'approvatore ha visto il tiro al tavolo e dice se [uid] ha superato la CD ([great]: di 5 o più). Il racconto
+  /// dei locali (chi è passato nella zona di recente, eventi in arrivo, indizi nascosti) finisce su
+  /// `Users/{uid}.localsInfo` e lo vede solo quel giocatore.
+  static Future<void> sendLocals(String party, String uid, {required bool success, bool great = false}) async {
     final check = await localsCheck(party, uid);
-    final lines = success ? await _localsLines(party, uid) : const <String>[];
+    final lines = success ? await _localsLines(party, uid, great: great) : const <String>[];
     await ItemService.userRef(uid).set({
       // al giocatore si parla di zone, non di settori numerati
       'localsInfo': {'place': zoneSpec(check.zone).name, 'success': success, 'lines': lines, 'round': TableClock.round},
     }, SetOptions(merge: true));
+  }
+
+  /// Chi approva la prossima prova: il successivo nell'ordine del party dopo l'ultimo approvatore, saltando chi ha
+  /// fatto la richiesta e chi è in lotta o fermo (se sono tutti occupati, il primo degli altri). Il Master non approva.
+  static Future<String?> _pickApprover(String party, String requester) async {
+    final ref = stateRef(party);
+    final st = (await ref.get()).data();
+    final order = phasePlayers(st);
+    if (order.isEmpty) return null;
+    final round = _i(st?['round'], 1);
+    final start = _i(st?['approverIdx'], -1);
+    int? pick, fallback;
+    for (var k = 1; k <= order.length; k++) {
+      final i = (start + k) % order.length;
+      final p = order[i];
+      if (p == requester) continue;
+      fallback ??= i;
+      final u = (await ItemService.userRef(p).get()).data();
+      final busy = isFighting(st, p) || defeatedUntil(u, round) || (lostActions(st, p) > 0 && actionsLeft(st, p) <= 0);
+      if (!busy) {
+        pick = i;
+        break;
+      }
+    }
+    final idx = pick ?? fallback;
+    if (idx == null) return null;
+    await ref.update({'approverIdx': idx});
+    return order[idx];
   }
 
   // ----------------------------------------------- esplorazione: tracce e locali
@@ -1415,22 +1443,29 @@ class TableService {
   static Stream<QuerySnapshot<Map<String, dynamic>>> watchLocalsRequests(String party) =>
       shared('localsRequests:$party', () => localsRequests(party).snapshots());
 
-  /// "Parla con i locali" (1 azione): la richiesta arriva al Master, che chiede il tiro al tavolo e
-  /// risponde con [answerLocals]. Il racconto lo vede solo chi ha chiesto.
+  /// "Parla con i locali" (1 azione): la richiesta arriva a un giocatore a rotazione ([_pickApprover]), che vede solo
+  /// "Marco: serve 12 o più?", guarda il tiro al tavolo e risponde con [answerCheck]. Il racconto lo vede solo chi ha chiesto.
   static Future<void> requestLocals(String party, String uid) async {
     final me = (await ItemService.userRef(uid).get()).data();
     if (me?['pos'] == null) throw Exception('Non sei ancora sulla mappa');
     if (me?['wildEncounter'] is Map) throw Exception('Prima affronta o sfuggi al Pokémon selvatico');
     if (me?['spotted'] is Map) throw Exception('Ti hanno notato: prima elùdili (azione o Fune di fuga)');
     final pending = await localsRequests(party).where('uid', isEqualTo: uid).get();
-    if (pending.docs.isNotEmpty) throw Exception('Hai già chiesto ai locali: aspetta la risposta del Master');
+    if (pending.docs.isNotEmpty) throw Exception('Hai già una prova in attesa: aspetta la risposta');
+    final check = await localsCheck(party, uid);
     await _spend(party, uid, kLocalsActionCost, kind: ActKind.locals);
-    await localsRequests(party).add({'uid': uid, 'at': FieldValue.serverTimestamp()});
+    await localsRequests(party).add({
+      'uid': uid,
+      'kind': 'locals',
+      'cd': localsCd(check.type),
+      'approver': await _pickApprover(party, uid),
+      'at': FieldValue.serverTimestamp(),
+    });
   }
 
-  /// Il Master risponde a una richiesta ai locali: il giocatore ha superato la CD?
-  static Future<void> answerLocals(String party, String requestId, String uid, {required bool success}) async {
-    await sendLocals(party, uid, success: success);
+  /// Risposta a una richiesta ai locali: il giocatore ha superato la CD ([great]: di 5 o più)?
+  static Future<void> answerLocals(String party, String requestId, String uid, {required bool success, bool great = false}) async {
+    await sendLocals(party, uid, success: success, great: great);
     await localsRequests(party).doc(requestId).delete();
   }
 
@@ -1488,7 +1523,7 @@ class TableService {
     ];
   }
 
-  /// Azione di settore (Esplorazione). Con prova: spende l'azione e manda la richiesta al Master
+  /// Azione di settore (Esplorazione). Con prova: spende l'azione e manda la richiesta all'approvatore di turno
   /// (che risponde con [answerCheck]). Riposare: effetto subito. Restituisce un messaggio per il giocatore.
   static Future<String> sectorAction(String party, String uid, String id) async {
     final me = (await ItemService.userRef(uid).get()).data();
@@ -1515,7 +1550,7 @@ class TableService {
       return 'Hai riposato: +${newHp - hp} PS, +${newEn - en} energie, nessuno status alterato';
     }
     final pending = await localsRequests(party).where('uid', isEqualTo: uid).get();
-    if (pending.docs.isNotEmpty) throw Exception('Hai già una prova in attesa del Master');
+    if (pending.docs.isNotEmpty) throw Exception('Hai già una prova in attesa: aspetta la risposta');
     var cd = SectorAction.fixedCd(id);
     if (cd == null) {
       final all = (await PartyService.party(party).collection('traces').get()).docs.map((d) => d.data()).toList();
@@ -1524,19 +1559,23 @@ class TableService {
     }
     await _spend(party, uid, kSectorActionCost, kind: id);
     final place = '${zoneSpec(zone).name}, settore $sector${type == null ? '' : ' (${type.label.toLowerCase()})'}';
-    await localsRequests(party).add({'uid': uid, 'kind': id, 'cd': cd, 'place': place, 'at': FieldValue.serverTimestamp()});
-    return 'Richiesta inviata al Master: tira il dado (CD $cd)';
+    final approver = await _pickApprover(party, uid);
+    await localsRequests(party).add(
+        {'uid': uid, 'kind': id, 'cd': cd, 'place': place, 'approver': approver, 'at': FieldValue.serverTimestamp()});
+    return 'Tira il dado: ${approver ?? 'un altro giocatore'} ti dirà se hai fatto $cd o più';
   }
 
-  /// Il Master risponde a una prova di settore: se è riuscita la app applica l'effetto.
+  /// L'approvatore risponde a una prova di settore: se è riuscita la app applica l'effetto.
   /// Il giocatore vede l'esito in una scheda (`Users/{uid}.localsInfo`, con il titolo dell'azione).
-  static Future<void> answerCheck(String party, String requestId, {required bool success}) async {
+  /// L'approvatore ([by]) risponde a una prova: [success] = ha fatto la CD o più, [great] = 5 o più sopra la CD.
+  static Future<void> answerCheck(String party, String requestId, {required bool success, bool great = false, String? by}) async {
     final ref = localsRequests(party).doc(requestId);
     final r = (await ref.get()).data();
     if (r == null) return;
+    if (by != null && r['approver'] != null && r['approver'] != by) throw Exception('Questa prova la approva ${r['approver']}');
     final uid = '${r['uid']}';
     final kind = r['kind'] as String?;
-    if (kind == null || kind == 'locals') return answerLocals(party, requestId, uid, success: success);
+    if (kind == null || kind == 'locals') return answerLocals(party, requestId, uid, success: success, great: great);
     final round = _i((await stateRef(party).get()).data()?['round'], 1);
     final uref = ItemService.userRef(uid);
     final lines = <String>[];
@@ -1629,7 +1668,7 @@ class TableService {
   static Future<void> dismissLocals(String uid) =>
       ItemService.userRef(uid).update({'localsInfo': FieldValue.delete()});
 
-  static Future<List<String>> _localsLines(String party, String uid) async {
+  static Future<List<String>> _localsLines(String party, String uid, {bool great = false}) async {
     final pos = (await ItemService.userRef(uid).get()).data()?['pos'] as Map?;
     final zone = '${pos?['zone']}';
     final zoneName = zoneSpec(zone).name;

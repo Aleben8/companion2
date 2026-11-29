@@ -114,8 +114,8 @@ const int kLocalsBaseCd = 12; // CD base del tiro d20 per avere informazioni dai
 const int kLocalsRounds = 3; // di quanti giri fa parlano i locali
 
 // ---- Azioni di settore (Esplorazione) --------------------------------------------
-// Come "Parla con i locali": costano 1 azione, il giocatore tira al tavolo e il Master dice se ha
-// superato la CD; se riesce la app applica l'effetto. Se fallisce si perde solo l'azione.
+// Come "Parla con i locali": costano 1 azione, il giocatore tira al tavolo e l'approvatore di turno (un altro
+// giocatore, a rotazione) dice se ha superato la CD; se riesce la app applica l'effetto. Se fallisce si perde solo l'azione.
 // Riposare non ha prova: l'effetto è immediato.
 const int kSectorActionCost = 1;
 const int kMinDc = 8; // CD minima (Seguire le tracce)
@@ -163,7 +163,7 @@ class SectorAction {
         _ => false,
       };
 
-  /// Serve una prova (CD e approvazione del Master)?
+  /// Serve una prova (CD e approvazione di un altro giocatore)?
   static bool needsCheck(String id) => id != rest;
 
   /// CD fissa (Seguire le tracce dipende dalle tracce: [followCd]).

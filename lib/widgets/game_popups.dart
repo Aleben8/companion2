@@ -266,7 +266,7 @@ class GamePopupsWatcher extends StatefulWidget {
 }
 
 class _GamePopupsWatcherState extends State<GamePopupsWatcher> {
-  StreamSubscription? _userSub, _stateSub;
+  StreamSubscription? _userSub, _stateSub, _checksSub;
   String? _party;
   int? _lastRound;
   late final String _uid;
@@ -282,6 +282,7 @@ class _GamePopupsWatcherState extends State<GamePopupsWatcher> {
   void dispose() {
     _userSub?.cancel();
     _stateSub?.cancel();
+    _checksSub?.cancel();
     super.dispose();
   }
 
@@ -296,7 +297,21 @@ class _GamePopupsWatcherState extends State<GamePopupsWatcher> {
       _party = party;
       _lastRound = null;
       _stateSub?.cancel();
-      if (party != null) _stateSub = TableService.watchState(party).listen(_onState);
+      _checksSub?.cancel();
+      if (party != null) {
+        _stateSub = TableService.watchState(party).listen(_onState);
+        _checksSub = TableService.watchLocalsRequests(party).listen((q) {
+          for (final r in q.docs) {
+            if (r.data()['approver'] != _uid) continue;
+            // tocca a te approvare una prova
+            _later(() => showGamePopup(context,
+                key: 'check:${r.id}',
+                title: 'Prova da approvare',
+                colors: Pal.gold,
+                content: (context, close) => CheckAnswer(party: party, id: r.id, data: r.data(), me: _uid, close: close)));
+          }
+        });
+      }
     }
     if (party == null) return;
     final sp = u?['spotted'];
@@ -446,4 +461,36 @@ class _GamePopupsWatcherState extends State<GamePopupsWatcher> {
 
   @override
   Widget build(BuildContext context) => const SizedBox.shrink();
+}
+
+
+/// Una prova da approvare: "Marco: serve 12 o più?" con No / Sì (e, per i locali, "di 5 o più").
+class CheckAnswer extends StatelessWidget {
+  final String party, id, me;
+  final Map<String, dynamic> data;
+  final VoidCallback? close;
+  const CheckAnswer({super.key, required this.party, required this.id, required this.data, required this.me, this.close});
+
+  @override
+  Widget build(BuildContext context) {
+    final who = '${data['uid']}';
+    final cd = (data['cd'] as num?)?.toInt();
+    final locals = data['kind'] == null || data['kind'] == 'locals';
+    Future<void> answer(bool ok, {bool great = false}) =>
+        TableService.answerCheck(party, id, success: ok, great: great, by: me);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+        Text(cd == null ? '$who: ha superato la prova?' : '$who: serve $cd o più?',
+            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+        const Text('Guarda il suo tiro al tavolo e rispondi.', style: TextStyle(color: Pal.sub, fontSize: 12)),
+        _PopupButton(label: 'No', icon: Icons.close, colors: const [Color(0xFF8C8C8C), Color(0xFFBDBDBD)], close: close, action: () => answer(false)),
+        _PopupButton(label: cd == null ? 'Sì' : 'Sì, $cd o più', icon: Icons.check, colors: Pal.gold, close: close, action: () => answer(true)),
+        if (locals && cd != null)
+          _PopupButton(
+              label: 'Sì, ${cd + 5} o più', icon: Icons.done_all, colors: const [Color(0xFF3F9A5B), Color(0xFF8BD0A0)], close: close,
+              action: () => answer(true, great: true)),
+      ]),
+    );
+  }
 }
