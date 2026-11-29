@@ -62,7 +62,7 @@ Entrambe le modalità usano lo stesso progetto Firebase (`lib/firebase_options.d
   selvatico senza azioni (1): contano come usate. Prima si perdono quelle rimaste nella fase, poi quelle della fase dopo, e
   **al massimo `kMaxLostPerPhase` (2) per fase**: quelle in più si scartano, non passano oltre. La Fune di fuga contro la
   Trappola (e il Revitalizzante dopo una sconfitta) te le restituisce. Stato: `lost` (questa fase) e `lostNext` (la prossima).
-- **"Stai fermo" e "Ho concluso".** Stare fermo è un'azione: recuperi `kWaitHp` (3) PS e `kWaitEnergy` (2) energie.
+- **"Stai fermo" e "Ho concluso".** Stare fermo è un'azione: recuperi `kWaitHp` (3) PS e `kWaitEnergy` (2) energie. Entrambi i bottoni chiedono conferma.
   **Ho concluso** (sempre nella scheda della fase) chiude la tua fase: le azioni che ti restano diventano "stare fermo", con il
   recupero per ognuna. Chi ha usato tutte le azioni ha finito da solo; chi ne ha **perse** (è fermo: sconfitta, Trappola…)
   deve premere "Ho concluso": la fase lo aspetta, così ha il tempo di usare la Borsa, scambiare o fare crafting. Quando manca

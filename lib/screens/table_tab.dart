@@ -871,10 +871,16 @@ class _TableTabState extends State<TableTab> {
           busy: _busy,
           onTap: waitBlock != null || user?['wildEncounter'] is Map || user?['spotted'] is Map
               ? null
-              : () => _run(() async {
+              : () async {
+                  if (!await _confirm('Stai fermo?',
+                      'Usi 1 azione per non fare nulla: recuperi $kWaitHp PS e $kWaitEnergy energie.', 'Sto fermo')) {
+                    return;
+                  }
+                  await _run(() async {
                     final msg = await TableService.waitInPlace(_party!, me);
                     if (mounted) snack(context, msg);
-                  }),
+                  });
+                },
         ),
         const SizedBox(height: 8),
         // chiude la tua fase: le azioni rimaste diventano "stare fermo"; chi è fermo lo preme quando ha finito
@@ -892,10 +898,22 @@ class _TableTabState extends State<TableTab> {
           busy: _busy,
           onTap: concludeWhy != null || user?['wildEncounter'] is Map || user?['spotted'] is Map
               ? null
-              : () => _run(() async {
+              : () async {
+                  final left = actionsLeft(st, me);
+                  if (!await _confirm(
+                      'Hai concluso la tua fase?',
+                      left > 0
+                          ? 'Ti ${left == 1 ? 'resta 1 azione: diventa' : 'restano $left azioni: diventano'} "stare fermo" '
+                              '(+$kWaitHp PS e +$kWaitEnergy energie per ognuna). Fino alla prossima fase non potrai più agire.'
+                          : 'Fino alla prossima fase non potrai più agire (Borsa, scambi e crafting restano).',
+                      'Ho concluso')) {
+                    return;
+                  }
+                  await _run(() async {
                     final msg = await TableService.concludePhase(_party!, me);
                     if (mounted) snack(context, msg);
-                  }),
+                  });
+                },
         ),
       ]),
     );
