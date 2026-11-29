@@ -177,7 +177,6 @@ class TableService {
       'fighting': <String, String>{},
       'fightCarry': <String>[],
       'priorityPairs': <String>[],
-      'phaseActions': FieldValue.delete(),
       'lastUid': null,
       'order': order,
       'idx': 0,
