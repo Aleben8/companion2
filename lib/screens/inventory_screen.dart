@@ -312,8 +312,9 @@ class _InventoryTabState extends State<InventoryTab> {
               for (final d in docs)
                 Builder(builder: (_) {
                   final t = d.data();
-                  final give = itemDef(ItemId.values.byName(t['give'] as String)).name;
+                  final give = t['give'] == null ? null : itemDef(ItemId.values.byName(t['give'] as String)).name;
                   final want = t['want'] == null ? null : itemDef(ItemId.values.byName(t['want'] as String)).name;
+                  final clue = t['wantClue'] == null ? null : '${t['wantClueLabel'] ?? 'un indizio'}';
                   Future<void> answer(bool accept) async {
                     try {
                       await ItemService.answerTrade(party, d.id, _uid, accept: accept);
@@ -328,9 +329,13 @@ class _InventoryTabState extends State<InventoryTab> {
                     label: 'Proposta di scambio',
                     labelOnTop: true,
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(want == null
-                          ? '${t['from']} ti regala: $give'
-                          : '${t['from']} ti offre $give in cambio di $want'),
+                      Text(clue != null
+                          ? (give == null
+                              ? '${t['from']} ti chiede l’indizio $clue (è suo)'
+                              : '${t['from']} ti offre $give in cambio dell’indizio $clue (è suo)')
+                          : want == null
+                              ? '${t['from']} ti regala: $give'
+                              : '${t['from']} ti offre $give in cambio di $want'),
                       const SizedBox(height: 8),
                       Row(children: [
                         Expanded(child: DropButton(label: 'Accetta', icon: Icons.check, height: 40, colors: Pal.gold, onTap: () => answer(true))),

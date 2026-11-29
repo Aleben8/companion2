@@ -9,6 +9,7 @@ import '../mode.dart';
 import '../screens/table_sheets.dart';
 import '../services/ability_service.dart';
 import '../services/item_service.dart';
+import '../services/party_service.dart';
 import '../services/session.dart';
 import '../services/table_service.dart';
 import '../table/events.dart';
@@ -266,7 +267,7 @@ class GamePopupsWatcher extends StatefulWidget {
 }
 
 class _GamePopupsWatcherState extends State<GamePopupsWatcher> {
-  StreamSubscription? _userSub, _stateSub, _checksSub;
+  StreamSubscription? _userSub, _stateSub, _checksSub, _partySub;
   String? _party;
   int? _lastRound;
   late final String _uid;
@@ -283,6 +284,7 @@ class _GamePopupsWatcherState extends State<GamePopupsWatcher> {
     _userSub?.cancel();
     _stateSub?.cancel();
     _checksSub?.cancel();
+    _partySub?.cancel();
     super.dispose();
   }
 
@@ -298,7 +300,18 @@ class _GamePopupsWatcherState extends State<GamePopupsWatcher> {
       _lastRound = null;
       _stateSub?.cancel();
       _checksSub?.cancel();
+      _partySub?.cancel();
       if (party != null) {
+        // fine partita: classifica e Babbo Natale segreto svelato
+        _partySub = PartyService.watchParty(party).listen((p) {
+          final go = p?['gameOver'];
+          if (go is! Map) return;
+          _later(() => showGamePopup(context,
+              key: 'gameover:${go['winner']}:${[for (final r in (go['ranking'] as List? ?? const [])) '${(r as Map)['uid']}${r['clues']}'].join(',')}',
+              title: '🏆 Fine partita',
+              colors: Pal.gold,
+              content: (context, close) => _gameOver(go)));
+        });
         _stateSub = TableService.watchState(party).listen(_onState);
         _checksSub = TableService.watchLocalsRequests(party).listen((q) {
           for (final r in q.docs) {
@@ -354,6 +367,29 @@ class _GamePopupsWatcherState extends State<GamePopupsWatcher> {
   }
 
   static const _spotColors = [Color(0xFFC0563A), Color(0xFFE89A6A)];
+
+  Widget _gameOver(Map go) {
+    final winner = go['winner'] as String?;
+    final santa = (go['santas'] as Map?)?[_uid];
+    final rows = [for (final r in (go['ranking'] as List? ?? const [])) Map<String, dynamic>.from(r as Map)];
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+      Text(
+          winner == null
+              ? 'Il tavolo ha chiuso la partita.'
+              : winner == _uid
+                  ? 'Hai vinto: hai in mano tutti e 3 i tuoi indizi!'
+                  : 'Ha vinto $winner: ha in mano tutti e 3 i suoi indizi.',
+          style: const TextStyle(fontWeight: FontWeight.w800)),
+      const SizedBox(height: 10),
+      for (var i = 0; i < rows.length; i++)
+        Text('${i + 1}. ${rows[i]['uid'] == _uid ? 'tu' : rows[i]['uid']} · ${rows[i]['clues']}/3 indizi · '
+            '${rows[i]['badges']} badge · ${rows[i]['coins']} 🪙'),
+      if (santa != null) ...[
+        const SizedBox(height: 12),
+        Text('🎅 Il tuo Babbo Natale segreto era $santa', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+      ],
+    ]);
+  }
 
   // ------------------------------------------------------------------ contenuti
 

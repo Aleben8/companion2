@@ -92,6 +92,7 @@ const int kCoinsGymWin = 5; // prima vittoria contro un capopalestra
 const int kCoinsLegendary = 10;
 const int kCoinsDeclare = 2; // dichiarare un indizio
 const int kCoinsWild = 2; // vittoria contro un Pokémon selvatico (settore selvaggio)
+const double kLeaveClueItemChance = 0.3; // indizio non tuo lasciato dov'era: tentativo gratis di uno strumento
 const double kSearchItemChance = 0.15; // "Cerca" senza indizi: probabilità di trovare uno strumento
 const double kPvpDropChance = 0.4; // vittoria PvP: probabilità di uno strumento
 

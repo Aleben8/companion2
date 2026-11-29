@@ -225,11 +225,23 @@ Tavolo): non puoi muoverti né cercare finché non decidi. **Decidi tu per primo
 ### Tracce e informazioni dai locali
 
 - **Forza delle tracce.** Ogni spostamento e ogni ricerca lascia una traccia di forza 1–3: base 1, **+1 con la spunta "Lascia una traccia ben visibile"** (nel pannello di spostamento), più il modificatore del settore. La Lente vede una traccia per *forza × 2* giri e ne dice la forza (debole, chiara, evidente). Costanti in `lib/table/sectors.dart`.
+- **Tracce vecchie (indizi).** Quando il Babbo Natale nasconde un indizio lascia nel settore una **traccia vecchia**, il segno del
+  suo passaggio prima dell'inizio della partita. **La vede solo il destinatario** dell'indizio: per tutti gli altri non esiste.
+  *Cerca tracce*: "Traccia vecchia di ▲: qualcuno è passato di qui prima che iniziasse tutto". *Lente* e *Fiuto*: in più se
+  l'indizio è ancora in questo settore o se "la traccia vecchia di ▲ prosegue: qualcuno ha portato via qualcosa" (non dove).
+  *Seguire le tracce* e i locali la contano come una traccia di forza 1. **Non si cancella** (Pioggia, Cancellare le tracce,
+  Svanire, Passo felpato, il passare dei giri) e sparisce solo quando il destinatario ha in mano quell'indizio. Se l'indizio
+  viene spostato resta nel settore di partenza (nel nuovo resta la traccia normale di chi l'ha spostato); se un altro lo prende,
+  resta e la Lente dice che l'indizio non c'è più. Dati: `Party/{codice}/traces` con `old: true`, `clueId`, `to`, `symbol`,
+  zona e settore; si creano alla chiusura del piazzamento e si cancellano a ogni nuova partita.
 - **Parla con i locali** (Esplorazione, 1 azione, in **qualsiasi** settore). La CD dipende dal settore (`kLocalsBaseCd` più
   cittadino −2, rifugio −1, selvaggio 0, impervio +2, passaggio 0); il tiro si fa al tavolo e l'approvatore di turno risponde
-  **No**, **Sì** o **Sì, di 5 o più** (che dice di più sugli indizi). Il racconto dei locali (chi è passato nella zona di
-  recente con la forza della traccia, gli eventi in arrivo, se qualcuno ha nascosto indizi lì) lo vede **solo il giocatore**,
-  in una scheda nella sua tab Tavolo.
+  **No**, **Sì** o **Sì, di 5 o più**. Il racconto dei locali lo vede **solo il giocatore**, in una scheda nella sua tab
+  Tavolo: chi è passato nella zona di recente con la forza della traccia, gli eventi in arrivo e, sugli indizi (nascosti prima
+  dell'inizio, quindi i locali ricordano chi è passato): per ogni indizio **destinato a te** nascosto nella zona "Qualche giorno
+  fa ho visto qualcuno con il simbolo ▲ da queste parti" (con **5 o più** sopra la CD anche il tipo di settore: "si è fermato
+  vicino a un settore rifugio"; se è stato spostato, "… e poi ho visto ■ portarlo via"), altrimenti "Non ho visto nessuno di
+  strano"; degli indizi destinati ad altri solo quanti sono ("anche altre due persone sono passate di qui").
 - **Approvatore delle prove a rotazione** (locali e azioni di settore). Non approva il Master: la prova va al **successivo
   nell'ordine del party** dopo l'ultimo approvatore, saltando chi l'ha chiesta e chi è in lotta o fermo
   (`TableService._pickApprover`, `state.approverIdx`). All'approvatore si apre il popup "Prova da approvare" (e la scheda in
@@ -373,33 +385,53 @@ Dove `abilita.md` lasciava spazio a interpretazioni:
 - lo stato delle abilità si azzera con "Nuova partita" / "Avvia o Riavvia la partita" (anche dal vivo); "Rigenera
   capipalestra" nella schermata Palestre non lo tocca.
 
-## Indizi sulla mappa (live e tavolo)
+## Indizi sulla mappa (live e tavolo): il Babbo Natale segreto
 
-Tab **Party**, scheda "Indizi sulla mappa" (piazzamento, indizi trovati e dichiarati). La **ricerca** sta nella sezione dei movimenti:
-tab **Tavolo > Mappa** (tavolo) oppure tab **Mappa** (dal vivo). Funziona uguale nelle due modalità; cambia solo il modo di indicare il luogo.
+Il gioco nasce come un **Babbo Natale segreto**: chi nasconde i tuoi indizi è il tuo Babbo Natale, e chi sia resta segreto
+fino alla fine. Tab **Party**, scheda "Indizi sulla mappa" (piazzamento, i tuoi indizi, chi è vicino a vincere). La **ricerca**
+sta nella sezione dei movimenti: tab **Tavolo > Mappa** (tavolo) oppure tab **Mappa** (dal vivo).
 
-1. **Apertura (Master).** Chi ha `isMaster: true` preme "Apri il piazzamento degli indizi": a ogni giocatore viene assegnato a caso un
-   **simbolo** (▲ ● ■ ◆ ★ ✚ ☾ ❖ ♥ ♣) e gli eventuali indizi precedenti vengono cancellati. Lo stesso succede da solo quando il
-   Master **riavvia la partita**: tutti ridispongono i loro indizi e la ricerca riparte quando il Master chiude il piazzamento.
-   Al primo avvio al tavolo deve rifarli solo chi li aveva messi in un bioma rimasto fuori dalla partita.
-2. **Piazzamento.** Ogni giocatore sceglie a chi assegnare i suoi **3 indizi**, scrive il testo di ciascuno (max 90 caratteri) e
-   li nasconde: al tavolo scegliendo zona e settore, dal vivo premendo "Piazza qui (GPS)" nel punto in cui si trova.
-   Finché il piazzamento è aperto può modificarli ("Modifica" riparte da quelli già messi). Durante tutta la partita la scheda
-   mostra a chi li ha piazzati testo, destinatario e **dove** li ha nascosti (zona e settore, o coordinate dal vivo). Gli indizi sono identificati da simbolo + numero (▲1, ▲2, ▲3), come le carte sul tavolo.
-3. **Chiusura (Master).** "Chiudi il piazzamento e inizia" (avvisa se non tutti sono pronti).
-4. **Ricerca.** "Cerca indizi qui": al tavolo cerca nel tuo settore e **costa 1 azione** (anche se non trovi nulla),
-   dal vivo entro **10 m** (`kClueRadiusMeters` in `lib/services/clue_service.dart`: il GPS sbaglia di qualche metro, se la ricerca
-   fallisce spesso alzalo). Si trovano gli indizi di chiunque tranne i propri, non solo quelli destinati a te. Il testo lo vede solo chi trova.
-5. **Dichiarazione e bonus.** Chi ha trovato un indizio può "dichiararlo" (al tavolo: dopo aver preso la carta). **Se l'indizio non era destinato a lui,
-   riceve uno strumento a caso come bonus** (è il premio per il rischio di diventare un bersaglio). Gli indizi dichiarati compaiono a tutti
-   come "Giocatore · ▲2", senza testo. Chi ha piazzato un indizio vede solo se è "Nascosto" o "Trovato", non da chi.
+1. **Estrazione (Master).** "Apri il piazzamento degli indizi" (servono almeno 3 giocatori): la app estrae per ognuno **una sola
+   persona** a cui nascondere gli indizi (ognuno dà a uno e riceve da uno, nessuno estrae se stesso:
+   `ClueService.drawSecretSanta`) e dà a ognuno un **simbolo** (▲ ● ■ ◆ ★ ✚ ☾ ❖ ♥ ♣). Lo stesso succede da solo quando il
+   Master **riavvia la partita**. Al primo avvio al tavolo deve rifarli solo chi li aveva messi in un bioma rimasto fuori.
+2. **Piazzamento.** Ognuno scrive i **3 indizi** del suo destinatario (max 90 caratteri) e li nasconde: al tavolo scegliendo zona
+   e settore, dal vivo con "Piazza qui (GPS)". Hanno tutti il suo simbolo (▲1, ▲2, ▲3) e formano una **catena**: ogni testo
+   aiuta a trovare il successivo, ▲1 → ▲2 → ▲3 → ▲1. Finché il piazzamento è aperto si possono modificare.
+3. **Chiusura (Master).** "Chiudi il piazzamento e inizia". Al tavolo la app aggiunge a ogni indizio il **tipo di settore**
+   dell'indizio successivo ("Il prossimo è in un settore impervio", `nextHint`), preso da dove il Babbo Natale l'ha davvero
+   nascosto (se poi qualcuno lo sposta, l'informazione diventa vecchia; dal vivo questa riga non c'è), e lascia una **traccia
+   vecchia** dove è nascosto ogni indizio (vedi "Tracce e informazioni dai locali").
+4. **Ricerca.** "Cerca indizi qui": al tavolo nel tuo settore, **1 azione**; dal vivo entro **10 m** (`kClueRadiusMeters`).
+   - **Un tuo indizio** lo prendi e lo leggi (testo e suggerimento), +`kCoinsDeclare` monete.
+   - **Un indizio non tuo**: vedi solo simbolo e numero, **mai il testo**, e scegli:
+     1. **Lascialo e cerca ancora**: resta dov'era e hai un tentativo gratis di uno strumento (`kLeaveClueItemChance`, 30%);
+     2. **Spostalo** (solo al tavolo, 1 azione, anche subito dopo la ricerca): lo nascondi in un altro settore della **stessa
+        zona**, una sola volta per indizio (poi resta "spostato");
+     3. **Prendilo**: viene **dichiarato a tutti** ("Marco · ▲2") e ricevi lo strumento bonus e le monete. Non si può tenere un
+        indizio di nascosto.
+   - Gli indizi che hai nascosto tu non li trovi.
+5. **Recuperare un tuo indizio** preso da un altro: con uno **scambio** ("Proponi uno scambio" nella scheda: offri uno
+   strumento, o niente; `ItemService.offerClueTrade`) oppure **battendolo in PvP** (chi vince prende un indizio destinato a lui,
+   se l'avversario ne ha).
+6. **Progressi pubblici.** Tutti vedono quanti dei propri indizi ha in mano ognuno ("Marco · 2/3"), così si può rallentare chi
+   è vicino a vincere (spostando o prendendo i suoi indizi, sfidandolo).
+7. **Vittoria.** Vince **chi ha per primo in mano tutti e 3 i suoi indizi**. Se nessuno ci arriva, la partita finisce quando lo
+   decide il tavolo: il Master preme **Fine partita**. Classifica: indizi propri in mano, poi badge, poi monete. A fine partita
+   si apre a tutti il popup con la classifica e a ognuno lo **svelamento del suo Babbo Natale segreto**.
 
-Limite: i testi degli indizi stanno nel database e la app li nasconde, ma un giocatore esperto potrebbe leggerli dalla console.
+**Segreto.** Nessuna schermata collega un simbolo a un giocatore: vedi il tuo simbolo e quello dei tuoi indizi da trovare; gli
+indizi presi compaiono come "chi l'ha preso · ▲2", non chi l'ha nascosto. Il Babbo Natale vede i suoi indizi (testo, dove,
+per chi, se sono nascosti, spostati, trovati o presi). Capipalestra e badge non danno informazioni sugli indizi; il Sensore
+dice quanti indizi ci sono nel settore. Nessun premio in monete per il Babbo Natale.
+
+Limite: i dati stanno nel database e la app li nasconde, ma un giocatore esperto potrebbe leggerli dalla console.
 Per un gioco tra amici va bene.
 
-Il vecchio sistema (numero del giocatore, numero assegnato, indovinello da sbloccare vincendo) è stato **rimosso**.
-
-Dati: `Party/{codice}.cluePhase`, `Party/{codice}/clues/{id}`, `Party/{codice}/players/{uid}.symbol` e `.cluesReady`.
+Dati: `Party/{codice}.cluePhase` e `.gameOver` ({winner, ranking, santas}), `Party/{codice}/clues/{id}` (`ownerUid` = Babbo
+Natale, `targetUid`, `holder`, `nextHint`, `origPlace`, `moved`, `movedBy`, `movedBySymbol`),
+`Party/{codice}/players/{uid}.symbol`, `.cluesReady`, `.santaFor`. Codice: `lib/services/clue_service.dart`,
+`lib/widgets/clues_card.dart`, `lib/widgets/clue_search.dart`.
 
 ## Pubblicazione su GitHub Pages (come l'originale)
 
@@ -479,6 +511,9 @@ assets/images/...                 sprite e icone originali
 - Danno = Dmg mossa + bonus categoria + modificatore elementale (+categoria se debolezza, −categoria se resistenza).
 - Costo energia per Dmg 1..7: 1, 2, 4, 7, 9, 10, 11. Difesa: danno dimezzato e +3 energie. Schiva: evita i colpi non imbloccabili.
 - Effetti (probabilità per Dmg ≤1: 0,8 · 2: 0,5 · 3: 0,35 · 4: 0,2 · ≥5: 0): Danno nel tempo, Rallentamento (Vel −2), Debuff (−1 a una stat).
+- **Dado ed energie (deciso, da rivalutare dopo le prime partite).** Il d20 resta com'è: il peso delle statistiche è basso
+  (Attacco 12 contro 6: 57% contro 38% sul singolo tiro), ma l'abilità del giocatore sta nella **gestione delle energie**:
+  quale mossa usare, quando difendersi, quando schivare.
 
 
 

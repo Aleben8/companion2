@@ -10,6 +10,7 @@ import '../mode.dart';
 import '../table/phases.dart';
 import '../table/sectors.dart';
 import 'ability_service.dart';
+import 'clue_service.dart';
 import 'gym_service.dart';
 import 'item_service.dart';
 import 'table_service.dart';
@@ -745,8 +746,15 @@ class BattleService {
       if (data['npc'] != true && !result.winnerUid!.startsWith('gym:')) {
         // Vittoria PvP: monete e, a volte, uno strumento.
         final drop = _rnd.nextDouble() < kPvpDropChance ? [ItemService.randomDrop(rnd: _rnd)] : <ItemId>[];
-        final txt = await ItemService.grant(result.winnerUid!,
+        var txt = await ItemService.grant(result.winnerUid!,
             coins: kCoinsPvpWin, items: await ItemService.luckyDrops(result.winnerUid!, drop, rnd: _rnd)); // Fortuna
+        // indizi: chi vince prende un indizio destinato a lui, se l'avversario ne ha
+        final loserUid = loserKey == null ? null : (data[loserKey] as Map?)?['uid'] as String?;
+        final cParty = data['party'] as String? ?? await PartyService.actualParty(result.winnerUid!);
+        if (loserUid != null && cParty != null) {
+          final got = await ClueService.onPvpWin(cParty, result.winnerUid!, loserUid);
+          if (got != null) txt = '$txt · recuperi il tuo indizio $got';
+        }
         await ref.update({'rewardText': txt, 'rewardFor': result.winnerUid});
       }
       if (data['npc'] == true) {

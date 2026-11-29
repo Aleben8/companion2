@@ -159,6 +159,10 @@ class TableService {
         batch.delete(d.reference);
       }
     }
+    // tracce vecchie degli indizi già nascosti (primo avvio con il piazzamento già chiuso): si rifanno
+    if (!wasStarted && (await PartyService.party(party).get()).data()?['cluePhase'] == 'playing') {
+      await ClueService.addOldTraces(batch, party);
+    }
     batch.set(stateRef(party), {
       'started': true,
       'round': 1,
@@ -1421,6 +1425,13 @@ class TableService {
     final docs = (await PartyService.party(party).collection('traces').get()).docs.map((d) => d.data()).toList()
       ..sort((a, b) => _i(b['round']).compareTo(_i(a['round'])));
     for (final t in docs) {
+      if (t['old'] == true) {
+        // la traccia vecchia del tuo Babbo Natale: solo per te
+        if (t['to'] == uid && here(t['zone'], t['sector'])) {
+          out.add('🎁 Traccia vecchia di ${t['symbol']}: qualcuno è passato di qui prima che iniziasse tutto');
+        }
+        continue;
+      }
       if (t['uid'] == uid) continue;
       final str = _i(t['strength'], kTraceBaseStrength);
       if (_i(t['round']) < round - kTraceRoundsPerStrength * str) continue;
@@ -1515,11 +1526,14 @@ class TableService {
     final round = TableClock.round;
     return [
       for (final t in all)
-        if (t['uid'] != uid &&
-            t['zone'] == zone &&
-            _i(t['sector']) == sector &&
-            _i(t['round']) >= round - kTraceRoundsPerStrength * _i(t['strength'], kTraceBaseStrength))
-          t,
+        if (t['old'] == true
+            // traccia vecchia (Babbo Natale): la vede solo il destinatario, forza 1, non scade
+            ? t['to'] == uid && t['zone'] == zone && _i(t['sector']) == sector
+            : t['uid'] != uid &&
+                t['zone'] == zone &&
+                _i(t['sector']) == sector &&
+                _i(t['round']) >= round - kTraceRoundsPerStrength * _i(t['strength'], kTraceBaseStrength))
+          {...t, 'strength': t['old'] == true ? 1 : t['strength']},
     ];
   }
 
@@ -1675,7 +1689,7 @@ class TableService {
     final lines = <String>[];
     final round = TableClock.round;
     final traces = (await PartyService.party(party).collection('traces').get()).docs.map((d) => d.data()).where((t) =>
-        t['uid'] != uid && t['zone'] == zone && _i(t['round']) >= round - kLocalsRounds);
+        t['old'] != true && t['uid'] != uid && t['zone'] == zone && _i(t['round']) >= round - kLocalsRounds);
     for (final t in traces) {
       final s = _i(t['strength'], kTraceBaseStrength);
       // il settore si chiama col suo titolo (es. "Cittadino 2"), non "settore N"
@@ -1695,13 +1709,25 @@ class TableService {
       if (start >= kManualStart || start - round > kWeatherLookahead + 1) continue;
       lines.add('Si dice che presto in $zoneName ci sarà: ${e['name']}');
     }
-    final clues = (await PartyService.party(party).collection('clues').where('status', isEqualTo: 'hidden').get())
-        .docs
-        .where((d) => d.data()['ownerUid'] != uid && (d.data()['place'] as Map?)?['zone'] == zone)
-        .length;
-    lines.add(clues == 0
-        ? 'Nessuno ha visto nascondere qualcosa in $zoneName'
-        : 'Qualcuno ha nascosto qualcosa in $zoneName ($clues)');
+    // indizi: nascosti prima dell'inizio della partita, i locali ricordano chi è passato (il Babbo Natale)
+    final hidden = [
+      for (final d in (await PartyService.party(party).collection('clues').where('status', isEqualTo: 'hidden').get()).docs)
+        d.data(),
+    ].where((c) => c['ownerUid'] != uid && (((c['origPlace'] ?? c['place']) as Map?)?['zone']) == zone);
+    final mine = hidden.where((c) => c['targetUid'] == uid).toList();
+    for (final c in mine) {
+      final at = (c['origPlace'] ?? c['place']) as Map;
+      final type = TableLayout.typeOf(zone, _i(at['sector']));
+      var line = 'Qualche giorno fa ho visto qualcuno con il simbolo ${c['symbol']} da queste parti';
+      if (great && type != null) line += ': si è fermato vicino a un settore ${type.label.toLowerCase()}';
+      if (c['moved'] == true) line += '… e poi ho visto ${c['movedBySymbol'] ?? 'qualcuno'} portarlo via';
+      lines.add(line);
+    }
+    if (mine.isEmpty) lines.add('Non ho visto nessuno di strano');
+    final others = hidden.length - mine.length;
+    if (others > 0) {
+      lines.add(others == 1 ? 'Anche un’altra persona è passata di qui' : 'Anche altre $others persone sono passate di qui');
+    }
     return lines;
   }
 
