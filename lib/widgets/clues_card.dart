@@ -33,6 +33,7 @@ class _CluesCardState extends State<CluesCard> {
   bool _master = false;
   bool _busy = false;
   bool _editing = false;
+  String? _target;
   final _ctrls = List.generate(kCluesPerPlayer, (_) => TextEditingController());
   final List<Map<String, dynamic>?> _places = List.filled(kCluesPerPlayer, null);
   String? _round; // piazzamento in corso (Party/players.cluePlacement): se cambia, il modulo si svuota
@@ -135,6 +136,7 @@ class _CluesCardState extends State<CluesCard> {
         await ClueService.placeClues(
           party: widget.party,
           uid: widget.uid,
+          targetUid: _target ?? '',
           texts: [for (final c in _ctrls) c.text],
           places: [for (final p in _places) p ?? {}],
         );
@@ -200,6 +202,7 @@ class _CluesCardState extends State<CluesCard> {
   /// "Modifica": il modulo riparte dagli indizi già piazzati.
   void _edit(List<Map<String, dynamic>> mineClues) => setState(() {
         _editing = true;
+        _target = mineClues.isEmpty ? _target : mineClues.first['targetUid'] as String?;
         for (var i = 0; i < kCluesPerPlayer; i++) {
           final c = i < mineClues.length ? mineClues[i] : null;
           _ctrls[i].text = '${c?['text'] ?? ''}';
@@ -217,6 +220,7 @@ class _CluesCardState extends State<CluesCard> {
       if (!mounted) return;
       setState(() {
         _editing = false;
+        _target = null;
         for (final c in _ctrls) {
           c.clear();
         }
@@ -231,7 +235,10 @@ class _CluesCardState extends State<CluesCard> {
     final mineClues = clues.where((c) => c['ownerUid'] == widget.uid).toList()
       ..sort((a, b) => ((a['number'] as num?) ?? 0).compareTo((b['number'] as num?) ?? 0));
     if (!isReady && mineClues.isEmpty) _resetFormIfNew('${mine?['cluePlacement']}');
-    final target = mine?['santaFor'] as String?;
+    final others = players.where((d) => d.id != widget.uid).toList();
+    final santaFor = {for (final d in players) d.id: d.data()['santaFor'] as String?};
+    String? why(String id) => ClueService.chooseBlock(santaFor, widget.uid, id);
+    final target = _target != null && why(_target!) == null ? _target : null;
     return [
       Row(children: [
         const Text('Il tuo simbolo: ', style: TextStyle(color: Pal.sub)),
@@ -257,14 +264,33 @@ class _CluesCardState extends State<CluesCard> {
           onTap: () => _edit(mineClues),
         ),
       ] else ...[
-        // Babbo Natale segreto: il destinatario lo estrae la app, e chi sia il tuo Babbo Natale resta segreto
+        // Babbo Natale segreto: scegli tu per chi sono (ognuno riceve da una sola persona), e resta segreto
         Text(
-          target == null
-              ? 'Aspetta l’estrazione: il Master deve riaprire il piazzamento.'
-              : 'Sei il Babbo Natale segreto di $target: scrivi i suoi 3 indizi e nascondili sulla mappa. '
-                  'Ogni indizio deve aiutare a trovare il successivo ($symbol' '1 → $symbol' '2 → $symbol' '3 → $symbol' '1). '
-                  'Non li vede nessun altro.',
+          'Scegli a chi sono destinati i tuoi indizi: sarai il suo Babbo Natale segreto. Scrivili e nascondili sulla mappa; '
+          'ogni indizio deve aiutare a trovare il successivo ($symbol' '1 → $symbol' '2 → $symbol' '3 → $symbol' '1). '
+          'Non li vede nessun altro.',
           style: const TextStyle(color: Pal.sub, fontSize: 12, height: 1.35),
+        ),
+        const SizedBox(height: 10),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          decoration: BoxDecoration(color: Pal.bg, borderRadius: BorderRadius.circular(14)),
+          child: DropdownButton<String>(
+            isExpanded: true,
+            underline: const SizedBox(),
+            value: target,
+            hint: const Text('Destinatario degli indizi', style: TextStyle(color: Pal.sub)),
+            items: [
+              for (final d in others)
+                DropdownMenuItem(
+                  value: d.id,
+                  enabled: why(d.id) == null,
+                  child: Text(why(d.id) == null ? d.id : '${d.id} · ${why(d.id)}',
+                      style: TextStyle(color: why(d.id) == null ? null : Pal.sub)),
+                ),
+            ],
+            onChanged: (v) => setState(() => _target = v),
+          ),
         ),
         for (var i = 0; i < kCluesPerPlayer; i++) ...[
           const SizedBox(height: 10),

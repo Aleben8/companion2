@@ -1,19 +1,21 @@
-import 'dart:math';
-
 import 'package:companion2/services/clue_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  test('Babbo Natale segreto: ognuno dà a uno e riceve da uno, mai se stesso', () {
-    for (var seed = 0; seed < 50; seed++) {
-      final players = ['ash', 'misty', 'brock', 'may', 'max'];
-      final s = ClueService.drawSecretSanta(players, rnd: Random(seed));
-      expect(s.keys.toSet(), players.toSet());
-      expect(s.values.toSet(), players.toSet());
-      for (final e in s.entries) {
-        expect(e.key, isNot(e.value));
-      }
-    }
+  test('Babbo Natale segreto: chi crea sceglie il destinatario, uno a testa', () {
+    // nessuno ha ancora scelto
+    final none = <String, String?>{'ash': null, 'misty': null, 'brock': null};
+    expect(ClueService.canChoose(none, 'ash', 'ash'), isFalse);
+    expect(ClueService.canChoose(none, 'ash', 'misty'), isTrue);
+    // misty è già stata scelta da brock
+    final taken = <String, String?>{'ash': null, 'misty': null, 'brock': 'misty'};
+    expect(ClueService.canChoose(taken, 'ash', 'misty'), isFalse);
+    // ash -> brock lascerebbe misty a poter scegliere solo se stessa: vietato; ash -> misty va bene
+    final tight = <String, String?>{'ash': null, 'misty': null, 'brock': 'ash'};
+    expect(ClueService.canChoose(tight, 'ash', 'brock'), isFalse);
+    expect(ClueService.canChoose(tight, 'ash', 'misty'), isTrue);
+    // chi modifica la sua scelta può riprendere il suo vecchio destinatario
+    expect(ClueService.canChoose({'ash': 'misty', 'misty': 'brock', 'brock': 'ash'}, 'ash', 'misty'), isTrue);
   });
 
   test('progressi: indizi propri in mano', () {

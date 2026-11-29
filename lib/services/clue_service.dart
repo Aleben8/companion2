@@ -24,9 +24,9 @@ const int kCluesPerPlayer = 3;
 /// Un simbolo per giocatore: identifica chi ha piazzato l'indizio (carte sul tavolo).
 const List<String> kClueSymbols = ['▲', '●', '■', '◆', '★', '✚', '☾', '❖', '♥', '♣'];
 
-/// Indizi (Babbo Natale segreto): all'apertura del piazzamento la app estrae per ognuno **una** persona a cui
-/// nascondere [kCluesPerPlayer] indizi (nessuno estrae se stesso): chi nasconde i tuoi indizi è il tuo Babbo Natale,
-/// e chi sia resta segreto fino alla fine. Gli indizi hanno il simbolo del Babbo Natale (▲1, ▲2, ▲3) e formano una
+/// Indizi (Babbo Natale segreto): ognuno sceglie **una** persona a cui nascondere [kCluesPerPlayer] indizi (non se
+/// stesso, non chi è già stato scelto: ognuno riceve da una sola persona, vedi [canChoose]). Chi nasconde i tuoi
+/// indizi è il tuo Babbo Natale, e chi sia resta segreto fino alla fine. Gli indizi hanno il simbolo del Babbo Natale (▲1, ▲2, ▲3) e formano una
 /// catena (▲1 → ▲2 → ▲3 → ▲1). Vince chi ha per primo in mano tutti e 3 i suoi.
 ///
 /// Firestore:
@@ -58,7 +58,7 @@ class ClueService {
 
   // ---------------------------------------------------------------- Master
 
-  /// Apre il piazzamento: estrazione del Babbo Natale segreto, un simbolo a ogni giocatore, indizi azzerati.
+  /// Apre il piazzamento: un simbolo a ogni giocatore, indizi e destinatari azzerati.
   static Future<void> openPlacement(String party) async {
     final players = await PartyService.players(party).get();
     if (players.docs.length < 3) throw Exception('Per il Babbo Natale segreto servono almeno 3 giocatori');
@@ -75,24 +75,32 @@ class ClueService {
     for (final d in (await clues(party).get()).docs) {
       batch.delete(d.reference);
     }
-    final santa = drawSecretSanta(players, rnd: _rnd);
     for (var i = 0; i < ids.length; i++) {
       batch.set(
         PartyService.players(party).doc(ids[i]),
-        {'symbol': symbolFor(i), 'cluesReady': false, 'cluePlacement': placement, 'santaFor': santa[ids[i]]},
+        {'symbol': symbolFor(i), 'cluesReady': false, 'cluePlacement': placement, 'santaFor': FieldValue.delete()},
         SetOptions(merge: true),
       );
     }
     batch.set(PartyService.party(party), {'cluePhase': 'placing', 'gameOver': FieldValue.delete()}, SetOptions(merge: true));
   }
 
-  /// Estrazione del Babbo Natale segreto: {chi nasconde → a chi}. Ognuno dà a una sola persona e riceve da una sola,
-  /// nessuno estrae se stesso (un giro unico in ordine casuale).
-  static Map<String, String> drawSecretSanta(List<String> players, {Random? rnd}) {
-    final ids = [...players]..shuffle(rnd ?? _rnd);
-    if (ids.length < 2) return const {};
-    return {for (var i = 0; i < ids.length; i++) ids[i]: ids[(i + 1) % ids.length]};
+  /// [me] può scegliere [target] come destinatario dei suoi indizi? [santaFor]: per ogni giocatore chi ha già scelto
+  /// (null = nessuno). Non se stesso, non chi è già stato scelto da un altro, e non una scelta che lascerebbe l'ultimo
+  /// giocatore senza nessuno da scegliere tranne se stesso (così ognuno riceve da una sola persona).
+  static String? chooseBlock(Map<String, String?> santaFor, String me, String target) {
+    if (target == me) return 'Non puoi scegliere te stesso';
+    if (santaFor.entries.any((e) => e.key != me && e.value == target)) return 'già scelto da un altro';
+    final givers = [for (final e in santaFor.entries) if (e.key != me && e.value == null) e.key];
+    final taken = {for (final e in santaFor.entries) if (e.key != me && e.value != null) e.value, target};
+    final left = [for (final p in santaFor.keys) if (!taken.contains(p)) p];
+    if (givers.length == 1 && left.length == 1 && givers.first == left.first) {
+      return '${givers.first} resterebbe senza nessuno da scegliere';
+    }
+    return null;
   }
+
+  static bool canChoose(Map<String, String?> santaFor, String me, String target) => chooseBlock(santaFor, me, target) == null;
 
   /// Al primo avvio al tavolo: chi ha nascosto un indizio in un bioma che non è in gioco deve
   /// ridisporre i suoi (vengono cancellati e il piazzamento si riapre). Restituisce chi deve rifarli.
@@ -179,17 +187,22 @@ class ClueService {
 
   /// Salva i 3 indizi del giocatore (sostituisce quelli già piazzati).
   /// [places]: {zone, sector} al tavolo, {lat, lng} dal vivo.
-  /// Il destinatario è quello estratto ([drawSecretSanta]).
+  /// [targetUid]: a chi sono destinati (lo sceglie chi li nasconde, vedi [chooseBlock]).
   static Future<void> placeClues({
     required String party,
     required String uid,
+    required String targetUid,
     required List<String> texts,
     required List<Map<String, dynamic>> places,
   }) async {
     final p = (await PartyService.party(party).get()).data();
     if (p?['cluePhase'] != 'placing') throw Exception('Il piazzamento degli indizi non è aperto');
-    final targetUid = '${(await PartyService.players(party).doc(uid).get()).data()?['santaFor'] ?? ''}';
-    if (targetUid.isEmpty || targetUid == uid) throw Exception('Non c’è ancora l’estrazione: chiedi al Master di riaprire il piazzamento');
+    if (targetUid.isEmpty) throw Exception('Scegli a chi sono destinati i tuoi indizi');
+    final santaFor = {
+      for (final d in (await PartyService.players(party).get()).docs) d.id: d.data()['santaFor'] as String?,
+    };
+    final why = chooseBlock(santaFor, uid, targetUid);
+    if (why != null) throw Exception(why == 'già scelto da un altro' ? '$targetUid è già stato scelto da un altro' : why);
     if (texts.length != kCluesPerPlayer || places.length != kCluesPerPlayer) {
       throw Exception('Servono esattamente $kCluesPerPlayer indizi');
     }
@@ -219,7 +232,7 @@ class ClueService {
         'createdAt': FieldValue.serverTimestamp(),
       });
     }
-    batch.set(PartyService.players(party).doc(uid), {'cluesReady': true}, SetOptions(merge: true));
+    batch.set(PartyService.players(party).doc(uid), {'cluesReady': true, 'santaFor': targetUid}, SetOptions(merge: true));
     await batch.commit();
   }
 

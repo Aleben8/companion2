@@ -391,12 +391,13 @@ Il gioco nasce come un **Babbo Natale segreto**: chi nasconde i tuoi indizi è i
 fino alla fine. Tab **Party**, scheda "Indizi sulla mappa" (piazzamento, i tuoi indizi, chi è vicino a vincere). La **ricerca**
 sta nella sezione dei movimenti: tab **Tavolo > Mappa** (tavolo) oppure tab **Mappa** (dal vivo).
 
-1. **Estrazione (Master).** "Apri il piazzamento degli indizi" (servono almeno 3 giocatori): la app estrae per ognuno **una sola
-   persona** a cui nascondere gli indizi (ognuno dà a uno e riceve da uno, nessuno estrae se stesso:
-   `ClueService.drawSecretSanta`) e dà a ognuno un **simbolo** (▲ ● ■ ◆ ★ ✚ ☾ ❖ ♥ ♣). Lo stesso succede da solo quando il
-   Master **riavvia la partita**. Al primo avvio al tavolo deve rifarli solo chi li aveva messi in un bioma rimasto fuori.
-2. **Piazzamento.** Ognuno scrive i **3 indizi** del suo destinatario (max 90 caratteri) e li nasconde: al tavolo scegliendo zona
-   e settore, dal vivo con "Piazza qui (GPS)". Hanno tutti il suo simbolo (▲1, ▲2, ▲3) e formano una **catena**: ogni testo
+1. **Apertura (Master).** "Apri il piazzamento degli indizi" (servono almeno 3 giocatori): a ognuno un **simbolo**
+   (▲ ● ■ ◆ ★ ✚ ☾ ❖ ♥ ♣), indizi e destinatari azzerati. Lo stesso succede da solo quando il Master **riavvia la partita**.
+   Al primo avvio al tavolo deve rifarli solo chi li aveva messi in un bioma rimasto fuori.
+2. **Piazzamento.** Ognuno **sceglie a chi sono destinati** i suoi indizi: ne diventa il Babbo Natale segreto. Ognuno riceve
+   da una sola persona: nella lista chi è già stato scelto da un altro non si può scegliere (non si vede da chi), e la app
+   blocca la scelta che lascerebbe l'ultimo giocatore a poter scegliere solo se stesso (`ClueService.chooseBlock`). Poi scrive i
+   **3 indizi** (max 90 caratteri) e li nasconde: al tavolo scegliendo zona e settore, dal vivo con "Piazza qui (GPS)". Hanno tutti il suo simbolo (▲1, ▲2, ▲3) e formano una **catena**: ogni testo
    aiuta a trovare il successivo, ▲1 → ▲2 → ▲3 → ▲1. Finché il piazzamento è aperto si possono modificare.
 3. **Chiusura (Master).** "Chiudi il piazzamento e inizia". Al tavolo la app aggiunge a ogni indizio il **tipo di settore**
    dell'indizio successivo ("Il prossimo è in un settore impervio", `nextHint`), preso da dove il Babbo Natale l'ha davvero
