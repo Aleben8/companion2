@@ -158,7 +158,7 @@ final List<(String, List<String>)> _sections = [
       'Stai fermo: usi 1 azione per non fare nulla e recuperi $kWaitHp PS e $kWaitEnergy energie.',
       'Ho concluso: chiudi la tua fase. Le azioni che ti restano diventano "stare fermo", con il recupero per ognuna.',
       'Chi ha usato tutte le azioni ha finito da solo. Chi ne ha perse (è fermo) deve premere "Ho concluso": la fase lo '
-          'aspetta, così ha tempo per Borsa, scambi e crafting.',
+          'aspetta, così ha tempo per Borsa e scambi.',
     ],
   ),
   (
@@ -182,6 +182,8 @@ final List<(String, List<String>)> _sections = [
       'Rifugio: a ogni nuova fase recuperi $kRefugeHp PS e $kRefugeEnergy energie. Qui nessuno combatte contro altri '
           'giocatori.',
       'Passaggio: da qui partono e arrivano Biglietto, treno e traghetto.',
+      'La Gilda, nell’Hub centrale: si parte tutti da qui. C’è il rifornimento principale (Mercato centrale, con tutti gli '
+          'strumenti) e la Forgia, l’unico posto dove si fa crafting.',
       'Ogni spostamento e ogni ricerca lasciano una traccia che gli altri possono trovare.',
     ],
   ),
@@ -219,7 +221,7 @@ final List<(String, List<String>)> _sections = [
       'PS ed energie restano tra una lotta e l’altra: si recuperano nei rifugi, stando fermi o con gli strumenti.',
       'Chi è in lotta non blocca la fase: se gli altri finiscono si va avanti, e finché la lotta continua gli altri fanno '
           'al massimo 1 azione.',
-      'Sconfitta: vai subito nel rifugio della zona e resti fermo per una fase (puoi usare Borsa, scambi e crafting). Poi '
+      'Sconfitta: vai subito nel rifugio della zona e resti fermo per una fase (puoi usare Borsa e scambi). Poi '
           'riparti con PS pieni.',
     ],
   ),
@@ -237,7 +239,8 @@ final List<(String, List<String>)> _sections = [
     [
       'Si parte con $kStartingCoins monete. Si guadagnano vincendo lotte, trovando e prendendo indizi.',
       'L’emporio si apre solo in un settore cittadino. La borsa tiene al massimo $kBagLimit oggetti.',
-      'Gli strumenti si scambiano con chi è nella tua stessa zona; nella Borsa c’è anche il crafting.',
+      'Gli strumenti si scambiano con chi è nella tua stessa zona. Il crafting si fa solo nella Forgia della Gilda (Hub '
+          'centrale); dalla Borsa puoi vedere le ricette.',
     ],
   ),
   (
@@ -329,7 +332,7 @@ final List<(String, List<String>)> _liveSections = [
       'Si parte con $kStartingCoins monete. Si guadagnano vincendo lotte, trovando e prendendo indizi.',
       'Dentro una zona l’emporio è quello della zona; fuori dalle zone c’è quello delle palestre. La borsa tiene al '
           'massimo $kBagLimit oggetti.',
-      'Gli strumenti si scambiano dalla Borsa; lì c’è anche il crafting.',
+      'Gli strumenti si scambiano dalla Borsa. Il crafting (la Forgia) si fa solo quando sei nell’Hub centrale.',
     ],
   ),
   (

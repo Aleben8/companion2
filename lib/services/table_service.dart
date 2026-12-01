@@ -195,7 +195,7 @@ class TableService {
         ItemService.userRef(uid),
         {
           // dal vivo la posizione la scrive il GPS appena entri in una zona
-          'pos': live ? FieldValue.delete() : {'zone': 'hub', 'sector': 1},
+          'pos': live ? FieldValue.delete() : {'zone': kGuildZone, 'sector': TableLayout.guildSector()}, // tutti partono dalla Gilda
           'busyUntil': FieldValue.delete(),
           'searchReadyAt': FieldValue.delete(),
           'wildEncounter': FieldValue.delete(),
@@ -464,7 +464,9 @@ class TableService {
       });
       for (final uid in players) {
         final u = (await ItemService.userRef(uid).get()).data() ?? {};
-        if (u['pos'] is! Map) batch.set(ItemService.userRef(uid), {'pos': {'zone': 'hub', 'sector': 1}}, SetOptions(merge: true));
+        if (u['pos'] is! Map) {
+          batch.set(ItemService.userRef(uid), {'pos': {'zone': kGuildZone, 'sector': TableLayout.guildSector()}}, SetOptions(merge: true));
+        }
       }
     }
     await batch.commit();

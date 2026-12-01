@@ -85,7 +85,7 @@ bool isFighting(Map<String, dynamic>? st, String uid) => (st?['fighting'] as Map
 bool hasConcluded(Map<String, dynamic>? st, String uid) => (st?['done'] as Map?)?[uid] == true;
 
 /// [uid] ha finito la sua fase? Chi ha usato tutte le azioni ha finito; chi ne ha perse (è fermo) deve
-/// premere "Ho concluso", così ha il tempo di usare la Borsa, scambiare o fare crafting. Chi è in lotta
+/// premere "Ho concluso", così ha il tempo di usare la Borsa o scambiare. Chi è in lotta
 /// non blocca la fase.
 bool phaseFinished(Map<String, dynamic>? st, String uid) =>
     hasConcluded(st, uid) || isFighting(st, uid) || (actionsLeft(st, uid) <= 0 && lostActions(st, uid) == 0);
@@ -244,7 +244,7 @@ String? actBlock({
   if (phases) {
     if (isFighting(state, uid)) return 'Sei in lotta: finisci prima la lotta';
     if (defeatedUntil(user, round)) {
-      if (kind != ActKind.wait) return 'Sei stato sconfitto: resti fermo nel rifugio per questa fase (Borsa, scambi e crafting sì)';
+      if (kind != ActKind.wait) return 'Sei stato sconfitto: resti fermo nel rifugio per questa fase (Borsa e scambi sì)';
     }
     if (hasConcluded(state, uid)) return 'Hai concluso la tua fase: aspetta gli altri';
     final hold = fightHold(state).where((p) => p != uid).toList();

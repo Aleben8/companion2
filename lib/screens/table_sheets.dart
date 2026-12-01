@@ -223,6 +223,17 @@ class _ToolsSheet extends StatelessWidget {
                 const SizedBox(width: 6),
                 Expanded(child: Text('Emporio chiuso qui · $closed', style: const TextStyle(color: Pal.sub, fontSize: 12))),
               ]),
+            // la Forgia: solo nella Gilda
+            if (ItemService.forgeBlock(user) == null) ...[
+              const SizedBox(height: 8),
+              DropButton(
+                label: 'La Forgia (crafting)',
+                icon: Icons.handyman,
+                colors: const [Color(0xFF8C6A4F), Color(0xFFC9A27E)],
+                height: 44,
+                onTap: () => showShop(context, me, craftOnly: true),
+              ),
+            ],
             const InventoryTab(),
           ]);
         },

@@ -471,7 +471,19 @@ class ItemService {
     });
   }
 
-  /// Crafting: consuma gli ingredienti e crea il risultato.
+  /// Dove si fa crafting: solo nella Forgia della Gilda (al tavolo il suo settore dell'Hub, dal vivo tutto l'Hub
+  /// centrale). Null = qui puoi.
+  static String? forgeBlock(Map<String, dynamic>? user) {
+    final pos = user?['pos'] as Map?;
+    if (kTableMode) {
+      final g = TableLayout.guildSector();
+      if (pos?['zone'] == kGuildZone && (pos?['sector'] as num?)?.toInt() == g) return null;
+      return 'La Forgia è nella Gilda (Hub centrale, settore $g)';
+    }
+    return pos?['zone'] == kGuildZone ? null : 'La Forgia è nell’Hub centrale';
+  }
+
+  /// Crafting: consuma gli ingredienti e crea il risultato (solo nella Forgia, vedi [forgeBlock]).
   static Future<void> craft(String uid, Recipe r) => _craft(uid, r.inputs, r.output);
 
   /// Forgia: la ricetta [r] fatta con 1 solo ingrediente ([pay]).
@@ -480,6 +492,9 @@ class ItemService {
   static Future<void> _craft(String uid, Map<ItemId, int> inputs, ItemId output) async {
     final ref = userRef(uid);
     final limit = await bagLimit(uid);
+    // fuori dalla transazione: sul web gli errori lanciati lì dentro arrivano illeggibili
+    final where = forgeBlock((await ref.get()).data());
+    if (where != null) throw Exception(where);
     return _db.runTransaction<void>((tx) async {
       final u = (await tx.get(ref)).data() ?? {};
       final inv = readInventory(u);

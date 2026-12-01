@@ -907,7 +907,7 @@ class _TableTabState extends State<TableTab> {
                       left > 0
                           ? 'Ti ${left == 1 ? 'resta 1 azione: diventa' : 'restano $left azioni: diventano'} "stare fermo" '
                               '(+$kWaitHp PS e +$kWaitEnergy energie per ognuna). Fino alla prossima fase non potrai più agire.'
-                          : 'Fino alla prossima fase non potrai più agire (Borsa, scambi e crafting restano).',
+                          : 'Fino alla prossima fase non potrai più agire (Borsa, scambi e, se sei nella Gilda, la Forgia restano).',
                       'Ho concluso')) {
                     return;
                   }
@@ -1119,7 +1119,12 @@ class _TableTabState extends State<TableTab> {
                 Icon(t.icon, size: 18, color: Pal.sub),
                 const SizedBox(width: 6),
                 Expanded(
-                  child: Text('${t.label} ${pos['sector']} · ${t.rules}', style: const TextStyle(color: Pal.sub, fontSize: 12)),
+                  child: Text(
+                      TableLayout.isGuild(z.id, _i(pos['sector']))
+                          ? 'La Gilda (${t.label.toLowerCase()} ${pos['sector']}) · qui partono tutti: Mercato centrale e Forgia, '
+                              'l’unico posto dove si fa crafting. ${t.rules}'
+                          : '${t.label} ${pos['sector']} · ${t.rules}',
+                      style: const TextStyle(color: Pal.sub, fontSize: 12)),
                 ),
               ]),
             );

@@ -423,8 +423,9 @@ class _InventoryTabState extends State<InventoryTab> {
           Row(children: [
             Expanded(
               child: DropButton(
-                // al tavolo l'emporio sta nella tab Tavolo (si apre nei settori cittadini): qui solo il crafting
-                label: kTableMode ? 'Crafting' : 'Emporio',
+                // al tavolo l'emporio sta nella tab Tavolo (si apre nei settori cittadini): qui solo la Forgia
+                // (si forgia solo nella Gilda; altrove si vedono le ricette)
+                label: kTableMode ? 'Forgia' : 'Emporio',
                 icon: kTableMode ? Icons.handyman : Icons.storefront,
                 height: 44,
                 colors: Pal.gold,

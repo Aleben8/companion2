@@ -69,7 +69,7 @@ Entrambe le modalità usano lo stesso progetto Firebase (`lib/firebase_options.d
 - **"Stai fermo" e "Ho concluso".** Stare fermo è un'azione: recuperi `kWaitHp` (3) PS e `kWaitEnergy` (2) energie. Entrambi i bottoni chiedono conferma.
   **Ho concluso** (sempre nella scheda della fase) chiude la tua fase: le azioni che ti restano diventano "stare fermo", con il
   recupero per ognuna. Chi ha usato tutte le azioni ha finito da solo; chi ne ha **perse** (è fermo: sconfitta, Trappola…)
-  deve premere "Ho concluso": la fase lo aspetta, così ha il tempo di usare la Borsa, scambiare o fare crafting. Quando manca
+  deve premere "Ho concluso": la fase lo aspetta, così ha il tempo di usare la Borsa o scambiare. Quando manca
   una sola persona la scheda lo dice agli altri ("Si aspetta Marco"). Stato: `done`.
 - **Lotta e cambio di fase.** Chi è in lotta (capopalestra, leggendario, selvatico o PvP) non blocca la fase: se tutti gli
   altri hanno finito, si passa alla successiva senza di lui, e le azioni che non ha usato sono perse (senza recupero e senza
@@ -79,8 +79,8 @@ Entrambe le modalità usano lo stesso progetto Firebase (`lib/firebase_options.d
   le lotte rimaste segnate per un'app chiusa a metà si tolgono da sole) e `fightCarry`.
 - **Sconfitta (contro chiunque).** Vai subito nel **rifugio della zona** (se la zona non ne ha uno, in quello dell'Hub),
   senza pagare azioni né lasciare tracce, e **resti fermo per una fase**: perdi le azioni che ti restano, o se non ne hai
-  quelle della fase dopo (con il limite di 2). Da fermo puoi usare la Borsa (strumenti che non costano azioni), scambiare e
-  fare crafting; non puoi muoverti, cercare, usare attive né lottare. Poi riparti con PS pieni e senza status.
+  quelle della fase dopo (con il limite di 2). Da fermo puoi usare la Borsa (strumenti che non costano azioni) e scambiare
+  (la Forgia è solo nella Gilda); non puoi muoverti, cercare, usare attive né lottare. Poi riparti con PS pieni e senza status.
   **Tenacia**: vai al rifugio ma senza la fase da fermo, con metà PS. **Revitalizzante**: annulla la fase da fermo (resti nel
   rifugio). `TableService.onDefeat`, `Users/{uid}.koUntil` = ultima fase da fermo.
 - La scheda in cima alla tab Tavolo dice giorno, fase, le tue azioni (in rosso quelle perse, e quelle che perderai nella
@@ -156,6 +156,12 @@ Distribuzione di partenza (30 settori):
 | **Rifugio** | A ogni nuova fase del giorno chi è qui recupera 5 PS e 2 energie. Nessuno può sfidarlo a battaglia (né lui può combattere contro altri giocatori da qui); il Radar lo vede comunque. Locali: CD −1. |
 | **Passaggio** | Da qui partono e qui arrivano Biglietto, treno e traghetto. Tracce: forza +1. |
 
+
+**La Gilda.** Uno dei settori dell'Hub è **La Gilda**: tutti i giocatori partono da qui. È il rifornimento principale del
+gioco (il **Mercato centrale**, con tutti gli strumenti) e c'è la **Forgia**, l'unico posto dove si fa crafting. È il primo
+settore cittadino dell'Hub che non è del capopalestra (con la disposizione di partenza il **settore 2**: il settore 1 resta la
+Piazza centrale del capopalestra); nei testi si chiama "La Gilda". `kGuildZone`, `TableLayout.guildSector` in
+`lib/table/zones.dart`.
 ### Capipalestra del tavolo
 
 Uno per zona in gioco, del tipo della zona, nel suo punto più caratteristico (`kZoneGyms` in `lib/table/zones.dart`). Il nome
@@ -287,6 +293,7 @@ posizione, tempo e azioni. Codice: `lib/services/live_service.dart`, regole in f
   - Durante un'attesa non si cerca, non si compra e non si prendono gli strumenti degli eventi. La **Clessidra** le azzera.
 - **Collegamenti tra zone, Biglietto, Treno e Traghetto non esistono dal vivo** (ci si sposta a piedi).
 - **Emporio**: dentro una zona è quello della zona (Hub = mercato centrale), fuori dalle zone resta quello delle palestre.
+- **Forgia (crafting)**: dal vivo solo dentro l'Hub centrale (non ci sono settori fissi per la Gilda).
 - **Nebbia**: il Radar non vede chi è (secondo il GPS) nella Giungla con la nebbia.
 
 ## Abilità dei Pokémon
@@ -603,7 +610,7 @@ Tutte le regole numeriche sono in `lib/items.dart` (costanti `k...`).
 Il Radar meteo sostituisce il Telescopio.
 
 **Emporio** (al tavolo: bottone nella scheda "La tua posizione" della tab Tavolo; dal vivo: bottone nella Borsa)
-- Tavolo: ogni zona ha il suo emporio (Pozione, Fune, Antidoto, Elisir, Sensore, **Biglietto** + la protezione del suo bioma); l'Hub è il mercato centrale con tutti gli strumenti. È aperto solo in un **settore cittadino**: fuori il bottone è grigio e dice in quale settore andare. Nella Borsa al tavolo resta solo il **Crafting**.
+- Tavolo: ogni zona ha il suo emporio (Pozione, Fune, Antidoto, Elisir, Sensore, **Biglietto** + la protezione del suo bioma); il **Mercato centrale** con tutti gli strumenti è nella **Gilda** (gli altri settori cittadini dell'Hub hanno l'emporio normale). È aperto solo in un **settore cittadino**: fuori il bottone è grigio e dice in quale settore andare. Nella Borsa al tavolo resta solo la **Forgia**, che si usa solo nella Gilda.
 - Dal vivo: dentro una zona come al tavolo; fuori dalle zone si compra entro `kGymRadiusMeters` da una palestra (tutti gli strumenti tranne il Biglietto).
 - Prezzi: `price` di ogni `ItemDef`.
 
@@ -618,7 +625,7 @@ Il Radar meteo sostituisce il Telescopio.
   "sostituisci una mossa": scegli quale delle 2 sovrascrivere e la ricrei; la MT (e l'azione) si consumano solo al salvataggio
   (`ItemService.replaceMoveWithTm`).
 - **Scambi** tra giocatori dalla Borsa ("Scambia"): proposta con o senza richiesta in cambio; al tavolo bisogna essere nella stessa zona.
-- **Crafting** (nell'Emporio, e al tavolo dal bottone Crafting della Borsa): 2 Pozioni → Super Pozione; 2 Caramelle → Guanto; Pozione + Elisir → Revitalizzante (`kRecipes`).
+- **Crafting nella Forgia** (solo nella Gilda al tavolo, solo nell'Hub centrale dal vivo; `ItemService.forgeBlock`. Altrove le ricette si vedono ma non si fanno; vale anche per l'abilità Forgia): 2 Pozioni → Super Pozione; 2 Caramelle → Guanto; Pozione + Elisir → Revitalizzante (`kRecipes`).
 - Nuove partite al tavolo azzerano monete, protezioni e tracce.
 
 **Tracce (per la Lente)**: ogni spostamento e ogni ricerca scrive un documento in `Party/{codice}/traces` (non lo fa chi ha il Passo felpato). Gli Allarmi stanno in `Party/{codice}/alarms`, gli scambi in `Party/{codice}/trades`.
