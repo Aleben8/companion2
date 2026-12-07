@@ -65,18 +65,69 @@ void main() {
     // se gli altri hanno finito, "mai due volte di fila" non blocca
     final solo = {...st, 'used': {'ash': 2, 'misty': 0}, 'lastUid': 'misty'};
     expect(actBlock(state: solo, user: {}, uid: 'misty', kind: ActKind.search), isNull);
-    final done = settlePhase(st, 1, {'ash': 2, 'misty': 2}, {});
-    expect(done.round, 2);
-    expect(done.used, isEmpty);
+    final done = settle({...st, 'used': {'ash': 2, 'misty': 2}});
+    expect(done.advanced, 1);
+    expect(done.patch['round'], 2);
+    expect(done.patch['used'], isEmpty);
   });
 
-  test('azioni perse: contano come usate e passano alla fase dopo', () {
-    final st = {'started': true, 'round': 1, 'actionsPerPlayer': 2, 'order': ['ash', 'misty']};
-    // Trappola: ash perde 3 azioni con 2 a disposizione -> 2 ora, 1 nella fase dopo
-    final r = settlePhase(st, 1, {'misty': 2}, {'ash': 3});
-    expect(r.round, 2);
-    expect(r.lost, {'ash': 1});
-    expect(usedActions({...st, 'lost': r.lost}, 'ash'), 1);
-    expect(lostActions({...st, 'lost': {'ash': 1}}, 'ash'), 1);
+  final base = {'started': true, 'round': 1, 'actionsPerPlayer': 2, 'order': ['ash', 'misty']};
+
+  test('azioni perse: prima questa fase, poi la prossima, al massimo 2 per fase', () {
+    // Trappola con 1 azione rimasta: 1 persa ora, 1 nella fase dopo
+    var l = loseIn({...base, 'used': {'ash': 1}}, 'ash', 2);
+    expect(l.lost, {'ash': 1});
+    expect(l.lostNext, {'ash': 1});
+    // già 2 perse in questa fase: le altre si scartano (non passano alla fase dopo)
+    l = loseIn({...base, 'actionsPerPlayer': 4, 'lost': {'ash': 2}}, 'ash', 3);
+    expect(l.lost, {'ash': 2});
+    expect(l.lostNext, isEmpty);
+    // con 4 azioni a testa, una sconfitta ne fa perdere al massimo 2
+    l = loseIn({...base, 'actionsPerPlayer': 4}, 'ash', 4);
+    expect(l.lost, {'ash': 2});
+    // al cambio di fase le perse della prossima diventano quelle della fase
+    final r = settle({...base, 'used': {'ash': 2, 'misty': 2}, 'lostNext': {'ash': 2}});
+    expect(r.patch['lost'], {'ash': 2});
+    expect(r.patch['lostNext'], isEmpty);
+  });
+
+  test('chi è fermo deve premere "Ho concluso"', () {
+    final st = {...base, 'used': {'misty': 2}, 'lost': {'ash': 2}};
+    expect(actionsLeft(st, 'ash'), 0);
+    expect(waitingFor(st), ['ash']);
+    expect(settle(st).advanced, 0);
+    expect(settle({...st, 'done': {'ash': true}}).advanced, 1);
+    expect(actBlock(state: {...st, 'done': {'misty': true}}, user: {}, uid: 'misty', kind: ActKind.search), contains('concluso'));
+  });
+
+  test('lotta: la fase passa senza chi lotta, poi gli altri fanno 1 azione', () {
+    final st = {...base, 'used': {'misty': 2}, 'fighting': {'ash': 'b1'}};
+    final r = settle(st);
+    expect(r.advanced, 1);
+    expect(r.patch['fightCarry'], ['ash']);
+    final next = {...st, ...r.patch};
+    expect(actBlock(state: next, user: {}, uid: 'misty', kind: ActKind.search), isNull);
+    final after = {...next, 'used': {'misty': 1}, 'lastUid': 'x'};
+    expect(actBlock(state: after, user: {}, uid: 'misty', kind: ActKind.search), contains('ash è in lotta'));
+    // anche se misty finisce, la fase non passa finché ash lotta
+    expect(settle({...after, 'used': {'misty': 2}}).advanced, 0);
+    // lotta finita: regole normali
+    final free = {...after, 'fighting': {}};
+    expect(actBlock(state: free, user: {}, uid: 'misty', kind: ActKind.search), isNull);
+    // se lottano tutti si aspetta
+    expect(settle({...base, 'fighting': {'ash': 'b', 'misty': 'b'}}).advanced, 0);
+  });
+
+  test('sconfitta: fermo fino alla fase indicata', () {
+    expect(actBlock(state: {...base, 'lastUid': 'x'}, user: {'koUntil': 1}, uid: 'ash', kind: ActKind.move), contains('sconfitto'));
+    expect(actBlock(state: {...base, 'round': 2, 'lastUid': 'x'}, user: {'koUntil': 1}, uid: 'ash', kind: ActKind.move), isNull);
+  });
+
+  test('priorità: fino alla prossima azione di chi è stato notato', () {
+    final u = {'priority': {'target': 'misty', 'round': 1, 'targetUsed': 0}};
+    expect(priorityActive({...base, 'used': {}}, u), isTrue);
+    expect(priorityActive({...base, 'used': {'misty': 1}}, u), isFalse);
+    expect(priorityActive({...base, 'round': 2}, u), isFalse);
+    expect(priorityActive(base, {'priority': {...u['priority']!, 'pending': true}}), isFalse);
   });
 }

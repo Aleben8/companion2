@@ -16,8 +16,9 @@ import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/drop.dart';
 
-/// Emporio e crafting. Al tavolo l'emporio si apre dalla tab Tavolo (scheda "La tua posizione") e dalla
-/// Borsa solo il crafting ([craftOnly]); dal vivo resta anche nella Borsa.
+/// Emporio e Forgia (crafting). Al tavolo l'emporio si apre dalla tab Tavolo (scheda "La tua posizione") e dalla
+/// Borsa solo la Forgia ([craftOnly]); dal vivo resta anche nella Borsa. Si forgia solo nella Gilda
+/// ([ItemService.forgeBlock]): altrove le ricette si vedono ma non si fanno.
 ///  - Al tavolo: ogni zona ha il suo emporio (assortimento base + la protezione del bioma);
 ///    l'Hub ha il mercato centrale con tutti gli strumenti.
 ///  - Dal vivo: dentro una zona come al tavolo, altrimenti vicino a una palestra (entro [kGymRadiusMeters]).
@@ -94,7 +95,11 @@ class _ShopBodyState extends State<_ShopBody> {
           );
         }
       }
-      if (zone == 'hub') return (title: 'Mercato centrale · ${spec.name}', stock: _generalStock, closed: null);
+      // il rifornimento principale: al tavolo nella Gilda, dal vivo in tutto l'Hub
+      final sector = ((user?['pos'] as Map?)?['sector'] as num?)?.toInt() ?? 0;
+      if (zone == kGuildZone && (!kTableMode || TableLayout.isGuild(zone, sector))) {
+        return (title: kTableMode ? 'Mercato centrale · La Gilda' : 'Mercato centrale · ${spec.name}', stock: _generalStock, closed: null);
+      }
       final local = <ItemId>[
         ...kBasicStock,
         if (kZoneShield[zone] != null) kZoneShield[zone]!,
@@ -144,7 +149,7 @@ class _ShopBodyState extends State<_ShopBody> {
             final shop = _shop(user, posSnap.data);
             final showShop = !widget.craftOnly;
             return ListView(padding: const EdgeInsets.fromLTRB(16, 0, 16, 24), children: [
-              Text(showShop ? shop.title : 'Crafting', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: Pal.ink)),
+              Text(showShop ? shop.title : 'La Forgia', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: Pal.ink)),
               const SizedBox(height: 8),
               Row(children: [
                 InfoChip('🪙 $coins', color: const Color(0xFFD08A00)),
@@ -171,12 +176,15 @@ class _ShopBodyState extends State<_ShopBody> {
                 const Text('L’emporio si apre dalla tab Tavolo, quando sei in un settore cittadino.',
                     style: TextStyle(color: Pal.sub, fontSize: 12)),
               const SizedBox(height: 16),
-              const Text('Crafting', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: Pal.ink)),
+              const Text('La Forgia (crafting)', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: Pal.ink)),
               const SizedBox(height: 4),
-              const Text('Unisci strumenti che hai già in borsa (non serve l’emporio).',
-                  style: TextStyle(color: Pal.sub, fontSize: 12)),
+              Text(
+                  ItemService.forgeBlock(user) == null
+                      ? 'Unisci strumenti che hai già in borsa.'
+                      : '${ItemService.forgeBlock(user)}: solo lì puoi unire gli strumenti. Le ricette sono queste.',
+                  style: const TextStyle(color: Pal.sub, fontSize: 12)),
               const SizedBox(height: 8),
-              for (final r in kRecipes) _recipe(r, inv),
+              for (final r in kRecipes) _recipe(r, inv, forge: ItemService.forgeBlock(user) == null),
               const SizedBox(height: 16),
               const Text('Come guadagnare monete e strumenti', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800)),
               const SizedBox(height: 4),
@@ -231,8 +239,8 @@ class _ShopBodyState extends State<_ShopBody> {
     );
   }
 
-  Widget _recipe(Recipe r, Map<String, int> inv) {
-    final ok = r.inputs.entries.every((e) => (inv[e.key.name] ?? 0) >= e.value) && !_busy;
+  Widget _recipe(Recipe r, Map<String, int> inv, {bool forge = true}) {
+    final ok = forge && r.inputs.entries.every((e) => (inv[e.key.name] ?? 0) >= e.value) && !_busy;
     final out = itemDef(r.output);
     final ins = r.inputs.entries.map((e) => '${e.value}× ${itemDef(e.key).name}').join(' + ');
     return Container(

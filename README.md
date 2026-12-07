@@ -42,56 +42,64 @@ Entrambe le modalità usano lo stesso progetto Firebase (`lib/firebase_options.d
   usa due party diversi (per esempio `TAVOLO1` e `SecretBB`).
 - I giocatori (`Users/...`) e le loro mosse sono in comune. Il tavolo aggiunge ai giocatori i campi `pos`, `trappedSkip` e `actionPenalty`.
   All'avvio di una partita gli effetti temporanei vengono azzerati.
-- Chi avvia la partita ha `isMaster: true` in `Party/{codice}/players/{nome}` (si imposta dalla console). Poi gioca come tutti.
+- **Chi crea il party ne diventa il Master**: il primo che entra con un codice nuovo riceve `isMaster: true` in
+  `Party/{codice}/players/{nome}` (e il party segna `createdBy`). Per cambiarlo, o nei party creati prima, si imposta dalla
+  console. Poi gioca come tutti.
 - La collezione `Tipi` esiste già; se mancasse, la app la crea all'avvio della partita.
 
 ### Come funziona il tavolo
+- **Manuale nella app.** In cima alla tab Tavolo (dal vivo alla tab Partita, con un manuale apposta: giri di minuti, zone
+  GPS, attese al posto delle azioni, palestre), "Come si gioca" apre il manuale a sezioni (scopo, fasi, regole per agire,
+  Stai fermo / Ho concluso, azioni perse, zone e settori, esplorazione, farsi notare, lotte, capipalestra, strumenti, popup).
+  I numeri vengono dalle costanti del gioco. Testo in `lib/widgets/game_manual.dart`: se cambi una regola, aggiorna anche lì.
 - **Fasi del giorno (niente turni).** Chiunque agisce quando vuole. Ogni giocatore ha **N azioni per fase** (le sceglie il
-  Master a "Nuova partita", di base `kDefaultActionsPerPlayer` = 2) e la fase passa alla successiva quando **tutti** le hanno
-  usate: 🌅 Mattina → ☀️ Pomeriggio → 🌇 Sera → 🌙 Notte → mattina del giorno dopo. Il "giro" del resto del regolamento **è la
-  fase**: gli eventi si annunciano per fase ("nel pomeriggio", "fino a stasera") e al cambio di fase avanzano gli eventi e chi
-  è in un rifugio recupera PS. Le **azioni perse** (Trappola: 2; eruzione: 1; Spavento: 1) contano come usate: prima quelle che
-  restano nella fase, poi quelle della fase dopo (la Fune di fuga contro la Trappola te le restituisce). Chi non vuole fare
-  nulla **sta fermo**: è un'azione e recupera `kWaitHp` (3) PS e `kWaitEnergy` (2) energie. Regole per agire
-  (`lib/table/phases.dart`, `actBlock`):
+  Master a "Nuova partita", di base `kDefaultActionsPerPlayer` = 2) e la fase passa alla successiva quando **tutti** hanno
+  finito la loro: 🌅 Mattina → ☀️ Pomeriggio → 🌇 Sera → 🌙 Notte → mattina del giorno dopo. Il "giro" del resto del
+  regolamento **è la fase**: gli eventi si annunciano per fase ("nel pomeriggio", "fino a stasera") e al cambio di fase
+  avanzano gli eventi e chi è in un rifugio recupera PS. Regole per agire (`lib/table/phases.dart`, `actBlock`):
   1. **mai due volte di fila**: dopo una tua azione deve agire qualcun altro, se qualcun altro ha ancora azioni in questa fase;
   2. **mai due azioni uguali di fila** (es. "cerca" dopo "cerca"); gli **spostamenti tra settori della stessa zona** e lo
      **stare fermo** sono liberi;
   3. **cambi di zona**: al massimo 2 al giorno e distanziati: se cambi zona la sera, la notte e la mattina dopo no, dal
      pomeriggio sì (`kZoneMovesPerDay`, `kZoneMoveGap`);
   4. le azioni costano quello che costano (settore impervio, eventi): servono abbastanza azioni rimaste nella fase.
-  Eludere chi ti ha notato è una reazione: se non hai più azioni, la perdi nella fase dopo. La **Clessidra** ti fa agire
-  subito una volta, anche di fila. La scheda in cima alla tab Tavolo dice giorno, fase, le tue azioni (in rosso quelle perse),
-  chi deve ancora agire e se puoi agire (e perché no).
-  Stato: `state.actionsPerPlayer`, `used` e `lost` (per giocatore, questa fase), `actions` (contatore del gruppo), `lastUid`;
-  per giocatore `lastKind`, `zoneMoves`, `freeAction`, `priority`.
-- **Per tornare ai turni** basta mettere `kTableTurns = true` in `lib/table/phases.dart`: ordine casuale, 2 azioni a turno con
-  un numero DISPARI di giocatori e 3 con un numero PARI (`kActionsOdd`/`kActionsEven`), "Fine turno", il giro avanza quando
-  tutti hanno giocato.
-- **Posizione.** Dopo aver mosso la pedina sul tabellone, il giocatore la sposta anche sulla **mappa** della tab
-  **Tavolo**: tocca la zona, sceglie il settore nel pannello che compare sotto e conferma con un solo bottone
-  ("Vai: zona, settore N · costo"). Ogni spostamento costa 1 azione (`kMoveActionCost`). Le posizioni sono private: le altre
-  si scoprono con il Radar. Al tavolo si gioca **al massimo in 9** (`kMaxTablePlayers`).
-- **Schermata del Tavolo**, dall'alto: giorno e fase (o il turno, con i turni); le cose da risolvere subito (ti hanno notato,
-  incontro selvatico, messaggio dei locali, avvistamenti; per il Master le richieste ai locali); **La tua posizione** (zona,
-  settore attuale con le sue regole, eventi della zona con "Prendi uno strumento" / "Sfida il leggendario"); poi **tre
-  pulsanti** che aprono un pannello dal basso (`lib/screens/table_sheets.dart`):
-  - **Movimento**: i settori della tua zona, ognuno con tipo, costo e stato (bloccato, leggendario, avvistamenti, dove hai
-    già cercato, la tua traccia, i tuoi indizi, Trappola/Allarme), e sotto le **altre zone** (mappa a pulsanti). Dopo lo
-    spostamento il pannello si chiude.
-  - **Strumenti**: la Borsa, con in cima l'Emporio se sei in un settore cittadino.
-  - **Esplorazione**: **Cerca indizi** (1 azione), **Cerca tracce** (1 azione: chi è passato dal tuo settore di recente, da
-    dove è arrivato, dove è andato e chi ci ha cercato; la Lente vede di più), **Parla con i locali** (1 azione, vedi sotto).
-  Se un'azione non si può fare il bottone è grigio e dice perché. In fondo gli strumenti del Master (comprimibili).
+  La **Clessidra** ti fa agire subito una volta, anche di fila.
+- **Azioni perse.** Trappola 2, eruzione 1, Spavento 1, sconfitta (le azioni che ti restano), eludere o fuggire dal
+  selvatico senza azioni (1): contano come usate. Prima si perdono quelle rimaste nella fase, poi quelle della fase dopo, e
+  **al massimo `kMaxLostPerPhase` (2) per fase**: quelle in più si scartano, non passano oltre. La Fune di fuga contro la
+  Trappola (e il Revitalizzante dopo una sconfitta) te le restituisce. Stato: `lost` (questa fase) e `lostNext` (la prossima).
+- **"Stai fermo" e "Ho concluso".** Stare fermo è un'azione: recuperi `kWaitHp` (3) PS e `kWaitEnergy` (2) energie. Entrambi i bottoni chiedono conferma.
+  **Ho concluso** (sempre nella scheda della fase) chiude la tua fase: le azioni che ti restano diventano "stare fermo", con il
+  recupero per ognuna. Chi ha usato tutte le azioni ha finito da solo; chi ne ha **perse** (è fermo: sconfitta, Trappola…)
+  deve premere "Ho concluso": la fase lo aspetta, così ha il tempo di usare la Borsa o scambiare. Quando manca
+  una sola persona la scheda lo dice agli altri ("Si aspetta Marco"). Stato: `done`.
+- **Lotta e cambio di fase.** Chi è in lotta (capopalestra, leggendario, selvatico o PvP) non blocca la fase: se tutti gli
+  altri hanno finito, si passa alla successiva senza di lui, e le azioni che non ha usato sono perse (senza recupero e senza
+  contare nel limite delle perse). Nella fase nuova, finché la sua lotta non finisce, ogni altro giocatore fa **al massimo 1
+  azione** e poi aspetta ("Aspetta: Marco è in lotta"); a lotta finita si torna alle regole normali. Se lottano tutti, la
+  fase aspetta. Stato: `fighting` {uid: lotta} (scritto all'inizio e alla fine di ogni lotta, `TableService.setFighting`;
+  le lotte rimaste segnate per un'app chiusa a metà si tolgono da sole) e `fightCarry`.
+- **Sconfitta (contro chiunque).** Vai subito nel **rifugio della zona** (se la zona non ne ha uno, in quello dell'Hub),
+  senza pagare azioni né lasciare tracce, e **resti fermo per una fase**: perdi le azioni che ti restano, o se non ne hai
+  quelle della fase dopo (con il limite di 2). Da fermo puoi usare la Borsa (strumenti che non costano azioni) e scambiare
+  (la Forgia è solo nella Gilda); non puoi muoverti, cercare, usare attive né lottare. Poi riparti con PS pieni e senza status.
+  **Tenacia**: vai al rifugio ma senza la fase da fermo, con metà PS. **Revitalizzante**: annulla la fase da fermo (resti nel
+  rifugio). `TableService.onDefeat`, `Users/{uid}.koUntil` = ultima fase da fermo.
+- La scheda in cima alla tab Tavolo dice giorno, fase, le tue azioni (in rosso quelle perse, e quelle che perderai nella
+  prossima), chi deve ancora finire, chi è in lotta e se puoi agire (e perché no).
+  Stato: `state.actionsPerPlayer`, `used`, `lost`, `lostNext`, `done`, `fighting`, `fightCarry`, `priorityPairs`
+  (per giocatore, questa fase), `actions` (contatore del gruppo), `lastUid`; per giocatore `lastKind`, `zoneMoves`,
+  `freeAction`, `priority`, `koUntil`.
   Icone dei tre pulsanti provvisorie (Strumenti usa già `assets/images/borsa.png`).
 - **Mappa.** Un pulsante per ogni zona in gioco, con le miniature dei suoi settori (icona del tipo e numero; settori
   bloccati barrati, ⚡ dove c'è il leggendario, bordo sul settore dove sei) e, sotto il nome, gli eventi della zona
   ("⚠️ Frana nel Canyon · ancora 2 giri", "🔜 In arrivo: …"). Sono **colorate** le zone dove puoi andare adesso
-  (è il tuo turno, hai le azioni e, per Biglietto/treno/traghetto, sei nel settore di passaggio), **grigie** e non
+  (puoi agire, hai le azioni e, per Biglietto/treno/traghetto, sei nel settore di passaggio), **grigie** e non
   selezionabili le altre. Sul pulsante: "Tu", il costo in azioni oppure "Biglietto" / "Treno/traghetto", e un'icona per gli
   eventi in corso. Codice: `lib/screens/table_map.dart`, regola in `TableService.canReach`.
-- **Minuti -> giri.** Repellente 2 giri, recupero dopo la sconfitta 1 giro, divieto di riaffrontarsi dopo una fuga 2 giri,
-  Trappola = fermo finché gli altri non fanno 2 azioni (con i turni: si salta il turno successivo) (valori in `lib/items.dart`).
+- **Minuti -> giri.** Repellente 2 giri, divieto di riaffrontarsi dopo una fuga 2 giri, Trappola = 2 azioni perse (con i
+  turni: si salta il turno successivo), sconfitta = rifugio e una fase da fermo (vedi sopra; con i turni: recupero 1 giro)
+  (valori in `lib/items.dart`).
 - **Strumenti.** Radar mostra zona e settore degli altri, Calmanella rivela la tua zona, Trappola si piazza nel tuo settore e scatta
   quando qualcuno ci entra, Fune di fuga la annulla.
 - **Eventi di zona** (`lib/table/events.dart`). All'avvio ne vengono estratti 5 più un leggendario e sono pianificati dal giro 3, uno ogni
@@ -145,11 +153,17 @@ Distribuzione di partenza (30 settori):
 | Tipo | Effetti |
 |---|---|
 | **Cittadino** | Qui c'è l'emporio (l'Emporio si apre solo in un settore cittadino). Nessun incontro selvatico. Locali: CD −2. Tracce: forza −1 (minimo 1). |
-| **Selvaggio** | Entrando, 25% di incontrare un Pokémon selvatico del tipo della zona (forza simile alla tua, NPC come nelle palestre). Si sceglie: affrontarlo (vittoria: `kCoinsWild` monete e 25% di uno strumento) o fuggire (1 azione; se non ne hai, la perdi al turno dopo). Finché non scegli non puoi muoverti né cercare. |
+| **Selvaggio** | Entrando, 25% di incontrare un Pokémon selvatico del tipo della zona (forza simile alla tua, NPC come nelle palestre). Si sceglie: affrontarlo (vittoria: `kCoinsWild` monete e 25% di uno strumento) o fuggire (1 azione; se non ne hai, la perdi nella fase dopo). Finché non scegli non puoi muoverti né cercare. |
 | **Impervio** | Entrare nel settore costa +1 azione. Tracce: forza +1. *Cerca* trova uno strumento al 30% invece del 15%. Qui compare il leggendario. Locali: CD +2. |
 | **Rifugio** | A ogni nuova fase del giorno chi è qui recupera 5 PS e 2 energie. Nessuno può sfidarlo a battaglia (né lui può combattere contro altri giocatori da qui); il Radar lo vede comunque. Locali: CD −1. |
 | **Passaggio** | Da qui partono e qui arrivano Biglietto, treno e traghetto. Tracce: forza +1. |
 
+
+**La Gilda.** Uno dei settori dell'Hub è **La Gilda**: tutti i giocatori partono da qui. È il rifornimento principale del
+gioco (il **Mercato centrale**, con tutti gli strumenti) e c'è la **Forgia**, l'unico posto dove si fa crafting. È il primo
+settore cittadino dell'Hub che non è del capopalestra (con la disposizione di partenza il **settore 2**: il settore 1 resta la
+Piazza centrale del capopalestra); nei testi si chiama "La Gilda". `kGuildZone`, `TableLayout.guildSector` in
+`lib/table/zones.dart`.
 ### Capipalestra del tavolo
 
 Uno per zona in gioco, del tipo della zona, nel suo punto più caratteristico (`kZoneGyms` in `lib/table/zones.dart`). Il nome
@@ -175,8 +189,8 @@ Il bottone "Sfida il capopalestra" sta nella scheda "La tua posizione". Vittoria
 
 ### Azioni di settore (Esplorazione)
 
-Come "Parla con i locali": costano **1 azione**, il giocatore tira il dado al tavolo e il Master (in cima alla sua tab Tavolo,
-"Prove da approvare") vede **la CD completa** e risponde "Sì" o "No"; se è sì la app applica l'effetto. L'esito lo vede solo il
+Come "Parla con i locali": costano **1 azione**, il giocatore tira il dado al tavolo e l'**approvatore di turno** (vedi sotto)
+risponde "Sì" o "No" a "Marco: serve 12 o più?"; se è sì la app applica l'effetto. L'esito lo vede solo il
 giocatore, in una scheda con il titolo dell'azione. Se la prova fallisce si perde solo l'azione. Una prova alla volta.
 
 | Azione | Settore | CD | Se riesce |
@@ -193,8 +207,8 @@ Costanti e testi in `lib/table/sectors.dart` (`SectorAction`, `kMinDc`, `followC
 ### PS, energie e status restano tra uno scontro e l'altro
 
 Alla fine di ogni battaglia (o fuggendo) il Pokémon si porta dietro **PS**, **energie** e l'eventuale **status alterato**
-con i turni rimasti (`currentHp`, `currentEnergy`, `currentStatus` sul documento del Pokémon). Dopo una sconfitta, finito il
-recupero, riparte pieno e senza status. In Home, accanto ai PS, ci sono le energie (⚡) e lo status. Pozione e Super Pozione
+con i turni rimasti (`currentHp`, `currentEnergy`, `currentStatus` sul documento del Pokémon). Dopo una sconfitta, finita la
+fase da fermo (al tavolo) o il recupero (dal vivo), riparte pieno e senza status. In Home, accanto ai PS, ci sono le energie (⚡) e lo status. Pozione e Super Pozione
 (PS), **Elisir** (energie) e **Antidoto** (status) si usano anche dalla Borsa; il rifugio ricarica PS ed energie a ogni fase;
 Riposare fa di più. Capipalestra, selvatici e leggendari partono sempre pieni.
 
@@ -209,23 +223,44 @@ Quando ti sposti in un settore dove ci sono altri giocatori la app tira **d20 + 
 Se riesci non succede nulla (e non sai se c'era qualcuno: non arriva nessun avviso). Se fallisci, chi è nel settore riceve
 l'avviso "Hai notato X entrare nel tuo settore" e a te si apre il popup **"Ti hanno notato!"** (anche come scheda nella tab
 Tavolo): non puoi muoverti né cercare finché non decidi. **Decidi tu per primo**:
-- **Eludi** (1 azione; con i turni, se non ne hai, la perdi al turno dopo): resti nel settore ma ti nascondi, e chi ti ha
+- **Eludi** (1 azione; se non ne hai, la perdi nella fase dopo): resti nel settore ma ti nascondi, e chi ti ha
   notato perde l'occasione;
 - **Fune di fuga**: scappi in un altro settore libero della zona, a scelta (nessuno vede dove);
 - **Resta allo scoperto**: chi ti ha notato ottiene la **priorità** e gli si apre il popup "Hai notato X!": può sfidarti
   (lotta obbligata, 1 azione), usare un'abilità o uno strumento, anche se ha appena agito, oppure lasciar stare. La priorità
-  scade dopo `kPriorityActions` (2) azioni del gruppo (`Users/{uid}.priority`, regola in `actBlock`). Con il Passo felpato attivo nessuno ti nota. Solo al tavolo. Costanti in `lib/table/sectors.dart` (`kStealthBaseCd`, `kDexterityMultiplier`,
+  vale **fino alla prossima azione di chi è stato notato** (o fino alla fine della fase) e **una volta per coppia per fase**:
+  se in questa fase hai già avuto la priorità su di lui e lo noti di nuovo, lo vedi entrare ma senza priorità (e lui non deve
+  decidere nulla). `Users/{uid}.priority` (`target`, `round`, `targetUsed`), `state.priorityPairs`, regola in
+  `priorityActive`. Con il Passo felpato attivo nessuno ti nota. Solo al tavolo. Costanti in `lib/table/sectors.dart` (`kStealthBaseCd`, `kDexterityMultiplier`,
 `kPerceptionMultiplier`, `kEludeCost`), codice in `TableService._checkSpotted` / `elude`.
 
 ### Tracce e informazioni dai locali
 
 - **Forza delle tracce.** Ogni spostamento e ogni ricerca lascia una traccia di forza 1–3: base 1, **+1 con la spunta "Lascia una traccia ben visibile"** (nel pannello di spostamento), più il modificatore del settore. La Lente vede una traccia per *forza × 2* giri e ne dice la forza (debole, chiara, evidente). Costanti in `lib/table/sectors.dart`.
-- **Parla con i locali** (Esplorazione, 1 azione, in **qualsiasi** settore). La richiesta arriva al Master in cima alla sua tab
-  Tavolo ("Richieste ai locali") con il settore del giocatore e solo il **modificatore di CD** (cittadino −2, rifugio −1,
-  selvaggio 0, impervio +2, passaggio 0). Il tiro si fa al tavolo e il Master risponde "Sì" o "No" a "ha superato la CD?".
-  Il racconto dei locali (chi è passato nella zona di recente con la forza della traccia, gli eventi in arrivo, se qualcuno ha
-  nascosto indizi lì) lo vede **solo il giocatore**, in una scheda nella sua tab Tavolo: il Master, che gioca, non lo legge.
-  Codice: `TableService.requestLocals`, `answerLocals` (richieste in `Party/{codice}/localsRequests`, risposta su
+- **Tracce vecchie (indizi).** Quando il Babbo Natale nasconde un indizio lascia nel settore una **traccia vecchia**, il segno del
+  suo passaggio prima dell'inizio della partita. **La vede solo il destinatario** dell'indizio: per tutti gli altri non esiste.
+  *Cerca tracce*: "Traccia vecchia di ▲: qualcuno è passato di qui prima che iniziasse tutto". *Lente* e *Fiuto*: in più se
+  l'indizio è ancora in questo settore o se "la traccia vecchia di ▲ prosegue: qualcuno ha portato via qualcosa" (non dove).
+  *Seguire le tracce* e i locali la contano come una traccia di forza 1. **Non si cancella** (Pioggia, Cancellare le tracce,
+  Svanire, Passo felpato, il passare dei giri) e sparisce solo quando il destinatario ha in mano quell'indizio. Se l'indizio
+  viene spostato resta nel settore di partenza (nel nuovo resta la traccia normale di chi l'ha spostato); se un altro lo prende,
+  resta e la Lente dice che l'indizio non c'è più. Dati: `Party/{codice}/traces` con `old: true`, `clueId`, `to`, `symbol`,
+  zona e settore; si creano alla chiusura del piazzamento e si cancellano a ogni nuova partita.
+- **Parla con i locali** (Esplorazione, 1 azione, in **qualsiasi** settore). La CD dipende dal settore (`kLocalsBaseCd` più
+  cittadino −2, rifugio −1, selvaggio 0, impervio +2, passaggio 0); il tiro si fa al tavolo e l'approvatore di turno risponde
+  **No**, **Sì** o **Sì, di 5 o più**. Il racconto dei locali lo vede **solo il giocatore**, in una scheda nella sua tab
+  Tavolo: chi è passato nella zona di recente con la forza della traccia, gli eventi in arrivo e, sugli indizi (nascosti prima
+  dell'inizio, quindi i locali ricordano chi è passato): per ogni indizio **destinato a te** nascosto nella zona "Qualche giorno
+  fa ho visto qualcuno con il simbolo ▲ da queste parti" (con **5 o più** sopra la CD anche il tipo di settore: "si è fermato
+  vicino a un settore rifugio"; se è stato spostato, "… e poi ho visto ■ portarlo via"), altrimenti "Non ho visto nessuno di
+  strano"; degli indizi destinati ad altri solo quanti sono ("anche altre due persone sono passate di qui").
+- **Approvatore delle prove a rotazione** (locali e azioni di settore). Non approva il Master: la prova va al **successivo
+  nell'ordine del party** dopo l'ultimo approvatore, saltando chi l'ha chiesta e chi è in lotta o fermo
+  (`TableService._pickApprover`, `state.approverIdx`). All'approvatore si apre il popup "Prova da approvare" (e la scheda in
+  cima alla tab Tavolo) con **solo** "Marco: serve 12 o più?": niente azione, niente settore, niente modificatori, così nessuno,
+  Master compreso, ricava le posizioni degli altri. Il Master resta per la preparazione, gli eventi manuali e la fine della
+  partita.
+  Codice: `TableService.requestLocals`, `sectorAction`, `answerCheck` (richieste in `Party/{codice}/localsRequests`, risposta su
   `Users/{uid}.localsInfo`).
 
 ### Proposta per il futuro (non fatta): una mappa con più settori
@@ -260,6 +295,7 @@ posizione, tempo e azioni. Codice: `lib/services/live_service.dart`, regole in f
   - Durante un'attesa non si cerca, non si compra e non si prendono gli strumenti degli eventi. La **Clessidra** le azzera.
 - **Collegamenti tra zone, Biglietto, Treno e Traghetto non esistono dal vivo** (ci si sposta a piedi).
 - **Emporio**: dentro una zona è quello della zona (Hub = mercato centrale), fuori dalle zone resta quello delle palestre.
+- **Forgia (crafting)**: dal vivo solo dentro l'Hub centrale (non ci sono settori fissi per la Gilda).
 - **Nebbia**: il Radar non vede chi è (secondo il GPS) nella Giungla con la nebbia.
 
 ## Abilità dei Pokémon
@@ -338,7 +374,7 @@ Il motore dei turni (`computeTurn`) li applica così (costanti in fondo a `lib/a
 | **Sangue caldo** (passiva) | il tuo Danno nel tempo dura 1 turno in più |
 | **Immunità**, **Pelle spessa**, **Lega** (passive) | niente Danno nel tempo / Rallentamento / Debuff (anche quello portato da uno scontro precedente) |
 | **Corazza** (passiva) | Difesa dà +2 energie in più (+5 invece di +3) |
-| **Tenacia** (passiva) | dopo una sconfitta niente recupero: riparti subito con metà PS |
+| **Tenacia** (passiva) | dopo una sconfitta vai comunque al rifugio, ma senza la fase da fermo: riparti subito con metà PS |
 | **Imboscata** | chi tende l'imboscata ha +2 al dado nel primo turno (`firstTurnDice`) |
 
 Gli effetti "la prima volta" segnano sul combattente `used_pugno`, `used_riflessi`, `used_secrezione`, `used_rinforzo`,
@@ -353,7 +389,7 @@ Dove `abilita.md` lasciava spazio a interpretazioni:
 - **Distrazione** blocca solo "Cerca indizi": lo **Scavo** non è un "Cerca" e resta permesso;
 - **Rovi** lascia la traccia evidente anche a chi ha il Passo felpato e non porta mai sotto 1 PS;
 - **Esca tossica** non scatta su chi ha **Immunità** (resta per il prossimo);
-- **Spavento** al tavolo ferma il bersaglio finché il gruppo non fa un'altra azione (con i turni: un'azione in meno al prossimo);
+- **Spavento** al tavolo fa perdere 1 azione al bersaglio (conta nel limite di 2 azioni perse per fase; con i turni: un'azione in meno al prossimo);
 - **Rinforzo** dimezza il primo colpo anche se è imbloccabile; la **Schiva** continua a evitare sempre lo status, come prima;
 - **Tenacia** dopo la sconfitta toglie anche lo status alterato;
 - nessuna attiva ha il flag "di reazione": la reazione gratuita è il bottone *Sfida* dell'**Imboscata**;
@@ -362,33 +398,60 @@ Dove `abilita.md` lasciava spazio a interpretazioni:
 - lo stato delle abilità si azzera con "Nuova partita" / "Avvia o Riavvia la partita" (anche dal vivo); "Rigenera
   capipalestra" nella schermata Palestre non lo tocca.
 
-## Indizi sulla mappa (live e tavolo)
+## Indizi sulla mappa (live e tavolo): il Babbo Natale segreto
 
-Tab **Party**, scheda "Indizi sulla mappa" (piazzamento, indizi trovati e dichiarati). La **ricerca** sta nella sezione dei movimenti:
-tab **Tavolo > Mappa** (tavolo) oppure tab **Mappa** (dal vivo). Funziona uguale nelle due modalità; cambia solo il modo di indicare il luogo.
+Il gioco nasce come un **Babbo Natale segreto**: chi nasconde i tuoi indizi è il tuo Babbo Natale, e chi sia resta segreto
+fino alla fine. Tab **Party**, scheda "Indizi sulla mappa" (piazzamento, i tuoi indizi, chi è vicino a vincere). La **ricerca**
+sta nella sezione dei movimenti: tab **Tavolo > Mappa** (tavolo) oppure tab **Mappa** (dal vivo).
 
-1. **Apertura (Master).** Chi ha `isMaster: true` preme "Apri il piazzamento degli indizi": a ogni giocatore viene assegnato a caso un
-   **simbolo** (▲ ● ■ ◆ ★ ✚ ☾ ❖ ♥ ♣) e gli eventuali indizi precedenti vengono cancellati. Lo stesso succede da solo quando il
-   Master **riavvia la partita**: tutti ridispongono i loro indizi e la ricerca riparte quando il Master chiude il piazzamento.
-   Al primo avvio al tavolo deve rifarli solo chi li aveva messi in un bioma rimasto fuori dalla partita.
-2. **Piazzamento.** Ogni giocatore sceglie a chi assegnare i suoi **3 indizi**, scrive il testo di ciascuno (max 90 caratteri) e
-   li nasconde: al tavolo scegliendo zona e settore, dal vivo premendo "Piazza qui (GPS)" nel punto in cui si trova.
-   Finché il piazzamento è aperto può modificarli ("Modifica" riparte da quelli già messi). Durante tutta la partita la scheda
-   mostra a chi li ha piazzati testo, destinatario e **dove** li ha nascosti (zona e settore, o coordinate dal vivo). Gli indizi sono identificati da simbolo + numero (▲1, ▲2, ▲3), come le carte sul tavolo.
-3. **Chiusura (Master).** "Chiudi il piazzamento e inizia" (avvisa se non tutti sono pronti).
-4. **Ricerca.** "Cerca indizi qui": al tavolo cerca nel tuo settore e **costa 1 azione** (anche se non trovi nulla, e solo nel tuo turno),
-   dal vivo entro **10 m** (`kClueRadiusMeters` in `lib/services/clue_service.dart`: il GPS sbaglia di qualche metro, se la ricerca
-   fallisce spesso alzalo). Si trovano gli indizi di chiunque tranne i propri, non solo quelli destinati a te. Il testo lo vede solo chi trova.
-5. **Dichiarazione e bonus.** Chi ha trovato un indizio può "dichiararlo" (al tavolo: dopo aver preso la carta). **Se l'indizio non era destinato a lui,
-   riceve uno strumento a caso come bonus** (è il premio per il rischio di diventare un bersaglio). Gli indizi dichiarati compaiono a tutti
-   come "Giocatore · ▲2", senza testo. Chi ha piazzato un indizio vede solo se è "Nascosto" o "Trovato", non da chi.
+1. **Apertura (Master).** "Apri il piazzamento degli indizi" (servono almeno 3 giocatori): a ognuno un **simbolo**
+   (▲ ● ■ ◆ ★ ✚ ☾ ❖ ♥ ♣), indizi e destinatari azzerati. Lo stesso succede da solo quando il Master **riavvia la partita**.
+   Al primo avvio al tavolo deve rifarli solo chi li aveva messi in un bioma rimasto fuori.
+2. **Piazzamento.** Ognuno **sceglie a chi sono destinati** i suoi indizi: ne diventa il Babbo Natale segreto. Ognuno riceve
+   da una sola persona: nella lista chi è già stato scelto da un altro non si può scegliere (non si vede da chi), e la app
+   blocca la scelta che lascerebbe l'ultimo giocatore a poter scegliere solo se stesso (`ClueService.chooseBlock`). Poi scrive i
+   **3 indizi** (max 90 caratteri) e li nasconde: al tavolo scegliendo zona e settore, dal vivo con "Piazza qui (GPS)". Hanno tutti il suo simbolo (▲1, ▲2, ▲3) e formano una **catena**: ogni testo
+   aiuta a trovare il successivo, ▲1 → ▲2 → ▲3 → ▲1. Finché il piazzamento è aperto si possono modificare.
+3. **Chiusura (Master).** "Chiudi il piazzamento e inizia" (tab Party) o **"Avvia la partita"** in cima alla tab Tavolo
+   (se non tutti sono pronti chiede conferma). Quando tutti hanno `cluesReady = true` al Master si apre il popup **"Tutti hanno
+   nascosto i loro indizi"** con lo stesso bottone; agli altri, finché il piazzamento è aperto, la tab Tavolo dice "In attesa
+   che il Master avvii la partita (pronti: 3/5)" (`PlacementBanner` in `lib/widgets/clues_card.dart`). Al tavolo la app aggiunge a ogni indizio il **tipo di settore**
+   dell'indizio successivo ("Il prossimo è in un settore impervio", `nextHint`), preso da dove il Babbo Natale l'ha davvero
+   nascosto (se poi qualcuno lo sposta, l'informazione diventa vecchia; dal vivo questa riga non c'è), e lascia una **traccia
+   vecchia** dove è nascosto ogni indizio (vedi "Tracce e informazioni dai locali").
+4. **Ricerca.** "Cerca indizi qui": al tavolo nel tuo settore, **1 azione**; dal vivo entro **10 m** (`kClueRadiusMeters`).
+   - **Un tuo indizio** lo prendi e lo leggi (testo e suggerimento), +`kCoinsDeclare` monete.
+   - **Un indizio non tuo**: vedi solo simbolo e numero, **mai il testo**, e scegli:
+     1. **Lascialo e cerca ancora**: resta dov'era e hai un tentativo gratis di uno strumento (`kLeaveClueItemChance`, 30%);
+     2. **Spostalo** (solo al tavolo, 1 azione, anche subito dopo la ricerca): lo nascondi in un altro settore della **stessa
+        zona**, una sola volta per indizio (poi resta "spostato");
+     3. **Prendilo**: viene **dichiarato a tutti** ("Marco · ▲2") e ricevi lo strumento bonus e le monete. Non si può tenere un
+        indizio di nascosto.
+   - Gli indizi che hai nascosto tu non li trovi.
+5. **Recuperare un tuo indizio** preso da un altro: con uno **scambio** ("Proponi uno scambio" nella scheda: offri uno
+   strumento, o niente; `ItemService.offerClueTrade`) oppure **battendolo in PvP** (chi vince prende un indizio destinato a lui,
+   se l'avversario ne ha).
+6. **Progressi pubblici.** Tutti vedono quanti dei propri indizi ha in mano ognuno ("Marco · 2/3"), così si può rallentare chi
+   è vicino a vincere (spostando o prendendo i suoi indizi, sfidandolo).
+   In cima alla tab Tavolo, sopra Movimento / Strumenti / Esplorazione, la scheda **I tuoi indizi** mostra i tuoi ▲1 ▲2 ▲3
+   (pieni quelli che hai in mano, in arancione quelli che ha un altro) e in grande quanti ne hai trovati; testi e dettagli
+   stanno nella tab Party (`MyCluesStrip` in `lib/screens/table_tab.dart`).
+7. **Vittoria.** Vince **chi ha per primo in mano tutti e 3 i suoi indizi**. Se nessuno ci arriva, la partita finisce quando lo
+   decide il tavolo: il Master preme **Fine partita**. Classifica: indizi propri in mano, poi badge, poi monete. A fine partita
+   si apre a tutti il popup con la classifica e a ognuno lo **svelamento del suo Babbo Natale segreto**.
 
-Limite: i testi degli indizi stanno nel database e la app li nasconde, ma un giocatore esperto potrebbe leggerli dalla console.
+**Segreto.** Nessuna schermata collega un simbolo a un giocatore: vedi il tuo simbolo e quello dei tuoi indizi da trovare; gli
+indizi presi compaiono come "chi l'ha preso · ▲2", non chi l'ha nascosto. Il Babbo Natale vede i suoi indizi (testo, dove,
+per chi, se sono nascosti, spostati, trovati o presi). Capipalestra e badge non danno informazioni sugli indizi; il Sensore
+dice quanti indizi ci sono nel settore. Nessun premio in monete per il Babbo Natale.
+
+Limite: i dati stanno nel database e la app li nasconde, ma un giocatore esperto potrebbe leggerli dalla console.
 Per un gioco tra amici va bene.
 
-Il vecchio sistema (numero del giocatore, numero assegnato, indovinello da sbloccare vincendo) è stato **rimosso**.
-
-Dati: `Party/{codice}.cluePhase`, `Party/{codice}/clues/{id}`, `Party/{codice}/players/{uid}.symbol` e `.cluesReady`.
+Dati: `Party/{codice}.cluePhase` e `.gameOver` ({winner, ranking, santas}), `Party/{codice}/clues/{id}` (`ownerUid` = Babbo
+Natale, `targetUid`, `holder`, `nextHint`, `origPlace`, `moved`, `movedBy`, `movedBySymbol`),
+`Party/{codice}/players/{uid}.symbol`, `.cluesReady`, `.santaFor`. Codice: `lib/services/clue_service.dart`,
+`lib/widgets/clues_card.dart`, `lib/widgets/clue_search.dart`.
 
 ## Pubblicazione su GitHub Pages (come l'originale)
 
@@ -461,13 +524,16 @@ assets/images/...                 sprite e icone originali
 
 - PS: massimo 40. **I PS restano tra uno scontro e l'altro** (`currentHp` sul documento del Pokémon): si entra in
   battaglia con i PS con cui si è finito lo scontro precedente (anche dopo una fuga). Dopo una sconfitta il Pokémon è
-  esausto a 0 PS e, finito il recupero (o con un Revitalizzante), riparte pieno. Pozione e Super Pozione curano anche
+  esausto a 0 PS e, finita la fase da fermo al tavolo o il recupero dal vivo (o con un Revitalizzante), riparte pieno. Pozione e Super Pozione curano anche
   fuori dalla battaglia, dalla Borsa. La home mostra i PS attuali. Capipalestra e leggendari partono sempre pieni.
 - Partenza: 15 energie. Tiro d20 per ogni attacco; la statistica (Atk o AtkSpec) × 0,3
   abbassa le soglie: 1 = Nullo, poi Debole (+0), Medio (+2), Forte (+3), Forte e Imbloccabile (+3, ignora difesa/schivata).
 - Danno = Dmg mossa + bonus categoria + modificatore elementale (+categoria se debolezza, −categoria se resistenza).
 - Costo energia per Dmg 1..7: 1, 2, 4, 7, 9, 10, 11. Difesa: danno dimezzato e +3 energie. Schiva: evita i colpi non imbloccabili.
 - Effetti (probabilità per Dmg ≤1: 0,8 · 2: 0,5 · 3: 0,35 · 4: 0,2 · ≥5: 0): Danno nel tempo, Rallentamento (Vel −2), Debuff (−1 a una stat).
+- **Dado ed energie (deciso, da rivalutare dopo le prime partite).** Il d20 resta com'è: il peso delle statistiche è basso
+  (Attacco 12 contro 6: 57% contro 38% sul singolo tiro), ma l'abilità del giocatore sta nella **gestione delle energie**:
+  quale mossa usare, quando difendersi, quando schivare.
 
 
 
@@ -523,13 +589,13 @@ Tutte le durate e i valori sono costanti in `lib/items.dart`.
 | Trappola | zaino | piazzata nella tua posizione GPS; il primo altro giocatore entro 30 m viene bloccato 5 min (salvo Fune di fuga) |
 | Pozione | battaglia | cura 10 PS al posto della mossa di quel turno (cura prima dei danni) |
 | Calmanella | zaino | avvisa tutti i giocatori del party con distanza e direzione |
-| Revitalizzante | zaino | annulla subito il recupero di 5 min dopo una sconfitta |
+| Revitalizzante | zaino | dopo una sconfitta: al tavolo annulla la fase da fermo (resti nel rifugio), dal vivo i 5 min di recupero |
 | Radar | zaino | elenca gli altri giocatori con distanza, direzione e "aggiornato X fa" (esclusi quelli con Repellente) |
 | MT | borsa, fuori dalla lotta | sovrascrive una delle 2 mosse con una nuova (qualsiasi tipo, stesse regole della creazione); costa 1 azione al tavolo, dal vivo 1 minuto di attesa; si consuma solo al salvataggio. Solo come premio della prima vittoria su un capopalestra, massimo 1 in borsa, non si compra né si scambia |
 
 Nuove regole introdotte per far funzionare gli strumenti:
 - **Ogni giocatore è un "party"** (la squadra della scheda coincide con l'account).
-- **Sconfitta = Pokémon esausto per 5 minuti** (non può combattere); il Revitalizzante lo cura subito.
+- **Sconfitta = Pokémon esausto per 5 minuti** dal vivo (non può combattere); al tavolo rifugio e una fase da fermo. Il Revitalizzante lo annulla.
 - Il Radar mostra la posizione **al momento dell'uso**, non in tempo reale.
 
 ## Strumenti, monete ed Emporio (v8)
@@ -549,7 +615,7 @@ Tutte le regole numeriche sono in `lib/items.dart` (costanti `k...`).
 Il Radar meteo sostituisce il Telescopio.
 
 **Emporio** (al tavolo: bottone nella scheda "La tua posizione" della tab Tavolo; dal vivo: bottone nella Borsa)
-- Tavolo: ogni zona ha il suo emporio (Pozione, Fune, Antidoto, Elisir, Sensore, **Biglietto** + la protezione del suo bioma); l'Hub è il mercato centrale con tutti gli strumenti. È aperto solo in un **settore cittadino**: fuori il bottone è grigio e dice in quale settore andare. Nella Borsa al tavolo resta solo il **Crafting**.
+- Tavolo: ogni zona ha il suo emporio (Pozione, Fune, Antidoto, Elisir, Sensore, **Biglietto** + la protezione del suo bioma); il **Mercato centrale** con tutti gli strumenti è nella **Gilda** (gli altri settori cittadini dell'Hub hanno l'emporio normale). È aperto solo in un **settore cittadino**: fuori il bottone è grigio e dice in quale settore andare. Nella Borsa al tavolo resta solo la **Forgia**, che si usa solo nella Gilda.
 - Dal vivo: dentro una zona come al tavolo; fuori dalle zone si compra entro `kGymRadiusMeters` da una palestra (tutti gli strumenti tranne il Biglietto).
 - Prezzi: `price` di ogni `ItemDef`.
 
@@ -564,7 +630,7 @@ Il Radar meteo sostituisce il Telescopio.
   "sostituisci una mossa": scegli quale delle 2 sovrascrivere e la ricrei; la MT (e l'azione) si consumano solo al salvataggio
   (`ItemService.replaceMoveWithTm`).
 - **Scambi** tra giocatori dalla Borsa ("Scambia"): proposta con o senza richiesta in cambio; al tavolo bisogna essere nella stessa zona.
-- **Crafting** (nell'Emporio, e al tavolo dal bottone Crafting della Borsa): 2 Pozioni → Super Pozione; 2 Caramelle → Guanto; Pozione + Elisir → Revitalizzante (`kRecipes`).
+- **Crafting nella Forgia** (solo nella Gilda al tavolo, solo nell'Hub centrale dal vivo; `ItemService.forgeBlock`. Altrove le ricette si vedono ma non si fanno; vale anche per l'abilità Forgia): 2 Pozioni → Super Pozione; 2 Caramelle → Guanto; Pozione + Elisir → Revitalizzante (`kRecipes`).
 - Nuove partite al tavolo azzerano monete, protezioni e tracce.
 
 **Tracce (per la Lente)**: ogni spostamento e ogni ricerca scrive un documento in `Party/{codice}/traces` (non lo fa chi ha il Passo felpato). Gli Allarmi stanno in `Party/{codice}/alarms`, gli scambi in `Party/{codice}/trades`.

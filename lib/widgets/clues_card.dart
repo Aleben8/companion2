@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 
 import '../mode.dart';
 import '../services/clue_service.dart';
+import '../services/item_service.dart';
 import '../services/location_service.dart';
 import '../services/party_service.dart';
 import '../services/table_service.dart';
@@ -172,7 +173,7 @@ class _CluesCardState extends State<CluesCard> {
                   labelOnTop: true,
                   child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                     if (phase == 'placing') ..._placing(clues, players, mine, ready)
-                    else if (phase == 'playing') ..._playing(clues, mine)
+                    else if (phase == 'playing') ..._playing(clues, mine, players)
                     else ..._notOpen(),
                   ]),
                 );
@@ -235,6 +236,9 @@ class _CluesCardState extends State<CluesCard> {
       ..sort((a, b) => ((a['number'] as num?) ?? 0).compareTo((b['number'] as num?) ?? 0));
     if (!isReady && mineClues.isEmpty) _resetFormIfNew('${mine?['cluePlacement']}');
     final others = players.where((d) => d.id != widget.uid).toList();
+    final santaFor = {for (final d in players) d.id: d.data()['santaFor'] as String?};
+    String? why(String id) => ClueService.chooseBlock(santaFor, widget.uid, id);
+    final target = _target != null && why(_target!) == null ? _target : null;
     return [
       Row(children: [
         const Text('Il tuo simbolo: ', style: TextStyle(color: Pal.sub)),
@@ -260,9 +264,12 @@ class _CluesCardState extends State<CluesCard> {
           onTap: () => _edit(mineClues),
         ),
       ] else ...[
-        const Text(
-          'Scegli a chi assegnare i tuoi indizi, scrivili e nascondili sulla mappa. Non li vede nessun altro.',
-          style: TextStyle(color: Pal.sub, fontSize: 12, height: 1.35),
+        // Babbo Natale segreto: scegli tu per chi sono (ognuno riceve da una sola persona), e resta segreto
+        Text(
+          'Scegli a chi sono destinati i tuoi indizi: sarai il suo Babbo Natale segreto. Scrivili e nascondili sulla mappa; '
+          'ogni indizio deve aiutare a trovare il successivo ($symbol' '1 → $symbol' '2 → $symbol' '3 → $symbol' '1). '
+          'Non li vede nessun altro.',
+          style: const TextStyle(color: Pal.sub, fontSize: 12, height: 1.35),
         ),
         const SizedBox(height: 10),
         Container(
@@ -271,9 +278,17 @@ class _CluesCardState extends State<CluesCard> {
           child: DropdownButton<String>(
             isExpanded: true,
             underline: const SizedBox(),
-            value: others.any((d) => d.id == _target) ? _target : null,
+            value: target,
             hint: const Text('Destinatario degli indizi', style: TextStyle(color: Pal.sub)),
-            items: [for (final d in others) DropdownMenuItem(value: d.id, child: Text(d.id))],
+            items: [
+              for (final d in others)
+                DropdownMenuItem(
+                  value: d.id,
+                  enabled: why(d.id) == null,
+                  child: Text(why(d.id) == null ? d.id : '${d.id} · ${why(d.id)}',
+                      style: TextStyle(color: why(d.id) == null ? null : Pal.sub)),
+                ),
+            ],
             onChanged: (v) => setState(() => _target = v),
           ),
         ),
@@ -312,7 +327,7 @@ class _CluesCardState extends State<CluesCard> {
           icon: Icons.check,
           colors: _cluesColors,
           busy: _busy,
-          onTap: (_target == null || _ctrls.any((c) => c.text.trim().isEmpty) || _places.any((p) => p == null)) ? null : _save,
+          onTap: (target == null || _ctrls.any((c) => c.text.trim().isEmpty) || _places.any((p) => p == null)) ? null : _save,
         ),
       ],
       if (_master) ...[
@@ -324,13 +339,8 @@ class _CluesCardState extends State<CluesCard> {
           colors: Pal.gold,
           height: 44,
           busy: _busy,
-          onTap: () async {
-            if (ready < players.length &&
-                !await _confirm('Non tutti sono pronti', 'Solo $ready su ${players.length} hanno piazzato gli indizi. Chiudere comunque?', 'Chiudi')) {
-              return;
-            }
-            await _run(() => ClueService.closePlacement(widget.party), ok: 'Piazzamento chiuso: ora si cerca!');
-          },
+          onTap: () => startCluesGame(context, widget.party,
+              ready: ready, total: players.length, busy: (b) => mounted ? setState(() => _busy = b) : null),
         ),
       ],
     ];
@@ -339,16 +349,24 @@ class _CluesCardState extends State<CluesCard> {
   /// Un tuo indizio: testo, per chi è e dove l'hai nascosto (lo vedi solo tu).
   Widget _myClue(String symbol, Map<String, dynamic> c) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text('$symbol${c['number']} · ${c['text']}', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
-        Text('📍 ${_placeLabel(c['place'] as Map?)}  ·  per ${c['targetUid']}',
+        if (c['nextHint'] != null) Text('${c['nextHint']}', style: const TextStyle(fontSize: 12, fontStyle: FontStyle.italic)),
+        Text('📍 ${_placeLabel(c['place'] as Map?)}${c['moved'] == true ? ' (spostato da ${c['movedBy']})' : ''}  ·  per ${c['targetUid']}',
             style: const TextStyle(fontSize: 12, color: Pal.sub)),
       ]);
 
-  List<Widget> _playing(List<Map<String, dynamic>> clues, Map<String, dynamic>? mine) {
+  List<Widget> _playing(
+      List<Map<String, dynamic>> clues, Map<String, dynamic>? mine, List<QueryDocumentSnapshot<Map<String, dynamic>>> players) {
     final symbol = (mine?['symbol'] ?? '?').toString();
     final placedByMe = clues.where((c) => c['ownerUid'] == widget.uid).toList()
       ..sort((a, b) => ((a['number'] as num?) ?? 0).compareTo((b['number'] as num?) ?? 0));
-    final foundByMe = clues.where((c) => c['foundBy'] == widget.uid).toList();
-    final declared = clues.where((c) => c['declared'] == true).toList();
+    // i tuoi indizi da trovare: hanno il simbolo del tuo Babbo Natale (chi sia lo scopri a fine partita)
+    final forMe = clues.where((c) => c['targetUid'] == widget.uid).toList()
+      ..sort((a, b) => ((a['number'] as num?) ?? 0).compareTo((b['number'] as num?) ?? 0));
+    final santaSymbol = forMe.isEmpty ? null : '${forMe.first['symbol']}';
+    final inHand = forMe.where((c) => ClueService.holderOf(c) == widget.uid).toList();
+    final heldByOthers = forMe.where((c) => c['status'] == 'found' && ClueService.holderOf(c) != widget.uid).toList();
+    final oldFound = clues.where((c) => c['foundBy'] == widget.uid && c['declared'] != true).toList(); // vecchie partite
+    final declared = clues.where((c) => c['declared'] == true && c['targetUid'] != ClueService.holderOf(c)).toList();
     return [
       Text(
         kTableMode
@@ -356,54 +374,74 @@ class _CluesCardState extends State<CluesCard> {
             : 'Per cercare gli indizi vai nella tab Mappa.',
         style: const TextStyle(color: Pal.sub, fontSize: 12),
       ),
-      if (foundByMe.isNotEmpty) ...[
-        const SizedBox(height: 16),
-        const Text('Indizi che hai trovato', style: TextStyle(fontWeight: FontWeight.w800)),
-        const SizedBox(height: 6),
-        for (final c in foundByMe)
-          Container(
-            margin: const EdgeInsets.only(bottom: 8),
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(color: Pal.bg, borderRadius: BorderRadius.circular(14)),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('${c['symbol']}${c['number']}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-              Text('${c['text']}', style: const TextStyle(fontStyle: FontStyle.italic)),
-              const SizedBox(height: 8),
-              if (c['declared'] == true)
-                const InfoChip('Dichiarato', color: Pal.ok)
-              else
-                DropButton(
-                  label: kTableMode ? 'Ho preso la carta (dichiara)' : 'Dichiara l’indizio',
-                  icon: Icons.campaign,
-                  height: 40,
-                  colors: Pal.gold,
-                  onTap: _busy
-                      ? null
-                      : () => _run(() async {
-                            final bonus = await ClueService.declare(widget.party, c['id'] as String, widget.uid);
-                            if (!mounted) return;
-                            snack(
-                              context,
-                              bonus != null && bonus.isNotEmpty
-                                  ? '🎁 Indizio dichiarato! +$kCoinsDeclare 🪙 e strumento bonus: $bonus'
-                                  : 'Indizio dichiarato: +$kCoinsDeclare 🪙 (era destinato a te: nessuno strumento bonus)',
-                            );
-                          }),
-                ),
-            ]),
+      const SizedBox(height: 12),
+      // progressi pubblici: chi è vicino a vincere (si vede il numero, mai il simbolo)
+      const Text('Chi è vicino a vincere', style: TextStyle(fontWeight: FontWeight.w800)),
+      const SizedBox(height: 6),
+      Wrap(spacing: 6, runSpacing: 6, children: [
+        for (final p in players)
+          InfoChip('${p.id == widget.uid ? 'tu' : p.id} · ${ClueService.progress(clues, p.id)}/$kCluesPerPlayer',
+              color: ClueService.progress(clues, p.id) >= kCluesPerPlayer ? Pal.ok : _cluesColors.first),
+      ]),
+      const SizedBox(height: 16),
+      Text(santaSymbol == null ? 'I tuoi indizi da trovare' : 'I tuoi indizi da trovare: $santaSymbol',
+          style: const TextStyle(fontWeight: FontWeight.w800)),
+      const Text('Li ha nascosti il tuo Babbo Natale segreto: chi sia lo scopri a fine partita.',
+          style: TextStyle(color: Pal.sub, fontSize: 12)),
+      const SizedBox(height: 6),
+      for (final c in inHand)
+        Container(
+          margin: const EdgeInsets.only(bottom: 8),
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(color: Pal.bg, borderRadius: BorderRadius.circular(14)),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('${c['symbol']}${c['number']}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+            Text('${c['text']}', style: const TextStyle(fontStyle: FontStyle.italic)),
+            if (c['nextHint'] != null) Text('${c['nextHint']}', style: const TextStyle(color: Pal.sub, fontSize: 12)),
+          ]),
+        ),
+      for (final c in heldByOthers)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Text('${c['symbol']}${c['number']}: ce l’ha ${ClueService.holderOf(c)}',
+                style: const TextStyle(fontWeight: FontWeight.w700)),
+            const Text('Recuperalo con uno scambio o battendolo in una lotta.', style: TextStyle(color: Pal.sub, fontSize: 12)),
+            const SizedBox(height: 4),
+            DropButton(
+              label: 'Proponi uno scambio',
+              icon: Icons.swap_horiz,
+              colors: Pal.gold,
+              height: 40,
+              busy: _busy,
+              onTap: () => _offerClueTrade(c),
+            ),
+          ]),
+        ),
+      if (inHand.isEmpty && heldByOthers.isEmpty)
+        const Text('Non ne hai ancora trovato nessuno.', style: TextStyle(color: Pal.sub, fontSize: 12)),
+      for (final c in oldFound)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: DropButton(
+            label: 'Dichiara ${c['symbol']}${c['number']}',
+            icon: Icons.campaign,
+            height: 40,
+            colors: Pal.gold,
+            onTap: _busy ? null : () => _run(() => ClueService.declare(widget.party, c['id'] as String, widget.uid)),
           ),
-      ],
+        ),
       if (declared.isNotEmpty) ...[
         const SizedBox(height: 12),
-        const Text('Indizi dichiarati da tutti', style: TextStyle(fontWeight: FontWeight.w800)),
+        const Text('Indizi presi da altri', style: TextStyle(fontWeight: FontWeight.w800)),
         const SizedBox(height: 6),
         Wrap(spacing: 6, runSpacing: 6, children: [
-          for (final c in declared) InfoChip('${c['foundBy']} · ${c['symbol']}${c['number']}', color: _cluesColors.first),
+          for (final c in declared) InfoChip('${ClueService.holderOf(c)} · ${c['symbol']}${c['number']}', color: _cluesColors.first),
         ]),
       ],
       const SizedBox(height: 14),
       const Divider(color: Pal.line),
-      Text('I tuoi indizi nascosti ($symbol)', style: const TextStyle(fontWeight: FontWeight.w800)),
+      Text('Gli indizi che hai nascosto ($symbol)', style: const TextStyle(fontWeight: FontWeight.w800)),
       const SizedBox(height: 6),
       if (placedByMe.isEmpty)
         const Text('Non hai nascosto indizi in questa partita.', style: TextStyle(color: Pal.sub, fontSize: 12)),
@@ -412,10 +450,164 @@ class _CluesCardState extends State<CluesCard> {
           padding: const EdgeInsets.only(bottom: 8),
           child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Expanded(child: _myClue(symbol, c)),
-            InfoChip(c['status'] == 'found' ? 'Trovato' : 'Nascosto',
+            InfoChip(
+                c['status'] != 'found'
+                    ? (c['moved'] == true ? 'Spostato' : 'Nascosto')
+                    : (ClueService.holderOf(c) == c['targetUid'] ? 'Trovato' : 'Preso da ${ClueService.holderOf(c)}'),
                 color: c['status'] == 'found' ? Pal.warn : Pal.sub),
           ]),
         ),
+      if (_master) ...[
+        const SizedBox(height: 14),
+        const Divider(color: Pal.line),
+        DropButton(
+          label: 'Fine partita',
+          icon: Icons.emoji_events,
+          colors: Pal.gold,
+          height: 44,
+          busy: _busy,
+          onTap: () async {
+            if (!await _confirm('Fine partita', 'Nessuno ha ancora tutti e 3 i suoi indizi? La classifica conta indizi in mano, '
+                'poi badge, poi monete; ognuno scopre il suo Babbo Natale segreto.', 'Chiudi la partita')) {
+              return;
+            }
+            await _run(() => ClueService.endGame(widget.party), ok: 'Partita finita!');
+          },
+        ),
+      ],
     ];
   }
+
+  /// Chiedi indietro un tuo indizio a chi lo tiene, offrendo uno strumento (o niente).
+  Future<void> _offerClueTrade(Map<String, dynamic> c) async {
+    final me = await ItemService.userRef(widget.uid).get();
+    final inv = ItemService.readInventory(me.data());
+    final items = [
+      for (final id in ItemId.values)
+        if ((inv[id.name] ?? 0) > 0 && itemDef(id).tradable) id,
+    ];
+    if (!mounted) return;
+    ItemId? give;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setS) => AlertDialog(
+          title: Text('Scambio per ${c['symbol']}${c['number']}'),
+          content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('Cosa offri a ${ClueService.holderOf(c)} in cambio?'),
+            const SizedBox(height: 8),
+            DropdownButton<ItemId?>(
+              isExpanded: true,
+              value: give,
+              items: [
+                const DropdownMenuItem<ItemId?>(value: null, child: Text('Niente (glielo chiedi e basta)')),
+                for (final id in items) DropdownMenuItem<ItemId?>(value: id, child: Text(itemDef(id).name)),
+              ],
+              onChanged: (v) => setS(() => give = v),
+            ),
+          ]),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Annulla')),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Proponi')),
+          ],
+        ),
+      ),
+    );
+    if (ok != true) return;
+    await _run(
+        () => ItemService.offerClueTrade(
+            party: widget.party, from: widget.uid, holder: '${ClueService.holderOf(c)}', clueId: c['id'] as String, give: give),
+        ok: 'Proposta inviata a ${ClueService.holderOf(c)}');
+  }
+}
+
+
+/// In cima alla tab Tavolo finché il piazzamento degli indizi è aperto: al Master "Avvia la partita" (chiude il
+/// piazzamento, come "Chiudi il piazzamento e inizia" nella tab Party), agli altri "In attesa che il Master avvii la
+/// partita (pronti: 3/5)".
+class PlacementBanner extends StatefulWidget {
+  final String party, uid;
+  final bool master;
+  const PlacementBanner({super.key, required this.party, required this.uid, required this.master});
+  @override
+  State<PlacementBanner> createState() => _PlacementBannerState();
+}
+
+class _PlacementBannerState extends State<PlacementBanner> {
+  bool _busy = false;
+
+  @override
+  Widget build(BuildContext context) => StreamBuilder<String?>(
+        stream: ClueService.watchPhase(widget.party),
+        builder: (context, ph) {
+          if (ph.data != 'placing') return const SizedBox.shrink();
+          return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+            stream: PartyService.watchPlayers(widget.party),
+            builder: (context, snap) {
+              final players = snap.data?.docs ?? const <QueryDocumentSnapshot<Map<String, dynamic>>>[];
+              final ready = players.where((d) => d.data()['cluesReady'] == true).length;
+              final all = players.isNotEmpty && ready == players.length;
+              return Container(
+                margin: const EdgeInsets.only(top: 10),
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: all ? Pal.ok : Pal.line, width: 2),
+                ),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  Text(
+                    widget.master
+                        ? (all
+                            ? 'Tutti hanno nascosto i loro indizi (pronti: $ready/${players.length})'
+                            : 'Piazzamento degli indizi in corso (pronti: $ready/${players.length})')
+                        : 'In attesa che il Master avvii la partita (pronti: $ready/${players.length})',
+                    style: const TextStyle(fontWeight: FontWeight.w800),
+                  ),
+                  if (widget.master) ...[
+                    const SizedBox(height: 8),
+                    DropButton(
+                      label: 'Avvia la partita',
+                      icon: Icons.play_arrow,
+                      colors: Pal.gold,
+                      height: 44,
+                      busy: _busy,
+                      onTap: () => startCluesGame(context, widget.party, ready: ready, total: players.length,
+                          busy: (b) => mounted ? setState(() => _busy = b) : null),
+                    ),
+                  ],
+                ]),
+              );
+            },
+          );
+        },
+      );
+}
+
+/// "Avvia la partita" / "Chiudi il piazzamento e inizia": chiude il piazzamento degli indizi (da qui si cercano).
+/// Se non tutti sono pronti chiede conferma.
+Future<void> startCluesGame(BuildContext context, String party,
+    {required int ready, required int total, void Function(bool)? busy}) async {
+  if (ready < total) {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Non tutti sono pronti'),
+        content: Text('Solo $ready su $total hanno piazzato gli indizi. Avviare comunque?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Annulla')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Avvia')),
+        ],
+      ),
+    );
+    if (ok != true) return;
+  }
+  busy?.call(true);
+  try {
+    await ClueService.closePlacement(party);
+    if (context.mounted) snack(context, 'Piazzamento chiuso: ora si cerca!');
+  } catch (e) {
+    if (context.mounted) snack(context, '$e'.replaceFirst('Exception: ', ''), error: true);
+  }
+  busy?.call(false);
 }

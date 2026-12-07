@@ -116,7 +116,7 @@ class StatusBanner extends StatelessWidget {
             _chip(Icons.shield_moon, const Color(0xFF8CD0A8),
                 'Repellente attivo: sei nascosto e non puoi combattere', _time(rep, const Color(0xFF3F9F72))),
           if (ItemService.isActive(ko))
-            _chip(Icons.healing, const Color(0xFF6CA8F0), 'Pokémon esausto: in recupero', _time(ko, const Color(0xFF2F7FD0))),
+            _chip(Icons.healing, const Color(0xFF6CA8F0), kTableMode ? 'Sconfitto: fermo nel rifugio' : 'Pokémon esausto: in recupero', _time(ko, const Color(0xFF2F7FD0))),
           if (skip > 0)
             _chip(Icons.warning_amber_rounded, const Color(0xFFF2A74B),
                 'Sei in una Trappola: salterai il prossimo turno', const SizedBox.shrink(),

@@ -8,7 +8,9 @@ import '../abilities.dart';
 import '../mode.dart';
 import '../screens/table_sheets.dart';
 import '../services/ability_service.dart';
+import '../services/clue_service.dart';
 import '../services/item_service.dart';
+import '../services/party_service.dart';
 import '../services/session.dart';
 import '../services/table_service.dart';
 import '../table/events.dart';
@@ -266,7 +268,10 @@ class GamePopupsWatcher extends StatefulWidget {
 }
 
 class _GamePopupsWatcherState extends State<GamePopupsWatcher> {
-  StreamSubscription? _userSub, _stateSub;
+  StreamSubscription? _userSub, _stateSub, _checksSub, _partySub, _playersSub;
+  bool _master = false;
+  String? _cluePhase;
+  List<Map<String, dynamic>> _players = const [];
   String? _party;
   int? _lastRound;
   late final String _uid;
@@ -282,6 +287,9 @@ class _GamePopupsWatcherState extends State<GamePopupsWatcher> {
   void dispose() {
     _userSub?.cancel();
     _stateSub?.cancel();
+    _checksSub?.cancel();
+    _partySub?.cancel();
+    _playersSub?.cancel();
     super.dispose();
   }
 
@@ -296,7 +304,46 @@ class _GamePopupsWatcherState extends State<GamePopupsWatcher> {
       _party = party;
       _lastRound = null;
       _stateSub?.cancel();
-      if (party != null) _stateSub = TableService.watchState(party).listen(_onState);
+      _checksSub?.cancel();
+      _partySub?.cancel();
+      _playersSub?.cancel();
+      _master = false;
+      _cluePhase = null;
+      _players = const [];
+      if (party != null) {
+        PartyService.isMaster(party, _uid).then((m) {
+          _master = m;
+          _checkAllReady(party);
+        });
+        _playersSub = PartyService.watchPlayers(party).listen((q) {
+          _players = [for (final d in q.docs) d.data()];
+          _checkAllReady(party);
+        });
+        // fine partita: classifica e Babbo Natale segreto svelato
+        _partySub = PartyService.watchParty(party).listen((p) {
+          _cluePhase = p?['cluePhase'] as String?;
+          _checkAllReady(party);
+          final go = p?['gameOver'];
+          if (go is! Map) return;
+          _later(() => showGamePopup(context,
+              key: 'gameover:${go['winner']}:${[for (final r in (go['ranking'] as List? ?? const [])) '${(r as Map)['uid']}${r['clues']}'].join(',')}',
+              title: '🏆 Fine partita',
+              colors: Pal.gold,
+              content: (context, close) => _gameOver(go)));
+        });
+        _stateSub = TableService.watchState(party).listen(_onState);
+        _checksSub = TableService.watchLocalsRequests(party).listen((q) {
+          for (final r in q.docs) {
+            if (r.data()['approver'] != _uid) continue;
+            // tocca a te approvare una prova
+            _later(() => showGamePopup(context,
+                key: 'check:${r.id}',
+                title: 'Prova da approvare',
+                colors: Pal.gold,
+                content: (context, close) => CheckAnswer(party: party, id: r.id, data: r.data(), me: _uid, close: close)));
+          }
+        });
+      }
     }
     if (party == null) return;
     final sp = u?['spotted'];
@@ -310,7 +357,7 @@ class _GamePopupsWatcherState extends State<GamePopupsWatcher> {
     }
     final pr = u?['priority'];
     if (kTableMode && pr is Map && TableService.priorityValid(u)) {
-      final key = 'priority:${pr['target']}:${pr['untilAction']}';
+      final key = 'priority:${pr['target']}:${pr['round']}:${pr['zone']}:${pr['sector']}';
       _later(() => showGamePopup(context,
           key: key, title: 'Hai notato ${pr['target']}!', colors: _spotColors, content: _priority(party, '${pr['target']}')));
     }
@@ -340,6 +387,49 @@ class _GamePopupsWatcherState extends State<GamePopupsWatcher> {
 
   static const _spotColors = [Color(0xFFC0563A), Color(0xFFE89A6A)];
 
+  /// Al Master: tutti hanno nascosto i loro indizi e il piazzamento è ancora aperto → "Avvia la partita".
+  void _checkAllReady(String party) {
+    if (!_master || _cluePhase != 'placing' || _players.isEmpty) return;
+    if (!_players.every((p) => p['cluesReady'] == true)) return;
+    _later(() => showGamePopup(context,
+        key: 'allready:${_players.first['cluePlacement']}:${_players.length}',
+        title: 'Tutti hanno nascosto i loro indizi',
+        colors: Pal.gold,
+        content: (context, close) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+              Text('Pronti: ${_players.length}/${_players.length}. Quando vuoi, avvia la partita: da lì gli indizi si cercano.'),
+              _PopupButton(
+                label: 'Avvia la partita',
+                icon: Icons.play_arrow,
+                colors: Pal.gold,
+                close: close,
+                action: () => ClueService.closePlacement(party),
+              ),
+            ])));
+  }
+
+  Widget _gameOver(Map go) {
+    final winner = go['winner'] as String?;
+    final santa = (go['santas'] as Map?)?[_uid];
+    final rows = [for (final r in (go['ranking'] as List? ?? const [])) Map<String, dynamic>.from(r as Map)];
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+      Text(
+          winner == null
+              ? 'Il tavolo ha chiuso la partita.'
+              : winner == _uid
+                  ? 'Hai vinto: hai in mano tutti e 3 i tuoi indizi!'
+                  : 'Ha vinto $winner: ha in mano tutti e 3 i suoi indizi.',
+          style: const TextStyle(fontWeight: FontWeight.w800)),
+      const SizedBox(height: 10),
+      for (var i = 0; i < rows.length; i++)
+        Text('${i + 1}. ${rows[i]['uid'] == _uid ? 'tu' : rows[i]['uid']} · ${rows[i]['clues']}/3 indizi · '
+            '${rows[i]['badges']} badge · ${rows[i]['coins']} 🪙'),
+      if (santa != null) ...[
+        const SizedBox(height: 12),
+        Text('🎅 Il tuo Babbo Natale segreto era $santa', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+      ],
+    ]);
+  }
+
   // ------------------------------------------------------------------ contenuti
 
   /// Hai notato qualcuno: con la priorità puoi sfidarlo, usare un'abilità o uno strumento, oppure lasciar stare.
@@ -350,12 +440,11 @@ class _GamePopupsWatcherState extends State<GamePopupsWatcher> {
           if (u != null && !TableService.priorityValid(u)) {
             return const Text('Non hai più la priorità: l’occasione è passata.', style: TextStyle(color: Pal.sub));
           }
-          final left = _i((u?['priority'] as Map?)?['untilAction']) - TableClock.actions;
           return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
             Text('$target è entrato nel tuo settore, ti ha visto e non si è nascosto. Hai la priorità: puoi reagire '
                 'subito, anche se hai appena agito.'),
             const SizedBox(height: 4),
-            Text('La priorità scade dopo ${left <= 1 ? 'la prossima azione' : 'altre $left azioni'} del gruppo.',
+            Text('La priorità vale finché $target non fa la sua prossima azione (o fino alla fine della fase).',
                 style: const TextStyle(color: Pal.sub, fontSize: 12)),
             _PopupButton(
               label: 'Sfida $target ($kPriorityChallengeCost azione)',
@@ -447,4 +536,36 @@ class _GamePopupsWatcherState extends State<GamePopupsWatcher> {
 
   @override
   Widget build(BuildContext context) => const SizedBox.shrink();
+}
+
+
+/// Una prova da approvare: "Marco: serve 12 o più?" con No / Sì (e, per i locali, "di 5 o più").
+class CheckAnswer extends StatelessWidget {
+  final String party, id, me;
+  final Map<String, dynamic> data;
+  final VoidCallback? close;
+  const CheckAnswer({super.key, required this.party, required this.id, required this.data, required this.me, this.close});
+
+  @override
+  Widget build(BuildContext context) {
+    final who = '${data['uid']}';
+    final cd = (data['cd'] as num?)?.toInt();
+    final locals = data['kind'] == null || data['kind'] == 'locals';
+    Future<void> answer(bool ok, {bool great = false}) =>
+        TableService.answerCheck(party, id, success: ok, great: great, by: me);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+        Text(cd == null ? '$who: ha superato la prova?' : '$who: serve $cd o più?',
+            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+        const Text('Guarda il suo tiro al tavolo e rispondi.', style: TextStyle(color: Pal.sub, fontSize: 12)),
+        _PopupButton(label: 'No', icon: Icons.close, colors: const [Color(0xFF8C8C8C), Color(0xFFBDBDBD)], close: close, action: () => answer(false)),
+        _PopupButton(label: cd == null ? 'Sì' : 'Sì, $cd o più', icon: Icons.check, colors: Pal.gold, close: close, action: () => answer(true)),
+        if (locals && cd != null)
+          _PopupButton(
+              label: 'Sì, ${cd + 5} o più', icon: Icons.done_all, colors: const [Color(0xFF3F9A5B), Color(0xFF8BD0A0)], close: close,
+              action: () => answer(true, great: true)),
+      ]),
+    );
+  }
 }

@@ -66,6 +66,7 @@ const Map<String, List<SectorType>> kDefaultSectors = {
 const int kMinSectors = 1;
 const int kMaxSectors = 8;
 const int kLiveSectors = 4; // dal vivo: i 4 spicchi del cerchio
+const String kGuildZone = 'hub'; // la Gilda (rifornimento principale e Forgia) sta nell'Hub centrale
 
 /// Disposizione dei settori e biomi della partita corrente (tavolo).
 /// La aggiorna in tempo reale l'osservatore della tab Tavolo dallo stato della partita
@@ -82,6 +83,7 @@ class TableLayout {
   /// Titolo di un settore nei testi per i giocatori: il nome del punto del capopalestra
   /// (es. "Bordo del cratere"), altrimenti il tipo e il numero (es. "Cittadino 2").
   static String title(String zone, int n) {
+    if (isGuild(zone, n)) return 'La Gilda';
     final gym = gymPlace(zone, n);
     if (gym != null) return gym;
     final t = typeOf(zone, n);
@@ -95,6 +97,21 @@ class TableLayout {
     if (g == null || !kTableMode) return null;
     return firstOf(zone, g.sectorType) ?? 1;
   }
+
+  /// La Gilda: il settore dell'Hub da cui partono tutti, con il rifornimento principale (Mercato centrale) e la
+  /// Forgia (l'unico posto dove si fa crafting). È il primo settore cittadino dell'Hub che non è del capopalestra
+  /// (con la disposizione di partenza il 2); se non ce n'è, il primo cittadino, altrimenti il settore 1.
+  static int guildSector() {
+    final list = sectors[kGuildZone] ?? kDefaultSectors[kGuildZone] ?? const [];
+    final gym = gymSector(kGuildZone);
+    for (var i = 0; i < list.length; i++) {
+      if (list[i] == SectorType.cittadino && i + 1 != gym) return i + 1;
+    }
+    return firstOf(kGuildZone, SectorType.cittadino) ?? 1;
+  }
+
+  /// Il settore [n] di [zone] è la Gilda? (solo al tavolo)
+  static bool isGuild(String zone, int n) => kTableMode && zone == kGuildZone && n == guildSector();
 
   /// Nome del punto se il settore [n] è quello del capopalestra.
   static String? gymPlace(String zone, int n) => gymSector(zone) == n ? kZoneGyms[zone]?.place : null;

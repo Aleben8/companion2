@@ -312,8 +312,9 @@ class _InventoryTabState extends State<InventoryTab> {
               for (final d in docs)
                 Builder(builder: (_) {
                   final t = d.data();
-                  final give = itemDef(ItemId.values.byName(t['give'] as String)).name;
+                  final give = t['give'] == null ? null : itemDef(ItemId.values.byName(t['give'] as String)).name;
                   final want = t['want'] == null ? null : itemDef(ItemId.values.byName(t['want'] as String)).name;
+                  final clue = t['wantClue'] == null ? null : '${t['wantClueLabel'] ?? 'un indizio'}';
                   Future<void> answer(bool accept) async {
                     try {
                       await ItemService.answerTrade(party, d.id, _uid, accept: accept);
@@ -328,9 +329,13 @@ class _InventoryTabState extends State<InventoryTab> {
                     label: 'Proposta di scambio',
                     labelOnTop: true,
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(want == null
-                          ? '${t['from']} ti regala: $give'
-                          : '${t['from']} ti offre $give in cambio di $want'),
+                      Text(clue != null
+                          ? (give == null
+                              ? '${t['from']} ti chiede l’indizio $clue (è suo)'
+                              : '${t['from']} ti offre $give in cambio dell’indizio $clue (è suo)')
+                          : want == null
+                              ? '${t['from']} ti regala: $give'
+                              : '${t['from']} ti offre $give in cambio di $want'),
                       const SizedBox(height: 8),
                       Row(children: [
                         Expanded(child: DropButton(label: 'Accetta', icon: Icons.check, height: 40, colors: Pal.gold, onTap: () => answer(true))),
@@ -418,8 +423,9 @@ class _InventoryTabState extends State<InventoryTab> {
           Row(children: [
             Expanded(
               child: DropButton(
-                // al tavolo l'emporio sta nella tab Tavolo (si apre nei settori cittadini): qui solo il crafting
-                label: kTableMode ? 'Crafting' : 'Emporio',
+                // al tavolo l'emporio sta nella tab Tavolo (si apre nei settori cittadini): qui solo la Forgia
+                // (si forgia solo nella Gilda; altrove si vedono le ricette)
+                label: kTableMode ? 'Forgia' : 'Emporio',
                 icon: kTableMode ? Icons.handyman : Icons.storefront,
                 height: 44,
                 colors: Pal.gold,

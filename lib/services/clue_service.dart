@@ -7,6 +7,7 @@ import '../abilities.dart';
 import '../geo.dart';
 import '../items.dart';
 import '../mode.dart';
+import '../table/phases.dart';
 import '../table/sectors.dart';
 import 'ability_service.dart';
 import 'item_service.dart';
@@ -23,15 +24,19 @@ const int kCluesPerPlayer = 3;
 /// Un simbolo per giocatore: identifica chi ha piazzato l'indizio (carte sul tavolo).
 const List<String> kClueSymbols = ['▲', '●', '■', '◆', '★', '✚', '☾', '❖', '♥', '♣'];
 
-/// Indizi: ogni giocatore ne assegna [kCluesPerPlayer] a un altro giocatore e li
-/// nasconde sulla mappa all'inizio della partita. Li trova chi ci passa (non per forza il destinatario).
+/// Indizi (Babbo Natale segreto): ognuno sceglie **una** persona a cui nascondere [kCluesPerPlayer] indizi (non se
+/// stesso, non chi è già stato scelto: ognuno riceve da una sola persona, vedi [canChoose]). Chi nasconde i tuoi
+/// indizi è il tuo Babbo Natale, e chi sia resta segreto fino alla fine. Gli indizi hanno il simbolo del Babbo Natale (▲1, ▲2, ▲3) e formano una
+/// catena (▲1 → ▲2 → ▲3 → ▲1). Vince chi ha per primo in mano tutti e 3 i suoi.
 ///
 /// Firestore:
-///   Party/{codice}                      -> { cluePhase: 'placing' | 'playing' }
-///   Party/{codice}/players/{uid}        -> { symbol, cluesReady }
-///   Party/{codice}/clues/{id}           -> { ownerUid, targetUid, symbol, number, text,
-///                                            place: {zone, sector} | {lat, lng},
-///                                            status: 'hidden' | 'found', foundBy, declared, declaredAt }
+///   Party/{codice}                      -> { cluePhase: 'placing' | 'playing', gameOver: {winner, ranking, at} }
+///   Party/{codice}/players/{uid}        -> { symbol, cluesReady, santaFor (a chi nasconde gli indizi) }
+///   Party/{codice}/clues/{id}           -> { ownerUid (Babbo Natale), targetUid, symbol, number, text, nextHint,
+///                                            place: {zone, sector} | {lat, lng}, origPlace,
+///                                            status: 'hidden' | 'found', holder, foundBy, declared,
+///                                            moved, movedBy, movedBySymbol }
+///   Party/{codice}/traces/{id}          -> tracce vecchie: { old: true, clueId, to, symbol, zone, sector }
 class ClueService {
   static final _db = FirebaseFirestore.instance;
   static final _rnd = Random();
@@ -53,10 +58,10 @@ class ClueService {
 
   // ---------------------------------------------------------------- Master
 
-  /// Apre il piazzamento: assegna a caso un simbolo a ogni giocatore e azzera gli indizi.
+  /// Apre il piazzamento: un simbolo a ogni giocatore, indizi e destinatari azzerati.
   static Future<void> openPlacement(String party) async {
     final players = await PartyService.players(party).get();
-    if (players.docs.length < 2) throw Exception('Servono almeno 2 giocatori nel party');
+    if (players.docs.length < 3) throw Exception('Per il Babbo Natale segreto servono almeno 3 giocatori');
     final batch = _db.batch();
     await resetPlacement(batch, party, players.docs.map((d) => d.id).toList());
     await batch.commit();
@@ -73,12 +78,29 @@ class ClueService {
     for (var i = 0; i < ids.length; i++) {
       batch.set(
         PartyService.players(party).doc(ids[i]),
-        {'symbol': symbolFor(i), 'cluesReady': false, 'cluePlacement': placement},
+        {'symbol': symbolFor(i), 'cluesReady': false, 'cluePlacement': placement, 'santaFor': FieldValue.delete()},
         SetOptions(merge: true),
       );
     }
-    batch.set(PartyService.party(party), {'cluePhase': 'placing'}, SetOptions(merge: true));
+    batch.set(PartyService.party(party), {'cluePhase': 'placing', 'gameOver': FieldValue.delete()}, SetOptions(merge: true));
   }
+
+  /// [me] può scegliere [target] come destinatario dei suoi indizi? [santaFor]: per ogni giocatore chi ha già scelto
+  /// (null = nessuno). Non se stesso, non chi è già stato scelto da un altro, e non una scelta che lascerebbe l'ultimo
+  /// giocatore senza nessuno da scegliere tranne se stesso (così ognuno riceve da una sola persona).
+  static String? chooseBlock(Map<String, String?> santaFor, String me, String target) {
+    if (target == me) return 'Non puoi scegliere te stesso';
+    if (santaFor.entries.any((e) => e.key != me && e.value == target)) return 'già scelto da un altro';
+    final givers = [for (final e in santaFor.entries) if (e.key != me && e.value == null) e.key];
+    final taken = {for (final e in santaFor.entries) if (e.key != me && e.value != null) e.value, target};
+    final left = [for (final p in santaFor.keys) if (!taken.contains(p)) p];
+    if (givers.length == 1 && left.length == 1 && givers.first == left.first) {
+      return '${givers.first} resterebbe senza nessuno da scegliere';
+    }
+    return null;
+  }
+
+  static bool canChoose(Map<String, String?> santaFor, String me, String target) => chooseBlock(santaFor, me, target) == null;
 
   /// Al primo avvio al tavolo: chi ha nascosto un indizio in un bioma che non è in gioco deve
   /// ridisporre i suoi (vengono cancellati e il piazzamento si riapre). Restituisce chi deve rifarli.
@@ -100,14 +122,72 @@ class ClueService {
     return redo.toList();
   }
 
-  /// Chiude il piazzamento: da qui gli indizi si possono cercare.
-  static Future<void> closePlacement(String party) =>
-      PartyService.party(party).set({'cluePhase': 'playing'}, SetOptions(merge: true));
+  /// Chiude il piazzamento: da qui gli indizi si possono cercare. Al tavolo fissa per ogni indizio il tipo di settore
+  /// dell'indizio successivo della catena ("Il prossimo è in un settore impervio") e lascia, dove il Babbo Natale ha
+  /// nascosto ogni indizio, una **traccia vecchia** che vede solo il destinatario.
+  static Future<void> closePlacement(String party) async {
+    final all = (await clues(party).get()).docs;
+    final batch = _db.batch();
+    final traces = PartyService.party(party).collection('traces');
+    for (final d in (await traces.where('old', isEqualTo: true).get()).docs) {
+      batch.delete(d.reference);
+    }
+    if (kTableMode) await TableService.loadLayout(party);
+    for (final d in all) {
+      final c = d.data();
+      final place = c['place'] as Map?;
+      final next = all.where((o) =>
+          o.data()['ownerUid'] == c['ownerUid'] && o.data()['number'] == ((c['number'] as num? ?? 1).toInt() % kCluesPerPlayer) + 1);
+      final np = next.isEmpty ? null : next.first.data()['place'] as Map?;
+      final type = kTableMode && np?['zone'] != null ? TableLayout.typeOf('${np!['zone']}', (np['sector'] as num).toInt()) : null;
+      batch.update(d.reference, {
+        'origPlace': place,
+        if (type != null) 'nextHint': 'Il prossimo è in un settore ${type.label.toLowerCase()}',
+      });
+      if (kTableMode && place?['zone'] != null && c['status'] == 'hidden') {
+        batch.set(traces.doc(), {
+          'old': true,
+          'kind': 'old',
+          'clueId': d.id,
+          'to': c['targetUid'],
+          'symbol': c['symbol'],
+          'zone': place!['zone'],
+          'sector': place['sector'],
+          'strength': 1,
+          'round': 0,
+        });
+      }
+    }
+    batch.set(PartyService.party(party), {'cluePhase': 'playing'}, SetOptions(merge: true));
+    await batch.commit();
+  }
+
+  /// Tracce vecchie da ricreare (dopo che l'avvio della partita ha svuotato le tracce).
+  static Future<void> addOldTraces(WriteBatch batch, String party) async {
+    final traces = PartyService.party(party).collection('traces');
+    for (final d in (await clues(party).where('status', isEqualTo: 'hidden').get()).docs) {
+      final c = d.data();
+      final place = (c['origPlace'] ?? c['place']) as Map?;
+      if (place?['zone'] == null) continue;
+      batch.set(traces.doc(), {
+        'old': true,
+        'kind': 'old',
+        'clueId': d.id,
+        'to': c['targetUid'],
+        'symbol': c['symbol'],
+        'zone': place!['zone'],
+        'sector': place['sector'],
+        'strength': 1,
+        'round': 0,
+      });
+    }
+  }
 
   // ------------------------------------------------------------ Giocatori
 
   /// Salva i 3 indizi del giocatore (sostituisce quelli già piazzati).
   /// [places]: {zone, sector} al tavolo, {lat, lng} dal vivo.
+  /// [targetUid]: a chi sono destinati (lo sceglie chi li nasconde, vedi [chooseBlock]).
   static Future<void> placeClues({
     required String party,
     required String uid,
@@ -117,7 +197,12 @@ class ClueService {
   }) async {
     final p = (await PartyService.party(party).get()).data();
     if (p?['cluePhase'] != 'placing') throw Exception('Il piazzamento degli indizi non è aperto');
-    if (targetUid == uid) throw Exception('Scegli un altro giocatore come destinatario');
+    if (targetUid.isEmpty) throw Exception('Scegli a chi sono destinati i tuoi indizi');
+    final santaFor = {
+      for (final d in (await PartyService.players(party).get()).docs) d.id: d.data()['santaFor'] as String?,
+    };
+    final why = chooseBlock(santaFor, uid, targetUid);
+    if (why != null) throw Exception(why == 'già scelto da un altro' ? '$targetUid è già stato scelto da un altro' : why);
     if (texts.length != kCluesPerPlayer || places.length != kCluesPerPlayer) {
       throw Exception('Servono esattamente $kCluesPerPlayer indizi');
     }
@@ -147,7 +232,7 @@ class ClueService {
         'createdAt': FieldValue.serverTimestamp(),
       });
     }
-    batch.set(PartyService.players(party).doc(uid), {'cluesReady': true}, SetOptions(merge: true));
+    batch.set(PartyService.players(party).doc(uid), {'cluesReady': true, 'santaFor': targetUid}, SetOptions(merge: true));
     await batch.commit();
   }
 
@@ -207,9 +292,10 @@ class ClueService {
 
     final q = await clues(party).where('status', isEqualTo: 'hidden').get();
     final found = <Map<String, dynamic>>[];
+    final foreign = <Map<String, dynamic>>[];
     for (final d in q.docs) {
       final c = d.data();
-      if (c['ownerUid'] == uid) continue;
+      if (c['ownerUid'] == uid) continue; // i tuoi (che hai nascosto tu) non si trovano
       final place = c['place'] as Map?;
       if (place == null) continue;
       final here = kTableMode
@@ -217,53 +303,202 @@ class ClueService {
           : distanceMeters(pos!.latitude, pos.longitude, (place['lat'] as num).toDouble(), (place['lng'] as num).toDouble()) <=
               kClueRadiusMeters;
       if (!here) continue;
+      if (c['targetUid'] != uid) {
+        // non è tuo: vedi solo simbolo e numero, e scegli (lascialo, spostalo, prendilo)
+        foreign.add({'id': d.id, 'symbol': c['symbol'], 'number': c['number'], 'moved': c['moved'] == true});
+        continue;
+      }
+      // è tuo: lo prendi (è pubblico come numero: "Marco · 2/3")
       final ok = await _db.runTransaction<bool>((tx) async {
         final cur = (await tx.get(d.reference)).data();
         if (cur == null || cur['status'] != 'hidden') return false;
-        tx.update(d.reference, {'status': 'found', 'foundBy': uid, 'foundAt': FieldValue.serverTimestamp()});
+        tx.update(d.reference, {
+          'status': 'found',
+          'foundBy': uid,
+          'holder': uid,
+          'declared': true,
+          'foundAt': FieldValue.serverTimestamp(),
+        });
         return true;
       });
-      if (ok) found.add({...c, 'id': d.id});
+      if (ok) {
+        found.add({...c, 'id': d.id});
+        await ItemService.grant(uid, coins: kCoinsDeclare);
+        await _inHand(party, uid, d.id);
+      }
     }
 
     // Nessun indizio: con una piccola probabilità trovi invece uno strumento.
     String? item;
     // nei settori impervi si trova qualcosa più spesso
     final itemChance = sectorType == SectorType.impervio ? kImperviousSearchItemChance : kSearchItemChance;
-    if (found.isEmpty && _rnd.nextDouble() < itemChance) {
+    if (found.isEmpty && foreign.isEmpty && _rnd.nextDouble() < itemChance) {
       final id = ItemService.randomDrop(rnd: _rnd);
       final txt = await ItemService.grant(uid, items: await ItemService.luckyDrops(uid, [id], rnd: _rnd)); // Fortuna
       item = txt;
     }
-    return SearchResult(found, item);
+    return SearchResult(found, item, foreign: foreign);
   }
 
-  /// "Ho preso la carta": dichiara di avere l'indizio (lo vedono tutti, senza il testo).
-  /// Se l'indizio NON era destinato a te, ricevi uno strumento a caso come bonus
-  /// (è il premio per aver rischiato di diventare un bersaglio). Restituisce il nome dello strumento, o null.
-  static Future<String?> declare(String party, String clueId, String uid) async {
-    final ref = clues(party).doc(clueId);
+  /// Chi tiene in mano un indizio (dopo averlo trovato, preso, scambiato o vinto in PvP).
+  static String? holderOf(Map<String, dynamic> c) => (c['holder'] ?? c['foundBy']) as String?;
+
+  /// Quanti dei suoi indizi [uid] ha in mano (pubblico: "Marco · 2/3").
+  static int progress(Iterable<Map<String, dynamic>> all, String uid) =>
+      all.where((c) => c['targetUid'] == uid && holderOf(c) == uid).length;
+
+  static Future<DocumentSnapshot<Map<String, dynamic>>> _foreignClue(String party, String uid, String clueId) async {
+    final d = await clues(party).doc(clueId).get();
+    final c = d.data();
+    if (c == null || c['status'] != 'hidden') throw Exception('L’indizio non è più qui');
+    if (c['targetUid'] == uid || c['ownerUid'] == uid) throw Exception('Questo indizio non si sceglie così');
+    if (kTableMode) {
+      final pos = (await ItemService.userRef(uid).get()).data()?['pos'] as Map?;
+      final pl = c['place'] as Map?;
+      if (pos?['zone'] != pl?['zone'] || pos?['sector'] != pl?['sector']) throw Exception('L’indizio non è nel tuo settore');
+    }
+    return d;
+  }
+
+  /// "Lascialo e cerca ancora": l'indizio resta dov'era e hai un tentativo gratis di trovare uno strumento.
+  static Future<String?> leaveClue(String party, String uid, String clueId) async {
+    await _foreignClue(party, uid, clueId);
+    if (_rnd.nextDouble() >= kLeaveClueItemChance) return null;
+    return ItemService.grant(uid, items: await ItemService.luckyDrops(uid, [ItemService.randomDrop(rnd: _rnd)], rnd: _rnd));
+  }
+
+  /// Settori dove puoi spostare un indizio trovato: gli altri della tua zona.
+  static Future<List<int>> moveTargets(String party, String uid) async {
+    await TableService.loadLayout(party);
+    final pos = (await ItemService.userRef(uid).get()).data()?['pos'] as Map?;
+    if (pos == null) return const [];
+    final zone = '${pos['zone']}';
+    return [for (var n = 1; n <= TableLayout.count(zone); n++) if (n != (pos['sector'] as num).toInt()) n];
+  }
+
+  /// "Spostalo" (1 azione, solo al tavolo): lo nascondi in un altro settore della stessa zona, una sola volta per
+  /// indizio. La traccia vecchia resta dov'era; nel nuovo settore resta la tua traccia normale.
+  static Future<void> moveClue(String party, String uid, String clueId, int sector) async {
+    if (!kTableMode) throw Exception('Dal vivo gli indizi non si spostano');
+    final d = await _foreignClue(party, uid, clueId);
+    if (d.data()?['moved'] == true) throw Exception('Questo indizio è già stato spostato una volta');
+    if (!(await moveTargets(party, uid)).contains(sector)) throw Exception('Scegli un altro settore della tua zona');
+    final pl = d.data()!['place'] as Map;
+    // è una reazione alla ricerca: si paga l'azione (se non ne hai, la perdi nella fase dopo) senza le regole di turno
+    await TableService.spendAction(party, uid, kind: ActKind.forced);
+    final me = (await PartyService.players(party).doc(uid).get()).data();
+    await d.reference.update({
+      'place': {'zone': pl['zone'], 'sector': sector},
+      'origPlace': d.data()!['origPlace'] ?? pl,
+      'moved': true,
+      'movedBy': uid,
+      'movedBySymbol': me?['symbol'] ?? '?',
+    });
+    await ItemService.addTrace(party, uid, {
+      'kind': 'move',
+      'zone': pl['zone'],
+      'sector': sector,
+      'strength': traceStrength(TableLayout.typeOf('${pl['zone']}', sector)),
+    });
+  }
+
+  /// "Prendilo": viene dichiarato a tutti e ricevi lo strumento bonus e le monete. Il destinatario può recuperarlo con
+  /// uno scambio o battendoti in PvP. Restituisce il nome dello strumento.
+  static Future<String> takeClue(String party, String uid, String clueId) async {
+    final d = await _foreignClue(party, uid, clueId);
     final uref = ItemService.userRef(uid);
     final limit = await ItemService.bagLimit(uid);
     final drops = await ItemService.luckyDrops(uid, [ItemService.randomDrop(rnd: _rnd)], rnd: _rnd); // Fortuna
-    return _db.runTransaction<String?>((tx) async {
-      final c = (await tx.get(ref)).data();
+    return _db.runTransaction<String>((tx) async {
+      final c = (await tx.get(d.reference)).data();
       final u = (await tx.get(uref)).data() ?? {};
-      if (c == null || c['foundBy'] != uid) throw Exception('Non hai questo indizio');
-      if (c['declared'] == true) return null;
-      final bonus = c['targetUid'] != uid;
-      tx.update(ref, {'declared': true, 'declaredAt': FieldValue.serverTimestamp(), 'bonusGiven': bonus});
+      if (c == null || c['status'] != 'hidden') throw Exception('L’indizio non è più qui');
+      tx.update(d.reference, {
+        'status': 'found',
+        'foundBy': uid,
+        'holder': uid,
+        'declared': true,
+        'declaredAt': FieldValue.serverTimestamp(),
+        'bonusGiven': true,
+      });
       final inv = ItemService.readInventory(u);
-      String? name;
-      if (bonus) {
-        name = [
-          for (final id in drops)
-            ItemService.addItem(inv, id.name, 1, limit) ? itemDef(id).name : '${itemDef(id).name} (borsa piena: perso)',
-        ].join(' e ');
-      }
+      final name = [
+        for (final id in drops)
+          ItemService.addItem(inv, id.name, 1, limit) ? itemDef(id).name : '${itemDef(id).name} (borsa piena: perso)',
+      ].join(' e ');
       tx.set(uref, {'inventory': inv, 'coins': ItemService.coinsOf(u) + kCoinsDeclare}, SetOptions(merge: true));
-      return name ?? '';
+      return name;
     });
+  }
+
+  /// Un indizio passa a [to] (scambio o PvP). Se è suo, conta per la vittoria.
+  static Future<void> handOver(String party, String clueId, String to) async {
+    await clues(party).doc(clueId).update({'holder': to});
+    await _inHand(party, to, clueId);
+  }
+
+  /// PvP: chi vince prende un indizio destinato a lui, se l'avversario ne ha. Restituisce "▲2" o null.
+  static Future<String?> onPvpWin(String party, String winner, String loser) async {
+    final held = (await clues(party).where('targetUid', isEqualTo: winner).get()).docs.where((d) => holderOf(d.data()) == loser);
+    if (held.isEmpty) return null;
+    final d = held.first;
+    await handOver(party, d.id, winner);
+    return '${d.data()['symbol']}${d.data()['number']}';
+  }
+
+  /// [uid] ha in mano un suo indizio: la traccia vecchia sparisce e, se sono tutti e 3, ha vinto.
+  static Future<void> _inHand(String party, String uid, String clueId) async {
+    final c = (await clues(party).doc(clueId).get()).data();
+    if (c?['targetUid'] != uid) return;
+    for (final t in (await PartyService.party(party).collection('traces').where('clueId', isEqualTo: clueId).get()).docs) {
+      await t.reference.delete();
+    }
+    final all = [for (final d in (await clues(party).get()).docs) d.data()];
+    if (progress(all, uid) >= kCluesPerPlayer) {
+      final p = (await PartyService.party(party).get()).data();
+      if (p?['gameOver'] == null) await endGame(party, winner: uid);
+    }
+  }
+
+  /// Fine partita: per il primo che ha in mano tutti e 3 i suoi indizi ([winner]), oppure quando lo decide il tavolo
+  /// (il Master preme "Fine partita"). Classifica: indizi propri in mano, poi badge della partita, poi monete. A fine
+  /// partita ognuno scopre chi era il suo Babbo Natale segreto.
+  static Future<void> endGame(String party, {String? winner}) async {
+    final all = [for (final d in (await clues(party).get()).docs) d.data()];
+    final rows = <Map<String, dynamic>>[];
+    final santas = <String, String>{};
+    for (final p in (await PartyService.players(party).get()).docs) {
+      final u = (await ItemService.userRef(p.id).get()).data();
+      rows.add({
+        'uid': p.id,
+        'clues': progress(all, p.id),
+        'badges': (u?['gameBadges'] as List?)?.length ?? 0,
+        'coins': ItemService.coinsOf(u),
+      });
+      final to = p.data()['santaFor'];
+      if (to is String) santas[to] = p.id;
+    }
+    rows.sort((a, b) {
+      for (final k in ['clues', 'badges', 'coins']) {
+        final c = (b[k] as int).compareTo(a[k] as int);
+        if (c != 0) return c;
+      }
+      return 0;
+    });
+    await PartyService.party(party).set({
+      'gameOver': {'winner': winner, 'ranking': rows, 'santas': santas, 'at': FieldValue.serverTimestamp()},
+    }, SetOptions(merge: true));
+  }
+
+  /// Vecchie partite: "Ho preso la carta" per un indizio trovato ma non ancora dichiarato.
+  static Future<String?> declare(String party, String clueId, String uid) async {
+    final ref = clues(party).doc(clueId);
+    final c = (await ref.get()).data();
+    if (c == null || c['foundBy'] != uid) throw Exception('Non hai questo indizio');
+    if (c['declared'] == true) return null;
+    await ref.update({'declared': true, 'holder': uid, 'declaredAt': FieldValue.serverTimestamp()});
+    await ItemService.grant(uid, coins: kCoinsDeclare);
+    return '';
   }
 }
 
@@ -277,7 +512,8 @@ Future<void> _assertNotDistracted(String party, String uid, Map pos) async {
 
 /// Esito di una ricerca: indizi trovati e, se non c'erano indizi, l'eventuale strumento trovato.
 class SearchResult {
-  final List<Map<String, dynamic>> clues;
+  final List<Map<String, dynamic>> clues; // i tuoi, trovati e presi (con il testo)
   final String? item; // testo del premio ("Pozione")
-  const SearchResult(this.clues, this.item);
+  final List<Map<String, dynamic>> foreign; // non tuoi: solo id, simbolo e numero (scegli cosa farne)
+  const SearchResult(this.clues, this.item, {this.foreign = const []});
 }

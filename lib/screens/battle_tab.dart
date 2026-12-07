@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../abilities.dart';
 import '../constants.dart';
 import '../items.dart';
+import '../mode.dart';
 import '../services/battle_service.dart';
 import '../services/item_service.dart';
 import '../services/session.dart';
@@ -1111,7 +1112,13 @@ Future<void> showBattleResultPopup(BuildContext context, String battleId, String
           ],
           if (r.title == 'Sconfitta') ...[
             const SizedBox(height: 8),
-            const Text('Il tuo Pokémon è esausto: aspetta il recupero o usa un Revitalizzante.', style: TextStyle(fontSize: 12)),
+            Text(
+                data['defeatFor'] == me && data['defeatText'] != null
+                    ? '${data['defeatText']}${'${data['defeatText']}'.contains('Tenacia') ? '' : ' (o usa un Revitalizzante).'}'
+                    : kTableMode
+                        ? 'Sei stato sconfitto: torni al rifugio e resti fermo per una fase (o usa un Revitalizzante).'
+                        : 'Il tuo Pokémon è esausto: aspetta il recupero o usa un Revitalizzante.',
+                style: const TextStyle(fontSize: 12)),
           ],
         ]);
       },

@@ -10,6 +10,7 @@ import '../abilities.dart';
 import '../mode.dart';
 import '../services/ability_service.dart';
 import '../services/battle_service.dart';
+import '../services/clue_service.dart';
 import '../services/item_service.dart';
 import '../services/live_service.dart';
 import '../services/location_service.dart';
@@ -25,8 +26,10 @@ import 'shop_sheet.dart';
 import 'table_sheets.dart';
 import '../theme.dart';
 import '../widgets/abilities_card.dart';
+import '../widgets/clues_card.dart';
 import '../widgets/common.dart';
 import '../widgets/drop.dart';
+import '../widgets/game_manual.dart';
 import '../widgets/game_popups.dart';
 import '../widgets/game_status.dart';
 
@@ -505,12 +508,16 @@ class _TableTabState extends State<TableTab> {
                   TableLayout.biomes = started ? TableService.biomesOf(st) : null;
                 }
                 TableClock.actions = _i(st?['actions']); // fasi del giorno: azioni del gruppo
+                TableClock.state = st;
                 final wild = uSnap.data?['wildEncounter'] as Map?;
                 final locals = uSnap.data?['localsInfo'] as Map?;
                 final spotted = uSnap.data?['spotted'] as Map?;
                 final ropes = ItemService.readInventory(uSnap.data)['fune'] ?? 0;
                 return Column(children: [
                   SectionTitle(table ? 'Tavolo' : 'Partita'),
+                  GameManualButton(live: !table), // il manuale: regole di base, sempre in cima (tavolo o dal vivo)
+                  // piazzamento degli indizi aperto: il Master avvia, gli altri aspettano
+                  PlacementBanner(party: _party!, uid: me, master: _master),
                   // al tavolo gli strumenti del Master stanno in fondo (prima dell'avvio restano in cima)
                   if (_master && (!table || !started)) _masterTools(started, st, events),
                   if (!started)
@@ -524,6 +531,7 @@ class _TableTabState extends State<TableTab> {
                     )
                   else ...[
                     // le azioni stanno in tre pannelli che salgono dal basso: in cima, sopra il giorno
+                    if (table) MyCluesStrip(party: _party!, me: me),
                     if (table) _actionTiles(me),
                     if (table && !kTableTurns)
                       _phaseCard(st!, uSnap.data, me)
@@ -535,7 +543,7 @@ class _TableTabState extends State<TableTab> {
                     if (table && spotted != null) _spottedCard(spotted, ropes),
                     if (table && wild != null) _wildCard(wild),
                     if (table && locals != null) _localsCard(locals, me),
-                    if (table && _master) _localsRequests(),
+                    if (table) _localsRequests(),
                     if (table) ...[
                       _positionCard(pos, st: st, events: events, me: me, user: uSnap.data),
                     ] else ...[
@@ -776,8 +784,14 @@ class _TableTabState extends State<TableTab> {
     final round = max(1, _i(st['round']));
     final per = actionsPerPlayer(st);
     final used = usedActions(st, me);
-    final lostNow = used - min(used, _i((st['used'] as Map?)?[me])); // azioni perse in questa fase
+    final lostNow = min(used, lostActions(st, me)); // azioni perse in questa fase
+    final lostNext = lostNextActions(st, me);
     final waiting = waitingFor(st);
+    final hold = fightHold(st).where((p) => p != me).toList();
+    final fighting = [for (final p in phasePlayers(st)) if (isFighting(st, p) && p != me) p];
+    final concluded = hasConcluded(st, me);
+    final concludeWhy = concludeBlock(st, me);
+    _healFights(st);
     final general = actBlock(state: st, user: user, uid: me, kind: '_');
     final waitBlock = actBlock(state: st, user: user, uid: me, kind: ActKind.wait);
     final last = user?['lastKind'] as String?;
@@ -808,7 +822,10 @@ class _TableTabState extends State<TableTab> {
             ),
           ),
         ]),
-        if (lostActions(st, me) > 0 && (ItemService.readInventory(user)['fune'] ?? 0) > 0)
+        if (lostNext > 0)
+          Text('Nella prossima fase perdi ancora $lostNext ${lostNext == 1 ? 'azione' : 'azioni'}',
+              style: const TextStyle(color: Pal.bad, fontSize: 12, fontWeight: FontWeight.w700)),
+        if (lostActions(st, me) + lostNext > 0 && (ItemService.readInventory(user)['fune'] ?? 0) > 0)
           Padding(
             padding: const EdgeInsets.only(top: 6),
             child: DropButton(
@@ -822,12 +839,18 @@ class _TableTabState extends State<TableTab> {
           ),
         const SizedBox(height: 4),
         Text(
-          waiting.isEmpty
-              ? 'Tutti hanno finito: si passa a ${phaseName(round + 1).toLowerCase()}'
-              : 'Per passare a ${phaseName(round + 1).toLowerCase()} mancano: '
-                  '${[for (final p in waiting) '${p == me ? 'tu' : p} (${actionsLeft(st, p)})'].join(', ')}',
-          style: const TextStyle(color: Pal.sub, fontSize: 12),
+          hold.isNotEmpty
+              ? 'Aspetta: ${hold.join(', ')} ${hold.length == 1 ? 'è' : 'sono'} in lotta (intanto ognuno fa al massimo 1 azione)'
+              : waiting.isEmpty
+                  ? 'Tutti hanno finito: si passa a ${phaseName(round + 1).toLowerCase()}'
+                  : waiting.length == 1 && waiting.first != me
+                      ? 'Si aspetta ${waiting.first}'
+                      : 'Per passare a ${phaseName(round + 1).toLowerCase()} mancano: '
+                          '${[for (final p in waiting) '${p == me ? 'tu' : p} (${actionsLeft(st, p) > 0 ? actionsLeft(st, p) : 'fermo'})'].join(', ')}',
+          style: TextStyle(color: hold.isNotEmpty ? Pal.bad : Pal.sub, fontSize: 12, fontWeight: hold.isNotEmpty ? FontWeight.w700 : null),
         ),
+        if (fighting.isNotEmpty && hold.isEmpty)
+          Text('In lotta: ${fighting.join(', ')} (la fase non li aspetta)', style: const TextStyle(color: Pal.sub, fontSize: 12)),
         const SizedBox(height: 10),
         Text(
           general == null ? '✅ Puoi agire' : '⏳ $general',
@@ -853,13 +876,62 @@ class _TableTabState extends State<TableTab> {
           busy: _busy,
           onTap: waitBlock != null || user?['wildEncounter'] is Map || user?['spotted'] is Map
               ? null
-              : () => _run(() async {
+              : () async {
+                  if (!await _confirm('Stai fermo?',
+                      'Usi 1 azione per non fare nulla: recuperi $kWaitHp PS e $kWaitEnergy energie.', 'Sto fermo')) {
+                    return;
+                  }
+                  await _run(() async {
                     final msg = await TableService.waitInPlace(_party!, me);
                     if (mounted) snack(context, msg);
-                  }),
+                  });
+                },
+        ),
+        const SizedBox(height: 8),
+        // chiude la tua fase: le azioni rimaste diventano "stare fermo"; chi è fermo lo preme quando ha finito
+        DropButton(
+          label: concluded
+              ? 'Hai concluso la tua fase'
+              : concludeWhy != null
+                  ? 'Ho concluso · ${concludeWhy.toLowerCase()}'
+                  : actionsLeft(st, me) > 0
+                      ? 'Ho concluso (le ${actionsLeft(st, me)} azioni rimaste: stai fermo)'
+                      : 'Ho concluso',
+          icon: Icons.check_circle_outline,
+          colors: Pal.gold,
+          height: 42,
+          busy: _busy,
+          onTap: concludeWhy != null || user?['wildEncounter'] is Map || user?['spotted'] is Map
+              ? null
+              : () async {
+                  final left = actionsLeft(st, me);
+                  if (!await _confirm(
+                      'Hai concluso la tua fase?',
+                      left > 0
+                          ? 'Ti ${left == 1 ? 'resta 1 azione: diventa' : 'restano $left azioni: diventano'} "stare fermo" '
+                              '(+$kWaitHp PS e +$kWaitEnergy energie per ognuna). Fino alla prossima fase non potrai più agire.'
+                          : 'Fino alla prossima fase non potrai più agire (Borsa, scambi e, se sei nella Gilda, la Forgia restano).',
+                      'Ho concluso')) {
+                    return;
+                  }
+                  await _run(() async {
+                    final msg = await TableService.concludePhase(_party!, me);
+                    if (mounted) snack(context, msg);
+                  });
+                },
         ),
       ]),
     );
+  }
+
+  final _healed = <String>{};
+
+  /// Lotte segnate nello stato ma già finite (app chiusa a metà): si tolgono, una volta per lotta.
+  void _healFights(Map<String, dynamic> st) {
+    final f = (st['fighting'] as Map?) ?? const {};
+    final key = f.entries.map((e) => '${e.key}:${e.value}').join(',');
+    if (f.isEmpty || !_healed.add(key)) return;
+    Future.delayed(const Duration(seconds: 5), () => TableService.healFights(_party!, st));
   }
 
   Widget _turnCard(Map<String, dynamic> st, String me) {
@@ -995,71 +1067,23 @@ class _TableTabState extends State<TableTab> {
     );
   }
 
-  /// Master: richieste "Parla con i locali" in attesa. Vede solo il modificatore di CD; il racconto
-  /// lo riceve solo il giocatore.
+  /// Prove da approvare (locali e azioni di settore): le approva un giocatore a rotazione, che vede solo chi tira e la CD
+  /// ("Marco: serve 12 o più?"), niente azione, settore o modificatori. Le vecchie richieste senza approvatore le vede il Master.
   Widget _localsRequests() => StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
         stream: TableService.watchLocalsRequests(_party!),
         builder: (context, snap) {
-          final reqs = snap.data?.docs ?? const <QueryDocumentSnapshot<Map<String, dynamic>>>[];
+          final me = _s.userName!;
+          final reqs = [
+            for (final r in snap.data?.docs ?? const <QueryDocumentSnapshot<Map<String, dynamic>>>[])
+              if (r.data()['approver'] == me || (r.data()['approver'] == null && _master)) r,
+          ];
           if (reqs.isEmpty) return const SizedBox.shrink();
           return DropCard(
             colors: Pal.gold,
             label: 'Prove da approvare',
             labelOnTop: true,
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              for (final r in reqs)
-                Builder(builder: (context) {
-                  final uid = '${r.data()['uid']}';
-                  final kind = r.data()['kind'] as String?;
-                  final locals = kind == null || kind == 'locals';
-                  Widget answer() => Row(children: [
-                        const Expanded(child: Text('Ha superato la CD?', style: TextStyle(fontSize: 13))),
-                        TextButton(
-                          onPressed: _busy
-                              ? null
-                              : () => _run(() => TableService.answerCheck(_party!, r.id, success: false),
-                                  ok: 'Risposta inviata a $uid'),
-                          child: const Text('No'),
-                        ),
-                        FilledButton(
-                          onPressed: _busy
-                              ? null
-                              : () => _run(() => TableService.answerCheck(_party!, r.id, success: true),
-                                  ok: 'Risposta inviata a $uid'),
-                          child: const Text('Sì'),
-                        ),
-                      ]);
-                  if (!locals) {
-                    // azione di settore: il Master vede la CD completa
-                    return Padding(
-                      padding: const EdgeInsets.only(bottom: 10),
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text('$uid vuole ${SectorAction.label(kind).toLowerCase()} · CD ${r.data()['cd']}',
-                            style: const TextStyle(fontWeight: FontWeight.w800)),
-                        Text('${r.data()['place'] ?? ''}', style: const TextStyle(color: Pal.sub, fontSize: 12)),
-                        const SizedBox(height: 4),
-                        answer(),
-                      ]),
-                    );
-                  }
-                  return FutureBuilder<LocalsCheck>(
-                    future: TableService.localsCheck(_party!, uid),
-                    builder: (context, c) {
-                      final m = c.data?.cdModifier ?? 0;
-                      return Padding(
-                        padding: const EdgeInsets.only(bottom: 10),
-                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          Text('$uid chiede ai locali', style: const TextStyle(fontWeight: FontWeight.w800)),
-                          if (c.data != null)
-                            Text('${c.data!.place} · modificatore di CD: ${m == 0 ? 'nessuno' : (m > 0 ? '+$m' : '−${-m}')}',
-                                style: const TextStyle(color: Pal.sub, fontSize: 12)),
-                          const SizedBox(height: 4),
-                          answer(),
-                        ]),
-                      );
-                    },
-                  );
-                }),
+              for (final r in reqs) CheckAnswer(party: _party!, id: r.id, data: r.data(), me: me),
             ]),
           );
         },
@@ -1098,7 +1122,12 @@ class _TableTabState extends State<TableTab> {
                 Icon(t.icon, size: 18, color: Pal.sub),
                 const SizedBox(width: 6),
                 Expanded(
-                  child: Text('${t.label} ${pos['sector']} · ${t.rules}', style: const TextStyle(color: Pal.sub, fontSize: 12)),
+                  child: Text(
+                      TableLayout.isGuild(z.id, _i(pos['sector']))
+                          ? 'La Gilda (${t.label.toLowerCase()} ${pos['sector']}) · qui partono tutti: Mercato centrale e Forgia, '
+                              'l’unico posto dove si fa crafting. ${t.rules}'
+                          : '${t.label} ${pos['sector']} · ${t.rules}',
+                      style: const TextStyle(color: Pal.sub, fontSize: 12)),
                 ),
               ]),
             );
@@ -1545,6 +1574,7 @@ class _TableWatcherState extends State<TableWatcher> {
     if (st == null) return;
     TableClock.round = _i(st['round']);
     TableClock.actions = _i(st['actions']);
+    TableClock.state = st;
     _started = st['started'] == true;
     if (!_started) return;
     if (kTableMode && !kTableTurns) {
@@ -1715,4 +1745,79 @@ class ZoneEventsStrip extends StatelessWidget {
       ]),
     );
   }
+}
+
+
+/// Scheda compatta in cima alla tab Tavolo: quanti dei tuoi indizi hai già in mano (i tuoi ▲1 ▲2 ▲3, pieni quelli
+/// trovati). Testi e dettagli stanno nella tab Party.
+class MyCluesStrip extends StatelessWidget {
+  final String party, me;
+  const MyCluesStrip({super.key, required this.party, required this.me});
+
+  static const _colors = [Color(0xFF8E6BD8), Color(0xFFD08AE0)];
+
+  @override
+  Widget build(BuildContext context) => StreamBuilder<String?>(
+        stream: ClueService.watchPhase(party),
+        builder: (context, ph) {
+          if (ph.data != 'playing') return const SizedBox.shrink();
+          return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+            stream: ClueService.watchClues(party),
+            builder: (context, snap) {
+              final mine = [
+                for (final d in snap.data?.docs ?? const <QueryDocumentSnapshot<Map<String, dynamic>>>[])
+                  if (d.data()['targetUid'] == me) d.data(),
+              ]..sort((a, b) => ((a['number'] as num?) ?? 0).compareTo((b['number'] as num?) ?? 0));
+              final found = mine.where((c) => ClueService.holderOf(c) == me).length;
+              final total = mine.isEmpty ? kCluesPerPlayer : mine.length;
+              return Container(
+                margin: const EdgeInsets.only(top: 10),
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: Pal.line, width: 2),
+                ),
+                child: Row(children: [
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      const Text('I tuoi indizi', style: TextStyle(fontWeight: FontWeight.w800)),
+                      const SizedBox(height: 6),
+                      Wrap(spacing: 6, runSpacing: 4, children: [
+                        if (mine.isEmpty)
+                          const Text('Nessuno ti ha ancora assegnato indizi', style: TextStyle(color: Pal.sub, fontSize: 12)),
+                        for (final c in mine)
+                          Builder(builder: (_) {
+                            final inHand = ClueService.holderOf(c) == me;
+                            final taken = c['status'] == 'found' && !inHand; // ce l'ha un altro
+                            return Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                              decoration: BoxDecoration(
+                                gradient: inHand ? const LinearGradient(colors: _colors) : null,
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(color: inHand ? Colors.transparent : (taken ? Pal.warn : Pal.line), width: 2),
+                              ),
+                              child: Text('${c['symbol']}${c['number']}',
+                                  style: TextStyle(
+                                      fontWeight: FontWeight.w800, color: inHand ? Colors.white : (taken ? Pal.warn : Pal.sub))),
+                            );
+                          }),
+                      ]),
+                      const SizedBox(height: 6),
+                      const Text('Per leggerli e sapere dove cercare gli altri vai nella tab Party',
+                          style: TextStyle(color: Pal.sub, fontSize: 11)),
+                    ]),
+                  ),
+                  const SizedBox(width: 10),
+                  // il numero di quelli che hai già in mano, in evidenza
+                  Text.rich(TextSpan(children: [
+                    TextSpan(text: '$found', style: TextStyle(fontSize: 30, fontWeight: FontWeight.w900, color: _colors.first)),
+                    TextSpan(text: '/$total', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: Pal.sub)),
+                  ])),
+                ]),
+              );
+            },
+          );
+        },
+      );
 }

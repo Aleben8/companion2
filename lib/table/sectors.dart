@@ -82,8 +82,7 @@ const double kDexterityMultiplier = 0.5; // destrezza = Velocità × 0.5
 const double kPerceptionMultiplier = 0.5; // percezione = Difesa Speciale × 0.5
 const int kEludeCost = 1; // se ti notano: 1 azione per eludere (oppure una Fune di fuga)
 /// Chi ti nota ha la priorità: la sua prossima azione (sfidarti, un'abilità, uno strumento...) ignora le regole di
-/// turno e finché può reagire tu non puoi eludere. La priorità scade dopo che il gruppo fa altre N azioni.
-const int kPriorityActions = 2;
+/// turno. Vale fino alla prossima azione di chi è stato notato (o fino alla fine della fase), una volta per coppia per fase.
 const int kPriorityChallengeCost = 1; // ingaggiare chi hai notato costa 1 azione (con la priorità)
 
 int dexterityBonus(int speed) => (speed * kDexterityMultiplier).floor();
@@ -115,8 +114,8 @@ const int kLocalsBaseCd = 12; // CD base del tiro d20 per avere informazioni dai
 const int kLocalsRounds = 3; // di quanti giri fa parlano i locali
 
 // ---- Azioni di settore (Esplorazione) --------------------------------------------
-// Come "Parla con i locali": costano 1 azione, il giocatore tira al tavolo e il Master dice se ha
-// superato la CD; se riesce la app applica l'effetto. Se fallisce si perde solo l'azione.
+// Come "Parla con i locali": costano 1 azione, il giocatore tira al tavolo e l'approvatore di turno (un altro
+// giocatore, a rotazione) dice se ha superato la CD; se riesce la app applica l'effetto. Se fallisce si perde solo l'azione.
 // Riposare non ha prova: l'effetto è immediato.
 const int kSectorActionCost = 1;
 const int kMinDc = 8; // CD minima (Seguire le tracce)
@@ -164,7 +163,7 @@ class SectorAction {
         _ => false,
       };
 
-  /// Serve una prova (CD e approvazione del Master)?
+  /// Serve una prova (CD e approvazione di un altro giocatore)?
   static bool needsCheck(String id) => id != rest;
 
   /// CD fissa (Seguire le tracce dipende dalle tracce: [followCd]).

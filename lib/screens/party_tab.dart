@@ -42,8 +42,9 @@ class _PartyTabState extends State<PartyTab> {
     final uid = context.read<Session>().userName!;
     setState(() => _loading = true);
     try {
-      await PartyService.join(uid, _code.text);
+      final created = await PartyService.join(uid, _code.text);
       _party = _code.text.trim();
+      if (created && mounted) snack(context, 'Hai creato il party $_party: sei il Master');
     } catch (e) {
       if (mounted) snack(context, 'Errore durante il join: $e', error: true);
     }

@@ -11,6 +11,7 @@ import '../table/phases.dart';
 import '../table/sectors.dart';
 import '../table/zones.dart';
 import 'ability_service.dart';
+import 'clue_service.dart';
 import 'live_service.dart';
 import 'party_service.dart';
 import 'shared_stream.dart';
@@ -171,10 +172,18 @@ class ItemService {
         return {'repellentUntil': until(minutes: kRepellentMinutes, rounds: kRepellentRounds)};
       });
 
-  static Future<void> useRevive(String uid) => _consume(uid, ItemId.revitalizzante, effect: (u) {
-        if (!isActive(u['koUntil'])) throw Exception('Il tuo Pokémon non è esausto');
-        return {'koUntil': FieldValue.delete()};
-      });
+  /// Revitalizzante: il Pokémon sconfitto si rialza subito. Al tavolo annulla la fase da fermo dopo la sconfitta
+  /// (resti nel rifugio, ma hai di nuovo le tue azioni).
+  static Future<void> useRevive(String uid) async {
+    await _consume(uid, ItemId.revitalizzante, effect: (u) {
+      if (!isActive(u['koUntil'])) throw Exception('Il tuo Pokémon non è esausto');
+      return {'koUntil': FieldValue.delete()};
+    });
+    if (kTableMode && !kTableTurns) {
+      final party = await PartyService.actualParty(uid);
+      if (party != null) await TableService.recoverLostActions(party, uid);
+    }
+  }
 
   /// Fune di fuga contro la Trappola: annulla il blocco.
   /// Al tavolo con le fasi del giorno la Trappola ti fa perdere azioni: la Fune te le restituisce.
@@ -184,7 +193,7 @@ class ItemService {
       if (party == null) throw Exception('Entra prima in un party');
       final st = (await TableService.stateRef(party).get()).data();
       final u = (await userRef(uid).get()).data();
-      if (lostActions(st, uid) <= 0 && !isWaiting(u)) throw Exception('Non sei in una trappola');
+      if (lostActions(st, uid) + lostNextActions(st, uid) <= 0 && !isWaiting(u)) throw Exception('Non sei in una trappola');
       if ((readInventory(u)['fune'] ?? 0) <= 0) throw Exception('Non hai Funi di fuga');
       await _consume(uid, ItemId.fune, effect: (_) => {'waitUntilAction': FieldValue.delete()});
       await TableService.recoverLostActions(party, uid);
@@ -462,7 +471,19 @@ class ItemService {
     });
   }
 
-  /// Crafting: consuma gli ingredienti e crea il risultato.
+  /// Dove si fa crafting: solo nella Forgia della Gilda (al tavolo il suo settore dell'Hub, dal vivo tutto l'Hub
+  /// centrale). Null = qui puoi.
+  static String? forgeBlock(Map<String, dynamic>? user) {
+    final pos = user?['pos'] as Map?;
+    if (kTableMode) {
+      final g = TableLayout.guildSector();
+      if (pos?['zone'] == kGuildZone && (pos?['sector'] as num?)?.toInt() == g) return null;
+      return 'La Forgia è nella Gilda (Hub centrale, settore $g)';
+    }
+    return pos?['zone'] == kGuildZone ? null : 'La Forgia è nell’Hub centrale';
+  }
+
+  /// Crafting: consuma gli ingredienti e crea il risultato (solo nella Forgia, vedi [forgeBlock]).
   static Future<void> craft(String uid, Recipe r) => _craft(uid, r.inputs, r.output);
 
   /// Forgia: la ricetta [r] fatta con 1 solo ingrediente ([pay]).
@@ -471,6 +492,9 @@ class ItemService {
   static Future<void> _craft(String uid, Map<ItemId, int> inputs, ItemId output) async {
     final ref = userRef(uid);
     final limit = await bagLimit(uid);
+    // fuori dalla transazione: sul web gli errori lanciati lì dentro arrivano illeggibili
+    final where = forgeBlock((await ref.get()).data());
+    if (where != null) throw Exception(where);
     return _db.runTransaction<void>((tx) async {
       final u = (await tx.get(ref)).data() ?? {};
       final inv = readInventory(u);
@@ -524,9 +548,37 @@ class ItemService {
     });
   }
 
+  /// Indizi: il destinatario chiede indietro un suo indizio a chi lo tiene in mano ([holder]), offrendo in cambio
+  /// uno strumento ([give], null = niente). Chi lo tiene accetta o rifiuta come per gli altri scambi.
+  static Future<void> offerClueTrade({
+    required String party,
+    required String from,
+    required String holder,
+    required String clueId,
+    ItemId? give,
+  }) async {
+    final c = (await PartyService.party(party).collection('clues').doc(clueId).get()).data();
+    if (c == null || c['targetUid'] != from) throw Exception('Questo indizio non è tuo');
+    if ((c['holder'] ?? c['foundBy']) != holder) throw Exception('$holder non ha più questo indizio');
+    if (give != null) {
+      if (!itemDef(give).tradable) throw Exception('${itemDef(give).name} non si può scambiare');
+      if ((readInventory((await userRef(from).get()).data())[give.name] ?? 0) <= 0) throw Exception('Non hai più ${itemDef(give).name}');
+    }
+    await trades(party).add({
+      'from': from,
+      'to': holder,
+      'give': give?.name,
+      'wantClue': clueId,
+      'wantClueLabel': '${c['symbol']}${c['number']}',
+      'status': 'pending',
+      'at': FieldValue.serverTimestamp(),
+    });
+  }
+
   static Future<void> answerTrade(String party, String tradeId, String uid, {required bool accept}) async {
     final tref = trades(party).doc(tradeId);
     final pending = (await tref.get()).data();
+    if (pending != null && pending['wantClue'] != null) return _answerClueTrade(party, tref, pending, uid, accept: accept);
     final fromLimit = pending == null ? kBagLimit : await bagLimit('${pending['from']}');
     final toLimit = await bagLimit(uid);
     await _db.runTransaction<void>((tx) async {
@@ -556,6 +608,32 @@ class ItemService {
       tx.set(toRef, {'inventory': ti}, SetOptions(merge: true));
       tx.update(tref, {'status': 'done'});
     });
+  }
+
+  static Future<void> _answerClueTrade(
+      String party, DocumentReference<Map<String, dynamic>> tref, Map<String, dynamic> t, String uid,
+      {required bool accept}) async {
+    if (t['status'] != 'pending' || t['to'] != uid) throw Exception('Offerta non più valida');
+    if (!accept) return tref.update({'status': 'declined'});
+    final clueId = '${t['wantClue']}', from = '${t['from']}';
+    final cref = PartyService.party(party).collection('clues').doc(clueId);
+    final limit = await bagLimit(uid);
+    await _db.runTransaction<void>((tx) async {
+      final c = (await tx.get(cref)).data();
+      if (c == null || (c['holder'] ?? c['foundBy']) != uid) throw Exception('Non hai più questo indizio');
+      final give = t['give'] as String?;
+      if (give != null) {
+        final fu = (await tx.get(userRef(from))).data() ?? {}, tu = (await tx.get(userRef(uid))).data() ?? {};
+        final fi = readInventory(fu), ti = readInventory(tu);
+        if ((fi[give] ?? 0) <= 0) throw Exception('Chi ha offerto non ha più lo strumento');
+        fi[give] = fi[give]! - 1;
+        if (!addItem(ti, give, 1, limit)) throw Exception('Borsa piena ($limit oggetti)');
+        tx.set(userRef(from), {'inventory': fi}, SetOptions(merge: true));
+        tx.set(userRef(uid), {'inventory': ti}, SetOptions(merge: true));
+      }
+      tx.update(tref, {'status': 'done'});
+    });
+    await ClueService.handOver(party, clueId, from);
   }
 
   // ====================================================================
@@ -595,9 +673,21 @@ class ItemService {
           accuracy: 0, altitude: 0, altitudeAccuracy: 0, heading: 0, headingAccuracy: 0, speed: 0, speedAccuracy: 0);
     }
     if (consume) await _consume(uid, ItemId.lente);
-    final docs = (await _tracesCol(party).get()).docs.map((d) => d.data()).where((t) => t['uid'] != uid).toList();
+    final all = (await _tracesCol(party).get()).docs.map((d) => d.data()).toList();
+    // le tracce vecchie (Babbo Natale) le vede solo il destinatario, qui sotto
+    final docs = all.where((t) => t['old'] != true && t['uid'] != uid).toList();
     final searched = <String>[];
     final moves = <String>[];
+    if (kTableMode) {
+      for (final t in all.where((t) => t['old'] == true && t['to'] == uid && t['zone'] == me!['zone'] && t['sector'] == me['sector'])) {
+        final c = (await PartyService.party(party).collection('clues').doc('${t['clueId']}').get()).data();
+        final pl = c?['place'] as Map?;
+        final still = c?['status'] == 'hidden' && pl?['zone'] == t['zone'] && pl?['sector'] == t['sector'];
+        moves.add(still
+            ? 'Traccia vecchia di ${t['symbol']}: qualcuno è passato di qui prima che iniziasse tutto, e quello che ha lasciato è ancora in questo settore'
+            : 'La traccia vecchia di ${t['symbol']} prosegue: qualcuno ha portato via qualcosa');
+      }
+    }
 
     if (kTableMode) {
       await TableService.loadLayout(party);

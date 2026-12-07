@@ -6,8 +6,11 @@ import 'package:flutter/foundation.dart';
 import '../abilities.dart';
 import '../constants.dart';
 import '../items.dart';
+import '../mode.dart';
+import '../table/phases.dart';
 import '../table/sectors.dart';
 import 'ability_service.dart';
+import 'clue_service.dart';
 import 'gym_service.dart';
 import 'item_service.dart';
 import 'table_service.dart';
@@ -326,6 +329,7 @@ class BattleService {
       'last_turn_log': ['$uid sfida $target: la lotta comincia subito! Scegli la tua mossa.', ...start].join('\n'),
       ...await _zoneFields(uid),
     });
+    await TableService.setFighting(party, [uid, target], id);
     return id;
   }
 
@@ -359,6 +363,7 @@ class BattleService {
       'playerB': b,
       'last_turn_log': ['La battaglia è iniziata! Scegli la tua mossa.', ...start].join('\n'),
     });
+    await TableService.setFighting(await PartyService.actualParty(uid), [uid, if (creator != null) creator], id);
   }
 
   /// Registra la scelta del turno. `action`: attack | attackSpec | defense | dodge.
@@ -464,6 +469,7 @@ class BattleService {
       ...await _zoneFields(uid),
       ...?extra,
     });
+    await TableService.setFighting(party, [uid], id);
     return id;
   }
 
@@ -565,6 +571,7 @@ class BattleService {
     for (final p in fighters) {
       await _saveHp(p);
     }
+    await _fightOver((await ref.get()).data());
     return dir;
   }
 
@@ -652,6 +659,18 @@ class BattleService {
     return AttackRoll(dice, category, bonus, elem, unblockable, triggered, status, rawDice);
   }
 
+  /// Lotta finita (vinta, persa o con la fuga): al tavolo chi lottava torna a contare per il cambio di fase.
+  static Future<void> _fightOver(Map<String, dynamic>? data) async {
+    if (data == null) return;
+    final uids = [
+      for (final k in ['playerA', 'playerB'])
+        if ((data[k] as Map?)?['uid'] is String) '${(data[k] as Map)['uid']}',
+    ];
+    final real = [for (final u in uids) if (!u.startsWith('gym:')) u];
+    if (real.isEmpty) return;
+    await TableService.setFighting(data['party'] as String? ?? await PartyService.actualParty(real.first), real, null);
+  }
+
   /// Il client che vede entrambi i giocatori pronti prova a risolvere il turno.
   /// Una transazione assicura che un solo client lo elabori.
   static Future<void> processTurn(String battleId) async {
@@ -693,7 +712,9 @@ class BattleService {
       }
     }
 
-    // Sconfitta: il Pokémon perdente è esausto per qualche minuto.
+    if (result.status != 'in_progress') await _fightOver(data);
+
+    // Sconfitta: il Pokémon perdente è esausto per qualche minuto (al tavolo: rifugio e una fase da fermo).
     final loserKey = result.status == 'playerA_win'
         ? 'playerB'
         : (result.status == 'playerB_win' ? 'playerA' : null);
@@ -701,12 +722,21 @@ class BattleService {
       final loser = data[loserKey] as Map?;
       final loserUid = loser?['uid'] as String?;
       if (loserUid != null && !loserUid.startsWith('gym:')) {
-        if (_has(loser!, Ab.tenacia)) {
+        final tenacity = _has(loser!, Ab.tenacia);
+        if (tenacity) {
           // Tenacia: niente recupero, riparte subito con metà PS
           await _db.collection('Users').doc(loserUid).collection('Pokemon').doc('${loser['pokemon_doc_id']}').set(
               {'currentHp': kBaseHp ~/ 2, 'currentStatus': FieldValue.delete()}, SetOptions(merge: true));
           await ref.update({'last_turn_log': '${result.updates['last_turn_log']}\nTenacia: ${loser['pokemon_name']} si rialza con metà PS!'});
-        } else {
+        }
+        final party = kTableMode && !kTableTurns ? (data['party'] as String? ?? await PartyService.actualParty(loserUid)) : null;
+        if (party != null) {
+          // tavolo: sconfitta = rifugio della zona e una fase da fermo (Tenacia: niente fase da fermo)
+          await _db.collection('Users').doc(loserUid).collection('Pokemon').doc('${loser['pokemon_doc_id']}').set(
+              {'currentStatus': FieldValue.delete()}, SetOptions(merge: true));
+          final txt = await TableService.onDefeat(party, loserUid, tenacity: tenacity);
+          await ref.update({'defeatText': txt, 'defeatFor': loserUid});
+        } else if (!tenacity) {
           await ItemService.setKo(loserUid);
         }
       }
@@ -716,8 +746,15 @@ class BattleService {
       if (data['npc'] != true && !result.winnerUid!.startsWith('gym:')) {
         // Vittoria PvP: monete e, a volte, uno strumento.
         final drop = _rnd.nextDouble() < kPvpDropChance ? [ItemService.randomDrop(rnd: _rnd)] : <ItemId>[];
-        final txt = await ItemService.grant(result.winnerUid!,
+        var txt = await ItemService.grant(result.winnerUid!,
             coins: kCoinsPvpWin, items: await ItemService.luckyDrops(result.winnerUid!, drop, rnd: _rnd)); // Fortuna
+        // indizi: chi vince prende un indizio destinato a lui, se l'avversario ne ha
+        final loserUid = loserKey == null ? null : (data[loserKey] as Map?)?['uid'] as String?;
+        final cParty = data['party'] as String? ?? await PartyService.actualParty(result.winnerUid!);
+        if (loserUid != null && cParty != null) {
+          final got = await ClueService.onPvpWin(cParty, result.winnerUid!, loserUid);
+          if (got != null) txt = '$txt · recuperi il tuo indizio $got';
+        }
         await ref.update({'rewardText': txt, 'rewardFor': result.winnerUid});
       }
       if (data['npc'] == true) {
