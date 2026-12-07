@@ -339,13 +339,8 @@ class _CluesCardState extends State<CluesCard> {
           colors: Pal.gold,
           height: 44,
           busy: _busy,
-          onTap: () async {
-            if (ready < players.length &&
-                !await _confirm('Non tutti sono pronti', 'Solo $ready su ${players.length} hanno piazzato gli indizi. Chiudere comunque?', 'Chiudi')) {
-              return;
-            }
-            await _run(() => ClueService.closePlacement(widget.party), ok: 'Piazzamento chiuso: ora si cerca!');
-          },
+          onTap: () => startCluesGame(context, widget.party,
+              ready: ready, total: players.length, busy: (b) => mounted ? setState(() => _busy = b) : null),
         ),
       ],
     ];
@@ -524,4 +519,95 @@ class _CluesCardState extends State<CluesCard> {
             party: widget.party, from: widget.uid, holder: '${ClueService.holderOf(c)}', clueId: c['id'] as String, give: give),
         ok: 'Proposta inviata a ${ClueService.holderOf(c)}');
   }
+}
+
+
+/// In cima alla tab Tavolo finché il piazzamento degli indizi è aperto: al Master "Avvia la partita" (chiude il
+/// piazzamento, come "Chiudi il piazzamento e inizia" nella tab Party), agli altri "In attesa che il Master avvii la
+/// partita (pronti: 3/5)".
+class PlacementBanner extends StatefulWidget {
+  final String party, uid;
+  final bool master;
+  const PlacementBanner({super.key, required this.party, required this.uid, required this.master});
+  @override
+  State<PlacementBanner> createState() => _PlacementBannerState();
+}
+
+class _PlacementBannerState extends State<PlacementBanner> {
+  bool _busy = false;
+
+  @override
+  Widget build(BuildContext context) => StreamBuilder<String?>(
+        stream: ClueService.watchPhase(widget.party),
+        builder: (context, ph) {
+          if (ph.data != 'placing') return const SizedBox.shrink();
+          return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+            stream: PartyService.watchPlayers(widget.party),
+            builder: (context, snap) {
+              final players = snap.data?.docs ?? const <QueryDocumentSnapshot<Map<String, dynamic>>>[];
+              final ready = players.where((d) => d.data()['cluesReady'] == true).length;
+              final all = players.isNotEmpty && ready == players.length;
+              return Container(
+                margin: const EdgeInsets.only(top: 10),
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: all ? Pal.ok : Pal.line, width: 2),
+                ),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  Text(
+                    widget.master
+                        ? (all
+                            ? 'Tutti hanno nascosto i loro indizi (pronti: $ready/${players.length})'
+                            : 'Piazzamento degli indizi in corso (pronti: $ready/${players.length})')
+                        : 'In attesa che il Master avvii la partita (pronti: $ready/${players.length})',
+                    style: const TextStyle(fontWeight: FontWeight.w800),
+                  ),
+                  if (widget.master) ...[
+                    const SizedBox(height: 8),
+                    DropButton(
+                      label: 'Avvia la partita',
+                      icon: Icons.play_arrow,
+                      colors: Pal.gold,
+                      height: 44,
+                      busy: _busy,
+                      onTap: () => startCluesGame(context, widget.party, ready: ready, total: players.length,
+                          busy: (b) => mounted ? setState(() => _busy = b) : null),
+                    ),
+                  ],
+                ]),
+              );
+            },
+          );
+        },
+      );
+}
+
+/// "Avvia la partita" / "Chiudi il piazzamento e inizia": chiude il piazzamento degli indizi (da qui si cercano).
+/// Se non tutti sono pronti chiede conferma.
+Future<void> startCluesGame(BuildContext context, String party,
+    {required int ready, required int total, void Function(bool)? busy}) async {
+  if (ready < total) {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Non tutti sono pronti'),
+        content: Text('Solo $ready su $total hanno piazzato gli indizi. Avviare comunque?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Annulla')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Avvia')),
+        ],
+      ),
+    );
+    if (ok != true) return;
+  }
+  busy?.call(true);
+  try {
+    await ClueService.closePlacement(party);
+    if (context.mounted) snack(context, 'Piazzamento chiuso: ora si cerca!');
+  } catch (e) {
+    if (context.mounted) snack(context, '$e'.replaceFirst('Exception: ', ''), error: true);
+  }
+  busy?.call(false);
 }

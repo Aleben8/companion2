@@ -8,6 +8,7 @@ import '../abilities.dart';
 import '../mode.dart';
 import '../screens/table_sheets.dart';
 import '../services/ability_service.dart';
+import '../services/clue_service.dart';
 import '../services/item_service.dart';
 import '../services/party_service.dart';
 import '../services/session.dart';
@@ -267,7 +268,10 @@ class GamePopupsWatcher extends StatefulWidget {
 }
 
 class _GamePopupsWatcherState extends State<GamePopupsWatcher> {
-  StreamSubscription? _userSub, _stateSub, _checksSub, _partySub;
+  StreamSubscription? _userSub, _stateSub, _checksSub, _partySub, _playersSub;
+  bool _master = false;
+  String? _cluePhase;
+  List<Map<String, dynamic>> _players = const [];
   String? _party;
   int? _lastRound;
   late final String _uid;
@@ -285,6 +289,7 @@ class _GamePopupsWatcherState extends State<GamePopupsWatcher> {
     _stateSub?.cancel();
     _checksSub?.cancel();
     _partySub?.cancel();
+    _playersSub?.cancel();
     super.dispose();
   }
 
@@ -301,9 +306,23 @@ class _GamePopupsWatcherState extends State<GamePopupsWatcher> {
       _stateSub?.cancel();
       _checksSub?.cancel();
       _partySub?.cancel();
+      _playersSub?.cancel();
+      _master = false;
+      _cluePhase = null;
+      _players = const [];
       if (party != null) {
+        PartyService.isMaster(party, _uid).then((m) {
+          _master = m;
+          _checkAllReady(party);
+        });
+        _playersSub = PartyService.watchPlayers(party).listen((q) {
+          _players = [for (final d in q.docs) d.data()];
+          _checkAllReady(party);
+        });
         // fine partita: classifica e Babbo Natale segreto svelato
         _partySub = PartyService.watchParty(party).listen((p) {
+          _cluePhase = p?['cluePhase'] as String?;
+          _checkAllReady(party);
           final go = p?['gameOver'];
           if (go is! Map) return;
           _later(() => showGamePopup(context,
@@ -367,6 +386,26 @@ class _GamePopupsWatcherState extends State<GamePopupsWatcher> {
   }
 
   static const _spotColors = [Color(0xFFC0563A), Color(0xFFE89A6A)];
+
+  /// Al Master: tutti hanno nascosto i loro indizi e il piazzamento è ancora aperto → "Avvia la partita".
+  void _checkAllReady(String party) {
+    if (!_master || _cluePhase != 'placing' || _players.isEmpty) return;
+    if (!_players.every((p) => p['cluesReady'] == true)) return;
+    _later(() => showGamePopup(context,
+        key: 'allready:${_players.first['cluePlacement']}:${_players.length}',
+        title: 'Tutti hanno nascosto i loro indizi',
+        colors: Pal.gold,
+        content: (context, close) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+              Text('Pronti: ${_players.length}/${_players.length}. Quando vuoi, avvia la partita: da lì gli indizi si cercano.'),
+              _PopupButton(
+                label: 'Avvia la partita',
+                icon: Icons.play_arrow,
+                colors: Pal.gold,
+                close: close,
+                action: () => ClueService.closePlacement(party),
+              ),
+            ])));
+  }
 
   Widget _gameOver(Map go) {
     final winner = go['winner'] as String?;

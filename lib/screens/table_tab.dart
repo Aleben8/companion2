@@ -26,6 +26,7 @@ import 'shop_sheet.dart';
 import 'table_sheets.dart';
 import '../theme.dart';
 import '../widgets/abilities_card.dart';
+import '../widgets/clues_card.dart';
 import '../widgets/common.dart';
 import '../widgets/drop.dart';
 import '../widgets/game_manual.dart';
@@ -515,6 +516,8 @@ class _TableTabState extends State<TableTab> {
                 return Column(children: [
                   SectionTitle(table ? 'Tavolo' : 'Partita'),
                   GameManualButton(live: !table), // il manuale: regole di base, sempre in cima (tavolo o dal vivo)
+                  // piazzamento degli indizi aperto: il Master avvia, gli altri aspettano
+                  PlacementBanner(party: _party!, uid: me, master: _master),
                   // al tavolo gli strumenti del Master stanno in fondo (prima dell'avvio restano in cima)
                   if (_master && (!table || !started)) _masterTools(started, st, events),
                   if (!started)

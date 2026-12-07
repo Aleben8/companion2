@@ -412,7 +412,10 @@ sta nella sezione dei movimenti: tab **Tavolo > Mappa** (tavolo) oppure tab **Ma
    blocca la scelta che lascerebbe l'ultimo giocatore a poter scegliere solo se stesso (`ClueService.chooseBlock`). Poi scrive i
    **3 indizi** (max 90 caratteri) e li nasconde: al tavolo scegliendo zona e settore, dal vivo con "Piazza qui (GPS)". Hanno tutti il suo simbolo (▲1, ▲2, ▲3) e formano una **catena**: ogni testo
    aiuta a trovare il successivo, ▲1 → ▲2 → ▲3 → ▲1. Finché il piazzamento è aperto si possono modificare.
-3. **Chiusura (Master).** "Chiudi il piazzamento e inizia". Al tavolo la app aggiunge a ogni indizio il **tipo di settore**
+3. **Chiusura (Master).** "Chiudi il piazzamento e inizia" (tab Party) o **"Avvia la partita"** in cima alla tab Tavolo
+   (se non tutti sono pronti chiede conferma). Quando tutti hanno `cluesReady = true` al Master si apre il popup **"Tutti hanno
+   nascosto i loro indizi"** con lo stesso bottone; agli altri, finché il piazzamento è aperto, la tab Tavolo dice "In attesa
+   che il Master avvii la partita (pronti: 3/5)" (`PlacementBanner` in `lib/widgets/clues_card.dart`). Al tavolo la app aggiunge a ogni indizio il **tipo di settore**
    dell'indizio successivo ("Il prossimo è in un settore impervio", `nextHint`), preso da dove il Babbo Natale l'ha davvero
    nascosto (se poi qualcuno lo sposta, l'informazione diventa vecchia; dal vivo questa riga non c'è), e lascia una **traccia
    vecchia** dove è nascosto ogni indizio (vedi "Tracce e informazioni dai locali").
