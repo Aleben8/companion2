@@ -119,11 +119,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
     if (code.isEmpty) return;
     setState(() => _busy = true);
     try {
-      await PartyService.join(_s.userName!, code);
+      final created = await PartyService.join(_s.userName!, code);
       _party = code;
+      _isMaster = await PartyService.isMaster(code, _s.userName!);
       if (!_parties.contains(code)) _parties = [..._parties, code];
       _newParty.clear();
-      if (mounted) snack(context, 'Benvenuto in $code!');
+      if (mounted) snack(context, created ? 'Hai creato il party $code: sei il Master' : 'Benvenuto in $code!');
     } catch (e) {
       if (mounted) snack(context, 'Errore join: $e', error: true);
     }

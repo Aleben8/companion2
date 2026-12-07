@@ -42,7 +42,9 @@ Entrambe le modalità usano lo stesso progetto Firebase (`lib/firebase_options.d
   usa due party diversi (per esempio `TAVOLO1` e `SecretBB`).
 - I giocatori (`Users/...`) e le loro mosse sono in comune. Il tavolo aggiunge ai giocatori i campi `pos`, `trappedSkip` e `actionPenalty`.
   All'avvio di una partita gli effetti temporanei vengono azzerati.
-- Chi avvia la partita ha `isMaster: true` in `Party/{codice}/players/{nome}` (si imposta dalla console). Poi gioca come tutti.
+- **Chi crea il party ne diventa il Master**: il primo che entra con un codice nuovo riceve `isMaster: true` in
+  `Party/{codice}/players/{nome}` (e il party segna `createdBy`). Per cambiarlo, o nei party creati prima, si imposta dalla
+  console. Poi gioca come tutti.
 - La collezione `Tipi` esiste già; se mancasse, la app la crea all'avvio della partita.
 
 ### Come funziona il tavolo

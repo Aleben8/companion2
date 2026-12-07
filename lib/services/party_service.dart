@@ -34,18 +34,27 @@ class PartyService {
     return v is List ? v.map((e) => e.toString()).toList() : <String>[];
   }
 
-  /// Entra in un party: crea il giocatore (se non c'è) e imposta il party corrente.
-  static Future<void> join(String uid, String rawCode) async {
+  /// Entra in un party: crea il giocatore (se non c'è) e imposta il party corrente. Il party nasce con il primo
+  /// che entra con un codice nuovo: chi lo crea ne diventa il Master (`isMaster: true`).
+  /// Restituisce true se il party è nuovo (e quindi [uid] ne è il Master).
+  static Future<bool> join(String uid, String rawCode) async {
     final code = rawCode.trim();
-    if (code.isEmpty) return;
+    if (code.isEmpty) return false;
+    var created = false;
     final me = players(code).doc(uid);
     if (!(await me.get()).exists) {
-      await me.set({'userId': uid, 'joinedAt': FieldValue.serverTimestamp()});
+      final isNew = (await players(code).limit(1).get()).docs.isEmpty;
+      await me.set({'userId': uid, 'joinedAt': FieldValue.serverTimestamp(), if (isNew) 'isMaster': true});
+      if (isNew) {
+        await party(code).set({'createdBy': uid, 'createdAt': FieldValue.serverTimestamp()}, SetOptions(merge: true));
+        created = true;
+      }
     }
     await _db.collection('Users').doc(uid).set({
       'actualParty': code,
       'parties': FieldValue.arrayUnion([code]),
     }, SetOptions(merge: true));
+    return created;
   }
 
   static Future<void> switchParty(String uid, String code) =>
