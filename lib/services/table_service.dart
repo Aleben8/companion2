@@ -210,6 +210,12 @@ class TableService {
       if (sectors != null) 'sectors': TableLayout.encode(sectors),
     });
     for (final uid in order) {
+      // Poké Ball: chi ne ha meno della dotazione iniziale arriva a kStartingPokeballs (chi non ha ancora un inventario
+      // le riceve con la dotazione)
+      final inv = (await ItemService.userRef(uid).get()).data()?['inventory'];
+      if (inv is Map && ((inv['pokeball'] as num?) ?? 0) < kStartingPokeballs) {
+        batch.set(ItemService.userRef(uid), {'inventory': {'pokeball': kStartingPokeballs}}, SetOptions(merge: true));
+      }
       batch.set(
         ItemService.userRef(uid),
         {
@@ -246,6 +252,7 @@ class TableService {
           'catches': FieldValue.delete(),
           'pvpBeaten': FieldValue.delete(),
           'finalUnlocked': FieldValue.delete(),
+          'myLegendary': FieldValue.delete(),
           'forcedBattle': FieldValue.delete(),
           'ambush': FieldValue.delete(),
         },
@@ -1171,7 +1178,13 @@ class TableService {
     }
     // abilità degli altri in questo settore/zona: Rovi, Esca tossica, Gelata, Imboscata, Vedetta
     msgs.addAll(await AbilityService.onEnter(party: party, uid: uid, fromZone: from, zone: zone, sector: sector));
-    if (msgs.isEmpty && type == SectorType.selvaggio && _rnd.nextDouble() < kWildEncounterChance) {
+    // incontri selvatici: con la via della Cattura in gioco in quasi tutti i settori (kWildChanceBySector, mai nella
+    // Gilda), altrimenti solo nei selvaggi come prima
+    final catching = activeWays((await stateRef(party).get()).data()).contains(Way.cattura);
+    final wildChance = catching
+        ? (TableLayout.isGuild(zone, sector) ? 0.0 : (kWildChanceBySector[type] ?? 0))
+        : (type == SectorType.selvaggio ? kWildEncounterChance : 0.0);
+    if (msgs.isEmpty && wildChance > 0 && _rnd.nextDouble() < wildChance) {
       final name = await _startWildEncounter(uid, zone, sector);
       msgs.add('Un $name selvatico ti sbarra la strada! Affrontalo o fuggi (costa $kWildFleeCost azione).');
     }
@@ -1604,6 +1617,69 @@ class TableService {
     return null;
   }
 
+  // --------------------------------------------------- il tuo leggendario
+
+  /// Via della Cattura completata: il tuo leggendario compare in un settore impervio a caso di una zona in gioco (dal vivo
+  /// in un settore a caso di una zona). Lo sai solo tu; gli altri ricevono l'avviso, non il posto.
+  static Future<String> spawnMyLegendary(String party, String uid) async {
+    if (kTableMode) await loadLayout(party);
+    final zones = [for (final z in TableLayout.zonesInPlay) if (z.id != kGuildZone) z.id];
+    final spots = <(String, int)>[];
+    if (kTableMode) {
+      for (final z in zones) {
+        for (var n = 1; n <= TableLayout.count(z); n++) {
+          if (TableLayout.typeOf(z, n) == SectorType.impervio) spots.add((z, n));
+        }
+      }
+    }
+    if (spots.isEmpty) {
+      for (final z in zones) {
+        for (var n = 1; n <= TableLayout.count(z); n++) {
+          spots.add((z, n));
+        }
+      }
+    }
+    final at = spots[_rnd.nextInt(spots.length)];
+    final type = zoneSpec(at.$1).type;
+    final leader = await GymService.generateLeader(type, legendary: true);
+    await ItemService.userRef(uid).set({
+      'myLegendary': {'zone': at.$1, 'sector': at.$2, 'type': type, 'name': leader['pokemon'], 'leader': leader},
+    }, SetOptions(merge: true));
+    return '${leader['pokemon']} ti aspetta a ${myLegendaryPlace({'zone': at.$1, 'sector': at.$2})}';
+  }
+
+  /// Dove ti aspetta il tuo leggendario, per i testi.
+  static String myLegendaryPlace(Map l) => kTableMode
+      ? '${TableLayout.title('${l['zone']}', _i(l['sector']))} (${zoneSpec('${l['zone']}').name})'
+      : '${zoneSpec('${l['zone']}').name}, ${LiveService.sectorLabel('${l['zone']}', l['sector'])}';
+
+  /// Perché [user] non può sfidare il suo leggendario adesso (null = può).
+  static String? myLegendaryBlock(Map<String, dynamic>? user) {
+    final l = user?['myLegendary'];
+    if (l is! Map) return 'Completa prima le catture';
+    final pos = user?['pos'] as Map?;
+    final here = pos != null && pos['zone'] == l['zone'] && (!kTableMode || _i(pos['sector']) == _i(l['sector']));
+    if (!here) return 'Ti aspetta a ${myLegendaryPlace(l)}';
+    if (user?['wildEncounter'] is Map || user?['spotted'] is Map) return 'Prima risolvi quello che ti è successo';
+    return null;
+  }
+
+  /// Sfida al tuo leggendario: chi lo batte vince la partita (Maestro Pokémon). Non si cattura.
+  static Future<String> challengeMyLegendary({required String party, required String uid, required String pk}) async {
+    final me = (await ItemService.userRef(uid).get()).data();
+    final why = myLegendaryBlock(me);
+    if (why != null) throw Exception(why);
+    final l = Map<String, dynamic>.from(me!['myLegendary'] as Map);
+    return BattleService.createGymBattle(
+      party: party,
+      gymId: 'leggendario-$uid',
+      gym: {'name': '${l['name']} leggendario', 'type': l['type'], 'leader': l['leader']},
+      uid: uid,
+      pk: pk,
+      extra: {'personalLegendary': true},
+    );
+  }
+
   /// Sfida al Campione: chi lo batte vince la partita. Se perde valgono le regole della sconfitta e può riprovare.
   static Future<String> challengeChampion({required String party, required String uid, required String pk}) async {
     await loadLayout(party);
@@ -1850,11 +1926,8 @@ class TableService {
   /// su `Users/{uid}.wildEncounter` finché il giocatore non sceglie se affrontarlo o fuggire.
   static Future<String> _startWildEncounter(String uid, String zone, int sector) async {
     final spec = zoneSpec(zone);
-    final pk = await activePokemon(uid);
-    final mine = pk == null ? null : (await ItemService.userRef(uid).collection('Pokemon').doc(pk).get()).data();
-    final myPoints = [for (final s in ['Atk', 'AtkSpec', 'Def', 'DefSpec', 'Vel']) _i(mine?[s])].fold<int>(0, (a, b) => a + b);
-    final points = max(kStatPointsTotal ~/ 2, (myPoints == 0 ? kStatPointsTotal : myPoints) - kWildStatMalus);
-    final leader = await GymService.generateLeader(spec.type, wild: true, statPoints: points);
+    // selvatici più deboli di un giocatore: kWildStatPoints punti, kWildHp PS, 3 mosse leggere (si possono catturare)
+    final leader = await GymService.generateLeader(spec.type, wild: true, statPoints: kWildStatPoints);
     await ItemService.userRef(uid).set({
       'wildEncounter': {'zone': zone, 'sector': sector, 'type': spec.type, 'name': leader['pokemon'], 'leader': leader},
     }, SetOptions(merge: true));
@@ -1898,7 +1971,8 @@ class TableService {
       gym: {'name': '${w['name']} selvatico', 'type': w['type'], 'leader': w['leader']},
       uid: uid,
       pk: pk,
-      extra: {'wild': true},
+      extra: {'wild': true, 'zone': w['zone']},
+      npcHp: kWildHp,
     );
     await uref.set({'wildEncounter': FieldValue.delete()}, SetOptions(merge: true));
     return id;

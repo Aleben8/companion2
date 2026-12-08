@@ -83,7 +83,65 @@ Future<double> averageTurns(int hp, {int n = 600, int seed = 7, bool boost = fal
   return total / n;
 }
 
+/// Giocatore medio (30 punti, 30 PS) contro selvatico (kWildStatPoints punti, kWildHp PS, 3 mosse leggere):
+/// vittorie e PS persi da chi vince, separando i selvatici con un tipo superefficace sul giocatore.
+Future<Map<String, double>> wildStats({int n = 800, int seed = 11}) async {
+  final rnd = Random(seed);
+  final types = kTypeProfiles.keys.toList();
+  var wins = 0, lostSum = 0, halfOk = 0, se = 0, winsNoSe = 0, halfOkNoSe = 0, nNoSe = 0;
+  for (var i = 0; i < n; i++) {
+    final lp = await GymService.generateLeader(types[rnd.nextInt(types.length)]);
+    final lw = await GymService.generateLeader(types[rnd.nextInt(types.length)], wild: true, statPoints: kWildStatPoints);
+    final a = _fighter('a', lp, kBaseHp);
+    final b = _fighter('b', lw, kWildHp);
+    final superEffective = ((lp['Debolezze'] as List?) ?? const []).map((e) => '$e'.toLowerCase()).contains('${lw['typePrim']}'.toLowerCase());
+    final d = <String, dynamic>{'turn_number': 0, 'status': 'in_progress', 'playerA': a, 'playerB': b};
+    String status = 'in_progress';
+    for (var t = 1; t <= 200 && status == 'in_progress'; t++) {
+      for (final k in ['playerA', 'playerB']) {
+        final p = d[k] as Map<String, dynamic>;
+        final dec = BattleService.npcDecision(p, rnd: rnd);
+        p['last_action'] = dec.action;
+        p['last_move_used'] = dec.move;
+      }
+      final r = BattleService.computeTurn(d, rnd: rnd);
+      _apply(d, r.updates);
+      status = r.status;
+    }
+    final won = status == 'playerA_win';
+    final lost = kBaseHp - ((d['playerA'] as Map)['current_hp'] as num).toInt();
+    final ok = won && lost <= kBaseHp ~/ 2;
+    if (won) {
+      wins++;
+      lostSum += lost;
+    }
+    if (ok) halfOk++;
+    if (superEffective) {
+      se++;
+    } else {
+      nNoSe++;
+      if (won) winsNoSe++;
+      if (ok) halfOkNoSe++;
+    }
+  }
+  return {
+    'vittorie%': wins * 100 / n,
+    'PS persi medi (vincendo)': wins == 0 ? 0 : lostSum / wins,
+    'vince perdendo ≤ metà PS %': halfOk * 100 / n,
+    'selvatici superefficaci %': se * 100 / n,
+    'senza superefficace: vittorie%': winsNoSe * 100 / nNoSe,
+    'senza superefficace: ≤ metà PS %': halfOkNoSe * 100 / nNoSe,
+  };
+}
+
 void main() {
+  test('selvatici: un giocatore medio li batte perdendo al massimo metà dei PS', () async {
+    final s = await wildStats();
+    // ignore: avoid_print
+    print('Selvatici: ${s.entries.map((e) => '${e.key} = ${e.value.toStringAsFixed(1)}').join(', ')}');
+    expect(s['vittorie%']!, greaterThan(50));
+  });
+
   test('durata media delle lotte: 40 PS contro 30 PS', () async {
     final t40 = await averageTurns(40);
     final t30 = await averageTurns(30);

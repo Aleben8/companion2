@@ -44,8 +44,15 @@ class VictoryService {
           final everyone = [for (final d in (await PartyService.players(party).get()).docs) d.id];
           await AbilityService.notice(party, [for (final o in everyone) if (o != uid) o],
               '🏆 $uid può sfidare ${w.way.finalChallenge}: è a un passo dal titolo di ${w.way.title}!');
-          await AbilityService.notice(party, [uid],
-              '🏆 Hai completato la via ${w.way.name}: ora puoi sfidare ${w.way.finalChallenge}. Gli altri lo sanno.');
+          if (w.way.id == Way.cattura) {
+            // il tuo leggendario compare in un settore impervio: dove, lo sai solo tu
+            final where = await TableService.spawnMyLegendary(party, uid);
+            await AbilityService.notice(party, [uid], '🐉 Hai completato le catture: $where. Battilo per vincere. Gli altri sanno '
+                'che puoi sfidarlo, non dove.');
+          } else {
+            await AbilityService.notice(party, [uid],
+                '🏆 Hai completato la via ${w.way.name}: ora puoi sfidare ${w.way.finalChallenge}. Gli altri lo sanno.');
+          }
         case Way.tesoro || Way.lotta:
           await endGame(party, winner: uid, way: w.way.id);
           return;

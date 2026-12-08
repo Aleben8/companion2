@@ -287,7 +287,9 @@ class _BattleTabState extends State<BattleTab> {
     HapticFeedback.mediumImpact();
     setState(() => _sending = true);
     try {
-      if (_selAction == 'item') {
+      if (_selAction == 'item' && _selMove == ItemId.pokeball.name) {
+        await BattleService.throwBall(battleId: _battleId!, playerKey: myKey, uid: me);
+      } else if (_selAction == 'item') {
         await BattleService.useBattleItem(
             battleId: _battleId!, playerKey: myKey, uid: me, item: ItemId.values.byName(_selMove!));
       } else {
@@ -479,6 +481,24 @@ class _BattleTabState extends State<BattleTab> {
                   expanded: footer(isSel('dodge'), const [Color(0xFF757575), Color(0xFFBDBDBD)]),
                   onTap: locked ? null : () => _select('dodge'),
                 ),
+                // cattura: contro un selvatico con al massimo kCatchMaxHp PS, al posto della mossa
+                if (d['wild'] == true &&
+                    (inv[ItemId.pokeball.name] ?? 0) > 0 &&
+                    ((opp['current_hp'] as num?)?.round() ?? 99) <= kCatchMaxHp)
+                  Builder(builder: (_) {
+                    final def = itemDef(ItemId.pokeball);
+                    final sel = isSel('item', ItemId.pokeball.name);
+                    return _ActionTile(
+                      title: 'Lancia Poké Ball  ×${inv[ItemId.pokeball.name]}',
+                      subtitle: 'Cattura con d20 ≥ $kCatchRoll; se fallisce la palla è persa e il selvatico agisce',
+                      icon: def.icon,
+                      colors: def.colors,
+                      selected: sel,
+                      dimmed: locked && !sel,
+                      expanded: footer(sel, def.colors),
+                      onTap: locked ? null : () => _select('item', move: ItemId.pokeball.name),
+                    );
+                  }),
                 for (final it in BattleService.kBattleConsumables)
                   if ((inv[it.name] ?? 0) > 0)
                     Builder(builder: (_) {

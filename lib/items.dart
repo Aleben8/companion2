@@ -17,6 +17,8 @@ enum ItemId {
   biglietto,
   // mosse
   mt,
+  // cattura (vie della vittoria: Maestro Pokémon)
+  pokeball,
 }
 
 enum ItemCategory { esplorazione, battaglia, zona }
@@ -123,7 +125,12 @@ const Map<ItemId, int> kStartingInventory = {
   ItemId.calmanella: 1,
   ItemId.revitalizzante: 1,
   ItemId.radar: 1,
+  ItemId.pokeball: kStartingPokeballs,
 };
+
+const int kStartingPokeballs = 3; // Poké Ball nella dotazione iniziale (e a ogni nuova partita chi ne ha meno arriva a 3)
+const int kCatchMaxHp = 4; // si lancia la Poké Ball quando il selvatico ha al massimo 4 PS...
+const int kCatchRoll = 6; // ...e la cattura riesce con d20 ≥ 6
 
 /// Ricette di crafting (dalla Borsa/Emporio): ingredienti -> risultato.
 class Recipe {
@@ -139,7 +146,7 @@ const List<Recipe> kRecipes = [
 ];
 
 /// Assortimento base di ogni emporio locale (più la protezione del suo bioma).
-const List<ItemId> kBasicStock = [ItemId.pozione, ItemId.fune, ItemId.antidoto, ItemId.elisir, ItemId.sensore];
+const List<ItemId> kBasicStock = [ItemId.pozione, ItemId.fune, ItemId.antidoto, ItemId.elisir, ItemId.sensore, ItemId.pokeball];
 
 /// Protezione venduta nell'emporio di ogni zona (hub e campi non hanno eventi dannosi).
 const Map<String, ItemId> kZoneShield = {
@@ -315,6 +322,19 @@ const List<ItemDef> kItems = [
   ),
 
   // ---- Battaglia -------------------------------------------------------------
+  ItemDef(
+    ItemId.pokeball,
+    'Poké Ball',
+    'Cattura un Pokémon selvatico indebolito: quando ha $kCatchMaxHp PS o meno, in lotta compare "Lancia Poké Ball" '
+        '(riesce con d20 ≥ $kCatchRoll; se fallisce la Poké Ball è persa). Una cattura per zona conta per la via della Cattura.',
+    'Si lancia in lotta contro un selvatico. Il leggendario non si cattura.',
+    [Color(0xFFE05A4F), Color(0xFFF2A49C)],
+    category: ItemCategory.battaglia,
+    price: 2,
+    icon: Icons.catching_pokemon,
+    rarity: 3,
+    random: false,
+  ),
   ItemDef(
     ItemId.elisir,
     'Elisir',

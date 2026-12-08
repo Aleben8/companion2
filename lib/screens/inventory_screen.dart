@@ -184,6 +184,8 @@ class _InventoryTabState extends State<InventoryTab> {
           }
           final msg = await BattleService.useOutsideBattle(uid: _uid, pk: pk2, item: item.id);
           if (mounted) snack(context, msg);
+        case ItemId.pokeball:
+          break; // si lancia in lotta contro un selvatico
         case ItemId.mt:
           // sovrascrivi una mossa: la MT (e l'azione) si consumano solo al salvataggio della nuova mossa
           final partyMt = await _party();
@@ -553,5 +555,5 @@ class ItemTile extends StatelessWidget {
 
 /// Strumenti che si usano solo in battaglia (Pozione e Super Pozione curano anche fuori).
 bool _battleOnly(ItemDef i) => const {
-      ItemId.caramella, ItemId.fune, ItemId.amuleto, ItemId.guanto,
+      ItemId.caramella, ItemId.fune, ItemId.amuleto, ItemId.guanto, ItemId.pokeball,
     }.contains(i.id);

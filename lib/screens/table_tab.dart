@@ -738,7 +738,8 @@ class _TableTabState extends State<TableTab> {
         Text('Un ${wild['name']} selvatico!', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
         Text('${z.name}, settore ${wild['sector']}', style: const TextStyle(color: Pal.sub, fontSize: 12)),
         const SizedBox(height: 6),
-        Text('Se vinci: +$kCoinsWild 🪙 e ${(kWildDropChance * 100).round()}% di uno strumento. '
+        Text('Ha $kWildHp PS. Se lo abbatti: +$kCoinsWild 🪙. Se lo indebolisci fino a $kCatchMaxHp PS o meno puoi lanciare '
+            'una Poké Ball e catturarlo (d20 ≥ $kCatchRoll): +$kCoinsWild 🪙 e una cattura per questa zona. '
             'Fuggire costa $kWildFleeCost azione.', style: const TextStyle(fontSize: 12)),
         const SizedBox(height: 10),
         Row(children: [
@@ -1017,6 +1018,41 @@ class _TableTabState extends State<TableTab> {
 
   /// Capopalestra della zona: chi è, dove sta e "Sfida" (se sei nel suo settore da almeno una fase).
   /// Icona provvisoria (medaglia).
+  /// Il tuo leggendario (via della Cattura completata): dove ti aspetta e, quando sei lì, la sfida. Non si cattura.
+  Widget _myLegendary(Map<String, dynamic>? user) {
+    final l = user?['myLegendary'];
+    if (l is! Map) return const SizedBox.shrink();
+    final block = TableService.myLegendaryBlock(user);
+    final colors = typeColors('${l['type']}');
+    return Container(
+      margin: const EdgeInsets.only(top: 8),
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: Colors.white.withOpacity(0.7),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: colors.first, width: 2),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text('🐉 Il tuo leggendario: ${l['name']}', style: const TextStyle(fontWeight: FontWeight.w800)),
+        Text('Ti aspetta a ${TableService.myLegendaryPlace(l)}. Battilo per diventare Maestro Pokémon (non si cattura). '
+            'Lo sai solo tu.', style: const TextStyle(color: Pal.sub, fontSize: 12)),
+        const SizedBox(height: 8),
+        DropButton(
+          label: block ?? 'Sfida il tuo leggendario',
+          icon: block == null ? Icons.bolt : null,
+          colors: colors,
+          height: 44,
+          onTap: _busy || block != null
+              ? null
+              : () => _run(() async {
+                    final id = await TableService.challengeMyLegendary(party: _party!, uid: _s.userName!, pk: _s.pokemonId!);
+                    if (mounted) widget.onBattle(id);
+                  }),
+        ),
+      ]),
+    );
+  }
+
   /// Il Campione alla Gilda (via delle Palestre): si vede nella Gilda; si sfida con abbastanza medaglie della partita.
   Widget _champion(Map pos, Map<String, dynamic> st, Map<String, dynamic>? user) {
     if (!TableService.atGuild(pos) || !activeWays(st).contains(Way.palestre)) {
@@ -1254,6 +1290,7 @@ class _TableTabState extends State<TableTab> {
           ..._eventCards(events, st, pos, me, onlyHere: true, inCard: true),
           _zoneGym(pos!, st, user, events),
           _champion(pos, st, user),
+          _myLegendary(user),
           AbilitiesCard(compact: true, onBattle: widget.onBattle),
         ] else if (!kTableMode) ...[
           const SizedBox(height: 10),
@@ -1265,6 +1302,7 @@ class _TableTabState extends State<TableTab> {
             onTap: () => showShop(context, _s.userName!),
           ),
           if (pos != null && st != null) _champion(pos, st, user), // dal vivo il Campione è nell'Hub centrale
+          _myLegendary(user),
         ],
       ]),
     );

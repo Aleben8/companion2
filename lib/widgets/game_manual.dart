@@ -134,7 +134,8 @@ final List<(String, List<String>)> _sections = [
     [
       'Si vince in uno di cinque modi (il Master sceglie quali sono in gioco). Puoi cambiare via durante la partita: vince '
           'chi ne completa una per primo.',
-      'Cattura (Maestro Pokémon): catture in N zone diverse, poi batti il tuo leggendario. (La cattura arriva presto.)',
+      'Cattura (Maestro Pokémon): catture in N zone diverse (Poké Ball sui selvatici indeboliti), poi batti il tuo '
+          'leggendario, che compare in un settore impervio che sai solo tu.',
       'Tesoro (Cacciatore di tesori): avere in mano i tuoi 3 indizi.',
       'Palestre (Campione): N medaglie della partita, poi batti il Campione alla Gilda (dopo una fase intera nell’Hub).',
       'Monete (Magnate): compri il Titolo alla Gilda per $kTitlePrice monete. (Il Titolo arriva presto.)',
@@ -190,9 +191,16 @@ final List<(String, List<String>)> _sections = [
   (
     'Zone e settori',
     [
-      'Cittadino: c’è l’emporio, niente selvatici, i locali parlano più volentieri.',
+      'Cittadino: c’è l’emporio, i locali parlano più volentieri.',
       'Selvaggio: entrando, ${(kWildEncounterChance * 100).round()}% di incontrare un Pokémon selvatico. Lo affronti o '
           'fuggi ($kWildFleeCost azione).',
+      'Con la via della Cattura in gioco i selvatici si incontrano quasi ovunque: cittadino '
+          '${((kWildChanceBySector[SectorType.cittadino] ?? 0) * 100).round()}%, selvaggio '
+          '${((kWildChanceBySector[SectorType.selvaggio] ?? 0) * 100).round()}%, impervio '
+          '${((kWildChanceBySector[SectorType.impervio] ?? 0) * 100).round()}%, passaggio '
+          '${((kWildChanceBySector[SectorType.passaggio] ?? 0) * 100).round()}% (mai nei rifugi e nella Gilda).',
+      'I selvatici hanno $kWildHp PS: portali a $kCatchMaxHp PS o meno e lancia una Poké Ball (riesce con d20 ≥ $kCatchRoll). '
+          'Se li abbatti prendi solo le monete.',
       'Impervio: entrare costa di più, le tracce si vedono meglio, cercando trovi strumenti più spesso. Qui compare il '
           'leggendario.',
       'Rifugio: a ogni nuova fase recuperi $kRefugeHp PS e $kRefugeEnergy energie. Qui nessuno combatte contro altri '
@@ -292,7 +300,7 @@ final List<(String, List<String>)> _liveSections = [
     [
       'Si vince in uno di cinque modi (il Master sceglie quali sono in gioco). Puoi cambiare via durante la partita: vince '
           'chi ne completa una per primo.',
-      'Cattura (Maestro Pokémon): catture in N zone diverse, poi batti il tuo leggendario. (La cattura arriva presto.)',
+      'Cattura (Maestro Pokémon): per ora solo al tavolo (dal vivo non si incontrano selvatici).',
       'Tesoro (Cacciatore di tesori): avere in mano i tuoi 3 indizi.',
       'Palestre (Campione): N medaglie della partita, poi batti il Campione alla Gilda (dopo una fase intera nell’Hub).',
       'Monete (Magnate): compri il Titolo alla Gilda per $kTitlePrice monete. (Il Titolo arriva presto.)',

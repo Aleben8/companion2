@@ -153,7 +153,7 @@ Distribuzione di partenza (30 settori):
 | Tipo | Effetti |
 |---|---|
 | **Cittadino** | Qui c'è l'emporio (l'Emporio si apre solo in un settore cittadino). Nessun incontro selvatico. Locali: CD −2. Tracce: forza −1 (minimo 1). |
-| **Selvaggio** | Entrando, 25% di incontrare un Pokémon selvatico del tipo della zona (forza simile alla tua, NPC come nelle palestre). Si sceglie: affrontarlo (vittoria: `kCoinsWild` monete e 25% di uno strumento) o fuggire (1 azione; se non ne hai, la perdi nella fase dopo). Finché non scegli non puoi muoverti né cercare. |
+| **Selvaggio** | Entrando, 25% di incontrare un Pokémon selvatico del tipo della zona (60% con la via della Cattura: vedi "Le vie della vittoria"). Si sceglie: affrontarlo (vittoria: `kCoinsWild` monete; con Nido 50% di uno strumento) o fuggire (1 azione; se non ne hai, la perdi nella fase dopo). Finché non scegli non puoi muoverti né cercare. |
 | **Impervio** | Entrare nel settore costa +1 azione. Tracce: forza +1. *Cerca* trova uno strumento al 30% invece del 15%. Qui compare il leggendario. Locali: CD +2. |
 | **Rifugio** | A ogni nuova fase del giorno chi è qui recupera 4 PS e 2 energie. Nessuno può sfidarlo a battaglia (né lui può combattere contro altri giocatori da qui); il Radar lo vede comunque. Locali: CD −1. |
 | **Passaggio** | Da qui partono e qui arrivano Biglietto, treno e traghetto. Tracce: forza +1. |
@@ -418,7 +418,7 @@ Dopo il primo pilot (`vie-della-vittoria.md`) si vince in uno di cinque modi; og
 
 | Via | Titolo | Condizione | Sfida finale | Stato |
 |---|---|---|---|---|
-| Cattura | Maestro Pokémon | catture in `winCatches` zone diverse (`Users/{uid}.catches`) | il suo leggendario | conteggio pronto, cattura da fare (punto 7) |
+| Cattura | Maestro Pokémon | catture in `winCatches` zone diverse (`Users/{uid}.catches`) | il suo leggendario | pronta (solo al tavolo) |
 | Tesoro | Cacciatore di tesori | i propri 3 indizi in mano | nessuna | pronta |
 | Palestre | Campione | `winBadges` medaglie della partita (`gameBadges`) | il Campione alla Gilda | pronta |
 | Monete | Magnate | comprare il Titolo alla Gilda (`kTitlePrice`, proposta 40) | nessuna (paga) | avanzamento pronto, Titolo da fare (punto 5) |
@@ -436,6 +436,22 @@ Dopo il primo pilot (`vie-della-vittoria.md`) si vince in uno di cinque modi; og
   Campione" (una volta, `Users/{uid}.finalUnlocked`), così gli altri possono reagire.
 - **Fine partita senza vincitore**: classifica per percentuale nella via più avanzata di ciascuno, a pari merito le medaglie,
   poi le monete. Il popup mostra il titolo di chi vince e, per tutti, la via più avanzata.
+- **Cattura (Maestro Pokémon)**, solo al tavolo (dal vivo non ci sono incontri selvatici):
+  - **Incontri**: con la via in gioco, entrando in un settore: cittadino **30%**, selvaggio **60%**, impervio **40%**,
+    passaggio **10%**, rifugio e Gilda mai (`kWildChanceBySector`); senza la via resta il 25% dei soli selvaggi.
+  - **Selvatici più deboli** (sempre): **15 PS** (`kWildHp`), **20 punti statistica** (`kWildStatPoints`), 3 mosse leggere
+    (Dmg 1–3), tipo della zona. Abbattuto dà solo `kCoinsWild` monete (con Nido il 50% di uno strumento).
+  - **Poké Ball** (2 monete, in tutti gli empori, 3 nella dotazione iniziale; a ogni nuova partita chi ne ha meno arriva a 3):
+    quando il selvatico ha **4 PS o meno** in lotta compare **"Lancia Poké Ball"** al posto della mossa; riesce con
+    **d20 ≥ 6** (`kCatchMaxHp`, `kCatchRoll`). Riuscita: la lotta finisce, monete del selvatico, niente strumento, una
+    cattura per la zona (`catches.{zona}`). Fallita: la palla è persa e il selvatico agisce. `BattleService.throwBall`.
+  - **Il tuo leggendario**: con le catture complete compare in un **settore impervio a caso** di una zona in gioco
+    (`Users/{uid}.myLegendary`); lo sai solo tu (gli altri ricevono l'avviso, non il posto). Stessa forza del leggendario
+    dell'evento, **non si cattura**: batterlo è la vittoria. La scheda "Il tuo leggendario" sta in "La tua posizione".
+  - **Simulazione** (`test/battle_length_test.dart`, 800 lotte, giocatore medio da 30 punti con le scelte dei capipalestra):
+    vince circa l'80% delle volte perdendo in media circa 13 PS su 30. Contro un selvatico senza tipo superefficace vince
+    circa il 95% delle volte, e in circa 2 casi su 3 perde al massimo metà dei PS; con un tipo superefficace (circa 1 selvatico
+    su 4) vince circa 1 volta su 3.
 - Il **Babbo Natale segreto** resta per tutti: gli indizi danno anche strumenti e monete, quindi servono a ogni via.
 
 ## Indizi sulla mappa (live e tavolo): il Babbo Natale segreto
