@@ -136,7 +136,7 @@ final List<(String, List<String>)> _sections = [
           'chi ne completa una per primo.',
       'Cattura (Maestro Pokémon): catture in N zone diverse, poi batti il tuo leggendario. (La cattura arriva presto.)',
       'Tesoro (Cacciatore di tesori): avere in mano i tuoi 3 indizi.',
-      'Palestre (Campione): N medaglie della partita, poi batti il Campione alla Gilda. (Il Campione arriva presto.)',
+      'Palestre (Campione): N medaglie della partita, poi batti il Campione alla Gilda (dopo una fase intera nell’Hub).',
       'Monete (Magnate): compri il Titolo alla Gilda per $kTitlePrice monete. (Il Titolo arriva presto.)',
       'Lotta (Il più temuto): batti in lotta $kWinBeatenPlayers giocatori diversi (o tutti gli altri, se siete meno).',
       'La scheda "Corsa al titolo" mostra a tutti come va ognuno; quando qualcuno sblocca una sfida finale arriva un '
@@ -248,6 +248,9 @@ final List<(String, List<String>)> _sections = [
       'In ogni zona c’è un capopalestra del tipo della zona. Lo sfidi dal suo settore, dopo essere rimasto nella zona per '
           'una fase intera.',
       'La prima vittoria dà $kCoinsGymWin monete, la medaglia e la MT (cambia una mossa).',
+      'Durante un evento nella sua zona il capopalestra è nel suo elemento (+$kGymEventDice al dado); con la bufera la '
+          'palestra è chiusa, e anche se il suo settore è bloccato da frana o marea. La protezione di bioma annulla tutto '
+          'questo, la Chiave apre la palestra chiusa.',
       'Ogni badge della partita sblocca un’abilità del tuo Pokémon: scegli tra quelle proposte nel popup.',
     ],
   ),
@@ -291,7 +294,7 @@ final List<(String, List<String>)> _liveSections = [
           'chi ne completa una per primo.',
       'Cattura (Maestro Pokémon): catture in N zone diverse, poi batti il tuo leggendario. (La cattura arriva presto.)',
       'Tesoro (Cacciatore di tesori): avere in mano i tuoi 3 indizi.',
-      'Palestre (Campione): N medaglie della partita, poi batti il Campione alla Gilda. (Il Campione arriva presto.)',
+      'Palestre (Campione): N medaglie della partita, poi batti il Campione alla Gilda (dopo una fase intera nell’Hub).',
       'Monete (Magnate): compri il Titolo alla Gilda per $kTitlePrice monete. (Il Titolo arriva presto.)',
       'Lotta (Il più temuto): batti in lotta $kWinBeatenPlayers giocatori diversi (o tutti gli altri, se siete meno).',
       'La scheda "Corsa al titolo" mostra a tutti come va ognuno; quando qualcuno sblocca una sfida finale arriva un '
@@ -356,6 +359,9 @@ final List<(String, List<String>)> _liveSections = [
     [
       'Le palestre sono sulla mappa. Per sfidarne una devi essere entro ${kGymRadiusMeters.round()} metri.',
       'La prima vittoria dà $kCoinsGymWin monete, la medaglia e la MT (cambia una mossa).',
+      'Durante un evento nella sua zona il capopalestra è nel suo elemento (+$kGymEventDice al dado); con la bufera la '
+          'palestra è chiusa, e anche se il suo settore è bloccato da frana o marea. La protezione di bioma annulla tutto '
+          'questo, la Chiave apre la palestra chiusa.',
       'Ogni badge della partita sblocca un’abilità del tuo Pokémon: scegli tra quelle proposte nel popup.',
     ],
   ),

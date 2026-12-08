@@ -22,6 +22,7 @@ import '../table/events.dart';
 import '../table/phases.dart';
 import '../table/sectors.dart';
 import '../table/victory.dart';
+import '../gyms.dart';
 import '../table/zones.dart';
 import 'shop_sheet.dart';
 import 'table_sheets.dart';
@@ -594,7 +595,7 @@ class _TableTabState extends State<TableTab> {
                     if (table) ...[
                       _positionCard(pos, st: st, events: events, me: me, user: uSnap.data),
                     ] else ...[
-                      _positionCard(pos),
+                      _positionCard(pos, st: st, user: uSnap.data),
                       ..._eventCards(events, st!, pos, me),
                       const SectionTitle('Zone'),
                       for (final z in kZones) _zoneCard(z, pos, events, st, me),
@@ -1016,7 +1017,55 @@ class _TableTabState extends State<TableTab> {
 
   /// Capopalestra della zona: chi è, dove sta e "Sfida" (se sei nel suo settore da almeno una fase).
   /// Icona provvisoria (medaglia).
-  Widget _zoneGym(Map pos, Map<String, dynamic> st, Map<String, dynamic>? user) {
+  /// Il Campione alla Gilda (via delle Palestre): si vede nella Gilda; si sfida con abbastanza medaglie della partita.
+  Widget _champion(Map pos, Map<String, dynamic> st, Map<String, dynamic>? user) {
+    if (!TableService.atGuild(pos) || !activeWays(st).contains(Way.palestre)) {
+      return const SizedBox.shrink();
+    }
+    return StreamBuilder<Map<String, dynamic>?>(
+      stream: TableService.watchChampion(_party!),
+      builder: (context, snap) {
+        final champ = snap.data;
+        if (champ == null) return const SizedBox.shrink();
+        final leader = champ['leader'] as Map? ?? const {};
+        final type = '${leader['typePrim'] ?? champ['type']}';
+        final block = TableService.championBlock(st: st, user: user);
+        return Container(
+          margin: const EdgeInsets.only(top: 8),
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(
+            color: Colors.white.withOpacity(0.7),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: Pal.gold.first, width: 2),
+          ),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Row(children: [
+              Icon(Icons.emoji_events, color: Pal.gold.first), // icona provvisoria
+              const SizedBox(width: 6),
+              const Expanded(child: Text('Il Campione', style: TextStyle(fontWeight: FontWeight.w800))),
+            ]),
+            Text('${leader['trainer'] ?? kChampionTrainer} con ${leader['pokemon'] ?? '?'} ($type) · chi lo batte vince la partita',
+                style: const TextStyle(color: Pal.sub, fontSize: 12)),
+            const SizedBox(height: 8),
+            DropButton(
+              label: block ?? 'Sfida il Campione',
+              icon: block == null ? Icons.emoji_events : null,
+              colors: Pal.gold,
+              height: 44,
+              onTap: _busy || block != null
+                  ? null
+                  : () => _run(() async {
+                        final id = await TableService.challengeChampion(party: _party!, uid: _s.userName!, pk: _s.pokemonId!);
+                        if (mounted) widget.onBattle(id);
+                      }),
+            ),
+          ]),
+        );
+      },
+    );
+  }
+
+  Widget _zoneGym(Map pos, Map<String, dynamic> st, Map<String, dynamic>? user, List<Map<String, dynamic>> events) {
     final zone = '${pos['zone']}';
     final sector = TableLayout.gymSector(zone);
     if (sector == null) return const SizedBox.shrink();
@@ -1030,6 +1079,10 @@ class _TableTabState extends State<TableTab> {
         final badges = user?['badges'];
         final beaten = badges is Map && badges['zona-$zone'] != null;
         final block = TableService.zoneGymBlock(pos: pos, user: user, round: _i(st['round']));
+        // eventi: palestra chiusa (bufera) e capopalestra nel suo elemento (+2 al dado); la protezione di bioma annulla
+        final mob = Mobility(itemShield: ItemService.shieldZone(user));
+        final closed = TableService.gymClosedReason(events, zone, mob: mob);
+        final inElement = TableService.gymInElement(events, zone, mob: mob);
         return Container(
           margin: const EdgeInsets.only(top: 8),
           padding: const EdgeInsets.all(10),
@@ -1053,6 +1106,13 @@ class _TableTabState extends State<TableTab> {
               '${TableLayout.title(zone, sector)}',
               style: const TextStyle(color: Pal.sub, fontSize: 12),
             ),
+            if (closed != null)
+              Text('🚫 $closed: si apre con la protezione di bioma o con una Chiave.',
+                  style: const TextStyle(color: Pal.bad, fontSize: 12, fontWeight: FontWeight.w700))
+            else if (inElement)
+              const Text('⚡ C’è un evento nella zona: il capopalestra è nel suo elemento (+$kGymEventDice al dado). '
+                  'La protezione di bioma lo annulla.',
+                  style: TextStyle(color: Pal.warn, fontSize: 12, fontWeight: FontWeight.w700)),
             const SizedBox(height: 8),
             DropButton(
               label: block ?? (beaten ? 'Sfida di nuovo' : 'Sfida il capopalestra'),
@@ -1062,8 +1122,19 @@ class _TableTabState extends State<TableTab> {
               onTap: _busy || block != null
                   ? null
                   : () => _run(() async {
-                        final id = await TableService.challengeZoneGym(
-                            party: _party!, uid: _s.userName!, pk: _s.pokemonId!);
+                        String id;
+                        try {
+                          id = await TableService.challengeZoneGym(party: _party!, uid: _s.userName!, pk: _s.pokemonId!);
+                        } on GymClosed catch (e) {
+                          // palestra chiusa: con una Chiave si apre
+                          if ((ItemService.readInventory(user)['chiave'] ?? 0) <= 0) rethrow;
+                          if (!await _confirm('Palestra chiusa', '${e.reason}. Usi una Chiave per aprirla e sfidare il capopalestra?',
+                              'Usa la Chiave')) {
+                            return;
+                          }
+                          id = await TableService.challengeZoneGym(
+                              party: _party!, uid: _s.userName!, pk: _s.pokemonId!, useKey: true);
+                        }
                         if (mounted) widget.onBattle(id);
                       }),
             ),
@@ -1181,7 +1252,8 @@ class _TableTabState extends State<TableTab> {
           }),
           // eventi della tua zona (con le loro azioni)
           ..._eventCards(events, st, pos, me, onlyHere: true, inCard: true),
-          _zoneGym(pos!, st, user),
+          _zoneGym(pos!, st, user, events),
+          _champion(pos, st, user),
           AbilitiesCard(compact: true, onBattle: widget.onBattle),
         ] else if (!kTableMode) ...[
           const SizedBox(height: 10),
@@ -1192,6 +1264,7 @@ class _TableTabState extends State<TableTab> {
             height: 44,
             onTap: () => showShop(context, _s.userName!),
           ),
+          if (pos != null && st != null) _champion(pos, st, user), // dal vivo il Campione è nell'Hub centrale
         ],
       ]),
     );

@@ -187,6 +187,18 @@ fase in corso (`Users/{uid}.zoneSince`, aggiornato a ogni cambio di zona); chi a
 Il bottone "Sfida il capopalestra" sta nella scheda "La tua posizione". Vittoria: monete e medaglia della palestra
 (`badges.zona-<zona>`, la prima volta), come dal vivo. Sfidarlo non costa azioni (come il leggendario).
 
+
+**Eventi e palestre** (vie della vittoria, punto 4). Durante un evento attivo nella sua zona il capopalestra è **nel suo
+elemento: +`kGymEventDice` (2) al dado** per tutta la lotta. Con la **bufera** (Regione innevata) la palestra è **chiusa**
+finché dura; è chiusa anche se una **frana** o la **marea** blocca il suo settore. La **protezione di bioma** della zona
+annulla il bonus e apre la palestra; la **Chiave** apre la palestra chiusa (si consuma; se il settore era bloccato lo sblocca
+per tutti). `TableService.gymClosedReason`, `gymInElement`; il capopalestra ha `eventDice` nel combattente.
+
+**Il Campione** (finale della via delle Palestre) sta alla **Gilda** (dal vivo in tutto l'Hub centrale): **36 punti statistica**
+(`kChampionStatPoints`), 30 PS, 3 mosse forti (Dmg 3–5), tipo a caso, allenatore **Rosso** (`kChampionTrainer` in
+`lib/gyms.dart`), generato a ogni nuova partita in `Party/{codice}/table/champion`. Si sfida con le medaglie della partita
+richieste (`winBadges`) dopo una fase intera nell'Hub, come i capipalestra. Chi lo batte **vince la partita**; chi perde segue
+le regole della sconfitta e può riprovare. `TableService.championBlock`, `challengeChampion`; la lotta ha `champion: true`.
 ### Azioni di settore (Esplorazione)
 
 Come "Parla con i locali": costano **1 azione**, il giocatore tira il dado al tavolo e l'**approvatore di turno** (vedi sotto)
@@ -408,7 +420,7 @@ Dopo il primo pilot (`vie-della-vittoria.md`) si vince in uno di cinque modi; og
 |---|---|---|---|---|
 | Cattura | Maestro Pokémon | catture in `winCatches` zone diverse (`Users/{uid}.catches`) | il suo leggendario | conteggio pronto, cattura da fare (punto 7) |
 | Tesoro | Cacciatore di tesori | i propri 3 indizi in mano | nessuna | pronta |
-| Palestre | Campione | `winBadges` medaglie della partita (`gameBadges`) | il Campione alla Gilda | sblocco e avviso pronti, Campione da fare (punto 4) |
+| Palestre | Campione | `winBadges` medaglie della partita (`gameBadges`) | il Campione alla Gilda | pronta |
 | Monete | Magnate | comprare il Titolo alla Gilda (`kTitlePrice`, proposta 40) | nessuna (paga) | avanzamento pronto, Titolo da fare (punto 5) |
 | Lotta | Il più temuto | battere in PvP `kWinBeatenPlayers` (3) giocatori diversi, o tutti gli altri se siete meno (`Users/{uid}.pvpBeaten`) | nessuna | pronta |
 

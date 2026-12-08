@@ -9,6 +9,7 @@ import '../items.dart';
 import '../mode.dart';
 import '../table/phases.dart';
 import '../table/sectors.dart';
+import '../table/victory.dart';
 import 'ability_service.dart';
 import 'clue_service.dart';
 import 'gym_service.dart';
@@ -440,6 +441,7 @@ class BattleService {
     required String uid,
     required String pk,
     Map<String, dynamic>? extra,
+    int npcDice = 0, // capopalestra nel suo elemento (evento nella sua zona): bonus al dado per tutta la lotta
   }) async {
     await ItemService.assertCanFight(uid);
     final moves = await loadMoves(uid, pk);
@@ -450,6 +452,7 @@ class BattleService {
       ..['npc'] = true
       ..['trainer'] = l['trainer']
       ..['ai'] = l['ai'];
+    if (npcDice > 0) npc['eventDice'] = npcDice;
     final me = _combatant(uid, pk, d, moves);
     final start = applyStartMods(me, npc, await AbilityService.battleMods(uid, pvp: false), const []);
     final id = '$uid-$gymId-${_randomCode(3)}';
@@ -467,6 +470,7 @@ class BattleService {
         l['trainer'] != null
             ? 'Il capopalestra ${l['trainer']} ti sfida con ${l['pokemon']}! Scegli la tua mossa.'
             : '${l['pokemon']} ti sfida! Scegli la tua mossa.',
+        if (npcDice > 0) 'C’è un evento nella sua zona: il capopalestra è nel suo elemento (+$npcDice al dado per tutta la lotta).',
         ...start,
       ].join('\n'),
       ...await _zoneFields(uid),
@@ -787,6 +791,13 @@ class BattleService {
                 data['party'] as String, data['eventId'] as String, result.winnerUid!);
             if (txt != null) await ref.update({'rewardText': txt, 'rewardFor': result.winnerUid});
           }
+        } else if (data['champion'] == true) {
+          // il Campione alla Gilda: chi lo batte vince la partita (via delle Palestre)
+          if (!result.winnerUid!.startsWith('gym:')) {
+            await ref.update({'rewardText': 'Hai battuto il Campione: sei il Campione!', 'rewardFor': result.winnerUid});
+            final vParty = data['party'] as String? ?? await PartyService.actualParty(result.winnerUid!);
+            if (vParty != null) await VictoryService.endGame(vParty, winner: result.winnerUid, way: Way.palestre);
+          }
         } else if (!result.winnerUid!.startsWith('gym:')) {
           // Vittoria contro un capopalestra: badge (solo la prima volta).
           final isNew = await GymService.awardBadge(
@@ -911,6 +922,7 @@ class BattleService {
         diceBonus: (atk['candy'] == true ? kCandyBonus : 0) +
             (_i(data['turn_number']) == 0 ? _i(atk['firstTurnDice']) : 0) + // Imboscata: primo turno
             (_has(atk, Ab.danzaDrago) ? kDragonDanceDice : 0) + // Danza del drago
+            _i(atk['eventDice']) + // capopalestra nel suo elemento (evento nella sua zona)
             (data['legendary'] == true && _has(atk, Ab.sangueAntico) ? kAncientBloodDice : 0), // Sangue antico
         rnd: rnd,
       );

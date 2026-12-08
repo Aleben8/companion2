@@ -17,6 +17,9 @@ const bool kGymTestMode = false;
 
 /// Punti statistica dei capipalestra (i giocatori ne hanno 30).
 const int kGymStatPoints = 30;
+const int kChampionStatPoints = 36; // il Campione alla Gilda (via delle Palestre)
+const String kChampionTrainer = 'Rosso'; // nome del Campione (si può cambiare qui)
+const int kGymEventDice = 2; // durante un evento nella sua zona il capopalestra è nel suo elemento: +2 al dado
 
 class GymSpec {
   final String id;
