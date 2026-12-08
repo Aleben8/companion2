@@ -49,6 +49,8 @@ class _BattleTabState extends State<BattleTab> {
   String? _selMove;
   bool _sending = false;
   bool _boost = false; // boost per la mossa scelta (una volta per lotta)
+  // la sezione "Conferma" dell'azione scelta (una sola alla volta): dopo la scelta la si riporta in vista
+  final _confirmKey = GlobalKey();
   int _turnSeen = -1;
   String? _liveSeen; // battaglia vista in corso: alla fine si apre il popup di vittoria o sconfitta
 
@@ -280,6 +282,15 @@ class _BattleTabState extends State<BattleTab> {
       }
       _boost = false;
     });
+    // Scegliendo, le schede grandi dei combattenti si riducono a strisce (280 ms) e tutto quello che c'è sotto sale:
+    // finita l'animazione si scorre dolcemente fino a rimettere in vista la scelta e il suo "Conferma".
+    if (_selAction != null) {
+      Future.delayed(const Duration(milliseconds: 320), () {
+        final c = _confirmKey.currentContext;
+        if (!mounted || c == null) return;
+        Scrollable.ensureVisible(c, alignment: 0.6, duration: const Duration(milliseconds: 260), curve: Curves.easeOut);
+      });
+    }
   }
 
   Future<void> _confirm(String myKey, String me) async {
@@ -412,6 +423,7 @@ class _BattleTabState extends State<BattleTab> {
               final boostUsed = mine['used_boost'] == true;
               Widget? footer(bool sel, List<Color> cs, {int? moveCost}) => sel
                   ? _ChoiceFooter(
+                      key: _confirmKey,
                       locked: locked,
                       sending: _sending && !mineReady,
                       resolving: resolving,
@@ -1041,6 +1053,7 @@ class _ChoiceFooter extends StatelessWidget {
   /// Solo per le mosse: il boost (attivo?, costo in energie, perché non si può, interruttore).
   final ({bool on, int cost, String? why, ValueChanged<bool> toggle})? boost;
   const _ChoiceFooter({
+    super.key,
     required this.locked,
     required this.sending,
     required this.resolving,
