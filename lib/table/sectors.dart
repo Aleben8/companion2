@@ -25,15 +25,15 @@ extension SectorTypeX on SectorType {
 
   /// Cosa succede in questo settore (testo per i giocatori).
   String get rules => switch (this) {
-        SectorType.cittadino => 'Emporio aperto. Nessun incontro selvatico. Tracce più deboli.',
+        SectorType.cittadino => 'Emporio aperto. Tracce più deboli. Selvatici solo con la via della Cattura (${((kWildChanceBySector[SectorType.cittadino] ?? 0) * 100).round()}%, mai nella Gilda).',
         SectorType.selvaggio =>
-          'Entrando, ${(kWildEncounterChance * 100).round()}% di incontrare un Pokémon selvatico.',
+          'Entrando, ${(kWildEncounterChance * 100).round()}% di incontrare un Pokémon selvatico (${((kWildChanceBySector[SectorType.selvaggio] ?? 0) * 100).round()}% con la via della Cattura).',
         SectorType.impervio => 'Entrare costa +$kImperviousExtraCost azione. Cercando trovi più spesso strumenti '
-            '(${(kImperviousSearchItemChance * 100).round()}%). Qui compare il leggendario.',
+            '(${(kImperviousSearchItemChance * 100).round()}%). Qui compare il leggendario. Selvatici con la via della Cattura: ${((kWildChanceBySector[SectorType.impervio] ?? 0) * 100).round()}%.',
         SectorType.rifugio =>
           '${kTableTurns ? 'A inizio turno' : 'A ogni nuova fase del giorno'} recuperi $kRefugeHp PS e $kRefugeEnergy energie. '
           'Nessuno può sfidarti a battaglia.',
-        SectorType.passaggio => 'Da qui partono e qui arrivano Biglietto, treno e traghetto.',
+        SectorType.passaggio => 'Da qui partono e qui arrivano Biglietto, treno e traghetto. Selvatici con la via della Cattura: ${((kWildChanceBySector[SectorType.passaggio] ?? 0) * 100).round()}%.',
       };
 
   /// Modificatore alla forza delle tracce lasciate qui (la forza minima è 1).
@@ -64,13 +64,21 @@ extension SectorTypeX on SectorType {
 }
 
 // ---- Regole dei settori (modificale qui) ------------------------------------
-const double kWildEncounterChance = 0.25; // selvaggio: probabilità di incontro entrando
+const double kWildEncounterChance = 0.25; // selvaggio: probabilità di incontro entrando (senza la via della Cattura)
+/// Con la via della Cattura in gioco: probabilità d'incontro entrando in un settore, per tipo (mai nella Gilda).
+const Map<SectorType, double> kWildChanceBySector = {
+  SectorType.cittadino: 0.30,
+  SectorType.selvaggio: 0.60,
+  SectorType.impervio: 0.40,
+  SectorType.passaggio: 0.10,
+  SectorType.rifugio: 0,
+};
 const int kWildFleeCost = 1; // fuggire dall'incontro costa 1 azione
-const double kWildDropChance = 0.25; // vittoria contro un selvatico: probabilità di uno strumento
+const double kWildDropChance = 0.25; // (non più usata: il selvatico dà solo monete, salvo Nido)
 const int kWildStatMalus = 2; // il selvatico ha qualche punto statistica in meno del tuo Pokémon
 const int kImperviousExtraCost = 1; // entrare in un settore impervio
 const double kImperviousSearchItemChance = 0.30; // "Cerca" senza indizi in un settore impervio
-const int kRefugeHp = 5; // rifugio: PS recuperati a ogni nuova fase (o inizio turno)
+const int kRefugeHp = 4; // rifugio: PS recuperati a ogni nuova fase (o inizio turno)
 const int kRefugeEnergy = 2; // rifugio: energie recuperate a ogni nuova fase (o inizio turno)
 
 // ---- Furtività: entrare in un settore dove ci sono altri giocatori -------------------
@@ -124,7 +132,7 @@ const int kBargainCd = 12;
 const int kEraseCd = 12;
 const int kClimbCd = 13;
 const int kBargainDiscount = 1; // Contrattare: −1 moneta a ogni acquisto (minimo 1) per il resto della fase/turno
-const int kRestHp = 10; // Riposare: PS in più
+const int kRestHp = 8; // Riposare: PS in più
 const int kRestEnergy = 3; // Riposare: energie in più
 
 class SectorAction {

@@ -153,9 +153,9 @@ Distribuzione di partenza (30 settori):
 | Tipo | Effetti |
 |---|---|
 | **Cittadino** | Qui c'è l'emporio (l'Emporio si apre solo in un settore cittadino). Nessun incontro selvatico. Locali: CD −2. Tracce: forza −1 (minimo 1). |
-| **Selvaggio** | Entrando, 25% di incontrare un Pokémon selvatico del tipo della zona (forza simile alla tua, NPC come nelle palestre). Si sceglie: affrontarlo (vittoria: `kCoinsWild` monete e 25% di uno strumento) o fuggire (1 azione; se non ne hai, la perdi nella fase dopo). Finché non scegli non puoi muoverti né cercare. |
+| **Selvaggio** | Entrando, 25% di incontrare un Pokémon selvatico del tipo della zona (60% con la via della Cattura: vedi "Le vie della vittoria"). Si sceglie: affrontarlo (abbatterlo non dà niente, ma ogni 5 abbattuti una nuova abilità; catturarlo dà `kCoinsWild` monete; con Nido, dopo ogni lotta vinta con un selvatico, il 50% di uno strumento) o fuggire (1 azione; se non ne hai, la perdi nella fase dopo). Finché non scegli non puoi muoverti né cercare. |
 | **Impervio** | Entrare nel settore costa +1 azione. Tracce: forza +1. *Cerca* trova uno strumento al 30% invece del 15%. Qui compare il leggendario. Locali: CD +2. |
-| **Rifugio** | A ogni nuova fase del giorno chi è qui recupera 5 PS e 2 energie. Nessuno può sfidarlo a battaglia (né lui può combattere contro altri giocatori da qui); il Radar lo vede comunque. Locali: CD −1. |
+| **Rifugio** | A ogni nuova fase del giorno chi è qui recupera 4 PS e 2 energie. Nessuno può sfidarlo a battaglia (né lui può combattere contro altri giocatori da qui); il Radar lo vede comunque. Locali: CD −1. |
 | **Passaggio** | Da qui partono e qui arrivano Biglietto, treno e traghetto. Tracce: forza +1. |
 
 
@@ -187,6 +187,18 @@ fase in corso (`Users/{uid}.zoneSince`, aggiornato a ogni cambio di zona); chi a
 Il bottone "Sfida il capopalestra" sta nella scheda "La tua posizione". Vittoria: monete e medaglia della palestra
 (`badges.zona-<zona>`, la prima volta), come dal vivo. Sfidarlo non costa azioni (come il leggendario).
 
+
+**Eventi e palestre** (vie della vittoria, punto 4). Durante un evento attivo nella sua zona il capopalestra è **nel suo
+elemento: +`kGymEventDice` (2) al dado** per tutta la lotta. Con la **bufera** (Regione innevata) la palestra è **chiusa**
+finché dura; è chiusa anche se una **frana** o la **marea** blocca il suo settore. La **protezione di bioma** della zona
+annulla il bonus e apre la palestra; la **Chiave** apre la palestra chiusa (si consuma; se il settore era bloccato lo sblocca
+per tutti). `TableService.gymClosedReason`, `gymInElement`; il capopalestra ha `eventDice` nel combattente.
+
+**Il Campione** (finale della via delle Palestre) sta alla **Gilda** (dal vivo in tutto l'Hub centrale): **36 punti statistica**
+(`kChampionStatPoints`), 30 PS, 3 mosse forti (Dmg 3–5), tipo a caso, allenatore **Rosso** (`kChampionTrainer` in
+`lib/gyms.dart`), generato a ogni nuova partita in `Party/{codice}/table/champion`. Si sfida con le medaglie della partita
+richieste (`winBadges`) dopo una fase intera nell'Hub, come i capipalestra. Chi lo batte **vince la partita**; chi perde segue
+le regole della sconfitta e può riprovare. `TableService.championBlock`, `challengeChampion`; la lotta ha `champion: true`.
 ### Azioni di settore (Esplorazione)
 
 Come "Parla con i locali": costano **1 azione**, il giocatore tira il dado al tavolo e l'**approvatore di turno** (vedi sotto)
@@ -199,7 +211,7 @@ giocatore, in una scheda con il titolo dell'azione. Se la prova fallisce si perd
 | **Seguire le tracce** | selvaggio | max(8, 16 − 2 × forza totale delle tracce visibili nel settore) | Leggi la traccia più forte di chi è già **ripartito** da qui: debole = "qualcuno è passato", chiara = anche dove è andato, evidente = anche chi era e da dove veniva. |
 | **Cancellare le tracce** | tutti tranne cittadino | 12 | La traccia che hai lasciato entrando nel settore torna a forza 1. |
 | **Scalare** | impervio | 13 | Il prossimo spostamento costa 1 azione in meno (anche 0): `Users/{uid}.moveDiscount`, consumato da `moveTo`. |
-| **Riposare** | rifugio | nessuna prova | Subito: +10 PS, +3 energie e via gli status alterati. |
+| **Riposare** | rifugio | nessuna prova | Subito: +8 PS, +3 energie e via gli status alterati. |
 
 Costanti e testi in `lib/table/sectors.dart` (`SectorAction`, `kMinDc`, `followCd`…); codice in
 `TableService.sectorAction` e `answerCheck` (richieste in `Party/{codice}/localsRequests` con `kind` e `cd`).
@@ -342,7 +354,7 @@ Al tavolo "+1 azione" si paga nello spostamento, dal vivo diventa `kLiveEnterWai
 | **Spostamenti e ingressi** (`moveCost`, `blockedSectors`, `canReach`, `moveTo`, `updateLivePos`; regole in `Mobility`, `lib/abilities.dart`; cosa succede entrando in `AbilityService.onEnter`) | **Fiammata** (zona rovente: +1 azione entrando, non con la Tuta ignifuga), **Gelata** (+1 azione nel settore e avviso segreto al proprietario), **Barricata** e **Sismo** (settore bloccato per 1 giro; dal vivo lì non si cerca), **Rovi** (−2 PS, minimo 1, e traccia evidente), **Esca tossica** (il primo che entra è avvelenato: `currentStatus`), **Passo sicuro** (niente costo extra degli impervi), **Nuotatore** (settori sommersi), **Corazza** (frana e Sismo). Le passive **Sangue caldo** (Vulcano), **Nuotatore** (Isola), **Pelle spessa** (Neve), **Statico** e **Correnti ascensionali** (Colline), **Corazza** (Canyon) e **Fotosintesi** (nebbia della Giungla) valgono come una protezione di bioma permanente (`kPassiveImmuneZone`): costo di ingresso, settori bloccati, azioni perse, bonus di tipo, nebbia per il tuo Radar. |
 | **Radar, Calmanella, Lente, Sensore** (`ItemService.radarScan`, `useBell`, `useLens`, `useSensor`, `weatherRows`) | **Impulso** (Radar sulla tua zona, senza strumento), **Svanire** (invisibile al Radar), **Depistaggio** (chi ti trova vede una zona a caso; dal vivo un punto falso a 100–400 m), **Sciame** (nella zona nessun altro usa Radar, Lente, Sensore, Impulso, Fiuto), **Ombra** (gli altri vedono solo la tua zona), **Mente lucida** (avviso segreto quando un Radar ti vede), **Fiuto** (Lente sul tuo settore, senza strumento), **Preveggenza** (Radar meteo senza strumento), **Ricognizione** (eventi e numero di giocatori per zona, senza nomi), **Vedetta** (avviso con il nome quando qualcuno entra nella tua zona). |
 | **Tracce** (`ItemService.addTrace`, `moveTo`) | **Pioggia** (tracce della zona a forza 1 e per 1 giro niente bonus Fuoco degli eventi; dal vivo le tracce di ricerca ora hanno anche la zona), **Svanire** (nessuna traccia), **Correnti ascensionali** (il primo ingresso in una zona a ogni giro non lascia traccia: `Users/{uid}.updraftRound`), **Rovi** (traccia di forza 3, anche con il Passo felpato). |
-| **Ricerca, strumenti, emporio, monete** | **Racimolare** (+3 monete), **Scavo** (50% di uno strumento, non è un "Cerca"), **Distrazione** (per 1 giro nel tuo settore gli altri non cercano indizi), **Forgia** (una ricetta con 1 solo ingrediente; per Pozione + Elisir scegli quale dare), **Fortuna** (25% di un secondo strumento uguale: Cerca, Scavo, indizio dichiarato, PvP, selvatici, eventi, leggendario, palestre; mai la MT; `ItemService.luckyDrops`), **Cliente abituale** (−1 moneta a ogni acquisto, si somma a Contrattare, minimo 1: `priceFor`), **Lega** (borsa da 14: `ItemService.bagLimit`), **Borseggio** (uno strumento a caso, MT esclusa, da un giocatore a caso nel tuo settore), **Benedizione** (+10 PS e niente status a te e a chi è nel tuo settore), **Idratazione**, **Sintesi**, **Fotosintesi** (+2 PS a ogni nuovo giro, tavolo e dal vivo). |
+| **Ricerca, strumenti, emporio, monete** | **Racimolare** (+3 monete), **Scavo** (50% di uno strumento, non è un "Cerca"), **Distrazione** (per 1 giro nel tuo settore gli altri non cercano indizi), **Forgia** (una ricetta con 1 solo ingrediente; per Pozione + Elisir scegli quale dare), **Fortuna** (25% di un secondo strumento uguale: Cerca, Scavo, indizio dichiarato, PvP, selvatici, eventi, leggendario, palestre; mai la MT; `ItemService.luckyDrops`), **Cliente abituale** (−1 moneta a ogni acquisto, si somma a Contrattare, minimo 1: `priceFor`), **Lega** (borsa da 14: `ItemService.bagLimit`), **Borseggio** (uno strumento a caso, MT esclusa, oppure 3 monete, a scelta, da un giocatore a caso nel tuo settore), **Benedizione** (+8 PS e niente status a te e a chi è nel tuo settore), **Idratazione**, **Sintesi**, **Fotosintesi** (+2 PS a ogni nuovo giro, tavolo e dal vivo). |
 | **Trappole e Allarmi** | **Attraversamuri** (non scattano su di te, tavolo e dal vivo), **Sonda** (disattiva nel tuo settore Trappole, Allarmi, Gelata ed Esca tossica degli altri e dice di chi erano; dal vivo usa il settore GPS di ogni trappola). |
 | **Sfide tra giocatori** | **Sfida** (lotta obbligata con un giocatore del tuo settore: `BattleService.createForcedBattle`, al bersaglio si apre il popup "Sei stato sfidato!"), **Imboscata** (chi entra nel tuo settore fa aprire il popup **Imboscata** con il bottone *Sfida*: non costa azioni, +2 al dado nel primo turno; `Users/{uid}.ambush`), **Ibernazione** (per 1 giro nessuna lotta tra giocatori per te, +5 PS), **Spavento** (il bersaglio perde 1 azione; dal vivo 2 minuti). |
 | **Selvatici** | **Nido** (fuga gratis, 50% di strumento vincendo). |
@@ -398,6 +410,57 @@ Dove `abilita.md` lasciava spazio a interpretazioni:
 - lo stato delle abilità si azzera con "Nuova partita" / "Avvia o Riavvia la partita" (anche dal vivo); "Rigenera
   capipalestra" nella schermata Palestre non lo tocca.
 
+## Le vie della vittoria
+
+Dopo il primo pilot (`vie-della-vittoria.md`) si vince in uno di cinque modi; ognuno può cambiare via durante la partita e
+**vince con la prima via che completa** (la partita finisce lì). Regole pure in `lib/table/victory.dart`, servizio in
+`lib/services/victory_service.dart`.
+
+| Via | Titolo | Condizione | Sfida finale | Stato |
+|---|---|---|---|---|
+| Cattura | Maestro Pokémon | catture in `winCatches` zone diverse (`Users/{uid}.catches`) | il suo leggendario | pronta (solo al tavolo) |
+| Tesoro | Cacciatore di tesori | i propri 3 indizi in mano | nessuna | pronta |
+| Palestre | Campione | `winBadges` medaglie della partita (`gameBadges`) | il Campione alla Gilda | pronta |
+| Monete | Magnate | comprare il Titolo alla Gilda (`kTitlePrice`, proposta 40) | nessuna (paga) | pronta |
+| Lotta | Il più temuto | battere in PvP `kWinBeatenPlayers` (3) giocatori diversi, o tutti gli altri se siete meno (`Users/{uid}.pvpBeaten`) | nessuna | pronta |
+
+- **Nuova partita (tavolo)**: il Master spunta le vie in gioco (di base tutte) e vede quante **medaglie** e **catture** servono:
+  la proposta è **zone in gioco − 2, al massimo 4** (Hub compreso; si ricalcola se cambia i biomi) e la può cambiare con + e −.
+  Dal vivo per ora valgono le scelte di base (tutte le vie, soglia proposta su 8 zone = 4). Stato: `state.winWays`,
+  `winBadges`, `winCatches`; a ogni nuova partita si azzerano `catches`, `pvpBeaten` e `finalUnlocked`.
+- **Corsa al titolo**: in cima alla tab Tavolo (sotto "I tuoi indizi") una scheda da aprire mostra per ogni giocatore
+  l'avanzamento in ogni via ("Medaglie 1/4 · Indizi 2/3 · Titolo 50% · Vittorie 1/3"; il Titolo è la percentuale del prezzo,
+  per difetto al 25%), in verde le vie completate, e in testa chi è più avanti. Non dice dove si trova nessuno
+  (`lib/widgets/race_card.dart`).
+- **Sfida finale sbloccata**: quando qualcuno completa Cattura o Palestre arriva a tutti l'avviso "Marco può sfidare il
+  Campione" (una volta, `Users/{uid}.finalUnlocked`), così gli altri possono reagire.
+- **Fine partita senza vincitore**: classifica per percentuale nella via più avanzata di ciascuno, a pari merito le medaglie,
+  poi le monete. Il popup mostra il titolo di chi vince e, per tutti, la via più avanzata.
+- **Monete (Magnate)**: alla **Gilda** (dal vivo nell'Hub) la scheda **"Il Titolo di Magnate"** in "La tua posizione": costa
+  **`kTitlePrice` (40) monete**, non costa azioni, chi lo compra **vince** (`VictoryService.buyTitle`). Contromosse:
+  vincendo in **PvP** prendi anche il **25% delle monete** dell'avversario (per difetto, al massimo **5**; `kPvpCoinShare`,
+  `kPvpCoinMax`) oltre a `kCoinsPvpWin`; il **Borseggio** può rubare **3 monete** invece di uno strumento (scegli tu quando lo
+  usi; `kPickpocketCoins`). Il prezzo di 40 è una proposta da tarare con le monete viste nei pilot.
+- **Cattura (Maestro Pokémon)**, solo al tavolo (dal vivo non ci sono incontri selvatici):
+  - **Incontri**: con la via in gioco, entrando in un settore: cittadino **30%**, selvaggio **60%**, impervio **40%**,
+    passaggio **10%**, rifugio e Gilda mai (`kWildChanceBySector`); senza la via resta il 25% dei soli selvaggi.
+  - **Selvatici più deboli** (sempre): **15 PS** (`kWildHp`), **20 punti statistica** (`kWildStatPoints`), **2 mosse leggere**
+    (Dmg 1–3), tipo della zona. **Abbattuto non dà niente** (con Nido, dopo ogni lotta vinta con un selvatico, anche una cattura, il 50% di uno strumento), ma **ogni 5 selvatici
+    abbattuti** si sblocca una nuova abilità del Pokémon, con la stessa scelta di una medaglia (`kWildDefeatsForAbility`,
+    `Users/{uid}.wildDefeated`, azzerato a ogni nuova partita).
+  - **Poké Ball** (2 monete, in tutti gli empori, 3 nella dotazione iniziale; a ogni nuova partita chi ne ha meno arriva a 3):
+    quando il selvatico ha **4 PS o meno** in lotta compare **"Lancia Poké Ball"** al posto della mossa; riesce con
+    **d20 ≥ 15** (`kCatchMaxHp`, `kCatchRoll`). Riuscita: la lotta finisce, monete del selvatico, niente strumento, una
+    cattura per la zona (`catches.{zona}`). Fallita: la palla è persa e il selvatico agisce. `BattleService.throwBall`.
+  - **Il tuo leggendario**: con le catture complete compare in un **settore impervio a caso** di una zona in gioco
+    (`Users/{uid}.myLegendary`); lo sai solo tu (gli altri ricevono l'avviso, non il posto). Stessa forza del leggendario
+    dell'evento, **non si cattura**: batterlo è la vittoria. La scheda "Il tuo leggendario" sta in "La tua posizione".
+  - **Simulazione** (`test/battle_length_test.dart`, 800 lotte, giocatore medio da 30 punti con le scelte dei capipalestra):
+    vince circa l'82% delle volte perdendo in media circa 12 PS su 30. Contro un selvatico senza tipo superefficace vince
+    circa il 95% delle volte, e in circa 7 casi su 10 perde al massimo metà dei PS; con un tipo superefficace (circa 1
+    selvatico su 4) vince molto meno spesso.
+- Il **Babbo Natale segreto** resta per tutti: gli indizi danno anche strumenti e monete, quindi servono a ogni via.
+
 ## Indizi sulla mappa (live e tavolo): il Babbo Natale segreto
 
 Il gioco nasce come un **Babbo Natale segreto**: chi nasconde i tuoi indizi è il tuo Babbo Natale, e chi sia resta segreto
@@ -436,9 +499,10 @@ sta nella sezione dei movimenti: tab **Tavolo > Mappa** (tavolo) oppure tab **Ma
    In cima alla tab Tavolo, sopra Movimento / Strumenti / Esplorazione, la scheda **I tuoi indizi** mostra i tuoi ▲1 ▲2 ▲3
    (pieni quelli che hai in mano, in arancione quelli che ha un altro) e in grande quanti ne hai trovati; testi e dettagli
    stanno nella tab Party (`MyCluesStrip` in `lib/screens/table_tab.dart`).
-7. **Vittoria.** Vince **chi ha per primo in mano tutti e 3 i suoi indizi**. Se nessuno ci arriva, la partita finisce quando lo
-   decide il tavolo: il Master preme **Fine partita**. Classifica: indizi propri in mano, poi badge, poi monete. A fine partita
-   si apre a tutti il popup con la classifica e a ognuno lo **svelamento del suo Babbo Natale segreto**.
+7. **Vittoria.** Avere per primo in mano tutti e 3 i propri indizi è la via del **Tesoro** (Cacciatore di tesori), una delle
+   cinque vie della vittoria (vedi "Le vie della vittoria"). Se nessuno completa una via, la partita finisce quando lo decide
+   il tavolo: il Master preme **Fine partita**. A fine partita si apre a tutti il popup con la classifica e a ognuno lo
+   **svelamento del suo Babbo Natale segreto**.
 
 **Segreto.** Nessuna schermata collega un simbolo a un giocatore: vedi il tuo simbolo e quello dei tuoi indizi da trovare; gli
 indizi presi compaiono come "chi l'ha preso · ▲2", non chi l'ha nascosto. Il Babbo Natale vede i suoi indizi (testo, dove,
@@ -522,7 +586,8 @@ assets/images/...                 sprite e icone originali
 
 ## Regole di battaglia (come nel codice originale)
 
-- PS: massimo 40. **I PS restano tra uno scontro e l'altro** (`currentHp` sul documento del Pokémon): si entra in
+- PS: massimo **30** (`kBaseHp`; erano 40, ridotti dopo il pilot per lotte più brevi: vale anche per capipalestra,
+  leggendari e selvatici). **I PS restano tra uno scontro e l'altro** (`currentHp` sul documento del Pokémon): si entra in
   battaglia con i PS con cui si è finito lo scontro precedente (anche dopo una fuga). Dopo una sconfitta il Pokémon è
   esausto a 0 PS e, finita la fase da fermo al tavolo o il recupero dal vivo (o con un Revitalizzante), riparte pieno. Pozione e Super Pozione curano anche
   fuori dalla battaglia, dalla Borsa. La home mostra i PS attuali. Capipalestra e leggendari partono sempre pieni.
@@ -530,6 +595,15 @@ assets/images/...                 sprite e icone originali
   abbassa le soglie: 1 = Nullo, poi Debole (+0), Medio (+2), Forte (+3), Forte e Imbloccabile (+3, ignora difesa/schivata).
 - Danno = Dmg mossa + bonus categoria + modificatore elementale (+categoria se debolezza, −categoria se resistenza).
 - Costo energia per Dmg 1..7: 1, 2, 4, 7, 9, 10, 11. Difesa: danno dimezzato e +3 energie. Schiva: evita i colpi non imbloccabili.
+- **Boost** (al posto della terza mossa proposta in `vie-della-vittoria.md` 7): **una volta per lotta**, scegliendo una mossa
+  puoi attivare l'interruttore "Boost": paghi il **doppio delle energie** (`kBoostCostFactor`) e il **danno finale** del colpo
+  (dopo categoria, tipo, bonus di zona, Ardore, Guanto) **raddoppia** (`kBoostDamageFactor`); la Difesa avversaria poi lo
+  dimezza come sempre, un colpo Nullo o schivato spreca il boost. Se al momento del colpo non hai più energie per il boost,
+  parte il colpo normale. Per ora solo i giocatori (capipalestra, leggendari e selvatici no). Campi `boost` / `used_boost` del
+  combattente; regola in `BattleService.computeTurn`.
+- **Durata delle lotte** (`test/battle_length_test.dart`): simulazione di 600 lotte tra Pokémon da 30 punti statistica con le
+  scelte dei capipalestra. Turni medi: 40 PS ≈ 20, 30 PS ≈ 14 (circa il 28–30% più corte), 30 PS con il boost ≈ 12,5 (circa il
+  37% più corte).
 - Effetti (probabilità per Dmg ≤1: 0,8 · 2: 0,5 · 3: 0,35 · 4: 0,2 · ≥5: 0): Danno nel tempo, Rallentamento (Vel −2), Debuff (−1 a una stat).
 - **Dado ed energie (deciso, da rivalutare dopo le prime partite).** Il d20 resta com'è: il peso delle statistiche è basso
   (Attacco 12 contro 6: 57% contro 38% sul singolo tiro), ma l'abilità del giocatore sta nella **gestione delle energie**:
@@ -587,7 +661,7 @@ Tutte le durate e i valori sono costanti in `lib/items.dart`.
 | Caramella Rara | battaglia, prima del 1º turno | +4 al dado del giocatore per tutto lo scontro (un 1 naturale resta "Nullo") |
 | Fune di fuga | battaglia / quando sei in trappola | in battaglia: scontro chiuso subito, direzione casuale, le due squadre non possono riaffrontarsi per 10 min. In trappola: annulla il blocco |
 | Trappola | zaino | piazzata nella tua posizione GPS; il primo altro giocatore entro 30 m viene bloccato 5 min (salvo Fune di fuga) |
-| Pozione | battaglia | cura 10 PS al posto della mossa di quel turno (cura prima dei danni) |
+| Pozione | battaglia | cura 8 PS al posto della mossa di quel turno (cura prima dei danni) |
 | Calmanella | zaino | avvisa tutti i giocatori del party con distanza e direzione |
 | Revitalizzante | zaino | dopo una sconfitta: al tavolo annulla la fase da fermo (resti nel rifugio), dal vivo i 5 min di recupero |
 | Radar | zaino | elenca gli altri giocatori con distanza, direzione e "aggiornato X fa" (esclusi quelli con Repellente) |
@@ -607,8 +681,8 @@ Tutte le regole numeriche sono in `lib/items.dart` (costanti `k...`).
 | Categoria | Strumenti |
 |---|---|
 | Base | Repellente, Caramella Rara, Fune di fuga, Trappola, Pozione, Calmanella, Revitalizzante, Radar |
-| Esplorazione | **Lente** (tracce: zone già battute e direzioni degli altri), **Sensore** (quanti indizi nascosti qui), **Allarme** (come la Trappola ma avvisa in segreto, non blocca), **Radar meteo** (eventi dei prossimi 2 giri), **Passo felpato** (ignora Trappole/Allarmi, nessuna traccia, invisibile al Radar), **Clessidra** (al tavolo agisci subito una volta, anche di fila; dal vivo azzera le attese), **Chiave** (sblocca un settore chiuso da frana/marea) |
-| Battaglia | **Elisir** (+5 energie), **Super Pozione** (+20 PS), **Antidoto** (toglie DOT e malus), **Amuleto** (blocca il primo status, da dichiarare prima del 1º turno), **Guanto** (+2 danno per uno scontro, da dichiarare prima del 1º turno) |
+| Esplorazione | **Lente** (tracce: zone già battute e direzioni degli altri), **Sensore** (quanti indizi nascosti qui; prezzo 6, raddoppiato dopo il pilot; al massimo **zone in gioco − 3** usi per partita, almeno 1: con 5 zone 2, con 6 zone 3, con 8 zone 5; contati in `Users/{uid}.sensorUses`, azzerati a ogni nuova partita; nella Borsa la scheda dice "ancora N di M usi"; `ItemService.sensorMaxUses`), **Allarme** (come la Trappola ma avvisa in segreto, non blocca), **Radar meteo** (eventi dei prossimi 2 giri), **Passo felpato** (ignora Trappole/Allarmi, nessuna traccia, invisibile al Radar), **Clessidra** (al tavolo agisci subito una volta, anche di fila; dal vivo azzera le attese), **Chiave** (sblocca un settore chiuso da frana/marea) |
+| Battaglia | **Elisir** (+5 energie), **Super Pozione** (+15 PS), **Antidoto** (toglie DOT e malus), **Amuleto** (blocca il primo status, da dichiarare prima del 1º turno), **Guanto** (+2 danno per uno scontro, da dichiarare prima del 1º turno) |
 | Mosse | **MT** (sovrascrive una mossa; solo premio dei capipalestra, vedi sotto) |
 | Protezioni di bioma | Corda da scalata (Canyon), Bussola (Giungla), Tuta da neve (Regione innevata), Tuta ignifuga (Vulcano), Zattera (Isola), Parafulmine (Colline): per 2 giri annullano gli effetti dell'evento di quella zona (costo extra, settori bloccati, azioni perse, nebbia per il tuo Radar, bonus di tipo) |
 

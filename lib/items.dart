@@ -17,6 +17,8 @@ enum ItemId {
   biglietto,
   // mosse
   mt,
+  // cattura (vie della vittoria: Maestro Pokémon)
+  pokeball,
 }
 
 enum ItemCategory { esplorazione, battaglia, zona }
@@ -80,7 +82,7 @@ const int kRepellentMinutes = 10; // durata del Repellente
 const int kTrapPenaltyMinutes = 5; // tempo perso se cadi in una Trappola
 const int kKoMinutes = 5; // tempo di recupero dopo una sconfitta
 const int kFleeBlockMinutes = 10; // dopo una fuga le due squadre non possono scontrarsi
-const int kPotionHeal = 10; // PS curati dalla Pozione
+const int kPotionHeal = 8; // PS curati dalla Pozione
 const int kCandyBonus = 4; // bonus al dado della Caramella Rara
 const double kTrapRadiusMeters = 30; // raggio di attivazione della Trappola
 
@@ -88,6 +90,8 @@ const double kTrapRadiusMeters = 30; // raggio di attivazione della Trappola
 const int kBagLimit = 12; // oggetti massimi in borsa (somma delle quantità)
 const int kStartingCoins = 5;
 const int kCoinsPvpWin = 3; // vittoria contro un altro giocatore
+const double kPvpCoinShare = 0.25; // ...e prendi il 25% delle monete dell'avversario (per difetto)...
+const int kPvpCoinMax = 5; // ...al massimo 5
 const int kCoinsGymWin = 5; // prima vittoria contro un capopalestra
 const int kCoinsLegendary = 10;
 const int kCoinsDeclare = 2; // dichiarare un indizio
@@ -98,7 +102,7 @@ const double kPvpDropChance = 0.4; // vittoria PvP: probabilità di uno strument
 
 // ---- Nuovi effetti ---------------------------------------------------------------
 const int kEnergyElixir = 5; // Elisir
-const int kSuperPotionHeal = 20; // Super Pozione
+const int kSuperPotionHeal = 15; // Super Pozione
 const int kGloveDamage = 2; // Guanto
 const double kSensorRadiusMeters = 50; // Sensore dal vivo
 const double kLensRadiusMeters = 50; // Lente dal vivo
@@ -123,7 +127,12 @@ const Map<ItemId, int> kStartingInventory = {
   ItemId.calmanella: 1,
   ItemId.revitalizzante: 1,
   ItemId.radar: 1,
+  ItemId.pokeball: kStartingPokeballs,
 };
+
+const int kStartingPokeballs = 3; // Poké Ball nella dotazione iniziale (e a ogni nuova partita chi ne ha meno arriva a 3)
+const int kCatchMaxHp = 4; // si lancia la Poké Ball quando il selvatico ha al massimo 4 PS...
+const int kCatchRoll = 15; // ...e la cattura riesce con d20 ≥ 15
 
 /// Ricette di crafting (dalla Borsa/Emporio): ingredienti -> risultato.
 class Recipe {
@@ -139,7 +148,7 @@ const List<Recipe> kRecipes = [
 ];
 
 /// Assortimento base di ogni emporio locale (più la protezione del suo bioma).
-const List<ItemId> kBasicStock = [ItemId.pozione, ItemId.fune, ItemId.antidoto, ItemId.elisir, ItemId.sensore];
+const List<ItemId> kBasicStock = [ItemId.pozione, ItemId.fune, ItemId.antidoto, ItemId.elisir, ItemId.sensore, ItemId.pokeball];
 
 /// Protezione venduta nell'emporio di ogni zona (hub e campi non hanno eventi dannosi).
 const Map<String, ItemId> kZoneShield = {
@@ -250,10 +259,10 @@ const List<ItemDef> kItems = [
     ItemId.sensore,
     'Sensore',
     'Ti dice quanti indizi nascosti ci sono nel tuo settore (esclusi i tuoi).',
-    'Si usa dalla borsa.',
+    'Si usa dalla borsa, al massimo "zone in gioco − 3" volte a partita (almeno 1).',
     [Color(0xFF3FA796), Color(0xFF8FD9CB)],
     liveDescription: 'Ti dice quanti indizi nascosti ci sono entro ${kSensorRadiusMeters ~/ 1} metri da te (esclusi i tuoi).',
-    price: 3,
+    price: 6, // raddoppiato dopo il pilot (vie-della-vittoria.md 8)
     icon: Icons.sensors,
     rarity: 3,
   ),
@@ -315,6 +324,19 @@ const List<ItemDef> kItems = [
   ),
 
   // ---- Battaglia -------------------------------------------------------------
+  ItemDef(
+    ItemId.pokeball,
+    'Poké Ball',
+    'Cattura un Pokémon selvatico indebolito: quando ha $kCatchMaxHp PS o meno, in lotta compare "Lancia Poké Ball" '
+        '(riesce con d20 ≥ $kCatchRoll; se fallisce la Poké Ball è persa). Una cattura per zona conta per la via della Cattura.',
+    'Si lancia in lotta contro un selvatico. Il leggendario non si cattura.',
+    [Color(0xFFE05A4F), Color(0xFFF2A49C)],
+    category: ItemCategory.battaglia,
+    price: 2,
+    icon: Icons.catching_pokemon,
+    rarity: 3,
+    random: false,
+  ),
   ItemDef(
     ItemId.elisir,
     'Elisir',

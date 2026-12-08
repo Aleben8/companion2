@@ -17,10 +17,13 @@ import '../services/location_service.dart';
 import '../services/party_service.dart';
 import '../services/session.dart';
 import '../services/table_service.dart';
+import '../services/victory_service.dart';
 import '../items.dart';
 import '../table/events.dart';
 import '../table/phases.dart';
 import '../table/sectors.dart';
+import '../table/victory.dart';
+import '../gyms.dart';
 import '../table/zones.dart';
 import 'shop_sheet.dart';
 import 'table_sheets.dart';
@@ -32,6 +35,7 @@ import '../widgets/drop.dart';
 import '../widgets/game_manual.dart';
 import '../widgets/game_popups.dart';
 import '../widgets/game_status.dart';
+import '../widgets/race_card.dart';
 
 int _i(dynamic v) => v is num ? v.toInt() : 0;
 
@@ -149,11 +153,27 @@ class _TableTabState extends State<TableTab> {
     final links = await TableService.partyLinks(_party!);
     var sel = TableService.drawBiomes(players).toSet();
     var perPhase = kDefaultActionsPerPlayer; // fasi del giorno: azioni di ogni giocatore per fase
+    // vie della vittoria: quali sono in gioco e quante medaglie / catture servono (proposta ricalcolata sui biomi)
+    final ways = {for (final w in kWinWays) w.id};
+    int? badges, catches; // null = la proposta
     if (!mounted) return;
     final biomes = await showDialog<List<String>>(
       context: context,
       builder: (ctx) => StatefulBuilder(builder: (ctx, set) {
         final isolated = TableService.unreachableBiomes(sel, links);
+        final suggested = suggestedWinThreshold(sel.length);
+        Widget threshold(String label, int value, void Function(int) change) => Row(children: [
+              Expanded(child: Text(label)),
+              IconButton(
+                onPressed: value > 1 ? () => set(() => change(value - 1)) : null,
+                icon: const Icon(Icons.remove_circle_outline),
+              ),
+              Text('$value', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+              IconButton(
+                onPressed: value < 8 ? () => set(() => change(value + 1)) : null,
+                icon: const Icon(Icons.add_circle_outline),
+              ),
+            ]);
         return AlertDialog(
           title: Text(started ? 'Riavvia la partita' : 'Nuova partita'),
           content: SizedBox(
@@ -185,9 +205,28 @@ class _TableTabState extends State<TableTab> {
                   'come usate; chi non vuole fare nulla può "stare fermo" (+$kWaitHp PS, +$kWaitEnergy energie).',
                   style: const TextStyle(fontSize: 12, color: Pal.sub),
                 ),
-                const SizedBox(height: 8),
-                const Text('Zone in gioco', style: TextStyle(fontWeight: FontWeight.w800)),
               ],
+              const SizedBox(height: 12),
+              const Text('Vie della vittoria in gioco', style: TextStyle(fontWeight: FontWeight.w800)),
+              for (final w in kWinWays)
+                CheckboxListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  title: Text('${w.name} · ${w.title}'),
+                  value: ways.contains(w.id),
+                  onChanged: (v) => set(() => v == true ? ways.add(w.id) : ways.remove(w.id)),
+                ),
+              if (ways.contains(Way.palestre))
+                threshold('Medaglie per sfidare il Campione', badges ?? suggested, (v) => badges = v),
+              if (ways.contains(Way.cattura))
+                threshold('Catture (zone diverse) per il leggendario', catches ?? suggested, (v) => catches = v),
+              if (ways.contains(Way.palestre) || ways.contains(Way.cattura))
+                Text('Proposta: zone in gioco − 2, al massimo $kMaxWinThreshold (ora $suggested).',
+                    style: const TextStyle(fontSize: 12, color: Pal.sub)),
+              if (ways.isEmpty)
+                const Text('Scegli almeno una via.', style: TextStyle(fontSize: 12, color: Pal.bad)),
+              const SizedBox(height: 8),
+              const Text('Zone in gioco', style: TextStyle(fontWeight: FontWeight.w800)),
               for (final z in kZones)
                 CheckboxListTile(
                   dense: true,
@@ -214,13 +253,22 @@ class _TableTabState extends State<TableTab> {
           actions: [
             TextButton(onPressed: () => set(() => sel = TableService.drawBiomes(players).toSet()), child: const Text('Riestrai')),
             TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Annulla')),
-            FilledButton(onPressed: () => Navigator.pop(ctx, sel.toList()), child: Text(started ? 'Riavvia' : 'Avvia')),
+            FilledButton(
+                onPressed: ways.isEmpty ? null : () => Navigator.pop(ctx, sel.toList()), child: Text(started ? 'Riavvia' : 'Avvia')),
           ],
         );
       }),
     );
     if (biomes == null) return;
-    await _run(() => TableService.startGame(_party!, manualEvents: _manualNext, biomes: biomes, actionsPerPlayer: perPhase),
+    final suggested = suggestedWinThreshold(biomes.length);
+    await _run(
+        () => TableService.startGame(_party!,
+            manualEvents: _manualNext,
+            biomes: biomes,
+            actionsPerPlayer: perPhase,
+            winWays: [for (final w in kWinWays) if (ways.contains(w.id)) w.id],
+            winBadges: badges ?? suggested,
+            winCatches: catches ?? suggested),
         ok: 'Partita avviata!');
   }
 
@@ -532,6 +580,7 @@ class _TableTabState extends State<TableTab> {
                   else ...[
                     // le azioni stanno in tre pannelli che salgono dal basso: in cima, sopra il giorno
                     if (table) MyCluesStrip(party: _party!, me: me),
+                    RaceCard(party: _party!, me: me), // Corsa al titolo: le vie della vittoria di tutti
                     if (table) _actionTiles(me),
                     if (table && !kTableTurns)
                       _phaseCard(st!, uSnap.data, me)
@@ -547,7 +596,7 @@ class _TableTabState extends State<TableTab> {
                     if (table) ...[
                       _positionCard(pos, st: st, events: events, me: me, user: uSnap.data),
                     ] else ...[
-                      _positionCard(pos),
+                      _positionCard(pos, st: st, user: uSnap.data),
                       ..._eventCards(events, st!, pos, me),
                       const SectionTitle('Zone'),
                       for (final z in kZones) _zoneCard(z, pos, events, st, me),
@@ -690,7 +739,9 @@ class _TableTabState extends State<TableTab> {
         Text('Un ${wild['name']} selvatico!', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
         Text('${z.name}, settore ${wild['sector']}', style: const TextStyle(color: Pal.sub, fontSize: 12)),
         const SizedBox(height: 6),
-        Text('Se vinci: +$kCoinsWild 🪙 e ${(kWildDropChance * 100).round()}% di uno strumento. '
+        Text('Ha $kWildHp PS. Se lo abbatti non guadagni niente, ma ogni $kWildDefeatsForAbility selvatici abbattuti '
+            'ottieni una nuova abilità. Se lo indebolisci fino a $kCatchMaxHp PS o meno puoi lanciare una Poké Ball e '
+            'catturarlo (d20 ≥ $kCatchRoll): +$kCoinsWild 🪙 e una cattura per questa zona. '
             'Fuggire costa $kWildFleeCost azione.', style: const TextStyle(fontSize: 12)),
         const SizedBox(height: 10),
         Row(children: [
@@ -969,7 +1020,125 @@ class _TableTabState extends State<TableTab> {
 
   /// Capopalestra della zona: chi è, dove sta e "Sfida" (se sei nel suo settore da almeno una fase).
   /// Icona provvisoria (medaglia).
-  Widget _zoneGym(Map pos, Map<String, dynamic> st, Map<String, dynamic>? user) {
+  /// Il Titolo alla Gilda (via delle Monete): comprarlo è la vittoria.
+  Widget _title(Map pos, Map<String, dynamic> st, Map<String, dynamic>? user) {
+    if (!TableService.atGuild(pos) || !activeWays(st).contains(Way.monete)) return const SizedBox.shrink();
+    final block = VictoryService.titleBlock(st: st, user: user);
+    return Container(
+      margin: const EdgeInsets.only(top: 8),
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: Colors.white.withOpacity(0.7),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFD08A00), width: 2),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        const Text('🪙 Il Titolo di Magnate', style: TextStyle(fontWeight: FontWeight.w800)),
+        const Text('Costa $kTitlePrice monete e non costa azioni: chi lo compra vince la partita.',
+            style: TextStyle(color: Pal.sub, fontSize: 12)),
+        const SizedBox(height: 8),
+        DropButton(
+          label: block ?? 'Compra il Titolo ($kTitlePrice 🪙)',
+          icon: block == null ? Icons.workspace_premium : null,
+          colors: const [Color(0xFFD08A00), Color(0xFFF2C14E)],
+          height: 44,
+          onTap: _busy || block != null
+              ? null
+              : () async {
+                  if (!await _confirm('Compra il Titolo', 'Spendi $kTitlePrice monete e vinci la partita come Magnate.', 'Compra')) {
+                    return;
+                  }
+                  await _run(() => VictoryService.buyTitle(_party!, _s.userName!));
+                },
+        ),
+      ]),
+    );
+  }
+
+  /// Il tuo leggendario (via della Cattura completata): dove ti aspetta e, quando sei lì, la sfida. Non si cattura.
+  Widget _myLegendary(Map<String, dynamic>? user) {
+    final l = user?['myLegendary'];
+    if (l is! Map) return const SizedBox.shrink();
+    final block = TableService.myLegendaryBlock(user);
+    final colors = typeColors('${l['type']}');
+    return Container(
+      margin: const EdgeInsets.only(top: 8),
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: Colors.white.withOpacity(0.7),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: colors.first, width: 2),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text('🐉 Il tuo leggendario: ${l['name']}', style: const TextStyle(fontWeight: FontWeight.w800)),
+        Text('Ti aspetta a ${TableService.myLegendaryPlace(l)}. Battilo per diventare Maestro Pokémon (non si cattura). '
+            'Lo sai solo tu.', style: const TextStyle(color: Pal.sub, fontSize: 12)),
+        const SizedBox(height: 8),
+        DropButton(
+          label: block ?? 'Sfida il tuo leggendario',
+          icon: block == null ? Icons.bolt : null,
+          colors: colors,
+          height: 44,
+          onTap: _busy || block != null
+              ? null
+              : () => _run(() async {
+                    final id = await TableService.challengeMyLegendary(party: _party!, uid: _s.userName!, pk: _s.pokemonId!);
+                    if (mounted) widget.onBattle(id);
+                  }),
+        ),
+      ]),
+    );
+  }
+
+  /// Il Campione alla Gilda (via delle Palestre): si vede nella Gilda; si sfida con abbastanza medaglie della partita.
+  Widget _champion(Map pos, Map<String, dynamic> st, Map<String, dynamic>? user) {
+    if (!TableService.atGuild(pos) || !activeWays(st).contains(Way.palestre)) {
+      return const SizedBox.shrink();
+    }
+    return StreamBuilder<Map<String, dynamic>?>(
+      stream: TableService.watchChampion(_party!),
+      builder: (context, snap) {
+        final champ = snap.data;
+        if (champ == null) return const SizedBox.shrink();
+        final leader = champ['leader'] as Map? ?? const {};
+        final type = '${leader['typePrim'] ?? champ['type']}';
+        final block = TableService.championBlock(st: st, user: user);
+        return Container(
+          margin: const EdgeInsets.only(top: 8),
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(
+            color: Colors.white.withOpacity(0.7),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: Pal.gold.first, width: 2),
+          ),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Row(children: [
+              Icon(Icons.emoji_events, color: Pal.gold.first), // icona provvisoria
+              const SizedBox(width: 6),
+              const Expanded(child: Text('Il Campione', style: TextStyle(fontWeight: FontWeight.w800))),
+            ]),
+            Text('${leader['trainer'] ?? kChampionTrainer} con ${leader['pokemon'] ?? '?'} ($type) · chi lo batte vince la partita',
+                style: const TextStyle(color: Pal.sub, fontSize: 12)),
+            const SizedBox(height: 8),
+            DropButton(
+              label: block ?? 'Sfida il Campione',
+              icon: block == null ? Icons.emoji_events : null,
+              colors: Pal.gold,
+              height: 44,
+              onTap: _busy || block != null
+                  ? null
+                  : () => _run(() async {
+                        final id = await TableService.challengeChampion(party: _party!, uid: _s.userName!, pk: _s.pokemonId!);
+                        if (mounted) widget.onBattle(id);
+                      }),
+            ),
+          ]),
+        );
+      },
+    );
+  }
+
+  Widget _zoneGym(Map pos, Map<String, dynamic> st, Map<String, dynamic>? user, List<Map<String, dynamic>> events) {
     final zone = '${pos['zone']}';
     final sector = TableLayout.gymSector(zone);
     if (sector == null) return const SizedBox.shrink();
@@ -983,6 +1152,10 @@ class _TableTabState extends State<TableTab> {
         final badges = user?['badges'];
         final beaten = badges is Map && badges['zona-$zone'] != null;
         final block = TableService.zoneGymBlock(pos: pos, user: user, round: _i(st['round']));
+        // eventi: palestra chiusa (bufera) e capopalestra nel suo elemento (+2 al dado); la protezione di bioma annulla
+        final mob = Mobility(itemShield: ItemService.shieldZone(user));
+        final closed = TableService.gymClosedReason(events, zone, mob: mob);
+        final inElement = TableService.gymInElement(events, zone, mob: mob);
         return Container(
           margin: const EdgeInsets.only(top: 8),
           padding: const EdgeInsets.all(10),
@@ -1006,6 +1179,13 @@ class _TableTabState extends State<TableTab> {
               '${TableLayout.title(zone, sector)}',
               style: const TextStyle(color: Pal.sub, fontSize: 12),
             ),
+            if (closed != null)
+              Text('🚫 $closed: si apre con la protezione di bioma o con una Chiave.',
+                  style: const TextStyle(color: Pal.bad, fontSize: 12, fontWeight: FontWeight.w700))
+            else if (inElement)
+              const Text('⚡ C’è un evento nella zona: il capopalestra è nel suo elemento (+$kGymEventDice al dado). '
+                  'La protezione di bioma lo annulla.',
+                  style: TextStyle(color: Pal.warn, fontSize: 12, fontWeight: FontWeight.w700)),
             const SizedBox(height: 8),
             DropButton(
               label: block ?? (beaten ? 'Sfida di nuovo' : 'Sfida il capopalestra'),
@@ -1015,8 +1195,19 @@ class _TableTabState extends State<TableTab> {
               onTap: _busy || block != null
                   ? null
                   : () => _run(() async {
-                        final id = await TableService.challengeZoneGym(
-                            party: _party!, uid: _s.userName!, pk: _s.pokemonId!);
+                        String id;
+                        try {
+                          id = await TableService.challengeZoneGym(party: _party!, uid: _s.userName!, pk: _s.pokemonId!);
+                        } on GymClosed catch (e) {
+                          // palestra chiusa: con una Chiave si apre
+                          if ((ItemService.readInventory(user)['chiave'] ?? 0) <= 0) rethrow;
+                          if (!await _confirm('Palestra chiusa', '${e.reason}. Usi una Chiave per aprirla e sfidare il capopalestra?',
+                              'Usa la Chiave')) {
+                            return;
+                          }
+                          id = await TableService.challengeZoneGym(
+                              party: _party!, uid: _s.userName!, pk: _s.pokemonId!, useKey: true);
+                        }
                         if (mounted) widget.onBattle(id);
                       }),
             ),
@@ -1134,7 +1325,10 @@ class _TableTabState extends State<TableTab> {
           }),
           // eventi della tua zona (con le loro azioni)
           ..._eventCards(events, st, pos, me, onlyHere: true, inCard: true),
-          _zoneGym(pos!, st, user),
+          _zoneGym(pos!, st, user, events),
+          _champion(pos, st, user),
+          _title(pos, st, user),
+          _myLegendary(user),
           AbilitiesCard(compact: true, onBattle: widget.onBattle),
         ] else if (!kTableMode) ...[
           const SizedBox(height: 10),
@@ -1145,6 +1339,9 @@ class _TableTabState extends State<TableTab> {
             height: 44,
             onTap: () => showShop(context, _s.userName!),
           ),
+          if (pos != null && st != null) _champion(pos, st, user), // dal vivo il Campione è nell'Hub centrale
+          if (pos != null && st != null) _title(pos, st, user),
+          _myLegendary(user),
         ],
       ]),
     );

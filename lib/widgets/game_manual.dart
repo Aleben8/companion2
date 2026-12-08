@@ -7,6 +7,7 @@ import '../mode.dart';
 import '../services/clue_service.dart';
 import '../table/phases.dart';
 import '../table/sectors.dart';
+import '../table/victory.dart';
 import '../table/zones.dart';
 import '../theme.dart';
 
@@ -123,9 +124,26 @@ final List<(String, List<String>)> _sections = [
           'segreto. Chi nasconde i tuoi indizi resta segreto fino alla fine.',
       'I tuoi indizi hanno il simbolo del tuo Babbo Natale (▲1, ▲2, ▲3) e formano una catena: ognuno aiuta a trovare il '
           'successivo. Al tavolo ti dicono anche il tipo di settore del prossimo.',
-      'Vince chi ha per primo in mano tutti e 3 i suoi indizi. Se nessuno ci arriva, il Master chiude la partita: '
-          'classifica per indizi in mano, poi badge, poi monete. A fine partita scopri chi era il tuo Babbo Natale.',
+      'Avere in mano i tuoi 3 indizi è una delle cinque vie per vincere (vedi "Le vie della vittoria"). A fine partita '
+          'scopri chi era il tuo Babbo Natale.',
       'Quanti indizi ha in mano ognuno è pubblico ("Marco · 2/3"): puoi rallentare chi è vicino a vincere.',
+    ],
+  ),
+  (
+    'Le vie della vittoria',
+    [
+      'Si vince in uno di cinque modi (il Master sceglie quali sono in gioco). Puoi cambiare via durante la partita: vince '
+          'chi ne completa una per primo.',
+      'Cattura (Maestro Pokémon): catture in N zone diverse (Poké Ball sui selvatici indeboliti), poi batti il tuo '
+          'leggendario, che compare in un settore impervio che sai solo tu.',
+      'Tesoro (Cacciatore di tesori): avere in mano i tuoi 3 indizi.',
+      'Palestre (Campione): N medaglie della partita, poi batti il Campione alla Gilda (dopo una fase intera nell’Hub).',
+      'Monete (Magnate): compri il Titolo alla Gilda per $kTitlePrice monete. Chi ti batte in lotta ti prende il 25% delle '
+          'monete (al massimo $kPvpCoinMax), e il Borseggio può rubarne $kPickpocketCoins.',
+      'Lotta (Il più temuto): batti in lotta $kWinBeatenPlayers giocatori diversi (o tutti gli altri, se siete meno).',
+      'La scheda "Corsa al titolo" mostra a tutti come va ognuno; quando qualcuno sblocca una sfida finale arriva un '
+          'avviso. Se il Master chiude la partita senza vincitore conta la percentuale nella via più avanzata, poi le '
+          'medaglie, poi le monete.',
     ],
   ),
   (
@@ -174,9 +192,16 @@ final List<(String, List<String>)> _sections = [
   (
     'Zone e settori',
     [
-      'Cittadino: c’è l’emporio, niente selvatici, i locali parlano più volentieri.',
+      'Cittadino: c’è l’emporio, i locali parlano più volentieri.',
       'Selvaggio: entrando, ${(kWildEncounterChance * 100).round()}% di incontrare un Pokémon selvatico. Lo affronti o '
           'fuggi ($kWildFleeCost azione).',
+      'Con la via della Cattura in gioco i selvatici si incontrano quasi ovunque: cittadino '
+          '${((kWildChanceBySector[SectorType.cittadino] ?? 0) * 100).round()}%, selvaggio '
+          '${((kWildChanceBySector[SectorType.selvaggio] ?? 0) * 100).round()}%, impervio '
+          '${((kWildChanceBySector[SectorType.impervio] ?? 0) * 100).round()}%, passaggio '
+          '${((kWildChanceBySector[SectorType.passaggio] ?? 0) * 100).round()}% (mai nei rifugi e nella Gilda).',
+      'I selvatici hanno $kWildHp PS: portali a $kCatchMaxHp PS o meno e lancia una Poké Ball (riesce con d20 ≥ $kCatchRoll). '
+          'Se li abbatti non guadagni niente, ma ogni $kWildDefeatsForAbility selvatici abbattuti ottieni una nuova abilità.',
       'Impervio: entrare costa di più, le tracce si vedono meglio, cercando trovi strumenti più spesso. Qui compare il '
           'leggendario.',
       'Rifugio: a ogni nuova fase recuperi $kRefugeHp PS e $kRefugeEnergy energie. Qui nessuno combatte contro altri '
@@ -218,6 +243,7 @@ final List<(String, List<String>)> _sections = [
       'Ogni turno scegli una mossa, Difesa o Schiva. Ogni attacco tira un d20: la statistica aiuta poco, conta di più come '
           'gestisci le energie.',
       'Difesa: danno dimezzato e +3 energie. Schiva: eviti i colpi che non sono imbloccabili.',
+      'Boost, una volta per lotta: scegliendo una mossa puoi pagare il doppio delle energie per raddoppiare il danno.',
       'PS ed energie restano tra una lotta e l’altra: si recuperano nei rifugi, stando fermi o con gli strumenti.',
       'Chi è in lotta non blocca la fase: se gli altri finiscono si va avanti, e finché la lotta continua gli altri fanno '
           'al massimo 1 azione.',
@@ -231,6 +257,9 @@ final List<(String, List<String>)> _sections = [
       'In ogni zona c’è un capopalestra del tipo della zona. Lo sfidi dal suo settore, dopo essere rimasto nella zona per '
           'una fase intera.',
       'La prima vittoria dà $kCoinsGymWin monete, la medaglia e la MT (cambia una mossa).',
+      'Durante un evento nella sua zona il capopalestra è nel suo elemento (+$kGymEventDice al dado); con la bufera la '
+          'palestra è chiusa, e anche se il suo settore è bloccato da frana o marea. La protezione di bioma annulla tutto '
+          'questo, la Chiave apre la palestra chiusa.',
       'Ogni badge della partita sblocca un’abilità del tuo Pokémon: scegli tra quelle proposte nel popup.',
     ],
   ),
@@ -262,9 +291,25 @@ final List<(String, List<String>)> _liveSections = [
           'cui si trova. Diventa il suo Babbo Natale segreto, e chi sia resta segreto fino alla fine.',
       'I tuoi indizi hanno il simbolo del tuo Babbo Natale (▲1, ▲2, ▲3) e formano una catena: ognuno aiuta a trovare il '
           'successivo.',
-      'Vince chi ha per primo in mano tutti e 3 i suoi indizi. Se nessuno ci arriva, il Master chiude la partita: '
-          'classifica per indizi in mano, poi badge, poi monete. A fine partita scopri chi era il tuo Babbo Natale.',
+      'Avere in mano i tuoi 3 indizi è una delle cinque vie per vincere (vedi "Le vie della vittoria"). A fine partita '
+          'scopri chi era il tuo Babbo Natale.',
       'Quanti indizi ha in mano ognuno è pubblico ("Marco · 2/3"): puoi rallentare chi è vicino a vincere.',
+    ],
+  ),
+  (
+    'Le vie della vittoria',
+    [
+      'Si vince in uno di cinque modi (il Master sceglie quali sono in gioco). Puoi cambiare via durante la partita: vince '
+          'chi ne completa una per primo.',
+      'Cattura (Maestro Pokémon): per ora solo al tavolo (dal vivo non si incontrano selvatici).',
+      'Tesoro (Cacciatore di tesori): avere in mano i tuoi 3 indizi.',
+      'Palestre (Campione): N medaglie della partita, poi batti il Campione alla Gilda (dopo una fase intera nell’Hub).',
+      'Monete (Magnate): compri il Titolo alla Gilda per $kTitlePrice monete. Chi ti batte in lotta ti prende il 25% delle '
+          'monete (al massimo $kPvpCoinMax), e il Borseggio può rubarne $kPickpocketCoins.',
+      'Lotta (Il più temuto): batti in lotta $kWinBeatenPlayers giocatori diversi (o tutti gli altri, se siete meno).',
+      'La scheda "Corsa al titolo" mostra a tutti come va ognuno; quando qualcuno sblocca una sfida finale arriva un '
+          'avviso. Se il Master chiude la partita senza vincitore conta la percentuale nella via più avanzata, poi le '
+          'medaglie, poi le monete.',
     ],
   ),
   (
@@ -313,6 +358,7 @@ final List<(String, List<String>)> _liveSections = [
       'Ogni turno scegli una mossa, Difesa o Schiva. Ogni attacco tira un d20: la statistica aiuta poco, conta di più come '
           'gestisci le energie.',
       'Difesa: danno dimezzato e +3 energie. Schiva: eviti i colpi che non sono imbloccabili.',
+      'Boost, una volta per lotta: scegliendo una mossa puoi pagare il doppio delle energie per raddoppiare il danno.',
       'PS ed energie restano tra una lotta e l’altra: si recuperano con gli strumenti (Pozioni, Elisir) dalla Borsa.',
       'Sconfitta: il Pokémon è esausto per $kKoMinutes minuti (il Revitalizzante lo rimette in piedi subito).',
       'Dopo una fuga con la Fune, per $kFleeBlockMinutes minuti non potete affrontarvi di nuovo.',
@@ -323,6 +369,9 @@ final List<(String, List<String>)> _liveSections = [
     [
       'Le palestre sono sulla mappa. Per sfidarne una devi essere entro ${kGymRadiusMeters.round()} metri.',
       'La prima vittoria dà $kCoinsGymWin monete, la medaglia e la MT (cambia una mossa).',
+      'Durante un evento nella sua zona il capopalestra è nel suo elemento (+$kGymEventDice al dado); con la bufera la '
+          'palestra è chiusa, e anche se il suo settore è bloccato da frana o marea. La protezione di bioma annulla tutto '
+          'questo, la Chiave apre la palestra chiusa.',
       'Ogni badge della partita sblocca un’abilità del tuo Pokémon: scegli tra quelle proposte nel popup.',
     ],
   ),

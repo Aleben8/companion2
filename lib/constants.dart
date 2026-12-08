@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
-const int kBaseHp = 40;
+const int kBaseHp = 30; // PS massimi (vie-della-vittoria.md 7: da 40 a 30 per lotte più brevi)
+const int kBoostCostFactor = 2; // Boost: una volta per lotta paghi il doppio delle energie...
+const int kBoostDamageFactor = 2; // ...e il danno finale del colpo raddoppia
 const int kBaseEnergy = 15;
 const int kStatMax = 15; // massimo per singola statistica
 const int kStatPointsTotal = 30; // punti totali distribuibili

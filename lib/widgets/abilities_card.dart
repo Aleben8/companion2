@@ -300,6 +300,10 @@ class _AbilitiesCardState extends State<AbilitiesCard> {
           if (!mounted) break;
           sector = await _pick<int>('Quale settore blocchi?', [for (final s in options) (s, _sectorName(zone, s))]);
           if (sector == null) throw const _Cancel();
+        case Ab.borseggio:
+          if (!mounted) break;
+          target = await _pick<String>('Cosa rubi?', [('item', 'Uno strumento a caso'), ('coins', '$kPickpocketCoins monete')]);
+          if (target == null) throw const _Cancel();
         case Ab.forgia:
           final inv = ItemService.readInventory((await ItemService.userRef(uid).get()).data());
           final opts = AbilityService.forgeOptions();

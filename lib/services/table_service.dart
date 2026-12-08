@@ -11,6 +11,8 @@ import '../table/events.dart';
 import '../table/phases.dart';
 import '../table/sectors.dart';
 import '../table/type_chart.dart';
+import '../table/victory.dart';
+import '../gyms.dart';
 import '../table/zones.dart';
 import 'ability_service.dart';
 import 'battle_service.dart';
@@ -94,7 +96,10 @@ class TableService {
   /// Al tavolo [biomes] sono le zone in gioco scelte dal Master (l'Hub c'è sempre; null = estrazione
   /// automatica) e i settori sono quelli impostati per il party.
   /// [actionsPerPlayer]: al tavolo senza turni, quante azioni ha ogni giocatore in una fase del giorno.
-  static Future<void> startGame(String party, {bool manualEvents = false, List<String>? biomes, int? actionsPerPlayer}) async {
+  /// [winWays]: vie della vittoria in gioco (null = tutte); [winBadges] / [winCatches]: medaglie e catture che servono
+  /// (null = la proposta: zone in gioco − 2, al massimo 4; vedi lib/table/victory.dart).
+  static Future<void> startGame(String party,
+      {bool manualEvents = false, List<String>? biomes, int? actionsPerPlayer, List<String>? winWays, int? winBadges, int? winCatches}) async {
     final live = !kTableMode;
     final players = await PartyService.players(party).get();
     if (players.docs.length < 2) throw Exception('Servono almeno 2 giocatori nel party');
@@ -151,6 +156,16 @@ class TableService {
         });
       }
     }
+    // il Campione alla Gilda (via delle Palestre; dal vivo nell'Hub): nuovo a ogni partita, tipo a caso
+    {
+      final types = kTypeProfiles.keys.toList();
+      batch.set(championRef(party), {
+        'name': 'Campione · La Gilda',
+        'type': types[_rnd.nextInt(types.length)],
+        'leader': await GymService.generateLeader(types[_rnd.nextInt(types.length)],
+            champion: true, statPoints: kChampionStatPoints),
+      });
+    }
     for (final d in (await trapsCol(party).get()).docs) {
       batch.delete(d.reference);
     }
@@ -177,6 +192,10 @@ class TableService {
       'fighting': <String, String>{},
       'fightCarry': <String>[],
       'priorityPairs': <String>[],
+      // vie della vittoria (vie-della-vittoria.md): quali sono in gioco e quante medaglie / catture servono
+      'winWays': winWays ?? [for (final w in kWinWays) w.id],
+      'winBadges': winBadges ?? suggestedWinThreshold(inPlay?.length ?? kZones.length),
+      'winCatches': winCatches ?? suggestedWinThreshold(inPlay?.length ?? kZones.length),
       'lastUid': null,
       'order': order,
       'idx': 0,
@@ -191,6 +210,12 @@ class TableService {
       if (sectors != null) 'sectors': TableLayout.encode(sectors),
     });
     for (final uid in order) {
+      // Poké Ball: chi ne ha meno della dotazione iniziale arriva a kStartingPokeballs (chi non ha ancora un inventario
+      // le riceve con la dotazione)
+      final inv = (await ItemService.userRef(uid).get()).data()?['inventory'];
+      if (inv is Map && ((inv['pokeball'] as num?) ?? 0) < kStartingPokeballs) {
+        batch.set(ItemService.userRef(uid), {'inventory': {'pokeball': kStartingPokeballs}}, SetOptions(merge: true));
+      }
       batch.set(
         ItemService.userRef(uid),
         {
@@ -222,6 +247,13 @@ class TableService {
           'coins': kStartingCoins,
           // abilità: badge della partita (lo storico `badges` resta) e stato delle abilità del Pokémon
           'gameBadges': FieldValue.delete(),
+          'sensorUses': FieldValue.delete(), // Sensore: usi contati per partita
+          // vie della vittoria: catture, giocatori battuti, sfide finali già annunciate
+          'catches': FieldValue.delete(),
+          'pvpBeaten': FieldValue.delete(),
+          'finalUnlocked': FieldValue.delete(),
+          'myLegendary': FieldValue.delete(),
+          'wildDefeated': FieldValue.delete(),
           'forcedBattle': FieldValue.delete(),
           'ambush': FieldValue.delete(),
         },
@@ -1147,7 +1179,13 @@ class TableService {
     }
     // abilità degli altri in questo settore/zona: Rovi, Esca tossica, Gelata, Imboscata, Vedetta
     msgs.addAll(await AbilityService.onEnter(party: party, uid: uid, fromZone: from, zone: zone, sector: sector));
-    if (msgs.isEmpty && type == SectorType.selvaggio && _rnd.nextDouble() < kWildEncounterChance) {
+    // incontri selvatici: con la via della Cattura in gioco in quasi tutti i settori (kWildChanceBySector, mai nella
+    // Gilda), altrimenti solo nei selvaggi come prima
+    final catching = activeWays((await stateRef(party).get()).data()).contains(Way.cattura);
+    final wildChance = catching
+        ? (TableLayout.isGuild(zone, sector) ? 0.0 : (kWildChanceBySector[type] ?? 0))
+        : (type == SectorType.selvaggio ? kWildEncounterChance : 0.0);
+    if (msgs.isEmpty && wildChance > 0 && _rnd.nextDouble() < wildChance) {
       final name = await _startWildEncounter(uid, zone, sector);
       msgs.add('Un $name selvatico ti sbarra la strada! Affrontalo o fuggi (costa $kWildFleeCost azione).');
     }
@@ -1507,7 +1545,27 @@ class TableService {
   }
 
   /// Sfida il capopalestra della tua zona: battaglia contro un NPC (vittoria: monete e medaglia).
-  static Future<String> challengeZoneGym({required String party, required String uid, required String pk}) async {
+  /// La palestra della zona è chiusa per un evento? Bufera (Regione innevata): chiusa finché dura, a meno della protezione
+  /// di bioma. (Frana e marea chiudono la palestra bloccando il suo settore: non ci si entra senza protezione o Chiave.)
+  static String? gymClosedReason(List<Map<String, dynamic>> events, String zone, {Mobility mob = Mobility.none}) {
+    if (mob.shielded(zone)) return null;
+    final storm = events.any((e) => e['zone'] == zone && e['status'] == 'active' && e['defId'] == 'neve_bufera');
+    if (storm) return 'La palestra è chiusa per la bufera';
+    final sector = TableLayout.gymSector(zone);
+    if (sector != null && blockedSectors(events, zone, mob: mob).contains(sector)) {
+      return 'La palestra è chiusa: il suo settore è bloccato';
+    }
+    return null;
+  }
+
+  /// Durante un evento nella sua zona il capopalestra è nel suo elemento (+[kGymEventDice] al dado), a meno della
+  /// protezione di bioma della zona.
+  static bool gymInElement(List<Map<String, dynamic>> events, String zone, {Mobility mob = Mobility.none}) =>
+      !mob.shielded(zone) && events.any((e) => e['zone'] == zone && e['status'] == 'active');
+
+  /// Sfida al capopalestra di zona. Se la palestra è chiusa per un evento serve la protezione di bioma, oppure una
+  /// Chiave ([useKey]: la consuma e apre la palestra per questa sfida).
+  static Future<String> challengeZoneGym({required String party, required String uid, required String pk, bool useKey = false}) async {
     await loadLayout(party);
     final st = (await stateRef(party).get()).data();
     final me = (await ItemService.userRef(uid).get()).data();
@@ -1517,8 +1575,124 @@ class TableService {
     final zone = '${pos!['zone']}';
     final gym = (await zoneGyms(party).doc(zone).get()).data();
     if (gym == null) throw Exception('Il capopalestra non c’è ancora: il Master deve avviare una nuova partita');
-    return BattleService.createGymBattle(party: party, gymId: 'zona-$zone', gym: gym, uid: uid, pk: pk);
+    final events = await activeEvents(party);
+    final mob = await AbilityService.mobility(party, uid, me);
+    final closed = gymClosedReason(events, zone, mob: mob);
+    if (closed != null) {
+      if (!useKey) throw GymClosed(closed);
+      await ItemService.consume(uid, ItemId.chiave); // la Chiave apre la palestra chiusa
+      // frana o marea sul settore della palestra: la Chiave lo sblocca anche per gli altri, come dalla Borsa
+      final sector = TableLayout.gymSector(zone);
+      for (final e in events.where((e) => e['zone'] == zone && ((e['blocked'] as List?) ?? const []).contains(sector))) {
+        await eventsCol(party).doc('${e['id']}').update({'blocked': FieldValue.arrayRemove([sector])});
+      }
+    }
+    return BattleService.createGymBattle(
+        party: party, gymId: 'zona-$zone', gym: gym, uid: uid, pk: pk, npcDice: gymInElement(events, zone, mob: mob) ? kGymEventDice : 0);
   }
+
+  // ---------------------------------------------------------- il Campione
+
+  static DocumentReference<Map<String, dynamic>> championRef(String party) =>
+      PartyService.party(party).collection('table').doc('champion');
+
+  /// Sei alla Gilda? Al tavolo il suo settore dell'Hub, dal vivo tutto l'Hub centrale.
+  static bool atGuild(Map? pos) => pos != null &&
+      (kTableMode ? TableLayout.isGuild('${pos['zone']}', _i(pos['sector'])) : pos['zone'] == kGuildZone);
+
+  static Stream<Map<String, dynamic>?> watchChampion(String party) =>
+      shared('champion:$party', () => championRef(party).snapshots().map((d) => d.data()));
+
+  /// Perché [user] non può sfidare il Campione (null = può): la via delle Palestre deve essere in gioco e completata
+  /// (abbastanza medaglie della partita), bisogna essere alla Gilda ed esserci rimasti, nell'Hub, per una fase intera.
+  static String? championBlock({required Map<String, dynamic>? st, required Map<String, dynamic>? user}) {
+    if (!activeWays(st).contains(Way.palestre)) return 'La via delle Palestre non è in gioco';
+    final badges = ((user?['gameBadges'] as List?) ?? const []).length;
+    if (badges < winBadges(st)) return 'Servono ${winBadges(st)} medaglie di questa partita (ne hai $badges)';
+    final pos = user?['pos'] as Map?;
+    if (!atGuild(pos)) return kTableMode ? 'Il Campione è alla Gilda' : 'Il Campione è nell’Hub centrale';
+    if (user?['wildEncounter'] is Map || user?['spotted'] is Map) return 'Prima risolvi quello che ti è successo';
+    final since = _i(user?['zoneSince']);
+    final round = _i(st?['round'], 1);
+    if (round <= since) return 'Resta nell’Hub per una fase intera: potrai sfidarlo ${whenLabel(since + 1, round)}';
+    return null;
+  }
+
+  // --------------------------------------------------- il tuo leggendario
+
+  /// Via della Cattura completata: il tuo leggendario compare in un settore impervio a caso di una zona in gioco (dal vivo
+  /// in un settore a caso di una zona). Lo sai solo tu; gli altri ricevono l'avviso, non il posto.
+  static Future<String> spawnMyLegendary(String party, String uid) async {
+    if (kTableMode) await loadLayout(party);
+    final zones = [for (final z in TableLayout.zonesInPlay) if (z.id != kGuildZone) z.id];
+    final spots = <(String, int)>[];
+    if (kTableMode) {
+      for (final z in zones) {
+        for (var n = 1; n <= TableLayout.count(z); n++) {
+          if (TableLayout.typeOf(z, n) == SectorType.impervio) spots.add((z, n));
+        }
+      }
+    }
+    if (spots.isEmpty) {
+      for (final z in zones) {
+        for (var n = 1; n <= TableLayout.count(z); n++) {
+          spots.add((z, n));
+        }
+      }
+    }
+    final at = spots[_rnd.nextInt(spots.length)];
+    final type = zoneSpec(at.$1).type;
+    final leader = await GymService.generateLeader(type, legendary: true);
+    await ItemService.userRef(uid).set({
+      'myLegendary': {'zone': at.$1, 'sector': at.$2, 'type': type, 'name': leader['pokemon'], 'leader': leader},
+    }, SetOptions(merge: true));
+    return '${leader['pokemon']} ti aspetta a ${myLegendaryPlace({'zone': at.$1, 'sector': at.$2})}';
+  }
+
+  /// Dove ti aspetta il tuo leggendario, per i testi.
+  static String myLegendaryPlace(Map l) => kTableMode
+      ? '${TableLayout.title('${l['zone']}', _i(l['sector']))} (${zoneSpec('${l['zone']}').name})'
+      : '${zoneSpec('${l['zone']}').name}, ${LiveService.sectorLabel('${l['zone']}', l['sector'])}';
+
+  /// Perché [user] non può sfidare il suo leggendario adesso (null = può).
+  static String? myLegendaryBlock(Map<String, dynamic>? user) {
+    final l = user?['myLegendary'];
+    if (l is! Map) return 'Completa prima le catture';
+    final pos = user?['pos'] as Map?;
+    final here = pos != null && pos['zone'] == l['zone'] && (!kTableMode || _i(pos['sector']) == _i(l['sector']));
+    if (!here) return 'Ti aspetta a ${myLegendaryPlace(l)}';
+    if (user?['wildEncounter'] is Map || user?['spotted'] is Map) return 'Prima risolvi quello che ti è successo';
+    return null;
+  }
+
+  /// Sfida al tuo leggendario: chi lo batte vince la partita (Maestro Pokémon). Non si cattura.
+  static Future<String> challengeMyLegendary({required String party, required String uid, required String pk}) async {
+    final me = (await ItemService.userRef(uid).get()).data();
+    final why = myLegendaryBlock(me);
+    if (why != null) throw Exception(why);
+    final l = Map<String, dynamic>.from(me!['myLegendary'] as Map);
+    return BattleService.createGymBattle(
+      party: party,
+      gymId: 'leggendario-$uid',
+      gym: {'name': '${l['name']} leggendario', 'type': l['type'], 'leader': l['leader']},
+      uid: uid,
+      pk: pk,
+      extra: {'personalLegendary': true},
+    );
+  }
+
+  /// Sfida al Campione: chi lo batte vince la partita. Se perde valgono le regole della sconfitta e può riprovare.
+  static Future<String> challengeChampion({required String party, required String uid, required String pk}) async {
+    await loadLayout(party);
+    final st = (await stateRef(party).get()).data();
+    final me = (await ItemService.userRef(uid).get()).data();
+    final why = championBlock(st: st, user: me);
+    if (why != null) throw Exception(why);
+    final champ = (await championRef(party).get()).data();
+    if (champ == null) throw Exception('Il Campione non c’è ancora: il Master deve avviare una nuova partita');
+    return BattleService.createGymBattle(party: party, gymId: 'campione', gym: champ, uid: uid, pk: pk, extra: {'champion': true});
+  }
+
 
   // ------------------------------------------------------- azioni di settore
 
@@ -1753,11 +1927,8 @@ class TableService {
   /// su `Users/{uid}.wildEncounter` finché il giocatore non sceglie se affrontarlo o fuggire.
   static Future<String> _startWildEncounter(String uid, String zone, int sector) async {
     final spec = zoneSpec(zone);
-    final pk = await activePokemon(uid);
-    final mine = pk == null ? null : (await ItemService.userRef(uid).collection('Pokemon').doc(pk).get()).data();
-    final myPoints = [for (final s in ['Atk', 'AtkSpec', 'Def', 'DefSpec', 'Vel']) _i(mine?[s])].fold<int>(0, (a, b) => a + b);
-    final points = max(kStatPointsTotal ~/ 2, (myPoints == 0 ? kStatPointsTotal : myPoints) - kWildStatMalus);
-    final leader = await GymService.generateLeader(spec.type, wild: true, statPoints: points);
+    // selvatici più deboli di un giocatore: kWildStatPoints punti, kWildHp PS, 3 mosse leggere (si possono catturare)
+    final leader = await GymService.generateLeader(spec.type, wild: true, statPoints: kWildStatPoints);
     await ItemService.userRef(uid).set({
       'wildEncounter': {'zone': zone, 'sector': sector, 'type': spec.type, 'name': leader['pokemon'], 'leader': leader},
     }, SetOptions(merge: true));
@@ -1801,7 +1972,8 @@ class TableService {
       gym: {'name': '${w['name']} selvatico', 'type': w['type'], 'leader': w['leader']},
       uid: uid,
       pk: pk,
-      extra: {'wild': true},
+      extra: {'wild': true, 'zone': w['zone']},
+      npcHp: kWildHp,
     );
     await uref.set({'wildEncounter': FieldValue.delete()}, SetOptions(merge: true));
     return id;
@@ -2040,4 +2212,13 @@ class TableService {
     });
     return text;
   }
+}
+
+
+/// La palestra è chiusa per un evento: si apre con la protezione di bioma o con una Chiave.
+class GymClosed implements Exception {
+  final String reason;
+  const GymClosed(this.reason);
+  @override
+  String toString() => 'Exception: $reason: serve la protezione di bioma o una Chiave';
 }

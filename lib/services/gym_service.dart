@@ -82,17 +82,25 @@ class GymService {
   /// [legendary]: più forte (kLegendaryStatPoints), mosse più potenti e nessun allenatore.
   /// [wild]: Pokémon selvatico (nessun allenatore); [statPoints] adatta la forza (es. a quella del giocatore).
   static Future<Map<String, dynamic>> generateLeader(String type,
-      {bool legendary = false, bool wild = false, String? pokemon, int? statPoints}) async {
+      {bool legendary = false, bool wild = false, String? pokemon, int? statPoints, bool champion = false}) async {
     final profile = kTypeProfiles[type] ?? kTypeProfiles['Normale']!;
     final pokemonName = pokemon ?? _pick(profile.pokemon);
-    final String? trainer = legendary || wild ? null : _pick(profile.trainers);
+    final String? trainer = champion ? kChampionTrainer : (legendary || wild ? null : _pick(profile.trainers));
     final stats = _randomStats(profile.statWeights, statPoints ?? (legendary ? kLegendaryStatPoints : kGymStatPoints));
 
-    // Due mosse: una leggera (Dmg 1-3) e una forte (Dmg 3-5), diverse tra loro.
+    // Due mosse: una leggera (Dmg 1-3) e una forte (Dmg 3-5), diverse tra loro. Il Campione: 3 mosse forti (Dmg 3-5).
     final templates = [...profile.moves]..shuffle(_rnd);
-    final dmgs = (legendary ? [2 + _rnd.nextInt(3), 4 + _rnd.nextInt(3)] : [1 + _rnd.nextInt(3), 3 + _rnd.nextInt(3)])..shuffle(_rnd);
+    // selvatici: 2 mosse leggere (Dmg 1-3)
+    final dmgs = (champion
+        ? [for (var i = 0; i < 3; i++) 3 + _rnd.nextInt(3)]
+        : wild
+            ? [for (var i = 0; i < 2; i++) 1 + _rnd.nextInt(3)]
+        : legendary
+            ? [2 + _rnd.nextInt(3), 4 + _rnd.nextInt(3)]
+            : [1 + _rnd.nextInt(3), 3 + _rnd.nextInt(3)])
+      ..shuffle(_rnd);
     final moves = <String, dynamic>{};
-    for (var i = 0; i < 2; i++) {
+    for (var i = 0; i < dmgs.length && i < templates.length; i++) {
       final m = _buildMove(type, templates[i], dmgs[i], _pick(profile.effects));
       moves[m['MoveName'] as String] = m;
     }

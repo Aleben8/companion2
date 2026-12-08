@@ -223,7 +223,8 @@ const List<AbilityDef> kAbilities = [
       '+2 al dado contro il leggendario; le vittorie sui capipalestra danno +2 monete.'),
   // ---- Buio
   AbilityDef(Ab.borseggio, 'Buio', 'Borseggio',
-      'Un giocatore a caso nel tuo settore ti passa uno strumento a caso (se non c’è nessuno, l’uso è perso).',
+      'Un giocatore a caso nel tuo settore ti passa uno strumento a caso, oppure $kPickpocketCoins monete (scegli tu; se non '
+      'c’è nessuno, l’uso è perso).',
       cooldown: 4),
   AbilityDef(Ab.imboscata, 'Buio', 'Imboscata',
       'Per 2 giri, se qualcuno entra nel tuo settore puoi sfidarlo subito (avviso a te, non può rifiutare) con +2 al dado '
@@ -240,7 +241,7 @@ const List<AbilityDef> kAbilities = [
   AbilityDef.passive(Ab.lega, 'Acciaio', 'Lega', 'La borsa contiene 2 oggetti in più (14); il Debuff non ti colpisce.'),
   // ---- Folletto
   AbilityDef(Ab.benedizione, 'Folletto', 'Benedizione',
-      'Tu e tutti i giocatori nel tuo settore recuperate 10 PS e perdete gli status alterati.',
+      'Tu e tutti i giocatori nel tuo settore recuperate $kBlessingHp PS e perdete gli status alterati.',
       cooldown: 4),
   AbilityDef(Ab.incanto, 'Folletto', 'Incanto',
       'Nella prossima lotta entro 2 giri il primo status alterato che ricevi torna all’avversario.',
@@ -364,8 +365,9 @@ const int kPhotosynthesisHp = 2; // Fotosintesi: PS a ogni nuovo giro
 const int kBrambleDamage = 2, kBrambleTrace = 3; // Rovi
 const double kDigChance = 0.5; // Scavo
 const int kHibernateHp = 5; // Ibernazione
-const int kBlessingHp = 10; // Benedizione
+const int kBlessingHp = 8; // Benedizione
 const int kLeagueBagBonus = 2; // Lega: borsa da 14
+const int kPickpocketCoins = 3; // Borseggio: in alternativa a uno strumento, 3 monete
 const double kLuckChance = 0.25; // Fortuna
 const double kNestDropChance = 0.5; // Nido: strumento dopo un selvatico
 const int kAmbushDice = 2; // Imboscata: +2 al dado nel primo turno

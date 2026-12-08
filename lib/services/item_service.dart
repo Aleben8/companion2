@@ -471,6 +471,19 @@ class ItemService {
     });
   }
 
+  /// Sposta fino a [amount] monete da [from] a [to] (quelle che [from] ha). Restituisce quante.
+  static Future<int> takeCoins({required String from, required String to, required int amount}) async {
+    if (amount <= 0) return 0;
+    return _db.runTransaction<int>((tx) async {
+      final f = (await tx.get(userRef(from))).data(), t = (await tx.get(userRef(to))).data();
+      final n = min(amount, coinsOf(f));
+      if (n <= 0) return 0;
+      tx.set(userRef(from), {'coins': coinsOf(f) - n}, SetOptions(merge: true));
+      tx.set(userRef(to), {'coins': coinsOf(t) + n}, SetOptions(merge: true));
+      return n;
+    });
+  }
+
   /// Dove si fa crafting: solo nella Forgia della Gilda (al tavolo il suo settore dell'Hub, dal vivo tutto l'Hub
   /// centrale). Null = qui puoi.
   static String? forgeBlock(Map<String, dynamic>? user) {
@@ -737,8 +750,21 @@ class ItemService {
   }
 
   /// Sensore: quanti indizi nascosti (non tuoi) ci sono qui.
+  /// Sensore: usi per partita = zone in gioco − 3, almeno 1 (5 zone: 2, 6 zone: 3, 8 zone: 5). Dal vivo le zone sono tutte.
+  static int sensorMaxUses() {
+    final zones = kTableMode ? TableLayout.zonesInPlay.length : kZones.length;
+    return max(1, zones - 3);
+  }
+
+  /// Usi del Sensore che restano a chi ha questi dati ([user]) in questa partita.
+  static int sensorUsesLeft(Map<String, dynamic>? user) => max(0, sensorMaxUses() - ((user?['sensorUses'] as num?)?.toInt() ?? 0));
+
   static Future<int> useSensor(String uid, String party, Position? pos) async {
     await assertNoSwarm(party, uid);
+    if (kTableMode) await TableService.loadLayout(party);
+    if (sensorUsesLeft((await userRef(uid).get()).data()) <= 0) {
+      throw Exception('Hai già usato il Sensore ${sensorMaxUses()} volte in questa partita');
+    }
     Map? me;
     if (kTableMode) {
       me = await _pos(uid);
@@ -746,7 +772,7 @@ class ItemService {
     } else if (pos == null) {
       throw Exception('Posizione non disponibile');
     }
-    await _consume(uid, ItemId.sensore);
+    await _consume(uid, ItemId.sensore, effect: (_) => {'sensorUses': FieldValue.increment(1)});
     final q = await PartyService.party(party).collection('clues').where('status', isEqualTo: 'hidden').get();
     var n = 0;
     for (final d in q.docs) {

@@ -78,6 +78,41 @@ void main() {
     expect(reflex['playerB.current_hp'], 40);
   });
 
+  test('Boost: costo doppio, danno finale doppio, una volta per lotta', () {
+    final plain = _turn(_fighter('A', action: 'attack', move: hit), _fighter('B'), 5);
+    expect(plain['playerB.current_hp'], 38); // Debole: 2
+    expect(plain['playerA.current_energies'], 8); // Dmg 2 costa 2
+    final boosted = _turn(_fighter('A', action: 'attack', move: hit)..['boost'] = true, _fighter('B'), 5);
+    expect(boosted['playerB.current_hp'], 36); // 2 × 2
+    expect(boosted['playerA.current_energies'], 6); // costo doppio
+    expect(boosted['playerA.used_boost'], true);
+    expect(boosted['playerA.boost'], false);
+    // già usato: colpo normale
+    final again = _turn(_fighter('A', action: 'attack', move: hit)..['boost'] = true..['used_boost'] = true, _fighter('B'), 5);
+    expect(again['playerB.current_hp'], 38);
+    // la Difesa dimezza il danno raddoppiato
+    final defended = _turn(_fighter('A', action: 'attack', move: hit)..['boost'] = true, _fighter('B', action: 'defense'), 5);
+    expect(defended['playerB.current_hp'], 38);
+  });
+
+  test('Poké Ball: cattura con d20 ≥ 15 se il selvatico ha al massimo 4 PS, il selvatico non agisce', () {
+    Map<String, dynamic> wildTurn(int hp, int roll) => BattleService.computeTurn({
+          'turn_number': 0,
+          'wild': true,
+          'playerA': _fighter('A', action: 'item')..['last_item'] = 'pokeball',
+          'playerB': _fighter('B', action: 'attack', move: hit)..['current_hp'] = hp,
+        }, rnd: _Fixed(roll)).updates;
+    final ok = wildTurn(4, 15);
+    expect(ok['captured'], true);
+    expect(ok['status'], 'playerA_win');
+    expect(ok['playerA.current_hp'], 40); // il selvatico non ha attaccato
+    final miss = wildTurn(4, 14);
+    expect(miss['captured'], isNull);
+    expect(miss['status'], 'in_progress');
+    expect(miss['playerA.current_hp'], lessThan(40)); // fallita: il selvatico agisce
+    expect(wildTurn(5, 20)['captured'], isNull); // troppi PS
+  });
+
   test('Statico e Aura del drago: l’avversario parte con −2 energie', () {
     final a = _fighter('A'), b = _fighter('B');
     BattleService.applyStartMods(a, b, [Ab.statico, Ab.auraDrago], const []);

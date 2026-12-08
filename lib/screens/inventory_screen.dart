@@ -184,6 +184,8 @@ class _InventoryTabState extends State<InventoryTab> {
           }
           final msg = await BattleService.useOutsideBattle(uid: _uid, pk: pk2, item: item.id);
           if (mounted) snack(context, msg);
+        case ItemId.pokeball:
+          break; // si lancia in lotta contro un selvatico
         case ItemId.mt:
           // sovrascrivi una mossa: la MT (e l'azione) si consumano solo al salvataggio della nuova mossa
           final partyMt = await _party();
@@ -378,6 +380,20 @@ class _InventoryTabState extends State<InventoryTab> {
               Text(item.description, style: const TextStyle(fontStyle: FontStyle.italic, fontSize: 15, height: 1.35)),
               const SizedBox(height: 8),
               Text(item.usage, style: const TextStyle(fontSize: 13, color: Pal.sub)),
+              if (item.id == ItemId.sensore)
+                FutureBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+                  future: ItemService.userRef(_uid).get(),
+                  builder: (context, u) => u.data == null
+                      ? const SizedBox.shrink()
+                      : Padding(
+                          padding: const EdgeInsets.only(top: 6),
+                          child: Text(
+                            'Sensore: ancora ${ItemService.sensorUsesLeft(u.data!.data())} '
+                            'di ${ItemService.sensorMaxUses()} usi in questa partita',
+                            style: TextStyle(color: item.colors.first, fontWeight: FontWeight.w800),
+                          ),
+                        ),
+                ),
               const SizedBox(height: 16),
               DropButton(
                 label: _battleOnly(item) ? 'Si usa in battaglia' : 'Usa',
@@ -539,5 +555,5 @@ class ItemTile extends StatelessWidget {
 
 /// Strumenti che si usano solo in battaglia (Pozione e Super Pozione curano anche fuori).
 bool _battleOnly(ItemDef i) => const {
-      ItemId.caramella, ItemId.fune, ItemId.amuleto, ItemId.guanto,
+      ItemId.caramella, ItemId.fune, ItemId.amuleto, ItemId.guanto, ItemId.pokeball,
     }.contains(i.id);

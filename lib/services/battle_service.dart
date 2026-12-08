@@ -5,15 +5,17 @@ import 'package:flutter/foundation.dart';
 
 import '../abilities.dart';
 import '../constants.dart';
+import '../gyms.dart';
 import '../items.dart';
 import '../mode.dart';
 import '../table/phases.dart';
-import '../table/sectors.dart';
+import '../table/victory.dart';
 import 'ability_service.dart';
 import 'clue_service.dart';
 import 'gym_service.dart';
 import 'item_service.dart';
 import 'table_service.dart';
+import 'victory_service.dart';
 import 'party_service.dart';
 import 'shared_stream.dart';
 
@@ -373,9 +375,11 @@ class BattleService {
     required String action,
     String? moveName,
     String? itemKey,
+    bool boost = false,
   }) async {
     final ref = battleRef(battleId);
     await ref.update({
+      '$playerKey.boost': boost && (action == 'attack' || action == 'attackSpec'),
       '$playerKey.last_item': action == 'item' ? itemKey : null,
       '$playerKey.last_action': action,
       '$playerKey.last_move_used': (action == 'attack' || action == 'attackSpec') ? moveName : null,
@@ -437,6 +441,8 @@ class BattleService {
     required String uid,
     required String pk,
     Map<String, dynamic>? extra,
+    int npcDice = 0, // capopalestra nel suo elemento (evento nella sua zona): bonus al dado per tutta la lotta
+    int? npcHp, // PS dell'avversario se diversi da quelli di un giocatore (selvatici)
   }) async {
     await ItemService.assertCanFight(uid);
     final moves = await loadMoves(uid, pk);
@@ -447,6 +453,12 @@ class BattleService {
       ..['npc'] = true
       ..['trainer'] = l['trainer']
       ..['ai'] = l['ai'];
+    if (npcDice > 0) npc['eventDice'] = npcDice;
+    if (npcHp != null) {
+      npc
+        ..['current_hp'] = npcHp
+        ..['max_hp'] = npcHp;
+    }
     final me = _combatant(uid, pk, d, moves);
     final start = applyStartMods(me, npc, await AbilityService.battleMods(uid, pvp: false), const []);
     final id = '$uid-$gymId-${_randomCode(3)}';
@@ -464,6 +476,7 @@ class BattleService {
         l['trainer'] != null
             ? 'Il capopalestra ${l['trainer']} ti sfida con ${l['pokemon']}! Scegli la tua mossa.'
             : '${l['pokemon']} ti sfida! Scegli la tua mossa.',
+        if (npcDice > 0) 'C’è un evento nella sua zona: il capopalestra è nel suo elemento (+$npcDice al dado per tutta la lotta).',
         ...start,
       ].join('\n'),
       ...await _zoneFields(uid),
@@ -488,6 +501,17 @@ class BattleService {
     if (!kBattleConsumables.contains(item)) throw Exception('Questo strumento non si usa così');
     await ItemService.consume(uid, item);
     await chooseAction(battleId: battleId, playerKey: playerKey, action: 'item', itemKey: item.name);
+  }
+
+  /// Lancia una Poké Ball contro il selvatico (solo selvatici, e solo con al massimo [kCatchMaxHp] PS): la palla si
+  /// consuma subito; la cattura (d20 ≥ [kCatchRoll]) si risolve con il turno, al posto della mossa.
+  static Future<void> throwBall({required String battleId, required String playerKey, required String uid}) async {
+    final d = (await battleRef(battleId).get()).data();
+    final opp = d?[playerKey == 'playerA' ? 'playerB' : 'playerA'] as Map?;
+    if (d == null || d['wild'] != true) throw Exception('Si cattura solo un Pokémon selvatico');
+    if (_i(opp?['current_hp']) > kCatchMaxHp) throw Exception('Prima indeboliscilo: deve avere $kCatchMaxHp PS o meno');
+    await ItemService.consume(uid, ItemId.pokeball);
+    await chooseAction(battleId: battleId, playerKey: playerKey, action: 'item', itemKey: ItemId.pokeball.name);
   }
 
   /// Compatibilità: Pozione.
@@ -750,24 +774,68 @@ class BattleService {
             coins: kCoinsPvpWin, items: await ItemService.luckyDrops(result.winnerUid!, drop, rnd: _rnd)); // Fortuna
         // indizi: chi vince prende un indizio destinato a lui, se l'avversario ne ha
         final loserUid = loserKey == null ? null : (data[loserKey] as Map?)?['uid'] as String?;
+        // Magnate: chi vince prende anche il 25% delle monete dell'avversario (per difetto, al massimo 5)
+        if (loserUid != null && !loserUid.startsWith('gym:')) {
+          final taken = await ItemService.takeCoins(from: loserUid, to: result.winnerUid!,
+              amount: (ItemService.coinsOf((await ItemService.userRef(loserUid).get()).data()) * kPvpCoinShare).floor()
+                  .clamp(0, kPvpCoinMax));
+          if (taken > 0) txt = '$txt · +$taken 🪙 prese a $loserUid';
+        }
         final cParty = data['party'] as String? ?? await PartyService.actualParty(result.winnerUid!);
         if (loserUid != null && cParty != null) {
           final got = await ClueService.onPvpWin(cParty, result.winnerUid!, loserUid);
           if (got != null) txt = '$txt · recuperi il tuo indizio $got';
         }
         await ref.update({'rewardText': txt, 'rewardFor': result.winnerUid});
+        // Il più temuto: i giocatori diversi battuti in PvP (lo stesso conta una volta sola)
+        if (loserUid != null && !loserUid.startsWith('gym:')) {
+          await _db.collection('Users').doc(result.winnerUid!).set({
+            'pvpBeaten': FieldValue.arrayUnion([loserUid]),
+          }, SetOptions(merge: true));
+          if (cParty != null) await VictoryService.check(cParty, result.winnerUid!);
+        }
       }
       if (data['npc'] == true) {
         if (data['wild'] == true) {
           // Pokémon selvatico (settore selvaggio): monete e, a volte, uno strumento. Niente badge.
           if (!result.winnerUid!.startsWith('gym:')) {
-            // Nido: la probabilità di uno strumento sale al 50%
+            final captured = result.updates['captured'] == true;
+            var txt = '';
+            // Nido: dopo ogni lotta vinta con un selvatico (abbattuto o catturato) raccogli uno strumento al 50%
             final nest = (await AbilityService.passives(result.winnerUid!)).contains(Ab.nido);
-            final drop = _rnd.nextDouble() < (nest ? kNestDropChance : kWildDropChance)
-                ? [ItemService.randomDrop(rnd: _rnd)]
-                : <ItemId>[];
-            final txt = await ItemService.grant(result.winnerUid!,
-                coins: kCoinsWild, items: await ItemService.luckyDrops(result.winnerUid!, drop, rnd: _rnd));
+            final nestTxt = nest && _rnd.nextDouble() < kNestDropChance
+                ? 'Nido: ${await ItemService.grant(result.winnerUid!, items: await ItemService.luckyDrops(result.winnerUid!, [ItemService.randomDrop(rnd: _rnd)], rnd: _rnd))}'
+                : '';
+            if (!captured) {
+              // abbattuto: non dà niente, ma ogni kWildDefeatsForAbility selvatici abbattuti si sblocca una nuova abilità
+              // (come con una medaglia)
+              txt = nestTxt;
+              final uref = _db.collection('Users').doc(result.winnerUid!);
+              await uref.set({'wildDefeated': FieldValue.increment(1)}, SetOptions(merge: true));
+              final n = _i((await uref.get()).data()?['wildDefeated']);
+              final parts = <String>[if (txt.isNotEmpty) txt];
+              if (n % kWildDefeatsForAbility == 0) {
+                parts.add('$kWildDefeatsForAbility selvatici sconfitti: ${await AbilityService.onBadge(result.winnerUid!) ?? 'hai già tutte le abilità'}');
+              } else {
+                parts.add('Selvatici sconfitti: ${n % kWildDefeatsForAbility}/$kWildDefeatsForAbility per una nuova abilità');
+              }
+              txt = parts.join(' · ');
+            } else {
+              txt = [await ItemService.grant(result.winnerUid!, coins: kCoinsWild), if (nestTxt.isNotEmpty) nestTxt].join(' · ');
+            }
+            if (captured) {
+              // Maestro Pokémon: una cattura per zona
+              final wildName = '${(data[loserKey] as Map?)?['pokemon_name'] ?? 'Pokémon'}';
+              final zone = data['zone'] as String?;
+              if (zone != null) {
+                await _db.collection('Users').doc(result.winnerUid!).set({
+                  'catches': {zone: wildName},
+                }, SetOptions(merge: true));
+              }
+              txt = 'Hai catturato $wildName! · $txt';
+              final vParty = data['party'] as String? ?? await PartyService.actualParty(result.winnerUid!);
+              if (vParty != null) await VictoryService.check(vParty, result.winnerUid!);
+            }
             await ref.update({'rewardText': txt, 'rewardFor': result.winnerUid});
           }
         } else if (data['legendary'] == true) {
@@ -776,6 +844,20 @@ class BattleService {
             final txt = await TableService.rewardLegendary(
                 data['party'] as String, data['eventId'] as String, result.winnerUid!);
             if (txt != null) await ref.update({'rewardText': txt, 'rewardFor': result.winnerUid});
+          }
+        } else if (data['personalLegendary'] == true) {
+          // il tuo leggendario: chi lo batte vince la partita (via della Cattura, non si cattura)
+          if (!result.winnerUid!.startsWith('gym:')) {
+            await ref.update({'rewardText': 'Hai battuto il tuo leggendario: sei un Maestro Pokémon!', 'rewardFor': result.winnerUid});
+            final vParty = data['party'] as String? ?? await PartyService.actualParty(result.winnerUid!);
+            if (vParty != null) await VictoryService.endGame(vParty, winner: result.winnerUid, way: Way.cattura);
+          }
+        } else if (data['champion'] == true) {
+          // il Campione alla Gilda: chi lo batte vince la partita (via delle Palestre)
+          if (!result.winnerUid!.startsWith('gym:')) {
+            await ref.update({'rewardText': 'Hai battuto il Campione: sei il Campione!', 'rewardFor': result.winnerUid});
+            final vParty = data['party'] as String? ?? await PartyService.actualParty(result.winnerUid!);
+            if (vParty != null) await VictoryService.endGame(vParty, winner: result.winnerUid, way: Way.palestre);
           }
         } else if (!result.winnerUid!.startsWith('gym:')) {
           // Vittoria contro un capopalestra: badge (solo la prima volta).
@@ -803,6 +885,9 @@ class BattleService {
           if (await GymService.awardGameBadge(result.winnerUid!, data['gymId'] as String)) {
             final ab = await AbilityService.onBadge(result.winnerUid!);
             if (ab != null) parts.add(ab);
+            // vie della vittoria: con abbastanza medaglie si sblocca il Campione (avviso a tutti)
+            final vParty = data['party'] as String? ?? await PartyService.actualParty(result.winnerUid!);
+            if (vParty != null) await VictoryService.check(vParty, result.winnerUid!);
           }
           if (parts.isNotEmpty) {
             await ref.update({
@@ -838,6 +923,16 @@ class BattleService {
       if (p['last_action'] != 'item') continue;
       final name = p['pokemon_name'];
       switch (p['last_item']) {
+        case 'pokeball':
+          // cattura: solo selvatici con al massimo kCatchMaxHp PS, d20 ≥ kCatchRoll
+          final wildOpp = identical(p, a) ? b : a;
+          final roll = (rnd ?? _rnd).nextInt(20) + 1;
+          if (data['wild'] == true && _i(wildOpp['current_hp']) > 0 && _i(wildOpp['current_hp']) <= kCatchMaxHp && roll >= kCatchRoll) {
+            p['captured'] = true;
+            log.write('$name lancia una Poké Ball (dado $roll)... ${wildOpp['pokemon_name']} è catturato!\n');
+          } else {
+            log.write('$name lancia una Poké Ball (dado $roll)... ${wildOpp['pokemon_name']} si libera!\n');
+          }
         case 'superPozione':
           final healedS = max(0, min(kSuperPotionHeal, _i(p['max_hp']) - _i(p['current_hp'])));
           p['current_hp'] = _i(p['current_hp']) + healedS;
@@ -869,13 +964,20 @@ class BattleService {
       final moveName = (atk['last_move_used'] ?? '').toString();
       final move = (atk['moveset_data'] as Map?)?[moveName] as Map?;
       final dmg = _i(move?['Dmg'], 1);
-      final cost = energyCostForDmg(dmg);
       final energy = _i(atk['current_energies']);
+      // Boost (una volta per lotta, solo giocatori): paghi il doppio delle energie e il danno finale raddoppia
+      var boost = atk['boost'] == true && atk['used_boost'] != true;
+      if (boost && energy < energyCostForDmg(dmg) * kBoostCostFactor) {
+        boost = false;
+        log.write('${atk['pokemon_name']} non ha abbastanza energie per il boost: colpo normale.\n');
+      }
+      final cost = energyCostForDmg(dmg) * (boost ? kBoostCostFactor : 1);
       if (energy < cost) {
         log.write('${atk['pokemon_name']} non ha abbastanza energie!\n');
         return;
       }
       atk['current_energies'] = energy - cost;
+      if (boost) atk['used_boost'] = true;
 
       final roll = rollAttack(
         altEffect: move?['AltEffect'] as String?,
@@ -891,6 +993,7 @@ class BattleService {
         diceBonus: (atk['candy'] == true ? kCandyBonus : 0) +
             (_i(data['turn_number']) == 0 ? _i(atk['firstTurnDice']) : 0) + // Imboscata: primo turno
             (_has(atk, Ab.danzaDrago) ? kDragonDanceDice : 0) + // Danza del drago
+            _i(atk['eventDice']) + // capopalestra nel suo elemento (evento nella sua zona)
             (data['legendary'] == true && _has(atk, Ab.sangueAntico) ? kAncientBloodDice : 0), // Sangue antico
         rnd: rnd,
       );
@@ -918,12 +1021,14 @@ class BattleService {
       if (ardor) total += kArdorFireBonus; // Ardore
       final glove = total > 0 && atk['glove'] == true;
       if (glove) total += kGloveDamage; // Guanto
+      if (boost && total > 0) total *= kBoostDamageFactor; // Boost: danno finale raddoppiato (la Difesa poi lo dimezza)
 
       log.write('${atk['pokemon_name']} lancia $moveName '
           '($category, Dado: ${roll.rawDice}${roll.dice != roll.rawDice ? '+${roll.dice - roll.rawDice}' : ''}).\n');
       if (zb > 0 && total > 0) log.write('Bonus di zona: +$zb.\n');
       if (ardor) log.write('Ardore: +$kArdorFireBonus al danno Fuoco.\n');
       if (glove) log.write('Il Guanto aggiunge +$kGloveDamage al danno.\n');
+      if (boost) log.write(total > 0 ? 'BOOST! Il danno raddoppia.\n' : 'Boost sprecato: il colpo è Nullo.\n');
       if (elem > 0) {
         log.write('È super efficace! (+$elem)\n');
       } else if (elem < 0) {
@@ -990,8 +1095,12 @@ class BattleService {
       }
     }
 
-    attack(a, b);
-    attack(b, a);
+    // cattura riuscita: il selvatico non agisce più e la lotta finisce
+    final capturedBy = a['captured'] == true ? a : (b['captured'] == true ? b : null);
+    if (capturedBy == null) {
+      attack(a, b);
+      attack(b, a);
+    }
 
     // Effetti di stato a fine turno
     void tick(Map<String, dynamic> p) {
@@ -1030,7 +1139,12 @@ class BattleService {
     final hpB = _i(b['current_hp']);
     String status;
     String? winner;
-    if (hpA <= 0 && hpB <= 0) {
+    if (capturedBy != null) {
+      // cattura: vince chi ha lanciato la Poké Ball (il selvatico non va KO)
+      status = identical(capturedBy, a) ? 'playerA_win' : 'playerB_win';
+      winner = capturedBy['uid'] as String?;
+      updates['captured'] = true;
+    } else if (hpA <= 0 && hpB <= 0) {
       log.write('\nPareggio!');
       status = 'draw';
     } else if (hpA <= 0) {
@@ -1058,9 +1172,10 @@ class BattleService {
       updates['$k.stato'] = p['stato'] ?? FieldValue.delete();
       if (p['amulet'] == false) updates['$k.amulet'] = false;
       // abilità "la prima volta" già usate in questa lotta
-      for (final f in const ['used_pugno', 'used_riflessi', 'used_secrezione', 'used_rinforzo', 'used_incanto']) {
+      for (final f in const ['used_pugno', 'used_riflessi', 'used_secrezione', 'used_rinforzo', 'used_incanto', 'used_boost']) {
         if (p[f] == true) updates['$k.$f'] = true;
       }
+      if (p['boost'] == true) updates['$k.boost'] = false; // il boost vale per un solo turno
     }
     updates['turn_number'] = FieldValue.increment(1);
     updates['last_turn_log'] = log.toString();

@@ -467,8 +467,9 @@ class _CluesCardState extends State<CluesCard> {
           height: 44,
           busy: _busy,
           onTap: () async {
-            if (!await _confirm('Fine partita', 'Nessuno ha ancora tutti e 3 i suoi indizi? La classifica conta indizi in mano, '
-                'poi badge, poi monete; ognuno scopre il suo Babbo Natale segreto.', 'Chiudi la partita')) {
+            if (!await _confirm('Fine partita', 'Nessuno ha ancora completato una via? La classifica conta la percentuale '
+                'nella via più avanzata di ciascuno, poi le medaglie, poi le monete; ognuno scopre il suo Babbo Natale '
+                'segreto.', 'Chiudi la partita')) {
               return;
             }
             await _run(() => ClueService.endGame(widget.party), ok: 'Partita finita!');
