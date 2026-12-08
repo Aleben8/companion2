@@ -95,18 +95,18 @@ void main() {
     expect(defended['playerB.current_hp'], 38);
   });
 
-  test('Poké Ball: cattura con d20 ≥ 6 se il selvatico ha al massimo 4 PS, il selvatico non agisce', () {
+  test('Poké Ball: cattura con d20 ≥ 15 se il selvatico ha al massimo 4 PS, il selvatico non agisce', () {
     Map<String, dynamic> wildTurn(int hp, int roll) => BattleService.computeTurn({
           'turn_number': 0,
           'wild': true,
           'playerA': _fighter('A', action: 'item')..['last_item'] = 'pokeball',
           'playerB': _fighter('B', action: 'attack', move: hit)..['current_hp'] = hp,
         }, rnd: _Fixed(roll)).updates;
-    final ok = wildTurn(4, 6);
+    final ok = wildTurn(4, 15);
     expect(ok['captured'], true);
     expect(ok['status'], 'playerA_win');
     expect(ok['playerA.current_hp'], 40); // il selvatico non ha attaccato
-    final miss = wildTurn(4, 5);
+    final miss = wildTurn(4, 14);
     expect(miss['captured'], isNull);
     expect(miss['status'], 'in_progress');
     expect(miss['playerA.current_hp'], lessThan(40)); // fallita: il selvatico agisce

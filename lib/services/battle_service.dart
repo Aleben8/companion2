@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 
 import '../abilities.dart';
 import '../constants.dart';
+import '../gyms.dart';
 import '../items.dart';
 import '../mode.dart';
 import '../table/phases.dart';
@@ -792,11 +793,28 @@ class BattleService {
           // Pokémon selvatico (settore selvaggio): monete e, a volte, uno strumento. Niente badge.
           if (!result.winnerUid!.startsWith('gym:')) {
             final captured = result.updates['captured'] == true;
-            // abbattuto o catturato: le monete del selvatico. Strumenti solo con Nido (50%), mai con la cattura.
-            final nest = !captured && (await AbilityService.passives(result.winnerUid!)).contains(Ab.nido);
-            final drop = nest && _rnd.nextDouble() < kNestDropChance ? [ItemService.randomDrop(rnd: _rnd)] : <ItemId>[];
-            var txt = await ItemService.grant(result.winnerUid!,
-                coins: kCoinsWild, items: await ItemService.luckyDrops(result.winnerUid!, drop, rnd: _rnd));
+            var txt = '';
+            if (!captured) {
+              // abbattuto: non dà niente (con Nido resta il 50% di uno strumento), ma ogni kWildDefeatsForAbility selvatici
+              // abbattuti si sblocca una nuova abilità (come con una medaglia)
+              final nest = (await AbilityService.passives(result.winnerUid!)).contains(Ab.nido);
+              if (nest && _rnd.nextDouble() < kNestDropChance) {
+                txt = await ItemService.grant(result.winnerUid!,
+                    items: await ItemService.luckyDrops(result.winnerUid!, [ItemService.randomDrop(rnd: _rnd)], rnd: _rnd));
+              }
+              final uref = _db.collection('Users').doc(result.winnerUid!);
+              await uref.set({'wildDefeated': FieldValue.increment(1)}, SetOptions(merge: true));
+              final n = _i((await uref.get()).data()?['wildDefeated']);
+              final parts = <String>[if (txt.isNotEmpty) txt];
+              if (n % kWildDefeatsForAbility == 0) {
+                parts.add('$kWildDefeatsForAbility selvatici sconfitti: ${await AbilityService.onBadge(result.winnerUid!) ?? 'hai già tutte le abilità'}');
+              } else {
+                parts.add('Selvatici sconfitti: ${n % kWildDefeatsForAbility}/$kWildDefeatsForAbility per una nuova abilità');
+              }
+              txt = parts.join(' · ');
+            } else {
+              txt = await ItemService.grant(result.winnerUid!, coins: kCoinsWild);
+            }
             if (captured) {
               // Maestro Pokémon: una cattura per zona
               final wildName = '${(data[loserKey] as Map?)?['pokemon_name'] ?? 'Pokémon'}';

@@ -253,6 +253,7 @@ class TableService {
           'pvpBeaten': FieldValue.delete(),
           'finalUnlocked': FieldValue.delete(),
           'myLegendary': FieldValue.delete(),
+          'wildDefeated': FieldValue.delete(),
           'forcedBattle': FieldValue.delete(),
           'ambush': FieldValue.delete(),
         },

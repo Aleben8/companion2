@@ -738,8 +738,9 @@ class _TableTabState extends State<TableTab> {
         Text('Un ${wild['name']} selvatico!', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
         Text('${z.name}, settore ${wild['sector']}', style: const TextStyle(color: Pal.sub, fontSize: 12)),
         const SizedBox(height: 6),
-        Text('Ha $kWildHp PS. Se lo abbatti: +$kCoinsWild 🪙. Se lo indebolisci fino a $kCatchMaxHp PS o meno puoi lanciare '
-            'una Poké Ball e catturarlo (d20 ≥ $kCatchRoll): +$kCoinsWild 🪙 e una cattura per questa zona. '
+        Text('Ha $kWildHp PS. Se lo abbatti non guadagni niente, ma ogni $kWildDefeatsForAbility selvatici abbattuti '
+            'ottieni una nuova abilità. Se lo indebolisci fino a $kCatchMaxHp PS o meno puoi lanciare una Poké Ball e '
+            'catturarlo (d20 ≥ $kCatchRoll): +$kCoinsWild 🪙 e una cattura per questa zona. '
             'Fuggire costa $kWildFleeCost azione.', style: const TextStyle(fontSize: 12)),
         const SizedBox(height: 10),
         Row(children: [

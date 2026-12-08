@@ -200,7 +200,7 @@ final List<(String, List<String>)> _sections = [
           '${((kWildChanceBySector[SectorType.impervio] ?? 0) * 100).round()}%, passaggio '
           '${((kWildChanceBySector[SectorType.passaggio] ?? 0) * 100).round()}% (mai nei rifugi e nella Gilda).',
       'I selvatici hanno $kWildHp PS: portali a $kCatchMaxHp PS o meno e lancia una Poké Ball (riesce con d20 ≥ $kCatchRoll). '
-          'Se li abbatti prendi solo le monete.',
+          'Se li abbatti non guadagni niente, ma ogni $kWildDefeatsForAbility selvatici abbattuti ottieni una nuova abilità.',
       'Impervio: entrare costa di più, le tracce si vedono meglio, cercando trovi strumenti più spesso. Qui compare il '
           'leggendario.',
       'Rifugio: a ogni nuova fase recuperi $kRefugeHp PS e $kRefugeEnergy energie. Qui nessuno combatte contro altri '

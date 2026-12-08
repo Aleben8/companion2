@@ -130,7 +130,7 @@ const Map<ItemId, int> kStartingInventory = {
 
 const int kStartingPokeballs = 3; // Poké Ball nella dotazione iniziale (e a ogni nuova partita chi ne ha meno arriva a 3)
 const int kCatchMaxHp = 4; // si lancia la Poké Ball quando il selvatico ha al massimo 4 PS...
-const int kCatchRoll = 6; // ...e la cattura riesce con d20 ≥ 6
+const int kCatchRoll = 15; // ...e la cattura riesce con d20 ≥ 15
 
 /// Ricette di crafting (dalla Borsa/Emporio): ingredienti -> risultato.
 class Recipe {

@@ -90,11 +90,11 @@ class GymService {
 
     // Due mosse: una leggera (Dmg 1-3) e una forte (Dmg 3-5), diverse tra loro. Il Campione: 3 mosse forti (Dmg 3-5).
     final templates = [...profile.moves]..shuffle(_rnd);
-    // selvatici: 3 mosse leggere (Dmg 1-3)
+    // selvatici: 2 mosse leggere (Dmg 1-3)
     final dmgs = (champion
         ? [for (var i = 0; i < 3; i++) 3 + _rnd.nextInt(3)]
         : wild
-            ? [for (var i = 0; i < 3; i++) 1 + _rnd.nextInt(3)]
+            ? [for (var i = 0; i < 2; i++) 1 + _rnd.nextInt(3)]
         : legendary
             ? [2 + _rnd.nextInt(3), 4 + _rnd.nextInt(3)]
             : [1 + _rnd.nextInt(3), 3 + _rnd.nextInt(3)])
