@@ -250,10 +250,10 @@ const List<ItemDef> kItems = [
     ItemId.sensore,
     'Sensore',
     'Ti dice quanti indizi nascosti ci sono nel tuo settore (esclusi i tuoi).',
-    'Si usa dalla borsa.',
+    'Si usa dalla borsa, al massimo "zone in gioco − 3" volte a partita (almeno 1).',
     [Color(0xFF3FA796), Color(0xFF8FD9CB)],
     liveDescription: 'Ti dice quanti indizi nascosti ci sono entro ${kSensorRadiusMeters ~/ 1} metri da te (esclusi i tuoi).',
-    price: 3,
+    price: 6, // raddoppiato dopo il pilot (vie-della-vittoria.md 8)
     icon: Icons.sensors,
     rarity: 3,
   ),

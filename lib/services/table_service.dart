@@ -222,6 +222,7 @@ class TableService {
           'coins': kStartingCoins,
           // abilità: badge della partita (lo storico `badges` resta) e stato delle abilità del Pokémon
           'gameBadges': FieldValue.delete(),
+          'sensorUses': FieldValue.delete(), // Sensore: usi contati per partita
           'forcedBattle': FieldValue.delete(),
           'ambush': FieldValue.delete(),
         },
