@@ -7,6 +7,7 @@ import '../mode.dart';
 import '../services/clue_service.dart';
 import '../table/phases.dart';
 import '../table/sectors.dart';
+import '../table/victory.dart';
 import '../table/zones.dart';
 import '../theme.dart';
 
@@ -123,9 +124,24 @@ final List<(String, List<String>)> _sections = [
           'segreto. Chi nasconde i tuoi indizi resta segreto fino alla fine.',
       'I tuoi indizi hanno il simbolo del tuo Babbo Natale (▲1, ▲2, ▲3) e formano una catena: ognuno aiuta a trovare il '
           'successivo. Al tavolo ti dicono anche il tipo di settore del prossimo.',
-      'Vince chi ha per primo in mano tutti e 3 i suoi indizi. Se nessuno ci arriva, il Master chiude la partita: '
-          'classifica per indizi in mano, poi badge, poi monete. A fine partita scopri chi era il tuo Babbo Natale.',
+      'Avere in mano i tuoi 3 indizi è una delle cinque vie per vincere (vedi "Le vie della vittoria"). A fine partita '
+          'scopri chi era il tuo Babbo Natale.',
       'Quanti indizi ha in mano ognuno è pubblico ("Marco · 2/3"): puoi rallentare chi è vicino a vincere.',
+    ],
+  ),
+  (
+    'Le vie della vittoria',
+    [
+      'Si vince in uno di cinque modi (il Master sceglie quali sono in gioco). Puoi cambiare via durante la partita: vince '
+          'chi ne completa una per primo.',
+      'Cattura (Maestro Pokémon): catture in N zone diverse, poi batti il tuo leggendario. (La cattura arriva presto.)',
+      'Tesoro (Cacciatore di tesori): avere in mano i tuoi 3 indizi.',
+      'Palestre (Campione): N medaglie della partita, poi batti il Campione alla Gilda. (Il Campione arriva presto.)',
+      'Monete (Magnate): compri il Titolo alla Gilda per $kTitlePrice monete. (Il Titolo arriva presto.)',
+      'Lotta (Il più temuto): batti in lotta $kWinBeatenPlayers giocatori diversi (o tutti gli altri, se siete meno).',
+      'La scheda "Corsa al titolo" mostra a tutti come va ognuno; quando qualcuno sblocca una sfida finale arriva un '
+          'avviso. Se il Master chiude la partita senza vincitore conta la percentuale nella via più avanzata, poi le '
+          'medaglie, poi le monete.',
     ],
   ),
   (
@@ -263,9 +279,24 @@ final List<(String, List<String>)> _liveSections = [
           'cui si trova. Diventa il suo Babbo Natale segreto, e chi sia resta segreto fino alla fine.',
       'I tuoi indizi hanno il simbolo del tuo Babbo Natale (▲1, ▲2, ▲3) e formano una catena: ognuno aiuta a trovare il '
           'successivo.',
-      'Vince chi ha per primo in mano tutti e 3 i suoi indizi. Se nessuno ci arriva, il Master chiude la partita: '
-          'classifica per indizi in mano, poi badge, poi monete. A fine partita scopri chi era il tuo Babbo Natale.',
+      'Avere in mano i tuoi 3 indizi è una delle cinque vie per vincere (vedi "Le vie della vittoria"). A fine partita '
+          'scopri chi era il tuo Babbo Natale.',
       'Quanti indizi ha in mano ognuno è pubblico ("Marco · 2/3"): puoi rallentare chi è vicino a vincere.',
+    ],
+  ),
+  (
+    'Le vie della vittoria',
+    [
+      'Si vince in uno di cinque modi (il Master sceglie quali sono in gioco). Puoi cambiare via durante la partita: vince '
+          'chi ne completa una per primo.',
+      'Cattura (Maestro Pokémon): catture in N zone diverse, poi batti il tuo leggendario. (La cattura arriva presto.)',
+      'Tesoro (Cacciatore di tesori): avere in mano i tuoi 3 indizi.',
+      'Palestre (Campione): N medaglie della partita, poi batti il Campione alla Gilda. (Il Campione arriva presto.)',
+      'Monete (Magnate): compri il Titolo alla Gilda per $kTitlePrice monete. (Il Titolo arriva presto.)',
+      'Lotta (Il più temuto): batti in lotta $kWinBeatenPlayers giocatori diversi (o tutti gli altri, se siete meno).',
+      'La scheda "Corsa al titolo" mostra a tutti come va ognuno; quando qualcuno sblocca una sfida finale arriva un '
+          'avviso. Se il Master chiude la partita senza vincitore conta la percentuale nella via più avanzata, poi le '
+          'medaglie, poi le monete.',
     ],
   ),
   (

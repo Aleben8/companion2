@@ -414,15 +414,16 @@ class _GamePopupsWatcherState extends State<GamePopupsWatcher> {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
       Text(
           winner == null
-              ? 'Il tavolo ha chiuso la partita.'
+              ? 'Il tavolo ha chiuso la partita: vince chi è più avanti nella sua via.'
               : winner == _uid
-                  ? 'Hai vinto: hai in mano tutti e 3 i tuoi indizi!'
-                  : 'Ha vinto $winner: ha in mano tutti e 3 i suoi indizi.',
+                  ? 'Hai vinto${go['title'] == null ? '' : ': sei ${go['title']}'}!'
+                  : 'Ha vinto $winner${go['title'] == null ? '' : ', ${go['title']}'}.',
           style: const TextStyle(fontWeight: FontWeight.w800)),
       const SizedBox(height: 10),
       for (var i = 0; i < rows.length; i++)
-        Text('${i + 1}. ${rows[i]['uid'] == _uid ? 'tu' : rows[i]['uid']} · ${rows[i]['clues']}/3 indizi · '
-            '${rows[i]['badges']} badge · ${rows[i]['coins']} 🪙'),
+        Text('${i + 1}. ${rows[i]['uid'] == _uid ? 'tu' : rows[i]['uid']}'
+            '${rows[i]['way'] == null ? '' : ' · ${rows[i]['way']}: ${rows[i]['wayLabel']} (${rows[i]['percent']}%)'}'
+            ' · ${rows[i]['badges']} medaglie · ${rows[i]['coins']} 🪙'),
       if (santa != null) ...[
         const SizedBox(height: 12),
         Text('🎅 Il tuo Babbo Natale segreto era $santa', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),

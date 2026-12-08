@@ -11,6 +11,7 @@ import '../table/events.dart';
 import '../table/phases.dart';
 import '../table/sectors.dart';
 import '../table/type_chart.dart';
+import '../table/victory.dart';
 import '../table/zones.dart';
 import 'ability_service.dart';
 import 'battle_service.dart';
@@ -94,7 +95,10 @@ class TableService {
   /// Al tavolo [biomes] sono le zone in gioco scelte dal Master (l'Hub c'è sempre; null = estrazione
   /// automatica) e i settori sono quelli impostati per il party.
   /// [actionsPerPlayer]: al tavolo senza turni, quante azioni ha ogni giocatore in una fase del giorno.
-  static Future<void> startGame(String party, {bool manualEvents = false, List<String>? biomes, int? actionsPerPlayer}) async {
+  /// [winWays]: vie della vittoria in gioco (null = tutte); [winBadges] / [winCatches]: medaglie e catture che servono
+  /// (null = la proposta: zone in gioco − 2, al massimo 4; vedi lib/table/victory.dart).
+  static Future<void> startGame(String party,
+      {bool manualEvents = false, List<String>? biomes, int? actionsPerPlayer, List<String>? winWays, int? winBadges, int? winCatches}) async {
     final live = !kTableMode;
     final players = await PartyService.players(party).get();
     if (players.docs.length < 2) throw Exception('Servono almeno 2 giocatori nel party');
@@ -177,6 +181,10 @@ class TableService {
       'fighting': <String, String>{},
       'fightCarry': <String>[],
       'priorityPairs': <String>[],
+      // vie della vittoria (vie-della-vittoria.md): quali sono in gioco e quante medaglie / catture servono
+      'winWays': winWays ?? [for (final w in kWinWays) w.id],
+      'winBadges': winBadges ?? suggestedWinThreshold(inPlay?.length ?? kZones.length),
+      'winCatches': winCatches ?? suggestedWinThreshold(inPlay?.length ?? kZones.length),
       'lastUid': null,
       'order': order,
       'idx': 0,
@@ -223,6 +231,10 @@ class TableService {
           // abilità: badge della partita (lo storico `badges` resta) e stato delle abilità del Pokémon
           'gameBadges': FieldValue.delete(),
           'sensorUses': FieldValue.delete(), // Sensore: usi contati per partita
+          // vie della vittoria: catture, giocatori battuti, sfide finali già annunciate
+          'catches': FieldValue.delete(),
+          'pvpBeaten': FieldValue.delete(),
+          'finalUnlocked': FieldValue.delete(),
           'forcedBattle': FieldValue.delete(),
           'ambush': FieldValue.delete(),
         },

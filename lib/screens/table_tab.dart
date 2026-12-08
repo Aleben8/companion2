@@ -21,6 +21,7 @@ import '../items.dart';
 import '../table/events.dart';
 import '../table/phases.dart';
 import '../table/sectors.dart';
+import '../table/victory.dart';
 import '../table/zones.dart';
 import 'shop_sheet.dart';
 import 'table_sheets.dart';
@@ -32,6 +33,7 @@ import '../widgets/drop.dart';
 import '../widgets/game_manual.dart';
 import '../widgets/game_popups.dart';
 import '../widgets/game_status.dart';
+import '../widgets/race_card.dart';
 
 int _i(dynamic v) => v is num ? v.toInt() : 0;
 
@@ -149,11 +151,27 @@ class _TableTabState extends State<TableTab> {
     final links = await TableService.partyLinks(_party!);
     var sel = TableService.drawBiomes(players).toSet();
     var perPhase = kDefaultActionsPerPlayer; // fasi del giorno: azioni di ogni giocatore per fase
+    // vie della vittoria: quali sono in gioco e quante medaglie / catture servono (proposta ricalcolata sui biomi)
+    final ways = {for (final w in kWinWays) w.id};
+    int? badges, catches; // null = la proposta
     if (!mounted) return;
     final biomes = await showDialog<List<String>>(
       context: context,
       builder: (ctx) => StatefulBuilder(builder: (ctx, set) {
         final isolated = TableService.unreachableBiomes(sel, links);
+        final suggested = suggestedWinThreshold(sel.length);
+        Widget threshold(String label, int value, void Function(int) change) => Row(children: [
+              Expanded(child: Text(label)),
+              IconButton(
+                onPressed: value > 1 ? () => set(() => change(value - 1)) : null,
+                icon: const Icon(Icons.remove_circle_outline),
+              ),
+              Text('$value', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+              IconButton(
+                onPressed: value < 8 ? () => set(() => change(value + 1)) : null,
+                icon: const Icon(Icons.add_circle_outline),
+              ),
+            ]);
         return AlertDialog(
           title: Text(started ? 'Riavvia la partita' : 'Nuova partita'),
           content: SizedBox(
@@ -185,9 +203,28 @@ class _TableTabState extends State<TableTab> {
                   'come usate; chi non vuole fare nulla può "stare fermo" (+$kWaitHp PS, +$kWaitEnergy energie).',
                   style: const TextStyle(fontSize: 12, color: Pal.sub),
                 ),
-                const SizedBox(height: 8),
-                const Text('Zone in gioco', style: TextStyle(fontWeight: FontWeight.w800)),
               ],
+              const SizedBox(height: 12),
+              const Text('Vie della vittoria in gioco', style: TextStyle(fontWeight: FontWeight.w800)),
+              for (final w in kWinWays)
+                CheckboxListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  title: Text('${w.name} · ${w.title}'),
+                  value: ways.contains(w.id),
+                  onChanged: (v) => set(() => v == true ? ways.add(w.id) : ways.remove(w.id)),
+                ),
+              if (ways.contains(Way.palestre))
+                threshold('Medaglie per sfidare il Campione', badges ?? suggested, (v) => badges = v),
+              if (ways.contains(Way.cattura))
+                threshold('Catture (zone diverse) per il leggendario', catches ?? suggested, (v) => catches = v),
+              if (ways.contains(Way.palestre) || ways.contains(Way.cattura))
+                Text('Proposta: zone in gioco − 2, al massimo $kMaxWinThreshold (ora $suggested).',
+                    style: const TextStyle(fontSize: 12, color: Pal.sub)),
+              if (ways.isEmpty)
+                const Text('Scegli almeno una via.', style: TextStyle(fontSize: 12, color: Pal.bad)),
+              const SizedBox(height: 8),
+              const Text('Zone in gioco', style: TextStyle(fontWeight: FontWeight.w800)),
               for (final z in kZones)
                 CheckboxListTile(
                   dense: true,
@@ -214,13 +251,22 @@ class _TableTabState extends State<TableTab> {
           actions: [
             TextButton(onPressed: () => set(() => sel = TableService.drawBiomes(players).toSet()), child: const Text('Riestrai')),
             TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Annulla')),
-            FilledButton(onPressed: () => Navigator.pop(ctx, sel.toList()), child: Text(started ? 'Riavvia' : 'Avvia')),
+            FilledButton(
+                onPressed: ways.isEmpty ? null : () => Navigator.pop(ctx, sel.toList()), child: Text(started ? 'Riavvia' : 'Avvia')),
           ],
         );
       }),
     );
     if (biomes == null) return;
-    await _run(() => TableService.startGame(_party!, manualEvents: _manualNext, biomes: biomes, actionsPerPlayer: perPhase),
+    final suggested = suggestedWinThreshold(biomes.length);
+    await _run(
+        () => TableService.startGame(_party!,
+            manualEvents: _manualNext,
+            biomes: biomes,
+            actionsPerPlayer: perPhase,
+            winWays: [for (final w in kWinWays) if (ways.contains(w.id)) w.id],
+            winBadges: badges ?? suggested,
+            winCatches: catches ?? suggested),
         ok: 'Partita avviata!');
   }
 
@@ -532,6 +578,7 @@ class _TableTabState extends State<TableTab> {
                   else ...[
                     // le azioni stanno in tre pannelli che salgono dal basso: in cima, sopra il giorno
                     if (table) MyCluesStrip(party: _party!, me: me),
+                    RaceCard(party: _party!, me: me), // Corsa al titolo: le vie della vittoria di tutti
                     if (table) _actionTiles(me),
                     if (table && !kTableTurns)
                       _phaseCard(st!, uSnap.data, me)

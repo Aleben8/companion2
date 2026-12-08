@@ -14,6 +14,7 @@ import 'clue_service.dart';
 import 'gym_service.dart';
 import 'item_service.dart';
 import 'table_service.dart';
+import 'victory_service.dart';
 import 'party_service.dart';
 import 'shared_stream.dart';
 
@@ -758,6 +759,13 @@ class BattleService {
           if (got != null) txt = '$txt · recuperi il tuo indizio $got';
         }
         await ref.update({'rewardText': txt, 'rewardFor': result.winnerUid});
+        // Il più temuto: i giocatori diversi battuti in PvP (lo stesso conta una volta sola)
+        if (loserUid != null && !loserUid.startsWith('gym:')) {
+          await _db.collection('Users').doc(result.winnerUid!).set({
+            'pvpBeaten': FieldValue.arrayUnion([loserUid]),
+          }, SetOptions(merge: true));
+          if (cParty != null) await VictoryService.check(cParty, result.winnerUid!);
+        }
       }
       if (data['npc'] == true) {
         if (data['wild'] == true) {
@@ -805,6 +813,9 @@ class BattleService {
           if (await GymService.awardGameBadge(result.winnerUid!, data['gymId'] as String)) {
             final ab = await AbilityService.onBadge(result.winnerUid!);
             if (ab != null) parts.add(ab);
+            // vie della vittoria: con abbastanza medaglie si sblocca il Campione (avviso a tutti)
+            final vParty = data['party'] as String? ?? await PartyService.actualParty(result.winnerUid!);
+            if (vParty != null) await VictoryService.check(vParty, result.winnerUid!);
           }
           if (parts.isNotEmpty) {
             await ref.update({

@@ -398,6 +398,34 @@ Dove `abilita.md` lasciava spazio a interpretazioni:
 - lo stato delle abilità si azzera con "Nuova partita" / "Avvia o Riavvia la partita" (anche dal vivo); "Rigenera
   capipalestra" nella schermata Palestre non lo tocca.
 
+## Le vie della vittoria
+
+Dopo il primo pilot (`vie-della-vittoria.md`) si vince in uno di cinque modi; ognuno può cambiare via durante la partita e
+**vince con la prima via che completa** (la partita finisce lì). Regole pure in `lib/table/victory.dart`, servizio in
+`lib/services/victory_service.dart`.
+
+| Via | Titolo | Condizione | Sfida finale | Stato |
+|---|---|---|---|---|
+| Cattura | Maestro Pokémon | catture in `winCatches` zone diverse (`Users/{uid}.catches`) | il suo leggendario | conteggio pronto, cattura da fare (punto 7) |
+| Tesoro | Cacciatore di tesori | i propri 3 indizi in mano | nessuna | pronta |
+| Palestre | Campione | `winBadges` medaglie della partita (`gameBadges`) | il Campione alla Gilda | sblocco e avviso pronti, Campione da fare (punto 4) |
+| Monete | Magnate | comprare il Titolo alla Gilda (`kTitlePrice`, proposta 40) | nessuna (paga) | avanzamento pronto, Titolo da fare (punto 5) |
+| Lotta | Il più temuto | battere in PvP `kWinBeatenPlayers` (3) giocatori diversi, o tutti gli altri se siete meno (`Users/{uid}.pvpBeaten`) | nessuna | pronta |
+
+- **Nuova partita (tavolo)**: il Master spunta le vie in gioco (di base tutte) e vede quante **medaglie** e **catture** servono:
+  la proposta è **zone in gioco − 2, al massimo 4** (Hub compreso; si ricalcola se cambia i biomi) e la può cambiare con + e −.
+  Dal vivo per ora valgono le scelte di base (tutte le vie, soglia proposta su 8 zone = 4). Stato: `state.winWays`,
+  `winBadges`, `winCatches`; a ogni nuova partita si azzerano `catches`, `pvpBeaten` e `finalUnlocked`.
+- **Corsa al titolo**: in cima alla tab Tavolo (sotto "I tuoi indizi") una scheda da aprire mostra per ogni giocatore
+  l'avanzamento in ogni via ("Medaglie 1/4 · Indizi 2/3 · Titolo 50% · Vittorie 1/3"; il Titolo è la percentuale del prezzo,
+  per difetto al 25%), in verde le vie completate, e in testa chi è più avanti. Non dice dove si trova nessuno
+  (`lib/widgets/race_card.dart`).
+- **Sfida finale sbloccata**: quando qualcuno completa Cattura o Palestre arriva a tutti l'avviso "Marco può sfidare il
+  Campione" (una volta, `Users/{uid}.finalUnlocked`), così gli altri possono reagire.
+- **Fine partita senza vincitore**: classifica per percentuale nella via più avanzata di ciascuno, a pari merito le medaglie,
+  poi le monete. Il popup mostra il titolo di chi vince e, per tutti, la via più avanzata.
+- Il **Babbo Natale segreto** resta per tutti: gli indizi danno anche strumenti e monete, quindi servono a ogni via.
+
 ## Indizi sulla mappa (live e tavolo): il Babbo Natale segreto
 
 Il gioco nasce come un **Babbo Natale segreto**: chi nasconde i tuoi indizi è il tuo Babbo Natale, e chi sia resta segreto
@@ -436,9 +464,10 @@ sta nella sezione dei movimenti: tab **Tavolo > Mappa** (tavolo) oppure tab **Ma
    In cima alla tab Tavolo, sopra Movimento / Strumenti / Esplorazione, la scheda **I tuoi indizi** mostra i tuoi ▲1 ▲2 ▲3
    (pieni quelli che hai in mano, in arancione quelli che ha un altro) e in grande quanti ne hai trovati; testi e dettagli
    stanno nella tab Party (`MyCluesStrip` in `lib/screens/table_tab.dart`).
-7. **Vittoria.** Vince **chi ha per primo in mano tutti e 3 i suoi indizi**. Se nessuno ci arriva, la partita finisce quando lo
-   decide il tavolo: il Master preme **Fine partita**. Classifica: indizi propri in mano, poi badge, poi monete. A fine partita
-   si apre a tutti il popup con la classifica e a ognuno lo **svelamento del suo Babbo Natale segreto**.
+7. **Vittoria.** Avere per primo in mano tutti e 3 i propri indizi è la via del **Tesoro** (Cacciatore di tesori), una delle
+   cinque vie della vittoria (vedi "Le vie della vittoria"). Se nessuno completa una via, la partita finisce quando lo decide
+   il tavolo: il Master preme **Fine partita**. A fine partita si apre a tutti il popup con la classifica e a ognuno lo
+   **svelamento del suo Babbo Natale segreto**.
 
 **Segreto.** Nessuna schermata collega un simbolo a un giocatore: vedi il tuo simbolo e quello dei tuoi indizi da trovare; gli
 indizi presi compaiono come "chi l'ha preso · ▲2", non chi l'ha nascosto. Il Babbo Natale vede i suoi indizi (testo, dove,

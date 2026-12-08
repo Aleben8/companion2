@@ -15,6 +15,7 @@ import 'live_service.dart';
 import 'party_service.dart';
 import 'shared_stream.dart';
 import 'table_service.dart';
+import 'victory_service.dart';
 
 /// Raggio (dal vivo) entro cui si trova un indizio. Il GPS ha un'incertezza di qualche metro:
 /// se la ricerca fallisce spesso, alzalo (es. 15).
@@ -453,42 +454,12 @@ class ClueService {
     for (final t in (await PartyService.party(party).collection('traces').where('clueId', isEqualTo: clueId).get()).docs) {
       await t.reference.delete();
     }
-    final all = [for (final d in (await clues(party).get()).docs) d.data()];
-    if (progress(all, uid) >= kCluesPerPlayer) {
-      final p = (await PartyService.party(party).get()).data();
-      if (p?['gameOver'] == null) await endGame(party, winner: uid);
-    }
+    // Cacciatore di tesori: con tutti e 3 in mano ha vinto (se la via è in gioco)
+    await VictoryService.check(party, uid);
   }
 
-  /// Fine partita: per il primo che ha in mano tutti e 3 i suoi indizi ([winner]), oppure quando lo decide il tavolo
-  /// (il Master preme "Fine partita"). Classifica: indizi propri in mano, poi badge della partita, poi monete. A fine
-  /// partita ognuno scopre chi era il suo Babbo Natale segreto.
-  static Future<void> endGame(String party, {String? winner}) async {
-    final all = [for (final d in (await clues(party).get()).docs) d.data()];
-    final rows = <Map<String, dynamic>>[];
-    final santas = <String, String>{};
-    for (final p in (await PartyService.players(party).get()).docs) {
-      final u = (await ItemService.userRef(p.id).get()).data();
-      rows.add({
-        'uid': p.id,
-        'clues': progress(all, p.id),
-        'badges': (u?['gameBadges'] as List?)?.length ?? 0,
-        'coins': ItemService.coinsOf(u),
-      });
-      final to = p.data()['santaFor'];
-      if (to is String) santas[to] = p.id;
-    }
-    rows.sort((a, b) {
-      for (final k in ['clues', 'badges', 'coins']) {
-        final c = (b[k] as int).compareTo(a[k] as int);
-        if (c != 0) return c;
-      }
-      return 0;
-    });
-    await PartyService.party(party).set({
-      'gameOver': {'winner': winner, 'ranking': rows, 'santas': santas, 'at': FieldValue.serverTimestamp()},
-    }, SetOptions(merge: true));
-  }
+  /// Fine partita decisa dal tavolo (il Master preme "Fine partita"): vedi [VictoryService.endGame].
+  static Future<void> endGame(String party) => VictoryService.endGame(party);
 
   /// Vecchie partite: "Ho preso la carta" per un indizio trovato ma non ancora dichiarato.
   static Future<String?> declare(String party, String clueId, String uid) async {
