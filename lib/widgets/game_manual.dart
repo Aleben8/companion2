@@ -218,6 +218,7 @@ final List<(String, List<String>)> _sections = [
       'Ogni turno scegli una mossa, Difesa o Schiva. Ogni attacco tira un d20: la statistica aiuta poco, conta di più come '
           'gestisci le energie.',
       'Difesa: danno dimezzato e +3 energie. Schiva: eviti i colpi che non sono imbloccabili.',
+      'Boost, una volta per lotta: scegliendo una mossa puoi pagare il doppio delle energie per raddoppiare il danno.',
       'PS ed energie restano tra una lotta e l’altra: si recuperano nei rifugi, stando fermi o con gli strumenti.',
       'Chi è in lotta non blocca la fase: se gli altri finiscono si va avanti, e finché la lotta continua gli altri fanno '
           'al massimo 1 azione.',
@@ -313,6 +314,7 @@ final List<(String, List<String>)> _liveSections = [
       'Ogni turno scegli una mossa, Difesa o Schiva. Ogni attacco tira un d20: la statistica aiuta poco, conta di più come '
           'gestisci le energie.',
       'Difesa: danno dimezzato e +3 energie. Schiva: eviti i colpi che non sono imbloccabili.',
+      'Boost, una volta per lotta: scegliendo una mossa puoi pagare il doppio delle energie per raddoppiare il danno.',
       'PS ed energie restano tra una lotta e l’altra: si recuperano con gli strumenti (Pozioni, Elisir) dalla Borsa.',
       'Sconfitta: il Pokémon è esausto per $kKoMinutes minuti (il Revitalizzante lo rimette in piedi subito).',
       'Dopo una fuga con la Fune, per $kFleeBlockMinutes minuti non potete affrontarvi di nuovo.',

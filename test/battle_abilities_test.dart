@@ -78,6 +78,23 @@ void main() {
     expect(reflex['playerB.current_hp'], 40);
   });
 
+  test('Boost: costo doppio, danno finale doppio, una volta per lotta', () {
+    final plain = _turn(_fighter('A', action: 'attack', move: hit), _fighter('B'), 5);
+    expect(plain['playerB.current_hp'], 38); // Debole: 2
+    expect(plain['playerA.current_energies'], 8); // Dmg 2 costa 2
+    final boosted = _turn(_fighter('A', action: 'attack', move: hit)..['boost'] = true, _fighter('B'), 5);
+    expect(boosted['playerB.current_hp'], 36); // 2 × 2
+    expect(boosted['playerA.current_energies'], 6); // costo doppio
+    expect(boosted['playerA.used_boost'], true);
+    expect(boosted['playerA.boost'], false);
+    // già usato: colpo normale
+    final again = _turn(_fighter('A', action: 'attack', move: hit)..['boost'] = true..['used_boost'] = true, _fighter('B'), 5);
+    expect(again['playerB.current_hp'], 38);
+    // la Difesa dimezza il danno raddoppiato
+    final defended = _turn(_fighter('A', action: 'attack', move: hit)..['boost'] = true, _fighter('B', action: 'defense'), 5);
+    expect(defended['playerB.current_hp'], 38);
+  });
+
   test('Statico e Aura del drago: l’avversario parte con −2 energie', () {
     final a = _fighter('A'), b = _fighter('B');
     BattleService.applyStartMods(a, b, [Ab.statico, Ab.auraDrago], const []);

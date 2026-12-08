@@ -373,9 +373,11 @@ class BattleService {
     required String action,
     String? moveName,
     String? itemKey,
+    bool boost = false,
   }) async {
     final ref = battleRef(battleId);
     await ref.update({
+      '$playerKey.boost': boost && (action == 'attack' || action == 'attackSpec'),
       '$playerKey.last_item': action == 'item' ? itemKey : null,
       '$playerKey.last_action': action,
       '$playerKey.last_move_used': (action == 'attack' || action == 'attackSpec') ? moveName : null,
@@ -869,13 +871,20 @@ class BattleService {
       final moveName = (atk['last_move_used'] ?? '').toString();
       final move = (atk['moveset_data'] as Map?)?[moveName] as Map?;
       final dmg = _i(move?['Dmg'], 1);
-      final cost = energyCostForDmg(dmg);
       final energy = _i(atk['current_energies']);
+      // Boost (una volta per lotta, solo giocatori): paghi il doppio delle energie e il danno finale raddoppia
+      var boost = atk['boost'] == true && atk['used_boost'] != true;
+      if (boost && energy < energyCostForDmg(dmg) * kBoostCostFactor) {
+        boost = false;
+        log.write('${atk['pokemon_name']} non ha abbastanza energie per il boost: colpo normale.\n');
+      }
+      final cost = energyCostForDmg(dmg) * (boost ? kBoostCostFactor : 1);
       if (energy < cost) {
         log.write('${atk['pokemon_name']} non ha abbastanza energie!\n');
         return;
       }
       atk['current_energies'] = energy - cost;
+      if (boost) atk['used_boost'] = true;
 
       final roll = rollAttack(
         altEffect: move?['AltEffect'] as String?,
@@ -918,12 +927,14 @@ class BattleService {
       if (ardor) total += kArdorFireBonus; // Ardore
       final glove = total > 0 && atk['glove'] == true;
       if (glove) total += kGloveDamage; // Guanto
+      if (boost && total > 0) total *= kBoostDamageFactor; // Boost: danno finale raddoppiato (la Difesa poi lo dimezza)
 
       log.write('${atk['pokemon_name']} lancia $moveName '
           '($category, Dado: ${roll.rawDice}${roll.dice != roll.rawDice ? '+${roll.dice - roll.rawDice}' : ''}).\n');
       if (zb > 0 && total > 0) log.write('Bonus di zona: +$zb.\n');
       if (ardor) log.write('Ardore: +$kArdorFireBonus al danno Fuoco.\n');
       if (glove) log.write('Il Guanto aggiunge +$kGloveDamage al danno.\n');
+      if (boost) log.write(total > 0 ? 'BOOST! Il danno raddoppia.\n' : 'Boost sprecato: il colpo è Nullo.\n');
       if (elem > 0) {
         log.write('È super efficace! (+$elem)\n');
       } else if (elem < 0) {
@@ -1058,9 +1069,10 @@ class BattleService {
       updates['$k.stato'] = p['stato'] ?? FieldValue.delete();
       if (p['amulet'] == false) updates['$k.amulet'] = false;
       // abilità "la prima volta" già usate in questa lotta
-      for (final f in const ['used_pugno', 'used_riflessi', 'used_secrezione', 'used_rinforzo', 'used_incanto']) {
+      for (final f in const ['used_pugno', 'used_riflessi', 'used_secrezione', 'used_rinforzo', 'used_incanto', 'used_boost']) {
         if (p[f] == true) updates['$k.$f'] = true;
       }
+      if (p['boost'] == true) updates['$k.boost'] = false; // il boost vale per un solo turno
     }
     updates['turn_number'] = FieldValue.increment(1);
     updates['last_turn_log'] = log.toString();

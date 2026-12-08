@@ -48,6 +48,7 @@ class _BattleTabState extends State<BattleTab> {
   String? _selAction; // attack | attackSpec | defense | dodge | potion
   String? _selMove;
   bool _sending = false;
+  bool _boost = false; // boost per la mossa scelta (una volta per lotta)
   int _turnSeen = -1;
   String? _liveSeen; // battaglia vista in corso: alla fine si apre il popup di vittoria o sconfitta
 
@@ -277,6 +278,7 @@ class _BattleTabState extends State<BattleTab> {
         _selAction = action;
         _selMove = move;
       }
+      _boost = false;
     });
   }
 
@@ -290,7 +292,7 @@ class _BattleTabState extends State<BattleTab> {
             battleId: _battleId!, playerKey: myKey, uid: me, item: ItemId.values.byName(_selMove!));
       } else {
         await BattleService.chooseAction(
-            battleId: _battleId!, playerKey: myKey, action: _selAction!, moveName: _selMove);
+            battleId: _battleId!, playerKey: myKey, action: _selAction!, moveName: _selMove, boost: _boost);
       }
     } catch (e) {
       if (mounted) {
@@ -341,6 +343,7 @@ class _BattleTabState extends State<BattleTab> {
       _selAction = null;
       _selMove = null;
       _sending = false;
+      _boost = false;
     }
 
     final mineReady = mine['turn_ready'] == true;
@@ -403,7 +406,9 @@ class _BattleTabState extends State<BattleTab> {
               bool isSel(String a, [String? m]) => chosenAction == a && chosenMove == m;
 
               // Sezione che si apre sotto l'opzione selezionata: Conferma / stato dell'invio.
-              Widget? footer(bool sel, List<Color> cs) => sel
+              // Boost: una volta per lotta, solo sulle mosse (costo doppio, danno doppio)
+              final boostUsed = mine['used_boost'] == true;
+              Widget? footer(bool sel, List<Color> cs, {int? moveCost}) => sel
                   ? _ChoiceFooter(
                       locked: locked,
                       sending: _sending && !mineReady,
@@ -412,6 +417,18 @@ class _BattleTabState extends State<BattleTab> {
                       oppLabel: oppLabel,
                       colors: cs,
                       onConfirm: () => _confirm(myKey, me),
+                      boost: moveCost == null
+                          ? null
+                          : (
+                              on: locked ? mine['boost'] == true : _boost,
+                              cost: moveCost * kBoostCostFactor,
+                              why: boostUsed
+                                  ? 'già usato in questa lotta'
+                                  : energy < moveCost * kBoostCostFactor
+                                      ? 'servono ${moveCost * kBoostCostFactor} energie, ne hai $energy'
+                                      : null,
+                              toggle: (v) => setState(() => _boost = v),
+                            ),
                     )
                   : null;
 
@@ -434,7 +451,7 @@ class _BattleTabState extends State<BattleTab> {
                       selected: sel,
                       dimmed: locked && !sel,
                       disabledReason: noEnergy ? 'Energia insufficiente (hai $energy, servono $cost)' : null,
-                      expanded: footer(sel, typeColors(e.value['MoveType'] as String?)),
+                      expanded: footer(sel, typeColors(e.value['MoveType'] as String?), moveCost: cost),
                       onTap: locked
                           ? null
                           : () => noEnergy
@@ -1001,6 +1018,8 @@ class _ChoiceFooter extends StatelessWidget {
   final String oppLabel;
   final List<Color> colors;
   final VoidCallback onConfirm;
+  /// Solo per le mosse: il boost (attivo?, costo in energie, perché non si può, interruttore).
+  final ({bool on, int cost, String? why, ValueChanged<bool> toggle})? boost;
   const _ChoiceFooter({
     required this.locked,
     required this.sending,
@@ -1009,6 +1028,7 @@ class _ChoiceFooter extends StatelessWidget {
     required this.oppLabel,
     required this.colors,
     required this.onConfirm,
+    this.boost,
   });
 
   @override
@@ -1036,12 +1056,33 @@ class _ChoiceFooter extends StatelessWidget {
       ]);
     } else {
       body = DropButton(
-        label: 'Conferma',
-        icon: Icons.check,
+        label: boost?.on == true ? 'Conferma con boost ×$kBoostDamageFactor' : 'Conferma',
+        icon: boost?.on == true ? Icons.bolt : Icons.check,
         colors: [colors.first, lighten(colors.first, 0.25)],
         height: 44,
         onTap: onConfirm,
       );
+    }
+    final b = boost;
+    if (b != null && !resolving) {
+      final can = b.why == null && !locked;
+      body = Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+        Row(children: [
+          Icon(Icons.bolt, size: 18, color: b.on ? Pal.warn : Pal.sub),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              b.why == null
+                  ? 'Boost: danno ×$kBoostDamageFactor, costa ${b.cost} energie (una volta per lotta)'
+                  : 'Boost non disponibile: ${b.why}',
+              style: TextStyle(fontSize: 12, color: b.why == null ? Pal.ink : Pal.sub, fontWeight: FontWeight.w700),
+            ),
+          ),
+          Switch(value: b.on && b.why == null, onChanged: can ? b.toggle : null),
+        ]),
+        const SizedBox(height: 6),
+        body,
+      ]);
     }
     return Padding(
       padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),

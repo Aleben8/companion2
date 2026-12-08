@@ -80,7 +80,7 @@ const int kRepellentMinutes = 10; // durata del Repellente
 const int kTrapPenaltyMinutes = 5; // tempo perso se cadi in una Trappola
 const int kKoMinutes = 5; // tempo di recupero dopo una sconfitta
 const int kFleeBlockMinutes = 10; // dopo una fuga le due squadre non possono scontrarsi
-const int kPotionHeal = 10; // PS curati dalla Pozione
+const int kPotionHeal = 8; // PS curati dalla Pozione
 const int kCandyBonus = 4; // bonus al dado della Caramella Rara
 const double kTrapRadiusMeters = 30; // raggio di attivazione della Trappola
 
@@ -98,7 +98,7 @@ const double kPvpDropChance = 0.4; // vittoria PvP: probabilità di uno strument
 
 // ---- Nuovi effetti ---------------------------------------------------------------
 const int kEnergyElixir = 5; // Elisir
-const int kSuperPotionHeal = 20; // Super Pozione
+const int kSuperPotionHeal = 15; // Super Pozione
 const int kGloveDamage = 2; // Guanto
 const double kSensorRadiusMeters = 50; // Sensore dal vivo
 const double kLensRadiusMeters = 50; // Lente dal vivo
