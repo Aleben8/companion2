@@ -61,6 +61,32 @@ class VictoryService {
     }
   }
 
+  /// Perché [user] non può comprare il Titolo (null = può): via delle Monete in gioco, alla Gilda (dal vivo nell'Hub),
+  /// almeno [kTitlePrice] monete.
+  static String? titleBlock({required Map<String, dynamic>? st, required Map<String, dynamic>? user}) {
+    if (!activeWays(st).contains(Way.monete)) return 'La via delle Monete non è in gioco';
+    if (!TableService.atGuild(user?['pos'] as Map?)) return 'Il Titolo si compra alla Gilda';
+    final coins = ItemService.coinsOf(user);
+    if (coins < kTitlePrice) return 'Servono $kTitlePrice monete (ne hai $coins)';
+    return null;
+  }
+
+  /// Magnate: compri il Titolo alla Gilda (non costa azioni) e vinci la partita.
+  static Future<void> buyTitle(String party, String uid) async {
+    final st = (await TableService.stateRef(party).get()).data();
+    final uref = ItemService.userRef(uid);
+    final why = titleBlock(st: st, user: (await uref.get()).data());
+    if (why != null) throw Exception(why);
+    final ok = await _db.runTransaction<bool>((tx) async {
+      final u = (await tx.get(uref)).data();
+      if (ItemService.coinsOf(u) < kTitlePrice) return false;
+      tx.set(uref, {'coins': ItemService.coinsOf(u) - kTitlePrice, 'titleBought': true}, SetOptions(merge: true));
+      return true;
+    });
+    if (!ok) throw Exception('Servono $kTitlePrice monete');
+    await endGame(party, winner: uid, way: Way.monete);
+  }
+
   /// Fine partita: per chi completa per primo una via ([winner], [way]), oppure quando lo decide il tavolo (il Master
   /// preme "Fine partita"). Senza vincitore la classifica è per percentuale nella via più avanzata di ciascuno, a pari
   /// merito contano le medaglie, poi le monete. Ognuno scopre chi era il suo Babbo Natale segreto.

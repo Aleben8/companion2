@@ -471,6 +471,19 @@ class ItemService {
     });
   }
 
+  /// Sposta fino a [amount] monete da [from] a [to] (quelle che [from] ha). Restituisce quante.
+  static Future<int> takeCoins({required String from, required String to, required int amount}) async {
+    if (amount <= 0) return 0;
+    return _db.runTransaction<int>((tx) async {
+      final f = (await tx.get(userRef(from))).data(), t = (await tx.get(userRef(to))).data();
+      final n = min(amount, coinsOf(f));
+      if (n <= 0) return 0;
+      tx.set(userRef(from), {'coins': coinsOf(f) - n}, SetOptions(merge: true));
+      tx.set(userRef(to), {'coins': coinsOf(t) + n}, SetOptions(merge: true));
+      return n;
+    });
+  }
+
   /// Dove si fa crafting: solo nella Forgia della Gilda (al tavolo il suo settore dell'Hub, dal vivo tutto l'Hub
   /// centrale). Null = qui puoi.
   static String? forgeBlock(Map<String, dynamic>? user) {

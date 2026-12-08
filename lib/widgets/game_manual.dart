@@ -138,7 +138,8 @@ final List<(String, List<String>)> _sections = [
           'leggendario, che compare in un settore impervio che sai solo tu.',
       'Tesoro (Cacciatore di tesori): avere in mano i tuoi 3 indizi.',
       'Palestre (Campione): N medaglie della partita, poi batti il Campione alla Gilda (dopo una fase intera nell’Hub).',
-      'Monete (Magnate): compri il Titolo alla Gilda per $kTitlePrice monete. (Il Titolo arriva presto.)',
+      'Monete (Magnate): compri il Titolo alla Gilda per $kTitlePrice monete. Chi ti batte in lotta ti prende il 25% delle '
+          'monete (al massimo $kPvpCoinMax), e il Borseggio può rubarne $kPickpocketCoins.',
       'Lotta (Il più temuto): batti in lotta $kWinBeatenPlayers giocatori diversi (o tutti gli altri, se siete meno).',
       'La scheda "Corsa al titolo" mostra a tutti come va ognuno; quando qualcuno sblocca una sfida finale arriva un '
           'avviso. Se il Master chiude la partita senza vincitore conta la percentuale nella via più avanzata, poi le '
@@ -303,7 +304,8 @@ final List<(String, List<String>)> _liveSections = [
       'Cattura (Maestro Pokémon): per ora solo al tavolo (dal vivo non si incontrano selvatici).',
       'Tesoro (Cacciatore di tesori): avere in mano i tuoi 3 indizi.',
       'Palestre (Campione): N medaglie della partita, poi batti il Campione alla Gilda (dopo una fase intera nell’Hub).',
-      'Monete (Magnate): compri il Titolo alla Gilda per $kTitlePrice monete. (Il Titolo arriva presto.)',
+      'Monete (Magnate): compri il Titolo alla Gilda per $kTitlePrice monete. Chi ti batte in lotta ti prende il 25% delle '
+          'monete (al massimo $kPvpCoinMax), e il Borseggio può rubarne $kPickpocketCoins.',
       'Lotta (Il più temuto): batti in lotta $kWinBeatenPlayers giocatori diversi (o tutti gli altri, se siete meno).',
       'La scheda "Corsa al titolo" mostra a tutti come va ognuno; quando qualcuno sblocca una sfida finale arriva un '
           'avviso. Se il Master chiude la partita senza vincitore conta la percentuale nella via più avanzata, poi le '

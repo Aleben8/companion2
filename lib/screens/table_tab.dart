@@ -17,6 +17,7 @@ import '../services/location_service.dart';
 import '../services/party_service.dart';
 import '../services/session.dart';
 import '../services/table_service.dart';
+import '../services/victory_service.dart';
 import '../items.dart';
 import '../table/events.dart';
 import '../table/phases.dart';
@@ -1019,6 +1020,41 @@ class _TableTabState extends State<TableTab> {
 
   /// Capopalestra della zona: chi è, dove sta e "Sfida" (se sei nel suo settore da almeno una fase).
   /// Icona provvisoria (medaglia).
+  /// Il Titolo alla Gilda (via delle Monete): comprarlo è la vittoria.
+  Widget _title(Map pos, Map<String, dynamic> st, Map<String, dynamic>? user) {
+    if (!TableService.atGuild(pos) || !activeWays(st).contains(Way.monete)) return const SizedBox.shrink();
+    final block = VictoryService.titleBlock(st: st, user: user);
+    return Container(
+      margin: const EdgeInsets.only(top: 8),
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: Colors.white.withOpacity(0.7),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFD08A00), width: 2),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        const Text('🪙 Il Titolo di Magnate', style: TextStyle(fontWeight: FontWeight.w800)),
+        const Text('Costa $kTitlePrice monete e non costa azioni: chi lo compra vince la partita.',
+            style: TextStyle(color: Pal.sub, fontSize: 12)),
+        const SizedBox(height: 8),
+        DropButton(
+          label: block ?? 'Compra il Titolo ($kTitlePrice 🪙)',
+          icon: block == null ? Icons.workspace_premium : null,
+          colors: const [Color(0xFFD08A00), Color(0xFFF2C14E)],
+          height: 44,
+          onTap: _busy || block != null
+              ? null
+              : () async {
+                  if (!await _confirm('Compra il Titolo', 'Spendi $kTitlePrice monete e vinci la partita come Magnate.', 'Compra')) {
+                    return;
+                  }
+                  await _run(() => VictoryService.buyTitle(_party!, _s.userName!));
+                },
+        ),
+      ]),
+    );
+  }
+
   /// Il tuo leggendario (via della Cattura completata): dove ti aspetta e, quando sei lì, la sfida. Non si cattura.
   Widget _myLegendary(Map<String, dynamic>? user) {
     final l = user?['myLegendary'];
@@ -1291,6 +1327,7 @@ class _TableTabState extends State<TableTab> {
           ..._eventCards(events, st, pos, me, onlyHere: true, inCard: true),
           _zoneGym(pos!, st, user, events),
           _champion(pos, st, user),
+          _title(pos, st, user),
           _myLegendary(user),
           AbilitiesCard(compact: true, onBattle: widget.onBattle),
         ] else if (!kTableMode) ...[
@@ -1303,6 +1340,7 @@ class _TableTabState extends State<TableTab> {
             onTap: () => showShop(context, _s.userName!),
           ),
           if (pos != null && st != null) _champion(pos, st, user), // dal vivo il Campione è nell'Hub centrale
+          if (pos != null && st != null) _title(pos, st, user),
           _myLegendary(user),
         ],
       ]),

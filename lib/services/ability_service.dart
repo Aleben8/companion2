@@ -427,7 +427,7 @@ class AbilityService {
         await notice(party, [target], '👻 $uid ti ha spaventato: perdi ${kTableMode ? '1 azione' : '$kLivePenaltyMinutes minuti'}');
         return AbilityResult('Hai spaventato $target');
       case Ab.borseggio:
-        return AbilityResult(await _pickpocket(party, uid));
+        return AbilityResult(await _pickpocket(party, uid, coins: target == 'coins'));
       case Ab.imboscata:
         await map(Ab.imboscata);
         return AbilityResult('Imboscata in $place per 2 giri: se qualcuno entra potrai sfidarlo');
@@ -502,10 +502,17 @@ class AbilityService {
   }
 
   /// Borseggio: un giocatore a caso nel tuo settore ti passa uno strumento a caso (non la MT).
-  static Future<String> _pickpocket(String party, String uid) async {
+  /// Borseggio: uno strumento a caso, oppure ([coins]) fino a [kPickpocketCoins] monete, da un giocatore a caso nel settore.
+  static Future<String> _pickpocket(String party, String uid, {bool coins = false}) async {
     final near = await playersNear(party, uid)..shuffle(_rnd);
     if (near.isEmpty) return 'Non c’era nessuno da borseggiare: l’abilità è andata sprecata';
     final victim = near.first;
+    if (coins) {
+      final n = await ItemService.takeCoins(from: victim, to: uid, amount: kPickpocketCoins);
+      if (n == 0) return '$victim non aveva monete';
+      await notice(party, [victim], '🫳 Qualcuno ti ha borseggiato: ti mancano $n 🪙');
+      return 'Hai borseggiato $victim: +$n 🪙';
+    }
     final myLimit = bagLimitFor(await passives(uid), kBagLimit);
     final got = await _db.runTransaction<String?>((tx) async {
       final vRef = ItemService.userRef(victim), mRef = ItemService.userRef(uid);

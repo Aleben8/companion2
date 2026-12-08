@@ -774,6 +774,13 @@ class BattleService {
             coins: kCoinsPvpWin, items: await ItemService.luckyDrops(result.winnerUid!, drop, rnd: _rnd)); // Fortuna
         // indizi: chi vince prende un indizio destinato a lui, se l'avversario ne ha
         final loserUid = loserKey == null ? null : (data[loserKey] as Map?)?['uid'] as String?;
+        // Magnate: chi vince prende anche il 25% delle monete dell'avversario (per difetto, al massimo 5)
+        if (loserUid != null && !loserUid.startsWith('gym:')) {
+          final taken = await ItemService.takeCoins(from: loserUid, to: result.winnerUid!,
+              amount: (ItemService.coinsOf((await ItemService.userRef(loserUid).get()).data()) * kPvpCoinShare).floor()
+                  .clamp(0, kPvpCoinMax));
+          if (taken > 0) txt = '$txt · +$taken 🪙 prese a $loserUid';
+        }
         final cParty = data['party'] as String? ?? await PartyService.actualParty(result.winnerUid!);
         if (loserUid != null && cParty != null) {
           final got = await ClueService.onPvpWin(cParty, result.winnerUid!, loserUid);
@@ -794,14 +801,15 @@ class BattleService {
           if (!result.winnerUid!.startsWith('gym:')) {
             final captured = result.updates['captured'] == true;
             var txt = '';
+            // Nido: dopo ogni lotta vinta con un selvatico (abbattuto o catturato) raccogli uno strumento al 50%
+            final nest = (await AbilityService.passives(result.winnerUid!)).contains(Ab.nido);
+            final nestTxt = nest && _rnd.nextDouble() < kNestDropChance
+                ? 'Nido: ${await ItemService.grant(result.winnerUid!, items: await ItemService.luckyDrops(result.winnerUid!, [ItemService.randomDrop(rnd: _rnd)], rnd: _rnd))}'
+                : '';
             if (!captured) {
-              // abbattuto: non dà niente (con Nido resta il 50% di uno strumento), ma ogni kWildDefeatsForAbility selvatici
-              // abbattuti si sblocca una nuova abilità (come con una medaglia)
-              final nest = (await AbilityService.passives(result.winnerUid!)).contains(Ab.nido);
-              if (nest && _rnd.nextDouble() < kNestDropChance) {
-                txt = await ItemService.grant(result.winnerUid!,
-                    items: await ItemService.luckyDrops(result.winnerUid!, [ItemService.randomDrop(rnd: _rnd)], rnd: _rnd));
-              }
+              // abbattuto: non dà niente, ma ogni kWildDefeatsForAbility selvatici abbattuti si sblocca una nuova abilità
+              // (come con una medaglia)
+              txt = nestTxt;
               final uref = _db.collection('Users').doc(result.winnerUid!);
               await uref.set({'wildDefeated': FieldValue.increment(1)}, SetOptions(merge: true));
               final n = _i((await uref.get()).data()?['wildDefeated']);
@@ -813,7 +821,7 @@ class BattleService {
               }
               txt = parts.join(' · ');
             } else {
-              txt = await ItemService.grant(result.winnerUid!, coins: kCoinsWild);
+              txt = [await ItemService.grant(result.winnerUid!, coins: kCoinsWild), if (nestTxt.isNotEmpty) nestTxt].join(' · ');
             }
             if (captured) {
               // Maestro Pokémon: una cattura per zona

@@ -1,6 +1,7 @@
 import 'package:companion2/abilities.dart';
 import 'package:companion2/mode.dart';
 import 'package:companion2/services/table_service.dart';
+import 'package:companion2/services/victory_service.dart';
 import 'package:companion2/table/zones.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -34,5 +35,14 @@ void main() {
     expect(TableService.championBlock(st: st, user: {...ready, 'pos': {'zone': 'hub', 'sector': 1}}), contains('Gilda'));
     expect(TableService.championBlock(st: st, user: {...ready, 'zoneSince': 3}), contains('fase intera'));
     expect(TableService.championBlock(st: {...st, 'winWays': ['tesoro']}, user: ready), contains('non è in gioco'));
+  });
+
+  test('Titolo: alla Gilda, con abbastanza monete, se la via è in gioco', () {
+    final st = {'winWays': ['monete']};
+    final rich = {'coins': 40, 'pos': {'zone': 'hub', 'sector': TableLayout.guildSector()}};
+    expect(VictoryService.titleBlock(st: st, user: rich), isNull);
+    expect(VictoryService.titleBlock(st: st, user: {...rich, 'coins': 39}), contains('40 monete'));
+    expect(VictoryService.titleBlock(st: st, user: {...rich, 'pos': {'zone': 'hub', 'sector': 1}}), contains('Gilda'));
+    expect(VictoryService.titleBlock(st: {'winWays': ['tesoro']}, user: rich), contains('non è in gioco'));
   });
 }
