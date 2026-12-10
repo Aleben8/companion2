@@ -142,15 +142,6 @@ class _HereSectorsState extends State<HereSectors> {
       }
       final searched = traces.where((t) => t['kind'] == 'search' && at(t, s)).map((t) => _i(t['round'])).toList()..sort();
       if (searched.isNotEmpty) out.add('🔍 Hai già cercato qui (${roundRef(searched.last)})');
-      final passed = traces.where((t) => t['kind'] == 'move' && at(t, s)).toList()
-        ..sort((a, b) => _i(a['round']).compareTo(_i(b['round'])));
-      if (passed.isNotEmpty) {
-        final t = passed.last;
-        final str = _i(t['strength']) == 0 ? kTraceBaseStrength : _i(t['strength']);
-        if (traceVisible(t, round)) {
-          out.add('👣 La tua traccia: ${traceStrengthLabel(str)} (${roundRef(t['round'])})');
-        }
-      }
       final mineClues = [for (final c in clues) if (atPlace(c, s)) '${c['symbol']}${c['number']}'];
       if (mineClues.isNotEmpty) out.add('🧩 Hai nascosto qui: ${mineClues.join(', ')}');
       if (traps.any((t) => at(t, s))) out.add('🪤 La tua Trappola è qui');
@@ -177,15 +168,35 @@ class _HereSectorsState extends State<HereSectors> {
 
     final sel = _sector != null && canGo(_sector!) ? _sector : null;
     final colors = typeColors(z.type);
+    // le tue tracce ancora visibili in questa zona (ingressi, ricerche, lotte, emporio, locali)
+    final myZoneTraces = [for (final t in traces) if (t['zone'] == _zone && t['old'] != true && traceVisible(t, round)) t];
+    List<Map<String, dynamic>> mineAt(int s) => [for (final t in myZoneTraces) if (_i(t['sector']) == s) t];
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Text('Dove puoi andare in ${z.name}', style: const TextStyle(fontWeight: FontWeight.w800)),
+      Padding(
+        padding: const EdgeInsets.only(top: 4),
+        child: myZoneTraces.isEmpty
+            ? const Text('Non hai lasciato tracce visibili in questa zona.', style: TextStyle(color: Pal.sub, fontSize: 12))
+            : Row(children: [
+                Text('Le tue tracce in ${z.name}: ', style: const TextStyle(fontSize: 12)),
+                TraceMeter(_strongest(myZoneTraces)),
+                Flexible(
+                  child: Text(
+                      ' · ${myZoneTraces.length} ${myZoneTraces.length == 1 ? 'traccia' : 'tracce'} in '
+                      '${{for (final t in myZoneTraces) _i(t['sector'])}.length} '
+                      '${{for (final t in myZoneTraces) _i(t['sector'])}.length == 1 ? 'settore' : 'settori'}',
+                      style: const TextStyle(fontSize: 12, color: Pal.sub),
+                      overflow: TextOverflow.ellipsis),
+                ),
+              ]),
+      ),
       if (!widget.myTurn && widget.blockReason != null)
         Padding(
           padding: const EdgeInsets.only(top: 2),
           child: Text(widget.blockReason!, style: const TextStyle(color: Pal.sub, fontSize: 12)),
         ),
       const SizedBox(height: 6),
-      for (var s = 1; s <= z.sectors; s++) _row(s, notes(s), canGo(s), sel == s, cost(s), reason(s), colors),
+      for (var s = 1; s <= z.sectors; s++) _row(s, notes(s), canGo(s), sel == s, cost(s), reason(s), colors, mineAt(s), round),
       if (sel != null) ...[
         Material(
           type: MaterialType.transparency,
@@ -197,6 +208,18 @@ class _HereSectorsState extends State<HereSectors> {
             value: _visible,
             onChanged: (v) => setState(() => _visible = v ?? false),
           ),
+        ),
+        // anteprima della traccia che lascerai entrando
+        Padding(
+          padding: const EdgeInsets.only(bottom: 6),
+          child: Row(children: [
+            const Text('Entrando lascerai una traccia ', style: TextStyle(fontSize: 12)),
+            TraceMeter(traceStrength(TableLayout.typeOf(_zone, sel), visible: _visible), label: true),
+            const Expanded(
+              child: Text(' (nessuna con Passo felpato o Svanire)',
+                  style: TextStyle(fontSize: 11, color: Pal.sub), overflow: TextOverflow.ellipsis),
+            ),
+          ]),
         ),
         DropButton(
           label: 'Vai: ${TableLayout.typeOf(_zone, sel)?.label ?? ''} $sel · ${cost(sel)} ${cost(sel) == 1 ? 'azione' : 'azioni'}',
@@ -213,7 +236,30 @@ class _HereSectorsState extends State<HereSectors> {
     ]);
   }
 
-  Widget _row(int s, List<String> notes, bool can, bool selected, int cost, String? reason, List<Color> colors) {
+  static int _strongest(List<Map<String, dynamic>> ts) =>
+      ts.fold(0, (m, t) => _i(t['strength']) > m ? _i(t['strength']) : m).clamp(1, kTraceMaxStrength);
+
+  static const _kindIcons = {'move': '👣', 'search': '🔍', 'fight': '⚔️', 'shop': '🛒', 'locals': '💬'};
+
+  /// La tua traccia in un settore: forza (la più forte), cosa l'ha lasciata e per quanto si vede ancora.
+  Widget _traceLine(List<Map<String, dynamic>> mine, int round) {
+    final left = mine.map((t) => traceRounds(t) - (round - _i(t['round']))).reduce((a, b) => a > b ? a : b);
+    final kinds = {for (final t in mine) _kindIcons[t['kind']] ?? '👣'}.join(' ');
+    return Padding(
+      padding: const EdgeInsets.only(top: 3),
+      child: Row(children: [
+        const Text('La tua traccia ', style: TextStyle(fontSize: 12)),
+        TraceMeter(_strongest(mine), label: true),
+        Flexible(
+          child: Text(' · $kinds · ancora ${left <= 0 ? 'per questa fase' : '$left ${left == 1 ? 'fase' : 'fasi'}'}',
+              style: const TextStyle(fontSize: 12, color: Pal.sub), overflow: TextOverflow.ellipsis),
+        ),
+      ]),
+    );
+  }
+
+  Widget _row(int s, List<String> notes, bool can, bool selected, int cost, String? reason, List<Color> colors,
+      List<Map<String, dynamic>> mine, int round) {
     final type = TableLayout.typeOf(_zone, s);
     final here = s == _here;
     final grey = !here && !can;
@@ -263,6 +309,7 @@ class _HereSectorsState extends State<HereSectors> {
                   padding: const EdgeInsets.only(top: 2),
                   child: Text(type.rules, style: const TextStyle(fontSize: 12, color: Pal.sub, height: 1.25)),
                 ),
+              if (mine.isNotEmpty) _traceLine(mine, round),
               for (final n in notes)
                 Padding(
                   padding: const EdgeInsets.only(top: 2),
@@ -280,4 +327,30 @@ class _HereSectorsState extends State<HereSectors> {
         decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(8)),
         child: Text(t, style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w800)),
       );
+}
+
+/// Indicatore della forza di una traccia: tre orme, piene fino alla forza (debole 1, chiara 2, evidente 3).
+class TraceMeter extends StatelessWidget {
+  final int strength;
+  final bool label; // anche la parola (debole, chiara, evidente)
+  const TraceMeter(this.strength, {super.key, this.label = false});
+
+  static const _colors = [Color(0xFF8BC34A), Color(0xFFFFA000), Color(0xFFE53935)];
+
+  @override
+  Widget build(BuildContext context) {
+    final s = strength.clamp(1, kTraceMaxStrength);
+    final c = _colors[s - 1];
+    return Tooltip(
+      message: 'Traccia ${traceStrengthLabel(s)}',
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        for (var i = 1; i <= kTraceMaxStrength; i++)
+          Icon(Icons.pets, size: 13, color: i <= s ? c : Pal.line),
+        if (label) ...[
+          const SizedBox(width: 3),
+          Text(traceStrengthLabel(s), style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: c)),
+        ],
+      ]),
+    );
+  }
 }
