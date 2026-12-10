@@ -291,7 +291,8 @@ class _ExploreSheetState extends State<_ExploreSheet> {
       });
 
   /// Bottone di un'azione con il motivo per cui non si può fare (se non si può).
-  Widget _action(String label, IconData icon, List<Color> colors, String? block, VoidCallback onTap, String help) =>
+  Widget _action(String label, IconData icon, List<Color> colors, String? block, VoidCallback onTap, String help,
+          {Widget? trace}) =>
       Padding(
         padding: const EdgeInsets.only(top: 8),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -307,6 +308,7 @@ class _ExploreSheetState extends State<_ExploreSheet> {
             padding: const EdgeInsets.only(top: 4, left: 4),
             child: Text(help, style: const TextStyle(color: Pal.sub, fontSize: 12)),
           ),
+          if (trace != null) trace,
         ]),
       );
 
@@ -319,6 +321,9 @@ class _ExploreSheetState extends State<_ExploreSheet> {
           String? block(String kind) =>
               pending ? 'Prima risolvi quello che ti è successo' : tableBlock(st, user, widget.me, kind);
           final searchBlock = block(ActKind.search);
+          final pos0 = user['pos'] as Map?;
+          final type0 = pos0 == null ? null : TableLayout.typeOf('${pos0['zone']}', _i(pos0['sector']));
+          const hidden = 'niente con Passo felpato o Svanire';
           return ListView(padding: const EdgeInsets.fromLTRB(16, 0, 16, 24), children: [
             _title('Esplorazione', 'Cosa puoi fare nel settore in cui ti trovi.'),
             ClueSearchButton(party: widget.party, uid: widget.me, enabled: searchBlock == null, disabledReason: searchBlock),
@@ -327,8 +332,10 @@ class _ExploreSheetState extends State<_ExploreSheet> {
               child: Text('1 azione: trovi gli indizi nascosti qui e, a volte, uno strumento.',
                   style: TextStyle(color: Pal.sub, fontSize: 12)),
             ),
+            TraceImpact(traceStrength(type0), note: hidden),
             _action('Cerca tracce', Icons.pets, const [Color(0xFF6B7A8F), Color(0xFFADB9C9)], block(ActKind.tracks), _tracks,
-                '1 azione: chi è passato da questo settore di recente, da dove è arrivato e dove è andato.'),
+                '1 azione: chi è passato da questo settore di recente, da dove è arrivato e dove è andato.',
+                trace: const TraceImpact(null, note: 'guardare non si nota')),
             StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
               stream: TableService.watchLocalsRequests(widget.party),
               builder: (context, snap) {
@@ -347,6 +354,7 @@ class _ExploreSheetState extends State<_ExploreSheet> {
                     _locals,
                     '1 azione: tiri il dado al tavolo e un altro giocatore ti dice se hai superato la CD; se sì i locali ti raccontano '
                     'chi è passato, gli eventi in arrivo e se c’è qualcosa di nascosto in zona.',
+                    trace: const TraceImpact(kTraceBaseStrength, note: hidden),
                   ),
                   if (here.isNotEmpty) ...[
                     const SizedBox(height: 18),
@@ -362,6 +370,7 @@ class _ExploreSheetState extends State<_ExploreSheet> {
                         SectorAction.needsCheck(id) && waiting ? waitText : block(id),
                         () => _sectorAction(id),
                         '1 azione. ${SectorAction.help(id)}',
+                        trace: const TraceImpact(null),
                       ),
                   ],
                 ]);
