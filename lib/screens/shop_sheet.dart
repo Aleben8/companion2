@@ -160,6 +160,12 @@ class _ShopBodyState extends State<_ShopBody> {
                   const InfoChip('🤝 Sconto attivo', color: Pal.ok),
                 ],
               ]),
+              if (kTableMode && showShop && shop.closed == null)
+                const Padding(
+                  padding: EdgeInsets.only(top: 6),
+                  child: Text('Al tavolo comprare lascia una traccia debole nel settore (non si vede cosa compri).',
+                      style: TextStyle(color: Pal.sub, fontSize: 12)),
+                ),
               const SizedBox(height: 12),
               if (!showShop)
                 const SizedBox.shrink()

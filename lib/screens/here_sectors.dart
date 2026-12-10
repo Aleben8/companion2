@@ -236,27 +236,9 @@ class _HereSectorsState extends State<HereSectors> {
     ]);
   }
 
-  static int _strongest(List<Map<String, dynamic>> ts) =>
-      ts.fold(0, (m, t) => _i(t['strength']) > m ? _i(t['strength']) : m).clamp(1, kTraceMaxStrength);
-
-  static const _kindIcons = {'move': '👣', 'search': '🔍', 'fight': '⚔️', 'shop': '🛒', 'locals': '💬'};
-
-  /// La tua traccia in un settore: forza (la più forte), cosa l'ha lasciata e per quanto si vede ancora.
-  Widget _traceLine(List<Map<String, dynamic>> mine, int round) {
-    final left = mine.map((t) => traceRounds(t) - (round - _i(t['round']))).reduce((a, b) => a > b ? a : b);
-    final kinds = {for (final t in mine) _kindIcons[t['kind']] ?? '👣'}.join(' ');
-    return Padding(
-      padding: const EdgeInsets.only(top: 3),
-      child: Row(children: [
-        const Text('La tua traccia ', style: TextStyle(fontSize: 12)),
-        TraceMeter(_strongest(mine), label: true),
-        Flexible(
-          child: Text(' · $kinds · ancora ${left <= 0 ? 'per questa fase' : '$left ${left == 1 ? 'fase' : 'fasi'}'}',
-              style: const TextStyle(fontSize: 12, color: Pal.sub), overflow: TextOverflow.ellipsis),
-        ),
-      ]),
-    );
-  }
+  static int _strongest(List<Map<String, dynamic>> ts) => strongestTrace(ts);
+  Widget _traceLine(List<Map<String, dynamic>> mine, int round) =>
+      Padding(padding: const EdgeInsets.only(top: 3), child: myTraceLine(mine, round));
 
   Widget _row(int s, List<String> notes, bool can, bool selected, int cost, String? reason, List<Color> colors,
       List<Map<String, dynamic>> mine, int round) {
@@ -353,4 +335,94 @@ class TraceMeter extends StatelessWidget {
       ]),
     );
   }
+}
+
+int strongestTrace(List<Map<String, dynamic>> ts) =>
+    ts.fold(0, (m, t) => _i(t['strength']) > m ? _i(t['strength']) : m).clamp(1, kTraceMaxStrength);
+
+const _kindIcons = {'move': '👣', 'search': '🔍', 'fight': '⚔️', 'shop': '🛒', 'locals': '💬'};
+
+/// Le tue tracce in un posto: forza (la più forte), cosa le ha lasciate e per quanto si vedono ancora.
+Widget myTraceLine(List<Map<String, dynamic>> mine, int round, {String lead = 'La tua traccia '}) {
+  final left = mine.map((t) => traceRounds(t) - (round - _i(t['round']))).reduce((a, b) => a > b ? a : b);
+  final kinds = {for (final t in mine) _kindIcons[t['kind']] ?? '👣'}.join(' ');
+  return Row(children: [
+    Text(lead, style: const TextStyle(fontSize: 12)),
+    TraceMeter(strongestTrace(mine), label: true),
+    Flexible(
+      child: Text(' · $kinds · ancora ${left <= 0 ? 'per questa fase' : '$left ${left == 1 ? 'fase' : 'fasi'}'}',
+          style: const TextStyle(fontSize: 12, color: Pal.sub), overflow: TextOverflow.ellipsis),
+    ),
+  ]);
+}
+
+/// Riquadro "Le tue tracce" della scheda "La tua posizione": la traccia che hai lasciato nel settore in cui sei
+/// e quelle ancora visibili nel resto della zona. Gli altri le trovano con Cerca tracce, la Lente e i locali.
+class MyTracesHere extends StatelessWidget {
+  final String party, me;
+  final Map pos;
+  final int round;
+  const MyTracesHere({super.key, required this.party, required this.me, required this.pos, required this.round});
+
+  @override
+  Widget build(BuildContext context) => StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+        stream: shared('here:traces:$party:$me',
+            () => PartyService.party(party).collection('traces').where('uid', isEqualTo: me).snapshots()),
+        builder: (context, snap) {
+          final zone = '${pos['zone']}', sector = _i(pos['sector']);
+          final inZone = [
+            for (final d in snap.data?.docs ?? const <QueryDocumentSnapshot<Map<String, dynamic>>>[])
+              if (d.data()['zone'] == zone && d.data()['old'] != true && traceVisible(d.data(), round)) d.data(),
+          ];
+          final here = [for (final t in inZone) if (_i(t['sector']) == sector) t];
+          final elsewhere = [for (final t in inZone) if (_i(t['sector']) != sector) t];
+          final sectors = {for (final t in elsewhere) _i(t['sector'])}.length;
+          return Container(
+            margin: const EdgeInsets.only(top: 8),
+            padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+            decoration: BoxDecoration(color: const Color(0xFFF6F3EC), borderRadius: BorderRadius.circular(12)),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Text('Le tue tracce', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
+              const SizedBox(height: 3),
+              if (here.isEmpty)
+                const Text('Qui non hai lasciato tracce visibili.', style: TextStyle(fontSize: 12, color: Pal.sub))
+              else
+                myTraceLine(here, round, lead: 'Qui: '),
+              const SizedBox(height: 2),
+              if (elsewhere.isEmpty)
+                Text('Nel resto di ${zoneSpec(zone).name}: nessuna.', style: const TextStyle(fontSize: 12, color: Pal.sub))
+              else
+                Row(children: [
+                  Text('Nel resto di ${zoneSpec(zone).name}: ', style: const TextStyle(fontSize: 12)),
+                  TraceMeter(strongestTrace(elsewhere)),
+                  Flexible(
+                    child: Text(' in $sectors ${sectors == 1 ? 'settore' : 'settori'}',
+                        style: const TextStyle(fontSize: 12, color: Pal.sub), overflow: TextOverflow.ellipsis),
+                  ),
+                ]),
+            ]),
+          );
+        },
+      );
+}
+
+/// Quanto lascia un'azione: "Traccia: 🐾○○ debole" oppure "Nessuna traccia".
+class TraceImpact extends StatelessWidget {
+  final int? strength; // null = nessuna traccia
+  final String? note;
+  const TraceImpact(this.strength, {super.key, this.note});
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(top: 3, left: 4),
+        child: Row(children: [
+          Text(strength == null ? 'Nessuna traccia' : 'Lascia una traccia ',
+              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+          if (strength != null) TraceMeter(strength!, label: true),
+          if (note != null)
+            Flexible(
+              child: Text(' · $note', style: const TextStyle(fontSize: 11, color: Pal.sub), overflow: TextOverflow.ellipsis),
+            ),
+        ]),
+      );
 }

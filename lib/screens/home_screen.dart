@@ -88,6 +88,7 @@ class _HomeScreenState extends State<HomeScreen> {
         key: ValueKey(mode),
         slivers: [
           const SliverToBoxAdapter(child: ZoneEventsStrip()),
+          const SliverToBoxAdapter(child: PositionStrip()),
           // copertina aperta solo in Statistiche: nelle altre sezioni si ritira (animata) come scorrendo
           ValueListenableBuilder<String?>(
             // in battaglia la barra del Pokémon mostra i valori della lotta (più spessa, con buff e debuff)

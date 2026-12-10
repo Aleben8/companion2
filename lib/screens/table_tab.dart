@@ -16,6 +16,7 @@ import '../services/item_service.dart';
 import '../services/live_service.dart';
 import '../services/location_service.dart';
 import '../services/party_service.dart';
+import '../services/shared_stream.dart';
 import '../services/session.dart';
 import '../services/table_service.dart';
 import '../services/victory_service.dart';
@@ -36,6 +37,7 @@ import '../widgets/drop.dart';
 import '../widgets/game_manual.dart';
 import '../widgets/game_popups.dart';
 import '../widgets/game_status.dart';
+import 'here_sectors.dart';
 import '../widgets/race_card.dart';
 
 int _i(dynamic v) => v is num ? v.toInt() : 0;
@@ -1323,9 +1325,11 @@ class _TableTabState extends State<TableTab> {
               ]),
             );
           }),
+          // le tue tracce qui e nel resto della zona, sempre in vista
+          MyTracesHere(party: _party!, me: me, pos: pos!, round: _i(st['round'])),
           // eventi della tua zona (con le loro azioni)
           ..._eventCards(events, st, pos, me, onlyHere: true, inCard: true),
-          _zoneGym(pos!, st, user, events),
+          _zoneGym(pos, st, user, events),
           _champion(pos, st, user),
           _title(pos, st, user),
           _myLegendary(user),
@@ -1944,6 +1948,97 @@ class ZoneEventsStrip extends StatelessWidget {
   }
 }
 
+/// Striscia in alto (come quella degli eventi): al tavolo dove sei (zona e settore) e le tracce che stai lasciando,
+/// qui e nel resto della zona.
+class PositionStrip extends StatelessWidget {
+  const PositionStrip({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    if (!kTableMode) return const SizedBox.shrink();
+    final uid = context.read<Session>().userName!;
+    return StreamBuilder<String?>(
+      stream: ItemService.watchActualParty(uid),
+      builder: (context, uSnap) {
+        final p = uSnap.data;
+        if (p == null) return const SizedBox.shrink();
+        return StreamBuilder<Map<String, dynamic>?>(
+          stream: TableService.watchState(p),
+          builder: (context, stSnap) {
+            final st = stSnap.data;
+            if (st == null || st['started'] != true) return const SizedBox.shrink();
+            return StreamBuilder<Map<String, dynamic>?>(
+              stream: ItemService.watchUserFields(uid, const ['pos']),
+              builder: (context, meSnap) {
+                final pos = meSnap.data?['pos'] as Map?;
+                if (pos == null) return const SizedBox.shrink();
+                return _strip(p, uid, pos, _i(st['round']));
+              },
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Widget _strip(String party, String uid, Map pos, int round) {
+    final zone = zoneSpec('${pos['zone']}');
+    final sector = _i(pos['sector']);
+    final type = TableLayout.typeOf(zone.id, sector);
+    final colors = typeColors(zone.type);
+    final white = TextStyle(color: Colors.white.withOpacity(0.65), fontSize: 12);
+    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+      stream: shared('here:traces:$party:$uid',
+          () => PartyService.party(party).collection('traces').where('uid', isEqualTo: uid).snapshots()),
+      builder: (context, snap) {
+        final inZone = [
+          for (final d in snap.data?.docs ?? const <QueryDocumentSnapshot<Map<String, dynamic>>>[])
+            if (d.data()['zone'] == zone.id && d.data()['old'] != true && traceVisible(d.data(), round)) d.data(),
+        ];
+        final here = [for (final t in inZone) if (_i(t['sector']) == sector) t];
+        final others = {for (final t in inZone) if (_i(t['sector']) != sector) _i(t['sector'])}.length;
+        return Container(
+          margin: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          decoration: BoxDecoration(color: Pal.ink, borderRadius: BorderRadius.circular(18)),
+          child: Row(children: [
+            Container(
+              width: 34,
+              height: 34,
+              decoration: BoxDecoration(color: colors.first, borderRadius: BorderRadius.circular(10)),
+              child: Icon(type?.icon ?? Icons.place, color: Colors.white, size: 20),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(zone.name,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 14)),
+                Text(
+                    TableLayout.isGuild(zone.id, sector)
+                        ? 'La Gilda · settore $sector'
+                        : '${TableLayout.gymPlace(zone.id, sector) ?? type?.label ?? 'Settore'} · settore $sector',
+                    overflow: TextOverflow.ellipsis,
+                    style: white),
+              ]),
+            ),
+            const SizedBox(width: 8),
+            Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+              Row(mainAxisSize: MainAxisSize.min, children: [
+                Text('Tracce qui ', style: white),
+                here.isEmpty
+                    ? const Text('nessuna', style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700))
+                    : TraceMeter(strongestTrace(here), label: true),
+              ]),
+              Text(others == 0 ? 'nel resto della zona: nessuna' : 'nel resto della zona: $others ${others == 1 ? 'settore' : 'settori'}',
+                  style: white),
+            ]),
+          ]),
+        );
+      },
+    );
+  }
+}
 
 /// Scheda compatta in cima alla tab Tavolo: quanti dei tuoi indizi hai già in mano (i tuoi ▲1 ▲2 ▲3, pieni quelli
 /// trovati). Testi e dettagli stanno nella tab Party.
