@@ -330,8 +330,9 @@ Dopo il pilot del 10 dicembre (`esperienza-livelli.md`). Regole pure in `lib/pro
   sommato alle statistiche base in lotta e nella furtività: `BattleService.withLevelStats`), `levelUpPending`, `xpExploreLog`;
   il livello è copiato su `Users/{uid}.gameLevel` (Corsa al titolo, PvP). Tutto si azzera a ogni nuova partita (anche dal vivo).
   `PkmLv` e `PkmExp` restano com'erano (storico).
-- **Dove si vedono**: scheda **Esperienza** nella tab Statistiche (livello, barra dei PE, statistiche migliorate), "Lv 3"
-  accanto al nome nella Corsa al titolo.
+- **Dove si vedono**: scheda **Esperienza** nella tab Statistiche (livello, barra dei PE, statistiche migliorate; l'icona ⓘ
+  accanto al livello apre la tabella **"Come si guadagnano i PE"**, con i valori presi dalle costanti), "Lv 3" accanto al nome
+  nella Corsa al titolo, e la sezione "Esperienza e livelli" del manuale.
 
 ## Abilità dei Pokémon
 

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../abilities.dart';
+import '../mode.dart';
 import '../progress.dart';
 import '../services/ability_service.dart';
 import '../services/progress_service.dart';
@@ -166,6 +167,13 @@ class ExperienceCard extends StatelessWidget {
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
           Text('Livello $lv', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
+          // "Come si guadagnano i PE": la tabella completa (icona provvisoria)
+          IconButton(
+            tooltip: 'Come si guadagnano i PE',
+            visualDensity: VisualDensity.compact,
+            icon: const Icon(Icons.info_outline, size: 20, color: Pal.sub),
+            onPressed: () => showXpTable(context),
+          ),
           const Spacer(),
           Text(next == null ? '${xpLabel(xpQ)} PE · livello massimo' : '${xpLabel(xpQ)} / $next PE',
               style: const TextStyle(color: Pal.sub, fontWeight: FontWeight.w700)),
@@ -182,9 +190,68 @@ class ExperienceCard extends StatelessWidget {
               : 'Statistiche migliorate: ${bonus.entries.map((e) => '${e.key} +${e.value}').join(', ')}',
           style: const TextStyle(color: Pal.sub, fontSize: 12),
         ),
-        const Text('PE: lotte vinte o perse, locali, tracce e cambi di zona. Si azzerano a ogni nuova partita.',
-            style: TextStyle(color: Pal.sub, fontSize: 11)),
+        Text(
+            kTableMode
+                ? 'PE: lotte vinte o perse, locali, tracce e cambi di zona. Si azzerano a ogni nuova partita.'
+                : 'PE: lotte vinte o perse e zone nuove. Si azzerano a ogni nuova partita.',
+            style: const TextStyle(color: Pal.sub, fontSize: 11)),
       ]),
     );
   }
+}
+
+/// Tabella "Come si guadagnano i PE" (dalla scheda Esperienza). I numeri vengono dalle costanti di lib/progress.dart.
+Future<void> showXpTable(BuildContext context) {
+  String q(int quarters) => xpLabel(quarters);
+  Widget row(String what, String pe, [String? note]) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(what),
+              if (note != null) Text(note, style: const TextStyle(color: Pal.sub, fontSize: 11)),
+            ]),
+          ),
+          const SizedBox(width: 8),
+          Text(pe, style: TextStyle(fontWeight: FontWeight.w800, color: _levelColors.first)),
+        ]),
+      );
+  Widget title(String t) => Padding(
+        padding: const EdgeInsets.only(top: 12, bottom: 2),
+        child: Text(t, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+      );
+  return showDialog<void>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: const Text('Come si guadagnano i PE'),
+      content: SingleChildScrollView(
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          title('Lotte (vinte o perse, contro chiunque)'),
+          row('Selvatico battuto o catturato', '$kXpWild'),
+          row('Giocatore mai battuto prima', '$kXpPvpNew', 'se non è di livello più basso del tuo'),
+          row('Giocatore già battuto, o di livello più basso', '$kXpPvpAgain'),
+          row('Bonus: giocatore di livello più alto', '+$kXpPvpHigherBonus'),
+          row('Capopalestra, prima vittoria nella partita', '$kXpGymFirst'),
+          row('Capopalestra già battuto', '$kXpGymAgain'),
+          row('Leggendario, il tuo leggendario o il Campione', '$kXpLegend'),
+          row('Sconfitta o pareggio', '$kXpDefeat'),
+          row('Fuga', '0'),
+          title('Esplorazione (anche se non trovi nulla)'),
+          if (kTableMode) ...[
+            row('Parla con i locali', q(kXpExploreQ), 'una volta per zona al giorno, anche se la prova fallisce'),
+            row('Cerca tracce', q(kXpExploreQ), 'una volta per settore al giorno'),
+            row('Cambio di zona', q(kXpExploreQ), 'al massimo 2 cambi di zona al giorno'),
+          ] else
+            row('Entrare in un’altra zona', q(kXpExploreQ), 'una volta per zona al giorno'),
+          title('Livelli'),
+          for (var i = 1; i < kLevelXp.length; i++) row('Livello ${i + 1}', '${kLevelXp[i]} PE'),
+          const SizedBox(height: 8),
+          const Text('A ogni livello scegli: +$kStatStep a una statistica (al massimo +$kStatMaxBonus sulla stessa) oppure una '
+              'nuova abilità. Tutto si azzera a ogni nuova partita.',
+              style: TextStyle(color: Pal.sub, fontSize: 12)),
+        ]),
+      ),
+      actions: [FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('Ok'))],
+    ),
+  );
 }

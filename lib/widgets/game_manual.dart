@@ -381,8 +381,7 @@ final List<(String, List<String>)> _liveSections = [
     [
       'Ogni lotta, vinta o persa, dà punti esperienza (PE): selvatico 1, giocatore 3 (1 se già battuto o più debole, +1 se '
           'più forte), capopalestra 3 la prima volta poi 1, leggendario o Campione 4, sconfitta 1. La fuga non dà niente.',
-      'Anche esplorare dà PE: 0,25 per Parla con i locali, Cerca tracce e cambio di zona (una volta al giorno per zona o '
-          'settore).',
+      'Anche esplorare dà PE: 0,25 entrando in un’altra zona (una volta per zona al giorno).',
       'Livelli: 2 a 5 PE, 3 a 12, 4 a 21, 5 a 32, 6 a 45. A ogni livello scegli: +2 a una statistica (al massimo +4 sulla '
           'stessa) oppure una nuova abilità.',
       'La scheda Esperienza nella tab Statistiche mostra livello e PE. Tutto si azzera a ogni nuova partita.',
