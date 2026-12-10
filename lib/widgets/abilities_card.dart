@@ -120,7 +120,7 @@ class _AbilityOfferCardState extends State<AbilityOfferCard> {
         content: SingleChildScrollView(
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             if (offer.isNotEmpty)
-              const Text('Hai vinto un badge: scegli una delle due abilità per il tuo Pokémon.',
+              const Text('Sei salito di livello: scegli una delle due abilità per il tuo Pokémon.',
                   style: TextStyle(color: Pal.sub, fontSize: 12)),
             for (final d in offer.isNotEmpty ? offer : notice)
               Container(
@@ -207,7 +207,7 @@ class _AbilityOfferCardState extends State<AbilityOfferCard> {
           label: 'Nuova abilità',
           labelOnTop: true,
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            const Text('Hai vinto un badge: scegli una delle due abilità per il tuo Pokémon.',
+            const Text('Sei salito di livello: scegli una delle due abilità per il tuo Pokémon.',
                 style: TextStyle(color: Pal.sub, fontSize: 12)),
             for (final d in offer)
               Container(

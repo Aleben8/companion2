@@ -8,6 +8,7 @@ import 'package:provider/provider.dart';
 
 import '../abilities.dart';
 import '../mode.dart';
+import '../progress.dart';
 import '../services/ability_service.dart';
 import '../services/battle_service.dart';
 import '../services/clue_service.dart';
@@ -739,8 +740,7 @@ class _TableTabState extends State<TableTab> {
         Text('Un ${wild['name']} selvatico!', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
         Text('${z.name}, settore ${wild['sector']}', style: const TextStyle(color: Pal.sub, fontSize: 12)),
         const SizedBox(height: 6),
-        Text('Ha $kWildHp PS. Se lo abbatti non guadagni niente, ma ogni $kWildDefeatsForAbility selvatici abbattuti '
-            'ottieni una nuova abilità. Se lo indebolisci fino a $kCatchMaxHp PS o meno puoi lanciare una Poké Ball e '
+        Text('Ha $kWildHp PS. Se lo abbatti prendi $kXpWild PE (niente monete). Se lo indebolisci fino a $kCatchMaxHp PS o meno puoi lanciare una Poké Ball e '
             'catturarlo (d20 ≥ $kCatchRoll): +$kCoinsWild 🪙 e una cattura per questa zona. '
             'Fuggire costa $kWildFleeCost azione.', style: const TextStyle(fontSize: 12)),
         const SizedBox(height: 10),

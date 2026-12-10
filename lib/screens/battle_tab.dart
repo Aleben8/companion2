@@ -1184,6 +1184,10 @@ Future<void> showBattleResultPopup(BuildContext context, String battleId, String
             const SizedBox(height: 8),
             InfoChip('🎁 ${data['rewardText']}', color: const Color(0xFFD08A00)),
           ],
+          if ((data['xpText'] as Map?)?[me] != null) ...[
+            const SizedBox(height: 8),
+            InfoChip('✨ ${(data['xpText'] as Map)[me]}', color: const Color(0xFF3E8ED0)),
+          ],
           if (r.title == 'Sconfitta') ...[
             const SizedBox(height: 8),
             Text(
@@ -1257,6 +1261,10 @@ class _ResultCard extends StatelessWidget {
         if (data['rewardText'] != null && (data['rewardFor'] == null || data['rewardFor'] == me)) ...[
           const SizedBox(height: 8),
           InfoChip('🎁 ${data['rewardText']}', color: const Color(0xFFD08A00)),
+        ],
+        if ((data['xpText'] as Map?)?[me] != null) ...[
+          const SizedBox(height: 8),
+          InfoChip('✨ ${(data['xpText'] as Map)[me]}', color: const Color(0xFF3E8ED0)),
         ],
         const SizedBox(height: 14),
         DropButton(label: 'Nuova battaglia', icon: Icons.refresh, colors: colors, onTap: onNew),

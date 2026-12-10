@@ -10,6 +10,7 @@ import '../table/phases.dart';
 import '../table/zones.dart';
 import 'battle_service.dart';
 import 'item_service.dart';
+import 'progress_service.dart';
 import 'live_service.dart';
 import 'party_service.dart';
 import 'shared_stream.dart';
@@ -49,6 +50,7 @@ class AbilityService {
         'abilityUsedRound': FieldValue.delete(),
         'abilityActiveUntil': FieldValue.delete(),
         'abilityActiveKey': FieldValue.delete(),
+        ...ProgressService.resetFields(), // PE, livello e statistiche aggiunte: si riparte da zero
       };
 
   // ------------------------------------------------------------------- dati

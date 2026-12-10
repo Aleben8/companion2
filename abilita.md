@@ -8,6 +8,7 @@
   - **Tipo singolo**: le 2 attive e la passiva del suo tipo (3 abilità).
   - **Tipo doppio**: le attive e le passive di entrambi i tipi (4 attive e 2 passive).
 - **Kit completo**: al massimo **2 attive e 1 passiva**.
+- **Aggiornamento (10 dicembre, `esperienza-livelli.md`)**: lo sblocco con i badge è stato sostituito dalla scelta "Nuova abilità" quando si sale di livello; il resto (riserva, kit, tipo singolo) vale uguale.
 - **Sblocco con i badge**: all'inizio della partita il Pokémon non ha abilità. A ogni palestra vinta la app **estrae a caso 2 abilità** tra quelle della riserva ancora sbloccabili e il giocatore **ne sceglie una**. "Sbloccabili" rispetta il kit massimo: con 2 attive già prese escono solo passive, con la passiva già presa escono solo attive. Se ne resta una sola, si sblocca quella.
   - **Tipo doppio**: kit completo in **3 badge** (un'abilità per badge).
   - **Tipo singolo**: kit completo in **2 badge**. Al 1º badge sceglie una delle 2 estratte, al 2º riceve **insieme** le due rimaste. Meno scelta, ma percorso garantito e più rapido (compensa la maggiore varietà del tipo doppio).

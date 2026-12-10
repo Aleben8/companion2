@@ -12,6 +12,7 @@ import '../services/mode_service.dart';
 import '../services/session.dart';
 import '../theme.dart';
 import '../widgets/abilities_card.dart';
+import '../widgets/level_card.dart';
 import '../widgets/badge_row.dart';
 import '../widgets/common.dart';
 import '../widgets/drop.dart';
@@ -134,7 +135,8 @@ class _HomeScreenState extends State<HomeScreen> {
                 const TableWatcher(), // turni al tavolo; orologio dei giri e zona GPS dal vivo
                 const TurnBar(),
                 const StatusBanner(),
-                // dopo una palestra vinta: la scelta della nuova abilità resta in cima finché non scegli
+                // salendo di livello: la scelta (statistica o abilità) resta in cima finché non scegli
+                const LevelUpCard(),
                 const AbilityOfferCard(),
                 // eventi di gioco come popup (avvistamenti, sfide, fasi del giorno) e le schede che hai fissato
                 GamePopupsWatcher(onBattle: _openBattle),
@@ -566,6 +568,7 @@ class _StatsPanel extends StatelessWidget {
     return Column(children: [
       // abilità del Pokémon, subito sotto PS ed energie
       AbilitiesCard(onBattle: onBattle),
+      ExperienceCard(pokemon: pk), // livello e PE della partita
       DropCard(
         colors: c,
         label: 'Statistiche',

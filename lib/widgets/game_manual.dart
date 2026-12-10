@@ -201,7 +201,7 @@ final List<(String, List<String>)> _sections = [
           '${((kWildChanceBySector[SectorType.impervio] ?? 0) * 100).round()}%, passaggio '
           '${((kWildChanceBySector[SectorType.passaggio] ?? 0) * 100).round()}% (mai nei rifugi e nella Gilda).',
       'I selvatici hanno $kWildHp PS: portali a $kCatchMaxHp PS o meno e lancia una Poké Ball (riesce con d20 ≥ $kCatchRoll). '
-          'Se li abbatti non guadagni niente, ma ogni $kWildDefeatsForAbility selvatici abbattuti ottieni una nuova abilità.',
+          'Se li abbatti prendi solo i punti esperienza.',
       'Impervio: entrare costa di più, le tracce si vedono meglio, cercando trovi strumenti più spesso. Qui compare il '
           'leggendario.',
       'Rifugio: a ogni nuova fase recuperi $kRefugeHp PS e $kRefugeEnergy energie. Qui nessuno combatte contro altri '
@@ -252,6 +252,18 @@ final List<(String, List<String>)> _sections = [
     ],
   ),
   (
+    'Esperienza e livelli',
+    [
+      'Ogni lotta, vinta o persa, dà punti esperienza (PE): selvatico 1, giocatore 3 (1 se già battuto o più debole, +1 se '
+          'più forte), capopalestra 3 la prima volta poi 1, leggendario o Campione 4, sconfitta 1. La fuga non dà niente.',
+      'Anche esplorare dà PE: 0,25 per Parla con i locali, Cerca tracce e cambio di zona (una volta al giorno per zona o '
+          'settore).',
+      'Livelli: 2 a 5 PE, 3 a 12, 4 a 21, 5 a 32, 6 a 45. A ogni livello scegli: +2 a una statistica (al massimo +4 sulla '
+          'stessa) oppure una nuova abilità.',
+      'La scheda Esperienza nella tab Statistiche mostra livello e PE. Tutto si azzera a ogni nuova partita.',
+    ],
+  ),
+  (
     'Capipalestra, badge e abilità',
     [
       'In ogni zona c’è un capopalestra del tipo della zona. Lo sfidi dal suo settore, dopo essere rimasto nella zona per '
@@ -260,7 +272,7 @@ final List<(String, List<String>)> _sections = [
       'Durante un evento nella sua zona il capopalestra è nel suo elemento (+$kGymEventDice al dado); con la bufera la '
           'palestra è chiusa, e anche se il suo settore è bloccato da frana o marea. La protezione di bioma annulla tutto '
           'questo, la Chiave apre la palestra chiusa.',
-      'Ogni badge della partita sblocca un’abilità del tuo Pokémon: scegli tra quelle proposte nel popup.',
+      'Le palestre danno punti esperienza (3 la prima volta, poi 1), monete, la medaglia e la MT.',
     ],
   ),
   (
@@ -365,6 +377,18 @@ final List<(String, List<String>)> _liveSections = [
     ],
   ),
   (
+    'Esperienza e livelli',
+    [
+      'Ogni lotta, vinta o persa, dà punti esperienza (PE): selvatico 1, giocatore 3 (1 se già battuto o più debole, +1 se '
+          'più forte), capopalestra 3 la prima volta poi 1, leggendario o Campione 4, sconfitta 1. La fuga non dà niente.',
+      'Anche esplorare dà PE: 0,25 per Parla con i locali, Cerca tracce e cambio di zona (una volta al giorno per zona o '
+          'settore).',
+      'Livelli: 2 a 5 PE, 3 a 12, 4 a 21, 5 a 32, 6 a 45. A ogni livello scegli: +2 a una statistica (al massimo +4 sulla '
+          'stessa) oppure una nuova abilità.',
+      'La scheda Esperienza nella tab Statistiche mostra livello e PE. Tutto si azzera a ogni nuova partita.',
+    ],
+  ),
+  (
     'Palestre, badge e abilità',
     [
       'Le palestre sono sulla mappa. Per sfidarne una devi essere entro ${kGymRadiusMeters.round()} metri.',
@@ -372,7 +396,7 @@ final List<(String, List<String>)> _liveSections = [
       'Durante un evento nella sua zona il capopalestra è nel suo elemento (+$kGymEventDice al dado); con la bufera la '
           'palestra è chiusa, e anche se il suo settore è bloccato da frana o marea. La protezione di bioma annulla tutto '
           'questo, la Chiave apre la palestra chiusa.',
-      'Ogni badge della partita sblocca un’abilità del tuo Pokémon: scegli tra quelle proposte nel popup.',
+      'Le palestre danno punti esperienza (3 la prima volta, poi 1), monete, la medaglia e la MT.',
     ],
   ),
   (
