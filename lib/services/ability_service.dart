@@ -360,8 +360,8 @@ class AbilityService {
         await map(Ab.pioggia, wholeZone: true);
         var n = 0;
         for (final d in (await PartyService.party(party).collection('traces').where('zone', isEqualTo: zone).get()).docs) {
-          if (_i(d.data()['strength'], 1) > 1) {
-            await d.reference.update({'strength': 1});
+          if (_i(d.data()['strength'], 1) > 1 || d.data()['minRounds'] != null) {
+            await d.reference.update({'strength': 1, 'minRounds': FieldValue.delete()});
             n++;
           }
         }

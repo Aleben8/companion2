@@ -1484,10 +1484,16 @@ class TableService {
       }
       if (t['uid'] == uid) continue;
       final str = _i(t['strength'], kTraceBaseStrength);
-      if (_i(t['round']) < round - kTraceRoundsPerStrength * str) continue;
+      if (!traceVisible(t, round)) continue;
       final when = '${roundRef(t['round'])}, traccia ${traceStrengthLabel(str)}';
       if (t['kind'] == 'search' && here(t['zone'], t['sector'])) {
         out.add('🔍 ${t['uid']} ha cercato qui ($when)');
+      } else if (t['kind'] == 'fight' && here(t['zone'], t['sector'])) {
+        out.add('⚔️ ${t['uid']} ha lottato qui${t['vs'] == null ? '' : ' (contro ${t['vs']})'} ($when)');
+      } else if (t['kind'] == 'shop' && here(t['zone'], t['sector'])) {
+        out.add('🛒 ${t['uid']} ha comprato qualcosa qui ($when)');
+      } else if (t['kind'] == 'locals' && here(t['zone'], t['sector'])) {
+        out.add('💬 ${t['uid']} ha parlato con i locali qui ($when)');
       } else if (t['kind'] == 'move' && here(t['zone'], t['sector'])) {
         final from = t['fromZone'] == null ? '' : ' da ${zoneSpec('${t['fromZone']}').name}';
         out.add('👣 ${t['uid']} è arrivato qui$from ($when)');
@@ -1518,6 +1524,9 @@ class TableService {
     await _spend(party, uid, kLocalsActionCost, kind: ActKind.locals);
     // PE dell'esplorazione: una volta per zona al giorno, anche se la prova fallisce
     await ProgressService.addXp(uid, kXpExploreQ, exploreKey: 'locals:${(me?['pos'] as Map?)?['zone']}');
+    // chi fa domande si fa notare: traccia normale (forza 1)
+    final pos = me!['pos'] as Map;
+    await ItemService.addTrace(party, uid, {'kind': 'locals', 'zone': pos['zone'], 'sector': pos['sector'], 'strength': kTraceBaseStrength});
     await localsRequests(party).add({
       'uid': uid,
       'kind': 'locals',
@@ -1721,7 +1730,7 @@ class TableService {
             : t['uid'] != uid &&
                 t['zone'] == zone &&
                 _i(t['sector']) == sector &&
-                _i(t['round']) >= round - kTraceRoundsPerStrength * _i(t['strength'], kTraceBaseStrength))
+                traceVisible(t, round))
           {...t, 'strength': t['old'] == true ? 1 : t['strength']},
     ];
   }
@@ -1854,16 +1863,20 @@ class TableService {
     return ['Non trovi tracce da seguire: nessuno è ripartito da qui di recente.'];
   }
 
-  /// Cancellare le tracce: la traccia lasciata entrando nel settore in cui sei torna a forza 1.
+  /// Cancellare le tracce: la tua traccia più recente nel settore in cui sei (ingresso o lotta) torna a forza 1.
   static Future<bool> _eraseMyTrace(String party, String uid) async {
     final pos = (await ItemService.userRef(uid).get()).data()?['pos'] as Map?;
     final mine = (await PartyService.party(party).collection('traces').where('uid', isEqualTo: uid).get())
         .docs
-        .where((d) => d.data()['kind'] == 'move' && d.data()['zone'] == pos?['zone'] && _i(d.data()['sector']) == _i(pos?['sector']))
+        .where((d) =>
+            (d.data()['kind'] == 'move' || d.data()['kind'] == 'fight') &&
+            d.data()['zone'] == pos?['zone'] &&
+            _i(d.data()['sector']) == _i(pos?['sector']))
         .toList()
       ..sort((a, b) => _i(b.data()['round']).compareTo(_i(a.data()['round'])));
     if (mine.isEmpty) return false;
-    await mine.first.reference.update({'strength': 1});
+    // anche la traccia di una lotta torna debole e non dura più un giorno intero
+    await mine.first.reference.update({'strength': 1, 'minRounds': FieldValue.delete()});
     return true;
   }
 
@@ -1883,7 +1896,14 @@ class TableService {
       final s = _i(t['strength'], kTraceBaseStrength);
       // il settore si chiama col suo titolo (es. "Cittadino 2"), non "settore N"
       final where = TableLayout.title(zone, _i(t['sector']));
-      lines.add('${t['uid']} è ${t['kind'] == 'search' ? 'stato visto cercare qualcosa a' : 'passato da'} $where '
+      final what = switch (t['kind']) {
+        'search' => 'stato visto cercare qualcosa a',
+        'fight' => 'stato visto lottare a',
+        'shop' => 'stato visto comprare qualcosa a',
+        'locals' => 'stato visto fare domande a',
+        _ => 'passato da',
+      };
+      lines.add('${t['uid']} è $what $where '
           '(${roundRef(t['round'])}, traccia ${traceStrengthLabel(s)})');
     }
     if (traces.isEmpty) {

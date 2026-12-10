@@ -209,7 +209,9 @@ final List<(String, List<String>)> _sections = [
       'Passaggio: da qui partono e arrivano Biglietto, treno e traghetto.',
       'La Gilda, nell’Hub centrale: si parte tutti da qui. C’è il rifornimento principale (Mercato centrale, con tutti gli '
           'strumenti) e la Forgia, l’unico posto dove si fa crafting.',
-      'Ogni spostamento e ogni ricerca lasciano una traccia che gli altri possono trovare.',
+      'Ogni spostamento e ogni ricerca lasciano una traccia che gli altri possono trovare. Anche comprare all’emporio e '
+          'parlare con i locali lasciano una traccia debole. Una lotta lascia una traccia forte quanto l’attacco più forte '
+          'lanciato, che resta visibile almeno un giorno.',
     ],
   ),
   (

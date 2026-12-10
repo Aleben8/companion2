@@ -9,6 +9,7 @@ import '../items.dart';
 import '../mode.dart';
 import '../progress.dart';
 import '../table/phases.dart';
+import '../table/sectors.dart';
 import '../table/victory.dart';
 import 'ability_service.dart';
 import 'clue_service.dart';
@@ -697,7 +698,25 @@ class BattleService {
     ];
     final real = [for (final u in uids) if (!u.startsWith('gym:')) u];
     if (real.isEmpty) return;
-    await TableService.setFighting(data['party'] as String? ?? await PartyService.actualParty(real.first), real, null);
+    final party = data['party'] as String? ?? await PartyService.actualParty(real.first);
+    await TableService.setFighting(party, real, null);
+    // al tavolo una lotta lascia una traccia (anche con il Passo felpato o Svanire): forte quanto l'attacco più
+    // forte lanciato, visibile almeno un giorno. Contro un altro giocatore si legge anche contro chi.
+    if (!kTableMode || party == null) return;
+    final strength = fightTraceStrength(_i(data['maxAtkCat']));
+    for (final u in real) {
+      final pos = (await ItemService.userRef(u).get()).data()?['pos'] as Map?;
+      if (pos == null) continue;
+      final other = real.firstWhere((x) => x != u, orElse: () => '');
+      await ItemService.addTrace(party, u, {
+        'kind': 'fight',
+        'zone': pos['zone'],
+        'sector': pos['sector'],
+        'strength': strength,
+        'minRounds': kFightTraceMinRounds,
+        if (other.isNotEmpty) 'vs': other,
+      }, force: true);
+    }
   }
 
   /// Il client che vede entrambi i giocatori pronti prova a risolvere il turno.
@@ -741,7 +760,7 @@ class BattleService {
       }
     }
 
-    if (result.status != 'in_progress') await _fightOver(data);
+    if (result.status != 'in_progress') await _fightOver({...data, 'maxAtkCat': result.updates['maxAtkCat']});
 
     // Sconfitta: il Pokémon perdente è esausto per qualche minuto (al tavolo: rifugio e una fase da fermo).
     final loserKey = result.status == 'playerA_win'
@@ -984,6 +1003,9 @@ class BattleService {
     final zoneBonus = (data['zoneBonus'] as Map?)?.map((k, v) => MapEntry(k.toString().toLowerCase(), (v as num).toInt())) ??
         <String, int>{};
 
+    // categoria dell'attacco più forte lanciato in tutta la lotta (per la traccia lasciata sulla mappa)
+    var maxCat = _i(data['maxAtkCat']);
+
     void attack(Map<String, dynamic> atk, Map<String, dynamic> def) {
       final action = atk['last_action'];
       if (action != 'attack' && action != 'attackSpec') return;
@@ -1038,6 +1060,7 @@ class BattleService {
         if (elem != 0) elem = elem.sign * 3;
         log.write('Pugno di ferro: il colpo di ${atk['pokemon_name']} conta come Forte!\n');
       }
+      maxCat = max(maxCat, switch (category) { 'Nullo' => 0, 'Debole' => 1, 'Medio' => 2, 'Forte' => 3, _ => 4 });
       var total = max(0, dmg + bonus + elem);
       if (category == 'Nullo') total = 0; // tiro 1 = attacco Nullo
       final moveType = (move?['MoveType'] ?? '').toString().trim().toLowerCase();
@@ -1204,6 +1227,7 @@ class BattleService {
       if (p['boost'] == true) updates['$k.boost'] = false; // il boost vale per un solo turno
     }
     updates['turn_number'] = FieldValue.increment(1);
+    updates['maxAtkCat'] = maxCat;
     updates['last_turn_log'] = log.toString();
     updates['status'] = status;
     updates['winnerUid'] = winner;

@@ -147,7 +147,7 @@ class _HereSectorsState extends State<HereSectors> {
       if (passed.isNotEmpty) {
         final t = passed.last;
         final str = _i(t['strength']) == 0 ? kTraceBaseStrength : _i(t['strength']);
-        if (_i(t['round']) >= round - kTraceRoundsPerStrength * str) {
+        if (traceVisible(t, round)) {
           out.add('👣 La tua traccia: ${traceStrengthLabel(str)} (${roundRef(t['round'])})');
         }
       }

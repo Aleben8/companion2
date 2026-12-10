@@ -209,7 +209,7 @@ giocatore, in una scheda con il titolo dell'azione. Se la prova fallisce si perd
 |---|---|---|---|
 | **Contrattare** | cittadino | 12 | Per il resto della fase ogni acquisto all'emporio costa 1 moneta in meno (minimo 1). |
 | **Seguire le tracce** | selvaggio | max(8, 16 − 2 × forza totale delle tracce visibili nel settore) | Leggi la traccia più forte di chi è già **ripartito** da qui: debole = "qualcuno è passato", chiara = anche dove è andato, evidente = anche chi era e da dove veniva. |
-| **Cancellare le tracce** | tutti tranne cittadino | 12 | La traccia che hai lasciato entrando nel settore torna a forza 1. |
+| **Cancellare le tracce** | tutti tranne cittadino | 12 | La tua traccia più recente nel settore (ingresso o lotta) torna a forza 1; quella di una lotta non dura più un giorno intero. |
 | **Scalare** | impervio | 13 | Il prossimo spostamento costa 1 azione in meno (anche 0): `Users/{uid}.moveDiscount`, consumato da `moveTo`. |
 | **Riposare** | rifugio | nessuna prova | Subito: +8 PS, +3 energie e via gli status alterati. |
 
@@ -248,7 +248,12 @@ Tavolo): non puoi muoverti né cercare finché non decidi. **Decidi tu per primo
 
 ### Tracce e informazioni dai locali
 
-- **Forza delle tracce.** Ogni spostamento e ogni ricerca lascia una traccia di forza 1–3: base 1, **+1 con la spunta "Lascia una traccia ben visibile"** (nel pannello di spostamento), più il modificatore del settore. La Lente vede una traccia per *forza × 2* giri e ne dice la forza (debole, chiara, evidente). Costanti in `lib/table/sectors.dart`.
+- **Forza delle tracce.** Ogni spostamento e ogni ricerca lascia una traccia di forza 1–3: base 1, **+1 con la spunta "Lascia una traccia ben visibile"** (nel pannello di spostamento), più il modificatore del settore. La Lente vede una traccia per *forza × 2* giri e ne dice la forza (debole, chiara, evidente). Costanti in `lib/table/sectors.dart` (`traceRounds`, `traceVisible`).
+- **Altre azioni che lasciano tracce** (al tavolo):
+  - **Lotta** (`kind: 'fight'`, in `BattleService._fightOver`): ogni giocatore che ha lottato lascia una traccia nel suo settore, forte quanto **l'attacco più forte lanciato** nella lotta (Nullo/Debole = debole, Medio = chiara, Forte e Forte e Imbloccabile = evidente; `fightTraceStrength`, il massimo è salvato nella lotta in `maxAtkCat`) e visibile **almeno un giorno** (`kFightTraceMinRounds` = 4 fasi, campo `minRounds`). Si lascia anche con il Passo felpato o Svanire e anche fuggendo. Cerca tracce: "⚔️ X ha lottato qui (contro Y)"; contro selvatici e palestre solo chi ha lottato. Pioggia e Cancellare le tracce la riportano a forza 1 senza il minimo di un giorno.
+  - **Emporio** (`kind: 'shop'`, in `ItemService.buy`): traccia di forza 1, senza dire cosa è stato comprato ("🛒 X ha comprato qualcosa qui").
+  - **Parla con i locali** (`kind: 'locals'`, in `TableService.requestLocals`): traccia di forza 1 ("💬 X ha parlato con i locali qui").
+  - Emporio e locali seguono le regole normali (Passo felpato e Svanire non le lasciano). Tutte e tre contano per la CD di *Seguire le tracce* e compaiono ai locali.
 - **Tracce vecchie (indizi).** Quando il Babbo Natale nasconde un indizio lascia nel settore una **traccia vecchia**, il segno del
   suo passaggio prima dell'inizio della partita. **La vede solo il destinatario** dell'indizio: per tutti gli altri non esiste.
   *Cerca tracce*: "Traccia vecchia di ▲: qualcuno è passato di qui prima che iniziasse tutto". *Lente* e *Fiuto*: in più se
