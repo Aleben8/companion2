@@ -457,7 +457,7 @@ class ItemService {
     final ref = userRef(uid);
     final passives = await AbilityService.passives(uid);
     final limit = bagLimitFor(passives, kBagLimit);
-    return _db.runTransaction<void>((tx) async {
+    await _db.runTransaction<void>((tx) async {
       final u = (await tx.get(ref)).data() ?? {};
       if (!kTableMode) LiveService.assertNotBusy(u);
       final def = itemDef(id);
@@ -469,6 +469,14 @@ class ItemService {
       if (!addItem(inv, id.name, 1, limit)) throw Exception('Borsa piena ($limit oggetti)');
       tx.set(ref, {'inventory': inv, 'coins': coins - price}, SetOptions(merge: true));
     });
+    // al tavolo chi compra all'emporio lascia una traccia normale (forza 1), senza dire cosa ha comprato
+    if (kTableMode) {
+      final pos = (await ref.get()).data()?['pos'] as Map?;
+      final party = pos == null ? null : await PartyService.actualParty(uid);
+      if (party != null) {
+        await addTrace(party, uid, {'kind': 'shop', 'zone': pos!['zone'], 'sector': pos['sector'], 'strength': kTraceBaseStrength});
+      }
+    }
   }
 
   /// Sposta fino a [amount] monete da [from] a [to] (quelle che [from] ha). Restituisce quante.
@@ -707,7 +715,7 @@ class ItemService {
       // una traccia resta visibile per (forza × kTraceRoundsPerStrength) giri: le più evidenti durano di più
       int strength(Map t) => (t['strength'] as num?)?.toInt() ?? kTraceBaseStrength;
       final recent = docs
-          .where((t) => ((t['round'] as num?)?.toInt() ?? 0) >= TableClock.round - kTraceRoundsPerStrength * strength(t))
+          .where((t) => traceVisible(t, TableClock.round))
           .toList();
       final bySector = <String, Set<int>>{};
       for (final t in recent.where((t) => t['kind'] == 'search')) {

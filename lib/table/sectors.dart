@@ -109,6 +109,24 @@ const int kTraceRoundsPerStrength = 2; // la Lente vede una traccia per (forza �
 int traceStrength(SectorType? t, {bool visible = false}) =>
     (kTraceBaseStrength + (visible ? kTraceVisibleBonus : 0) + (t?.traceModifier ?? 0)).clamp(1, kTraceMaxStrength);
 
+/// Una lotta resta visibile almeno un giorno (le 4 fasi), anche se la sua traccia è debole.
+const int kFightTraceMinRounds = 4;
+
+/// Forza della traccia di una lotta: la categoria dell'attacco più forte lanciato
+/// (Nullo/Debole → debole, Medio → chiara, Forte e Forte e Imbloccabile → evidente).
+int fightTraceStrength(int maxCategory) => maxCategory.clamp(1, kTraceMaxStrength);
+
+/// Per quanti giri resta visibile la traccia [t]: forza × [kTraceRoundsPerStrength], o di più se ha `minRounds`.
+int traceRounds(Map t) {
+  final s = (t['strength'] as num?)?.toInt() ?? 0;
+  final byStrength = kTraceRoundsPerStrength * (s < 1 ? kTraceBaseStrength : s);
+  final min = (t['minRounds'] as num?)?.toInt() ?? 0;
+  return byStrength > min ? byStrength : min;
+}
+
+/// La traccia [t] (non vecchia) si vede ancora al giro [round]?
+bool traceVisible(Map t, int round) => ((t['round'] as num?)?.toInt() ?? 0) >= round - traceRounds(t);
+
 String traceStrengthLabel(int s) => switch (s) {
       <= 1 => 'debole',
       2 => 'chiara',
@@ -186,7 +204,7 @@ class SectorAction {
         bargain => 'Se riesci, per il resto della fase ogni acquisto all’emporio costa $kBargainDiscount moneta in meno (minimo 1).',
         follow => 'Se riesci leggi la traccia più forte lasciata qui da chi è già ripartito: debole = qualcuno è passato, '
             'chiara = anche dove è andato, evidente = anche chi era e da dove veniva. Più tracce ci sono, più è facile.',
-        erase => 'Se riesci, la traccia che hai lasciato entrando qui torna debole.',
+        erase => 'Se riesci, la tua ultima traccia qui (ingresso o lotta) torna debole.',
         climb => 'Se riesci, il tuo prossimo spostamento costa 1 azione in meno (anche 0).',
         rest => 'Nessuna prova: recuperi $kRestHp PS e $kRestEnergy energie in più e perdi gli status alterati.',
         _ => '',

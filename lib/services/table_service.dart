@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart' show debugPrint;
 import '../abilities.dart';
 import '../items.dart';
 import '../mode.dart';
+import '../progress.dart';
 import '../constants.dart';
 import '../table/events.dart';
 import '../table/phases.dart';
@@ -21,6 +22,7 @@ import 'gym_service.dart';
 import 'item_service.dart';
 import 'live_service.dart';
 import 'party_service.dart';
+import 'progress_service.dart';
 import 'shared_stream.dart';
 
 /// Esito di [TableService.routeTo].
@@ -253,7 +255,7 @@ class TableService {
           'pvpBeaten': FieldValue.delete(),
           'finalUnlocked': FieldValue.delete(),
           'myLegendary': FieldValue.delete(),
-          'wildDefeated': FieldValue.delete(),
+          'gameLevel': FieldValue.delete(), // livello della partita (copia di quello sul Pokémon)
           'forcedBattle': FieldValue.delete(),
           'ambush': FieldValue.delete(),
         },
@@ -576,6 +578,8 @@ class TableService {
       if (extra > 0) update.addAll(LiveService.addBusy(me, extra * kLiveEnterWaitMinutes));
     }
     await ref.set(update, SetOptions(merge: true));
+    // PE dell'esplorazione dal vivo: entrare in un'altra zona, una volta per zona al giorno
+    if (zone != null && cur?['zone'] != zone) await ProgressService.addXp(uid, kXpExploreQ, exploreKey: 'zone:$zone');
     if (party != null && zone != null) {
       await AbilityService.onEnter(
           party: party, uid: uid, fromZone: cur?['zone'] as String?, zone: zone, sector: _i(pos!['sector']));
@@ -1127,6 +1131,8 @@ class TableService {
       needTicket = true;
     }
     await _spend(party, uid, cost, setPos: {'zone': zone, 'sector': sector}, kind: zone == from ? ActKind.move : ActKind.zone);
+    // PE dell'esplorazione: cambio di zona (già limitato a kZoneMovesPerDay al giorno)
+    final zoneXp = zone != from ? await ProgressService.addXp(uid, kXpExploreQ) : null;
     if (discount > 0) await ItemService.userRef(uid).set({'moveDiscount': FieldValue.delete()}, SetOptions(merge: true));
     if (needTicket) {
       await ItemService.consume(uid, ItemId.biglietto);
@@ -1189,6 +1195,7 @@ class TableService {
       final name = await _startWildEncounter(uid, zone, sector);
       msgs.add('Un $name selvatico ti sbarra la strada! Affrontalo o fuggi (costa $kWildFleeCost azione).');
     }
+    if (zoneXp != null) msgs.add('Nuova zona: $zoneXp');
     return msgs.isEmpty ? null : msgs.join('\n');
   }
 
@@ -1198,7 +1205,9 @@ class TableService {
   static Future<Map<String, dynamic>?> _stats(String uid) async {
     final pk = await activePokemon(uid);
     if (pk == null) return null;
-    return (await ItemService.userRef(uid).collection('Pokemon').doc(pk).get()).data();
+    final p = (await ItemService.userRef(uid).collection('Pokemon').doc(pk).get()).data();
+    // destrezza (Vel) e percezione (DefSpec) contano anche i bonus dei livelli
+    return p == null ? null : BattleService.withLevelStats(p);
   }
 
   /// Chi entra in un settore dove ci sono altri giocatori tira d20 + destrezza (Velocità) contro la CD
@@ -1458,6 +1467,8 @@ class TableService {
     await _spend(party, uid, kTracksActionCost, kind: ActKind.tracks);
     final zone = pos['zone'];
     final sector = _i(pos['sector']);
+    // PE dell'esplorazione: una volta per settore al giorno, anche se non trovi nulla
+    final tracksXp = await ProgressService.addXp(uid, kXpExploreQ, exploreKey: 'tracks:$zone:$sector');
     final round = TableClock.round;
     bool here(dynamic z, dynamic s) => z == zone && _i(s) == sector;
     final out = <String>[];
@@ -1473,10 +1484,16 @@ class TableService {
       }
       if (t['uid'] == uid) continue;
       final str = _i(t['strength'], kTraceBaseStrength);
-      if (_i(t['round']) < round - kTraceRoundsPerStrength * str) continue;
+      if (!traceVisible(t, round)) continue;
       final when = '${roundRef(t['round'])}, traccia ${traceStrengthLabel(str)}';
       if (t['kind'] == 'search' && here(t['zone'], t['sector'])) {
         out.add('🔍 ${t['uid']} ha cercato qui ($when)');
+      } else if (t['kind'] == 'fight' && here(t['zone'], t['sector'])) {
+        out.add('⚔️ ${t['uid']} ha lottato qui${t['vs'] == null ? '' : ' (contro ${t['vs']})'} ($when)');
+      } else if (t['kind'] == 'shop' && here(t['zone'], t['sector'])) {
+        out.add('🛒 ${t['uid']} ha comprato qualcosa qui ($when)');
+      } else if (t['kind'] == 'locals' && here(t['zone'], t['sector'])) {
+        out.add('💬 ${t['uid']} ha parlato con i locali qui ($when)');
       } else if (t['kind'] == 'move' && here(t['zone'], t['sector'])) {
         final from = t['fromZone'] == null ? '' : ' da ${zoneSpec('${t['fromZone']}').name}';
         out.add('👣 ${t['uid']} è arrivato qui$from ($when)');
@@ -1484,6 +1501,7 @@ class TableService {
         out.add('👣 ${t['uid']} è partito da qui verso ${zoneSpec('${t['zone']}').name} ($when)');
       }
     }
+    if (tracksXp != null) out.add('✨ $tracksXp');
     return out;
   }
 
@@ -1504,6 +1522,11 @@ class TableService {
     if (pending.docs.isNotEmpty) throw Exception('Hai già una prova in attesa: aspetta la risposta');
     final check = await localsCheck(party, uid);
     await _spend(party, uid, kLocalsActionCost, kind: ActKind.locals);
+    // PE dell'esplorazione: una volta per zona al giorno, anche se la prova fallisce
+    await ProgressService.addXp(uid, kXpExploreQ, exploreKey: 'locals:${(me?['pos'] as Map?)?['zone']}');
+    // chi fa domande si fa notare: traccia normale (forza 1)
+    final pos = me!['pos'] as Map;
+    await ItemService.addTrace(party, uid, {'kind': 'locals', 'zone': pos['zone'], 'sector': pos['sector'], 'strength': kTraceBaseStrength});
     await localsRequests(party).add({
       'uid': uid,
       'kind': 'locals',
@@ -1707,7 +1730,7 @@ class TableService {
             : t['uid'] != uid &&
                 t['zone'] == zone &&
                 _i(t['sector']) == sector &&
-                _i(t['round']) >= round - kTraceRoundsPerStrength * _i(t['strength'], kTraceBaseStrength))
+                traceVisible(t, round))
           {...t, 'strength': t['old'] == true ? 1 : t['strength']},
     ];
   }
@@ -1840,16 +1863,20 @@ class TableService {
     return ['Non trovi tracce da seguire: nessuno è ripartito da qui di recente.'];
   }
 
-  /// Cancellare le tracce: la traccia lasciata entrando nel settore in cui sei torna a forza 1.
+  /// Cancellare le tracce: la tua traccia più recente nel settore in cui sei (ingresso o lotta) torna a forza 1.
   static Future<bool> _eraseMyTrace(String party, String uid) async {
     final pos = (await ItemService.userRef(uid).get()).data()?['pos'] as Map?;
     final mine = (await PartyService.party(party).collection('traces').where('uid', isEqualTo: uid).get())
         .docs
-        .where((d) => d.data()['kind'] == 'move' && d.data()['zone'] == pos?['zone'] && _i(d.data()['sector']) == _i(pos?['sector']))
+        .where((d) =>
+            (d.data()['kind'] == 'move' || d.data()['kind'] == 'fight') &&
+            d.data()['zone'] == pos?['zone'] &&
+            _i(d.data()['sector']) == _i(pos?['sector']))
         .toList()
       ..sort((a, b) => _i(b.data()['round']).compareTo(_i(a.data()['round'])));
     if (mine.isEmpty) return false;
-    await mine.first.reference.update({'strength': 1});
+    // anche la traccia di una lotta torna debole e non dura più un giorno intero
+    await mine.first.reference.update({'strength': 1, 'minRounds': FieldValue.delete()});
     return true;
   }
 
@@ -1869,7 +1896,14 @@ class TableService {
       final s = _i(t['strength'], kTraceBaseStrength);
       // il settore si chiama col suo titolo (es. "Cittadino 2"), non "settore N"
       final where = TableLayout.title(zone, _i(t['sector']));
-      lines.add('${t['uid']} è ${t['kind'] == 'search' ? 'stato visto cercare qualcosa a' : 'passato da'} $where '
+      final what = switch (t['kind']) {
+        'search' => 'stato visto cercare qualcosa a',
+        'fight' => 'stato visto lottare a',
+        'shop' => 'stato visto comprare qualcosa a',
+        'locals' => 'stato visto fare domande a',
+        _ => 'passato da',
+      };
+      lines.add('${t['uid']} è $what $where '
           '(${roundRef(t['round'])}, traccia ${traceStrengthLabel(s)})');
     }
     if (traces.isEmpty) {

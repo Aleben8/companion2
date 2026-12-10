@@ -5,10 +5,11 @@ import 'package:flutter/foundation.dart';
 
 import '../abilities.dart';
 import '../constants.dart';
-import '../gyms.dart';
 import '../items.dart';
 import '../mode.dart';
+import '../progress.dart';
 import '../table/phases.dart';
+import '../table/sectors.dart';
 import '../table/victory.dart';
 import 'ability_service.dart';
 import 'clue_service.dart';
@@ -17,6 +18,7 @@ import 'item_service.dart';
 import 'table_service.dart';
 import 'victory_service.dart';
 import 'party_service.dart';
+import 'progress_service.dart';
 import 'shared_stream.dart';
 
 int _i(dynamic v, [int def = 0]) => v is num ? v.round() : def;
@@ -257,8 +259,12 @@ class BattleService {
     if (!snap.exists || snap.data() == null) {
       throw Exception('Statistiche non trovate per $pk');
     }
-    return snap.data()!;
+    return withLevelStats(snap.data()!);
   }
+
+  /// Le statistiche con i bonus guadagnati salendo di livello (`gameStatBonus`) già sommati.
+  static Map<String, dynamic> withLevelStats(Map<String, dynamic> pokemon) =>
+      {...pokemon, for (final s in kLevelStats) s: statWithBonus(pokemon, s)};
 
   // -------------------------------------------------- creazione / ingresso
 
@@ -692,7 +698,25 @@ class BattleService {
     ];
     final real = [for (final u in uids) if (!u.startsWith('gym:')) u];
     if (real.isEmpty) return;
-    await TableService.setFighting(data['party'] as String? ?? await PartyService.actualParty(real.first), real, null);
+    final party = data['party'] as String? ?? await PartyService.actualParty(real.first);
+    await TableService.setFighting(party, real, null);
+    // al tavolo una lotta lascia una traccia (anche con il Passo felpato o Svanire): forte quanto l'attacco più
+    // forte lanciato, visibile almeno un giorno. Contro un altro giocatore si legge anche contro chi.
+    if (!kTableMode || party == null) return;
+    final strength = fightTraceStrength(_i(data['maxAtkCat']));
+    for (final u in real) {
+      final pos = (await ItemService.userRef(u).get()).data()?['pos'] as Map?;
+      if (pos == null) continue;
+      final other = real.firstWhere((x) => x != u, orElse: () => '');
+      await ItemService.addTrace(party, u, {
+        'kind': 'fight',
+        'zone': pos['zone'],
+        'sector': pos['sector'],
+        'strength': strength,
+        'minRounds': kFightTraceMinRounds,
+        if (other.isNotEmpty) 'vs': other,
+      }, force: true);
+    }
   }
 
   /// Il client che vede entrambi i giocatori pronti prova a risolvere il turno.
@@ -736,7 +760,7 @@ class BattleService {
       }
     }
 
-    if (result.status != 'in_progress') await _fightOver(data);
+    if (result.status != 'in_progress') await _fightOver({...data, 'maxAtkCat': result.updates['maxAtkCat']});
 
     // Sconfitta: il Pokémon perdente è esausto per qualche minuto (al tavolo: rifugio e una fase da fermo).
     final loserKey = result.status == 'playerA_win'
@@ -766,6 +790,8 @@ class BattleService {
       }
     }
 
+    var pvpXp = kXpPvpAgain; // PE di chi vince in PvP (vedi pvpWinXp)
+    var gymFirst = false; // prima vittoria su questo capopalestra in questa partita
     if (result.winnerUid != null) {
       if (data['npc'] != true && !result.winnerUid!.startsWith('gym:')) {
         // Vittoria PvP: monete e, a volte, uno strumento.
@@ -789,6 +815,13 @@ class BattleService {
         await ref.update({'rewardText': txt, 'rewardFor': result.winnerUid});
         // Il più temuto: i giocatori diversi battuti in PvP (lo stesso conta una volta sola)
         if (loserUid != null && !loserUid.startsWith('gym:')) {
+          // PE: 3 se non l'avevi mai battuto (e non è di livello più basso), altrimenti 1; +1 se ha un livello più alto
+          final wu = (await ItemService.userRef(result.winnerUid!).get()).data();
+          pvpXp = pvpWinXp(
+            beatenBefore: ((wu?['pvpBeaten'] as List?) ?? const []).contains(loserUid),
+            myLevel: (wu?['gameLevel'] as num?)?.toInt() ?? 1,
+            oppLevel: await ProgressService.levelOfUser(loserUid),
+          );
           await _db.collection('Users').doc(result.winnerUid!).set({
             'pvpBeaten': FieldValue.arrayUnion([loserUid]),
           }, SetOptions(merge: true));
@@ -807,19 +840,8 @@ class BattleService {
                 ? 'Nido: ${await ItemService.grant(result.winnerUid!, items: await ItemService.luckyDrops(result.winnerUid!, [ItemService.randomDrop(rnd: _rnd)], rnd: _rnd))}'
                 : '';
             if (!captured) {
-              // abbattuto: non dà niente, ma ogni kWildDefeatsForAbility selvatici abbattuti si sblocca una nuova abilità
-              // (come con una medaglia)
+              // abbattuto: niente monete né strumenti (solo i PE, sotto; con Nido il 50% di uno strumento)
               txt = nestTxt;
-              final uref = _db.collection('Users').doc(result.winnerUid!);
-              await uref.set({'wildDefeated': FieldValue.increment(1)}, SetOptions(merge: true));
-              final n = _i((await uref.get()).data()?['wildDefeated']);
-              final parts = <String>[if (txt.isNotEmpty) txt];
-              if (n % kWildDefeatsForAbility == 0) {
-                parts.add('$kWildDefeatsForAbility selvatici sconfitti: ${await AbilityService.onBadge(result.winnerUid!) ?? 'hai già tutte le abilità'}');
-              } else {
-                parts.add('Selvatici sconfitti: ${n % kWildDefeatsForAbility}/$kWildDefeatsForAbility per una nuova abilità');
-              }
-              txt = parts.join(' · ');
             } else {
               txt = [await ItemService.grant(result.winnerUid!, coins: kCoinsWild), if (nestTxt.isNotEmpty) nestTxt].join(' · ');
             }
@@ -881,10 +903,9 @@ class BattleService {
           if (_has(data[winnerKey] as Map? ?? const {}, Ab.sangueAntico)) {
             parts.add(await ItemService.grant(result.winnerUid!, coins: kAncientBloodCoins));
           }
-          // badge della partita in corso: sblocca un'abilità del Pokémon (la prima volta in questa partita)
-          if (await GymService.awardGameBadge(result.winnerUid!, data['gymId'] as String)) {
-            final ab = await AbilityService.onBadge(result.winnerUid!);
-            if (ab != null) parts.add(ab);
+          // medaglia della partita in corso (le abilità ora si sbloccano salendo di livello)
+          gymFirst = await GymService.awardGameBadge(result.winnerUid!, data['gymId'] as String);
+          if (gymFirst) {
             // vie della vittoria: con abbastanza medaglie si sblocca il Campione (avviso a tutti)
             final vParty = data['party'] as String? ?? await PartyService.actualParty(result.winnerUid!);
             if (vParty != null) await VictoryService.check(vParty, result.winnerUid!);
@@ -899,6 +920,30 @@ class BattleService {
         }
       }
     }
+
+    // Punti esperienza (esperienza-livelli.md): a chi vince e a chi perde, contro chiunque. La fuga non passa di qui.
+    final xp = <String, String>{};
+    Future<void> give(String? uid, int pe) async {
+      if (uid == null || uid.startsWith('gym:')) return;
+      final t = await ProgressService.addXpWhole(uid, pe);
+      if (t != null) xp[uid] = t;
+    }
+    if (result.status == 'draw') {
+      for (final k in ['playerA', 'playerB']) {
+        await give((data[k] as Map?)?['uid'] as String?, kXpDefeat);
+      }
+    } else if (loserKey != null) {
+      await give((data[loserKey] as Map?)?['uid'] as String?, kXpDefeat);
+      final pe = data['npc'] != true
+          ? pvpXp
+          : data['wild'] == true
+              ? kXpWild
+              : (data['legendary'] == true || data['personalLegendary'] == true || data['champion'] == true)
+                  ? kXpLegend
+                  : (gymFirst ? kXpGymFirst : kXpGymAgain);
+      await give(result.winnerUid, pe);
+    }
+    if (xp.isNotEmpty) await ref.update({'xpText': xp});
   }
 
   /// Funzione pura: dato lo stato della battaglia calcola gli aggiornamenti.
@@ -958,6 +1003,9 @@ class BattleService {
     final zoneBonus = (data['zoneBonus'] as Map?)?.map((k, v) => MapEntry(k.toString().toLowerCase(), (v as num).toInt())) ??
         <String, int>{};
 
+    // categoria dell'attacco più forte lanciato in tutta la lotta (per la traccia lasciata sulla mappa)
+    var maxCat = _i(data['maxAtkCat']);
+
     void attack(Map<String, dynamic> atk, Map<String, dynamic> def) {
       final action = atk['last_action'];
       if (action != 'attack' && action != 'attackSpec') return;
@@ -1012,6 +1060,7 @@ class BattleService {
         if (elem != 0) elem = elem.sign * 3;
         log.write('Pugno di ferro: il colpo di ${atk['pokemon_name']} conta come Forte!\n');
       }
+      maxCat = max(maxCat, switch (category) { 'Nullo' => 0, 'Debole' => 1, 'Medio' => 2, 'Forte' => 3, _ => 4 });
       var total = max(0, dmg + bonus + elem);
       if (category == 'Nullo') total = 0; // tiro 1 = attacco Nullo
       final moveType = (move?['MoveType'] ?? '').toString().trim().toLowerCase();
@@ -1178,6 +1227,7 @@ class BattleService {
       if (p['boost'] == true) updates['$k.boost'] = false; // il boost vale per un solo turno
     }
     updates['turn_number'] = FieldValue.increment(1);
+    updates['maxAtkCat'] = maxCat;
     updates['last_turn_log'] = log.toString();
     updates['status'] = status;
     updates['winnerUid'] = winner;

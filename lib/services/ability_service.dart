@@ -10,6 +10,7 @@ import '../table/phases.dart';
 import '../table/zones.dart';
 import 'battle_service.dart';
 import 'item_service.dart';
+import 'progress_service.dart';
 import 'live_service.dart';
 import 'party_service.dart';
 import 'shared_stream.dart';
@@ -49,6 +50,7 @@ class AbilityService {
         'abilityUsedRound': FieldValue.delete(),
         'abilityActiveUntil': FieldValue.delete(),
         'abilityActiveKey': FieldValue.delete(),
+        ...ProgressService.resetFields(), // PE, livello e statistiche aggiunte: si riparte da zero
       };
 
   // ------------------------------------------------------------------- dati
@@ -358,8 +360,8 @@ class AbilityService {
         await map(Ab.pioggia, wholeZone: true);
         var n = 0;
         for (final d in (await PartyService.party(party).collection('traces').where('zone', isEqualTo: zone).get()).docs) {
-          if (_i(d.data()['strength'], 1) > 1) {
-            await d.reference.update({'strength': 1});
+          if (_i(d.data()['strength'], 1) > 1 || d.data()['minRounds'] != null) {
+            await d.reference.update({'strength': 1, 'minRounds': FieldValue.delete()});
             n++;
           }
         }

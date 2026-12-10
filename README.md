@@ -153,7 +153,7 @@ Distribuzione di partenza (30 settori):
 | Tipo | Effetti |
 |---|---|
 | **Cittadino** | Qui c'è l'emporio (l'Emporio si apre solo in un settore cittadino). Nessun incontro selvatico. Locali: CD −2. Tracce: forza −1 (minimo 1). |
-| **Selvaggio** | Entrando, 25% di incontrare un Pokémon selvatico del tipo della zona (60% con la via della Cattura: vedi "Le vie della vittoria"). Si sceglie: affrontarlo (abbatterlo non dà niente, ma ogni 5 abbattuti una nuova abilità; catturarlo dà `kCoinsWild` monete; con Nido, dopo ogni lotta vinta con un selvatico, il 50% di uno strumento) o fuggire (1 azione; se non ne hai, la perdi nella fase dopo). Finché non scegli non puoi muoverti né cercare. |
+| **Selvaggio** | Entrando, 25% di incontrare un Pokémon selvatico del tipo della zona (60% con la via della Cattura: vedi "Le vie della vittoria"). Si sceglie: affrontarlo (abbatterlo dà solo 1 PE; catturarlo dà `kCoinsWild` monete e 1 PE; con Nido, dopo ogni lotta vinta con un selvatico, il 50% di uno strumento) o fuggire (1 azione; se non ne hai, la perdi nella fase dopo). Finché non scegli non puoi muoverti né cercare. |
 | **Impervio** | Entrare nel settore costa +1 azione. Tracce: forza +1. *Cerca* trova uno strumento al 30% invece del 15%. Qui compare il leggendario. Locali: CD +2. |
 | **Rifugio** | A ogni nuova fase del giorno chi è qui recupera 4 PS e 2 energie. Nessuno può sfidarlo a battaglia (né lui può combattere contro altri giocatori da qui); il Radar lo vede comunque. Locali: CD −1. |
 | **Passaggio** | Da qui partono e qui arrivano Biglietto, treno e traghetto. Tracce: forza +1. |
@@ -209,7 +209,7 @@ giocatore, in una scheda con il titolo dell'azione. Se la prova fallisce si perd
 |---|---|---|---|
 | **Contrattare** | cittadino | 12 | Per il resto della fase ogni acquisto all'emporio costa 1 moneta in meno (minimo 1). |
 | **Seguire le tracce** | selvaggio | max(8, 16 − 2 × forza totale delle tracce visibili nel settore) | Leggi la traccia più forte di chi è già **ripartito** da qui: debole = "qualcuno è passato", chiara = anche dove è andato, evidente = anche chi era e da dove veniva. |
-| **Cancellare le tracce** | tutti tranne cittadino | 12 | La traccia che hai lasciato entrando nel settore torna a forza 1. |
+| **Cancellare le tracce** | tutti tranne cittadino | 12 | La tua traccia più recente nel settore (ingresso o lotta) torna a forza 1; quella di una lotta non dura più un giorno intero. |
 | **Scalare** | impervio | 13 | Il prossimo spostamento costa 1 azione in meno (anche 0): `Users/{uid}.moveDiscount`, consumato da `moveTo`. |
 | **Riposare** | rifugio | nessuna prova | Subito: +8 PS, +3 energie e via gli status alterati. |
 
@@ -248,7 +248,13 @@ Tavolo): non puoi muoverti né cercare finché non decidi. **Decidi tu per primo
 
 ### Tracce e informazioni dai locali
 
-- **Forza delle tracce.** Ogni spostamento e ogni ricerca lascia una traccia di forza 1–3: base 1, **+1 con la spunta "Lascia una traccia ben visibile"** (nel pannello di spostamento), più il modificatore del settore. La Lente vede una traccia per *forza × 2* giri e ne dice la forza (debole, chiara, evidente). Costanti in `lib/table/sectors.dart`.
+- **Forza delle tracce.** Ogni spostamento e ogni ricerca lascia una traccia di forza 1–3: base 1, **+1 con la spunta "Lascia una traccia ben visibile"** (nel pannello di spostamento), più il modificatore del settore. La Lente vede una traccia per *forza × 2* giri e ne dice la forza (debole, chiara, evidente). Costanti in `lib/table/sectors.dart` (`traceRounds`, `traceVisible`).
+- **Altre azioni che lasciano tracce** (al tavolo):
+  - **Lotta** (`kind: 'fight'`, in `BattleService._fightOver`): ogni giocatore che ha lottato lascia una traccia nel suo settore, forte quanto **l'attacco più forte lanciato** nella lotta (Nullo/Debole = debole, Medio = chiara, Forte e Forte e Imbloccabile = evidente; `fightTraceStrength`, il massimo è salvato nella lotta in `maxAtkCat`) e visibile **almeno un giorno** (`kFightTraceMinRounds` = 4 fasi, campo `minRounds`). Si lascia anche con il Passo felpato o Svanire e anche fuggendo. Cerca tracce: "⚔️ X ha lottato qui (contro Y)"; contro selvatici e palestre solo chi ha lottato. Pioggia e Cancellare le tracce la riportano a forza 1 senza il minimo di un giorno.
+  - **Emporio** (`kind: 'shop'`, in `ItemService.buy`): traccia di forza 1, senza dire cosa è stato comprato ("🛒 X ha comprato qualcosa qui").
+  - **Parla con i locali** (`kind: 'locals'`, in `TableService.requestLocals`): traccia di forza 1 ("💬 X ha parlato con i locali qui").
+  - **Le tue tracce si vedono** nella scheda "La tua posizione" (`HereSectors`): in alto la traccia più forte che hai ancora in questa zona (tre orme: debole verde, chiara arancio, evidente rossa; `TraceMeter`) e in quanti settori; in ogni settore la tua traccia più forte, cosa l'ha lasciata (👣 🔍 ⚔️ 🛒 💬) e per quante fasi si vede ancora; scegliendo dove andare, l'anteprima della traccia che lascerai entrando (cambia con "Lascia una traccia ben visibile").
+  - Emporio e locali seguono le regole normali (Passo felpato e Svanire non le lasciano). Tutte e tre contano per la CD di *Seguire le tracce* e compaiono ai locali.
 - **Tracce vecchie (indizi).** Quando il Babbo Natale nasconde un indizio lascia nel settore una **traccia vecchia**, il segno del
   suo passaggio prima dell'inizio della partita. **La vede solo il destinatario** dell'indizio: per tutti gli altri non esiste.
   *Cerca tracce*: "Traccia vecchia di ▲: qualcuno è passato di qui prima che iniziasse tutto". *Lente* e *Fiuto*: in più se
@@ -310,6 +316,30 @@ posizione, tempo e azioni. Codice: `lib/services/live_service.dart`, regole in f
 - **Forgia (crafting)**: dal vivo solo dentro l'Hub centrale (non ci sono settori fissi per la Gilda).
 - **Nebbia**: il Radar non vede chi è (secondo il GPS) nella Giungla con la nebbia.
 
+## Punti esperienza e livelli
+
+Dopo il pilot del 10 dicembre (`esperienza-livelli.md`). Regole pure in `lib/progress.dart`, servizio in
+`lib/services/progress_service.dart`, interfaccia in `lib/widgets/level_card.dart`.
+
+- **PE delle lotte** (a fine lotta, a chi vince e a chi perde, contro chiunque): vittoria su un selvatico (abbattuto o
+  catturato) **1**; su un giocatore **3** se non l'avevi mai battuto e non è di livello più basso, altrimenti **1**, con **+1**
+  se ha un livello più alto del tuo; su un capopalestra **3** la prima volta nella partita, poi **1**; su un leggendario, il tuo
+  leggendario o il Campione **4**; **sconfitta o pareggio 1**. La fuga non dà PE. Il popup di fine lotta li mostra.
+- **PE dell'esplorazione** (anche se non trovi nulla): **0,25** per Parla con i locali (una volta per zona al giorno, anche se la
+  prova fallisce), Cerca tracce (una volta per settore al giorno) e cambio di zona (al tavolo già limitato a 2 al giorno; dal
+  vivo una volta per zona al giorno). `xpExploreLog` sul Pokémon.
+- **Livelli** (`kLevelXp`): si parte dal 1, il 2 a 5 PE, il 3 a 12, il 4 a 21, il 5 a 32, il **6** (massimo) a 45.
+- **Sali di livello!**: popup (e scheda in cima alla Home finché non scegli; se sali di due livelli scegli due volte):
+  **+2 a una statistica** (Atk, AtkSpec, Def, DefSpec, Vel; al massimo **+4 sulla stessa** per partita; fuori dalla lotta Vel
+  è anche la destrezza e DefSpec la percezione) oppure **una nuova abilità** (finché il kit non è completo).
+- **Dati** sul documento del Pokémon: `gameXpQ` (PE in quarti: 1 PE = 4), `gameLevel`, `gameStatBonus` ({Atk: 2, Vel: 4},
+  sommato alle statistiche base in lotta e nella furtività: `BattleService.withLevelStats`), `levelUpPending`, `xpExploreLog`;
+  il livello è copiato su `Users/{uid}.gameLevel` (Corsa al titolo, PvP). Tutto si azzera a ogni nuova partita (anche dal vivo).
+  `PkmLv` e `PkmExp` restano com'erano (storico).
+- **Dove si vedono**: scheda **Esperienza** nella tab Statistiche (livello, barra dei PE, statistiche migliorate; l'icona ⓘ
+  accanto al livello apre la tabella **"Come si guadagnano i PE"**, con i valori presi dalle costanti), "Lv 3" accanto al nome
+  nella Corsa al titolo, e la sezione "Esperienza e livelli" del manuale.
+
 ## Abilità dei Pokémon
 
 Progetto completo (regole, tabella delle 54 abilità, note di bilanciamento) in [`abilita.md`](abilita.md). Le regole valgono
@@ -320,12 +350,11 @@ stesso contatore (`state.round`) degli eventi di zona. Definizioni e regole in `
 - **Ogni tipo ha 3 abilità**: 2 attive e 1 passiva (`kAbilities`, chiavi dei tipi come in `kTypes`, `Tipi` e
   `PkmTypePrim`/`PkmTypeSec`). **Riserva** (`abilityPool`): tipo singolo = le 3 del suo tipo; tipo doppio = le 6 dei due tipi.
   **Kit completo**: al massimo `kMaxActives` (2) attive e `kMaxPassives` (1) passiva.
-- **Sblocco con i badge della partita.** A ogni palestra vinta per la prima volta **in questa partita** (capopalestra di zona
-  al tavolo, palestra GPS dal vivo) la app estrae `kAbilityChoices` (2) abilità tra quelle ancora sbloccabili (rispettando il
-  kit massimo) e il giocatore ne sceglie una; se ne resta una sola si sblocca subito. Il **tipo singolo** sceglie tra 2 al 1º
-  badge e al 2º riceve insieme le due rimaste (`kMonoTypeFullKitBadges`); il tipo doppio completa il kit in 3 badge. Appena arriva
-  il badge (anche alla fine della lotta col capopalestra) si apre il popup **Nuova abilità** (o **Hai sbloccato…**); se lo
-  chiudi, la scheda resta in cima alla Home e alla tab Tavolo finché non scegli.
+- **Sblocco salendo di livello** (`esperienza-livelli.md`, al posto dello sblocco con i badge). A ogni passaggio di livello si
+  apre il popup **"Sali di livello!"**: oltre a "Migliora una statistica" c'è **"Nuova abilità"**, che apre la scelta tra
+  `kAbilityChoices` (2) abilità ancora sbloccabili (rispettando il kit massimo); se ne resta una sola si sblocca subito. Il
+  **tipo singolo**, alla seconda volta che sceglie "Nuova abilità", riceve insieme le due rimaste. A kit completo resta solo la
+  statistica. Le palestre non sbloccano più abilità.
 - **Badge della partita**: `Users/{uid}.gameBadges` (lista delle palestre vinte in questa partita), aggiornato alla vittoria su
   un capopalestra di zona o una palestra GPS. Si azzera a ogni avvio della partita (al tavolo "Nuova partita", dal vivo
   "Avvia/Riavvia la partita"), insieme a monete, tracce e stato delle abilità. `Users/{uid}.badges` resta lo storico.
@@ -445,9 +474,7 @@ Dopo il primo pilot (`vie-della-vittoria.md`) si vince in uno di cinque modi; og
   - **Incontri**: con la via in gioco, entrando in un settore: cittadino **30%**, selvaggio **60%**, impervio **40%**,
     passaggio **10%**, rifugio e Gilda mai (`kWildChanceBySector`); senza la via resta il 25% dei soli selvaggi.
   - **Selvatici più deboli** (sempre): **15 PS** (`kWildHp`), **20 punti statistica** (`kWildStatPoints`), **2 mosse leggere**
-    (Dmg 1–3), tipo della zona. **Abbattuto non dà niente** (con Nido, dopo ogni lotta vinta con un selvatico, anche una cattura, il 50% di uno strumento), ma **ogni 5 selvatici
-    abbattuti** si sblocca una nuova abilità del Pokémon, con la stessa scelta di una medaglia (`kWildDefeatsForAbility`,
-    `Users/{uid}.wildDefeated`, azzerato a ogni nuova partita).
+    (Dmg 1–3), tipo della zona. **Abbattuto dà solo 1 PE** (niente monete; con Nido, dopo ogni lotta vinta con un selvatico, anche una cattura, il 50% di uno strumento).
   - **Poké Ball** (2 monete, in tutti gli empori, 3 nella dotazione iniziale; a ogni nuova partita chi ne ha meno arriva a 3):
     quando il selvatico ha **4 PS o meno** in lotta compare **"Lancia Poké Ball"** al posto della mossa; riesce con
     **d20 ≥ 15** (`kCatchMaxHp`, `kCatchRoll`). Riuscita: la lotta finisce, monete del selvatico, niente strumento, una

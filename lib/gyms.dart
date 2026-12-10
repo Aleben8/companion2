@@ -21,7 +21,6 @@ const int kChampionStatPoints = 36; // il Campione alla Gilda (via delle Palestr
 const String kChampionTrainer = 'Rosso'; // nome del Campione (si può cambiare qui)
 const int kWildStatPoints = 20; // selvatici più deboli (vie della vittoria 2): 20 punti statistica...
 const int kWildHp = 15; // ...e 15 PS
-const int kWildDefeatsForAbility = 5; // selvatici abbattuti: non danno niente, ma ogni 5 una nuova abilità
 const int kGymEventDice = 2; // durante un evento nella sua zona il capopalestra è nel suo elemento: +2 al dado
 
 class GymSpec {

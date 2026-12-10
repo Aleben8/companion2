@@ -68,7 +68,8 @@ class RaceCard extends StatelessWidget {
                             Padding(
                               padding: const EdgeInsets.only(bottom: 10),
                               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                                Text(r.uid == me ? 'Tu' : r.uid, style: const TextStyle(fontWeight: FontWeight.w800)),
+                                Text('${r.uid == me ? 'Tu' : r.uid} · Lv ${(users[r.uid]?['gameLevel'] as num?)?.toInt() ?? 1}',
+                                    style: const TextStyle(fontWeight: FontWeight.w800)),
                                 const SizedBox(height: 4),
                                 Wrap(spacing: 6, runSpacing: 4, children: [
                                   for (final w in r.prog) _chip(w),
