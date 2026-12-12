@@ -83,8 +83,9 @@ Entrambe le modalità usano lo stesso progetto Firebase (`lib/firebase_options.d
   senza pagare azioni né lasciare tracce, e **resti fermo per una fase**: perdi le azioni che ti restano, o se non ne hai
   quelle della fase dopo (con il limite di 2). Da fermo puoi usare la Borsa (strumenti che non costano azioni) e scambiare
   (la Forgia è solo nella Gilda); non puoi muoverti, cercare, usare attive né lottare. Poi riparti con PS pieni e senza status.
-  **Tenacia**: vai al rifugio ma senza la fase da fermo, con metà PS. **Revitalizzante**: annulla la fase da fermo (resti nel
-  rifugio). `TableService.onDefeat`, `Users/{uid}.koUntil` = ultima fase da fermo.
+  **Tenacia**: vai al rifugio ma senza la fase da fermo, con metà PS. **Revitalizzante**: annulla la fase da fermo e il rifugio:
+  torni nel settore dove hai lottato (`Users/{uid}.defeatFrom`, scritto da `onDefeat`). Si può usare subito dal popup
+  della sconfitta ("Usa Revitalizzante"). `TableService.onDefeat`, `Users/{uid}.koUntil` = ultima fase da fermo.
 - La scheda in cima alla tab Tavolo dice giorno, fase, le tue azioni (in rosso quelle perse, e quelle che perderai nella
   prossima), chi deve ancora finire, chi è in lotta e se puoi agire (e perché no).
   Stato: `state.actionsPerPlayer`, `used`, `lost`, `lostNext`, `done`, `fighting`, `fightCarry`, `priorityPairs`
@@ -759,7 +760,7 @@ Tutte le durate e i valori sono costanti in `lib/items.dart`.
 | Trappola | zaino | piazzata nella tua posizione GPS; il primo altro giocatore entro 30 m viene bloccato 5 min (salvo Fune di fuga) |
 | Pozione | battaglia | cura 8 PS al posto della mossa di quel turno (cura prima dei danni) |
 | Calmanella | zaino | avvisa tutti i giocatori del party con distanza e direzione |
-| Revitalizzante | zaino | dopo una sconfitta: al tavolo annulla la fase da fermo (resti nel rifugio), dal vivo i 5 min di recupero |
+| Revitalizzante | zaino o popup della sconfitta | dopo una sconfitta: al tavolo annulla la fase da fermo e il rifugio (torni dove hai lottato), dal vivo i 5 min di recupero |
 | Radar | zaino | elenca gli altri giocatori con distanza, direzione e "aggiornato X fa" (esclusi quelli con Repellente) |
 | MT | borsa, fuori dalla lotta | sovrascrive una delle 2 mosse con una nuova (qualsiasi tipo, stesse regole della creazione); costa 1 azione al tavolo, dal vivo 1 minuto di attesa; si consuma solo al salvataggio. Solo come premio della prima vittoria su un capopalestra, massimo 1 in borsa, non si compra né si scambia |
 

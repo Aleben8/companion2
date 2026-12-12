@@ -230,6 +230,7 @@ class TableService {
           'wildEncounter': FieldValue.delete(),
           'spotted': FieldValue.delete(),
           'trainerSeen': FieldValue.delete(),
+          'defeatFrom': FieldValue.delete(),
           'ticketReturn': FieldValue.delete(),
           'lastKind': FieldValue.delete(),
           'waitUntilAction': FieldValue.delete(),
@@ -893,6 +894,8 @@ class TableService {
     await uref.set({
       if (to.sector != null) 'pos': {'zone': to.zone, 'sector': to.sector},
       if (to.sector != null && to.zone != zone) 'zoneSince': round,
+      // dove hai lottato: con un Revitalizzante usato mentre sei esausto ci torni (vedi ItemService.useRevive)
+      'defeatFrom': pos != null && !tenacity ? {'zone': pos['zone'], 'sector': pos['sector'], 'zoneSince': me?['zoneSince']} : FieldValue.delete(),
       'spotted': FieldValue.delete(),
       'wildEncounter': FieldValue.delete(),
       'priority': FieldValue.delete(),

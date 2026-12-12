@@ -228,7 +228,8 @@ const List<ItemDef> kItems = [
   ItemDef(
     ItemId.revitalizzante,
     'Revitalizzante',
-    'Dopo una sconfitta annulla la fase da fermo: resti nel rifugio, ma hai di nuovo le tue azioni e il Pokémon riparte pieno.',
+    'Dopo una sconfitta annulla la fase da fermo e il rifugio: torni nel settore dove hai lottato, hai di nuovo le tue '
+        'azioni e il Pokémon riparte pieno. Lo puoi usare subito dal popup della sconfitta.',
     'Si usa dallo zaino, quando il tuo Pokémon è esausto.',
     [Color(0xFF5FA8E0), Color(0xFFB4DDF5)],
     liveDescription: 'Il tuo Pokémon sconfitto recupera subito tutti i punti vita: non perdi i $kKoMinutes minuti di recupero.',

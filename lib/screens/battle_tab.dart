@@ -1132,6 +1132,7 @@ Future<void> showBattleResultPopup(BuildContext context, String battleId, String
                         ? 'Sei stato sconfitto: torni al rifugio e resti fermo per una fase (o usa un Revitalizzante).'
                         : 'Il tuo Pokémon è esausto: aspetta il recupero o usa un Revitalizzante.',
                 style: const TextStyle(fontSize: 12)),
+            _ReviveNow(me: me, close: close),
           ],
         ]);
       },
@@ -1350,4 +1351,50 @@ class _CatchWait extends StatelessWidget {
       ]),
     );
   }
+}
+
+
+/// Subito dopo la sconfitta: "Usa Revitalizzante" (se ne hai uno e il Pokémon è esausto). Al tavolo torni nel settore
+/// dove hai lottato invece di restare nel rifugio, e non perdi la fase.
+class _ReviveNow extends StatefulWidget {
+  final String me;
+  final VoidCallback close;
+  const _ReviveNow({required this.me, required this.close});
+  @override
+  State<_ReviveNow> createState() => _ReviveNowState();
+}
+
+class _ReviveNowState extends State<_ReviveNow> {
+  bool _busy = false;
+
+  @override
+  Widget build(BuildContext context) => StreamBuilder<Map<String, dynamic>?>(
+        stream: ItemService.watchUser(widget.me),
+        builder: (context, snap) {
+          final u = snap.data;
+          final have = ItemService.readInventory(u)[ItemId.revitalizzante.name] ?? 0;
+          if (have <= 0 || !ItemService.isActive(u?['koUntil'])) return const SizedBox.shrink();
+          return Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: DropButton(
+              label: kTableMode ? 'Usa Revitalizzante: resti dove hai lottato' : 'Usa Revitalizzante',
+              icon: Icons.favorite,
+              colors: itemDef(ItemId.revitalizzante).colors,
+              height: 44,
+              busy: _busy,
+              onTap: () async {
+                setState(() => _busy = true);
+                try {
+                  await ItemService.useRevive(widget.me);
+                  if (context.mounted) snack(context, 'Pokémon rivitalizzato!');
+                  widget.close();
+                } catch (e) {
+                  if (context.mounted) snack(context, '$e'.replaceFirst('Exception: ', ''), error: true);
+                  if (mounted) setState(() => _busy = false);
+                }
+              },
+            ),
+          );
+        },
+      );
 }

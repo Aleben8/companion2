@@ -197,8 +197,8 @@ class ItemService {
       kTableMode && ((u?['waitUntilAction'] as num?)?.toInt() ?? 0) > TableClock.actions;
 
   /// Sconfitta: il Pokémon è esausto (minuti dal vivo, giri al tavolo).
-  static Future<void> setKo(String uid) => userRef(uid)
-      .set({'koUntil': until(minutes: kKoMinutes, rounds: kKoRounds)}, SetOptions(merge: true));
+  static Future<void> setKo(String uid) => userRef(uid).set(
+      {'koUntil': until(minutes: kKoMinutes, rounds: kKoRounds), 'defeatFrom': FieldValue.delete()}, SetOptions(merge: true));
 
   // -------------------------------------------------------------- oggetti
 
@@ -207,12 +207,20 @@ class ItemService {
         return {'repellentUntil': until(minutes: kRepellentMinutes, rounds: kRepellentRounds)};
       });
 
-  /// Revitalizzante: il Pokémon sconfitto si rialza subito. Al tavolo annulla la fase da fermo dopo la sconfitta
-  /// (resti nel rifugio, ma hai di nuovo le tue azioni).
+  /// Revitalizzante: il Pokémon sconfitto si rialza subito. Al tavolo annulla la fase da fermo dopo la sconfitta e
+  /// non finisci nel rifugio: torni nel settore dove hai lottato (`defeatFrom`) e hai di nuovo le tue azioni.
   static Future<void> useRevive(String uid) async {
     await _consume(uid, ItemId.revitalizzante, effect: (u) {
       if (!isActive(u['koUntil'])) throw Exception('Il tuo Pokémon non è esausto');
-      return {'koUntil': FieldValue.delete()};
+      final from = u['defeatFrom'];
+      return {
+        'koUntil': FieldValue.delete(),
+        'defeatFrom': FieldValue.delete(),
+        if (kTableMode && from is Map && from['zone'] != null && from['sector'] != null) ...{
+          'pos': {'zone': from['zone'], 'sector': from['sector']},
+          if (from['zoneSince'] != null) 'zoneSince': from['zoneSince'],
+        },
+      };
     });
     if (kTableMode && !kTableTurns) {
       final party = await PartyService.actualParty(uid);
