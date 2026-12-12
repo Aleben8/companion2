@@ -372,7 +372,7 @@ Da `risonanza-scommesse.md` (10 dicembre), al tavolo e dal vivo. Regole pure in 
   - senza vincitore (Fune di fuga, pareggio): tutti rimborsati.
 - **Dove si vede**: scheda "Lotta in corso" in cima alla tab Tavolo (`ResonanceStrip`, non per chi combatte); riga
   "Sulla lavagna: 5 su di te, 2 contro" nella schermata di lotta (`BoardLine`); la **spilla della Gilda** (`GuildPin`)
-  nella barra in alto della Home e accanto a `BattleSelfBar`: spenta, pulsa veloce (scommesse aperte, 1 s), lenta
+  nella barra in alto, a sinistra, accanto al riquadro della fase del giorno (`PhaseIcon`), visibile da ogni tab: spenta, pulsa veloce (scommesse aperte, 1 s), lenta
   (chiuse, 2,5 s), un lampo a fine lotta, accesa fissa se combatti tu; con `disableAnimations` niente pulsazione.
   Toccandola si apre la lavagna della Gilda (`showGuildBoard`): lotte in corso e ultime 5 finite.
 - **Icone**: `assets/images/icons/spilla.png` (rosa dei venti, colorata in ottone) e `spilla_cristallo.png` (la stella,

@@ -199,7 +199,7 @@ class _GymsTabState extends State<GymsTab> {
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                       decoration: BoxDecoration(
-                        color: Colors.white.withOpacity(0.9),
+                        color: Pal.card.withOpacity(0.9),
                         borderRadius: BorderRadius.circular(10),
                         border: Border.all(color: typeColors(zoneSpec(z.id).type).first, width: 1.5),
                       ),

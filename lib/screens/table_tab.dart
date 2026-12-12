@@ -1032,7 +1032,7 @@ class _TableTabState extends State<TableTab> {
       margin: const EdgeInsets.only(top: 8),
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
-        color: Colors.white.withOpacity(0.7),
+        color: Pal.card.withOpacity(0.7),
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: const Color(0xFFD08A00), width: 2),
       ),
@@ -1069,7 +1069,7 @@ class _TableTabState extends State<TableTab> {
       margin: const EdgeInsets.only(top: 8),
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
-        color: Colors.white.withOpacity(0.7),
+        color: Pal.card.withOpacity(0.7),
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: colors.first, width: 2),
       ),
@@ -1111,7 +1111,7 @@ class _TableTabState extends State<TableTab> {
           margin: const EdgeInsets.only(top: 8),
           padding: const EdgeInsets.all(10),
           decoration: BoxDecoration(
-            color: Colors.white.withOpacity(0.7),
+            color: Pal.card.withOpacity(0.7),
             borderRadius: BorderRadius.circular(12),
             border: Border.all(color: Pal.gold.first, width: 2),
           ),
@@ -1164,7 +1164,7 @@ class _TableTabState extends State<TableTab> {
           margin: const EdgeInsets.only(top: 8),
           padding: const EdgeInsets.all(10),
           decoration: BoxDecoration(
-            color: Colors.white.withOpacity(0.7),
+            color: Pal.card.withOpacity(0.7),
             borderRadius: BorderRadius.circular(12),
             border: Border.all(color: typeColors('${gym['type']}').first, width: 1.5),
           ),
@@ -1467,7 +1467,7 @@ class _TableTabState extends State<TableTab> {
               margin: const EdgeInsets.only(top: 8),
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                color: Colors.white.withOpacity(0.7),
+                color: Pal.card.withOpacity(0.7),
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(color: active ? Pal.bad : Pal.warn, width: 1.5),
               ),
@@ -1579,12 +1579,17 @@ class PhaseIcon extends StatelessWidget {
             final st = snap.data;
             if (st == null || st['started'] != true) return const SizedBox.shrink();
             final round = _i(st['round']);
+            // riquadro nello stile della striscia degli eventi in corso
             return Tooltip(
               message: phaseLabel(round),
               triggerMode: TooltipTriggerMode.tap,
-              child: Padding(
-                padding: const EdgeInsets.only(right: 8),
-                child: Text(phaseIcon(round), style: const TextStyle(fontSize: 22)),
+              child: Container(
+                margin: const EdgeInsets.only(right: 8),
+                width: 38,
+                height: 34,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(color: Pal.strip, borderRadius: BorderRadius.circular(12)),
+                child: Text(phaseIcon(round), style: const TextStyle(fontSize: 18)),
               ),
             );
           },
@@ -1899,7 +1904,7 @@ class ZoneEventsStrip extends StatelessWidget {
                 return Container(
                   margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                  decoration: BoxDecoration(color: Pal.ink, borderRadius: BorderRadius.circular(18)),
+                  decoration: BoxDecoration(color: Pal.strip, borderRadius: BorderRadius.circular(18)),
                   child: Column(children: [
                     for (var i = 0; i < events.length; i++) ...[
                       if (i > 0) Divider(height: 1, color: Colors.white.withOpacity(0.12)),
@@ -2014,7 +2019,7 @@ class PositionStrip extends StatelessWidget {
         return Container(
           margin: const EdgeInsets.fromLTRB(16, 8, 16, 0),
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-          decoration: BoxDecoration(color: Pal.ink, borderRadius: BorderRadius.circular(18)),
+          decoration: BoxDecoration(color: Pal.strip, borderRadius: BorderRadius.circular(18)),
           child: Row(children: [
             Container(
               width: 34,

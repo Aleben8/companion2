@@ -740,7 +740,7 @@ class CombatantStrip extends StatelessWidget {
         child: Container(
           margin: const EdgeInsets.only(right: 6),
           padding: const EdgeInsets.fromLTRB(4, 2, 8, 2),
-          decoration: BoxDecoration(color: Colors.white.withOpacity(0.9), borderRadius: BorderRadius.circular(12)),
+          decoration: BoxDecoration(color: Pal.card.withOpacity(0.9), borderRadius: BorderRadius.circular(12)),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             Image.asset(
               buff ? 'assets/images/icons/buff.png' : 'assets/images/icons/debuff.png',
@@ -848,19 +848,13 @@ class BattleSelfBar extends StatelessWidget {
           if (d == null || d['playerA'] is! Map) return const SizedBox.shrink();
           final myKey = (d['playerA'] as Map)['uid'] == me ? 'playerA' : 'playerB';
           if (d[myKey] is! Map) return const SizedBox.shrink();
-          return Row(children: [
-            Expanded(
-              child: CombatantStrip(
-                player: Map<String, dynamic>.from(d[myKey] as Map),
-                colors: [color, lighten(color, 0.3)],
-                tag: 'Tu',
-                showEnergy: true,
-                margin: EdgeInsets.zero,
-              ),
-            ),
-            const SizedBox(width: 8),
-            const GuildPin(), // la spilla resta anche in lotta: acceso fisso, sei tu a far risuonare gli altri
-          ]);
+          return CombatantStrip(
+            player: Map<String, dynamic>.from(d[myKey] as Map),
+            colors: [color, lighten(color, 0.3)],
+            tag: 'Tu',
+            showEnergy: true,
+            margin: EdgeInsets.zero,
+          );
         },
       );
 }

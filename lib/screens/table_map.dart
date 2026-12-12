@@ -382,7 +382,7 @@ class _SectorThumb extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ink = colored ? Pal.ink : const Color(0xFF7A8088);
+    final ink = colored ? Pal.inkDay : const Color(0xFF7A8088); // il riquadro resta bianco anche di notte
     return Tooltip(
       message: '$number · ${blocked ? 'bloccato' : (type?.label ?? '')}${here ? ' · sei qui' : ''}',
       child: Container(

@@ -71,11 +71,16 @@ class _HomeScreenState extends State<HomeScreen> {
     return Scaffold(
       extendBody: true, // il contenuto scorre sotto il menu (che è di vetro)
       appBar: AppBar(
-        // al tavolo, a sinistra del nome, l'icona della fase del giorno (tocca per il giorno e la fase)
-        title: const Row(mainAxisSize: MainAxisSize.min, children: [
-          PhaseIcon(),
-          Text('Companion', style: TextStyle(fontWeight: FontWeight.w800)),
-        ]),
+        // a sinistra: la fase del giorno (al tavolo) e la spilla della Gilda, visibili da ogni tab
+        leadingWidth: 120,
+        leading: const Padding(
+          padding: EdgeInsets.only(left: 12),
+          child: Row(children: [
+            PhaseIcon(),
+            GuildPin(size: 30),
+          ]),
+        ),
+        title: const Text('Companion', style: TextStyle(fontWeight: FontWeight.w800)),
         actions: [
           IconButton(
             tooltip: 'Impostazioni',
@@ -195,7 +200,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   gradient: LinearGradient(
                     begin: Alignment.topCenter,
                     end: Alignment.bottomCenter,
-                    colors: [Colors.white.withOpacity(0.55), Colors.white.withOpacity(0.35)],
+                    colors: [Pal.card.withOpacity(0.55), Pal.card.withOpacity(0.35)],
                   ),
                   borderRadius: BorderRadius.circular(26),
                   border: Border.all(color: Colors.white.withOpacity(0.7), width: 1.2),
@@ -282,8 +287,6 @@ class _HeroHeader extends SliverPersistentHeaderDelegate {
                         style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w800)),
                   ),
                   const _HpPill(),
-                  const SizedBox(width: 6),
-                  const GuildPin(), // la spilla della Gilda: pulsa quando una lotta risuona
                 ]),
               ),
             ),
@@ -470,7 +473,7 @@ class _Tabs extends StatelessWidget {
           height: 58,
           decoration: BoxDecoration(
             gradient: sel ? LinearGradient(colors: [color, lighten(color, 0.3)]) : null,
-            color: sel ? null : Colors.white.withOpacity(0.35),
+            color: sel ? null : Pal.card.withOpacity(0.35),
             border: sel ? null : Border.all(color: Colors.white.withOpacity(0.8), width: 1.5),
             borderRadius: const BorderRadius.only(
               topLeft: Radius.circular(22),

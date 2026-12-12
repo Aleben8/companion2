@@ -10,6 +10,11 @@ class Pal {
   static Color get ink => dark ? const Color(0xFFECEBF4) : const Color(0xFF2B2B3A);
   static Color get sub => dark ? const Color(0xFFA6A5BA) : const Color(0xFF70708A);
   static Color get line => dark ? const Color(0xFF34333F) : const Color(0xFFE4E1EF);
+  /// Inchiostro scuro fisso: per testi e icone su fondi che restano chiari anche di notte (es. riquadri bianchi
+  /// sopra le sfumature colorate).
+  static const inkDay = Color(0xFF2B2B3A);
+  /// Fondo delle strisce scure (eventi in corso, posizione): scuro sia di giorno sia di notte.
+  static Color get strip => dark ? const Color(0xFF2C2B38) : const Color(0xFF2B2B3A);
   /// Fondo di schede e riquadri (bianco di giorno).
   static Color get card => dark ? const Color(0xFF22212C) : Colors.white;
   /// Fondo grigio chiaro (riquadri spenti o secondari).

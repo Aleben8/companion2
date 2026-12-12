@@ -232,7 +232,7 @@ class _ShopBodyState extends State<_ShopBody> {
             Text(item.description,
                 maxLines: 3,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 12, color: Colors.black54)),
+                style: TextStyle(fontSize: 12, color: Pal.sub)),
           ]),
         ),
         const SizedBox(width: 8),

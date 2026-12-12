@@ -220,10 +220,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ),
                       IconButton(
                         onPressed: _busy ? null : _joinNew,
-                        icon: const CircleAvatar(
+                        icon: CircleAvatar(
                           radius: 16,
                           backgroundColor: Color(0xFF4A90F0),
-                          child: Icon(Icons.add, color: Colors.black87),
+                          child: Icon(Icons.add, color: Pal.ink),
                         ),
                       ),
                     ]),
