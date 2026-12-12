@@ -1,14 +1,17 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_colorpicker/flutter_colorpicker.dart';
 import 'package:provider/provider.dart';
 
+import '../abilities.dart';
 import '../constants.dart';
+import '../families.dart';
 import '../services/item_service.dart';
 import '../table/type_chart.dart';
 import '../services/session.dart';
+import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/drop.dart';
 import 'moves_screen.dart';
 
 /// "Crea Giocatore e Pokémon": nome utente, nome Pokémon, tipi,
@@ -23,24 +26,13 @@ class _CreateCharacterScreenState extends State<CreateCharacterScreen> {
   final _form = GlobalKey<FormState>();
   final _user = TextEditingController();
   final _name = TextEditingController();
-  final Map<String, TextEditingController> _stats = {
-    for (final k in kStatLabels.keys) k: TextEditingController(text: '0'),
-  };
-  String? _primary;
-  String? _secondary;
+  final Map<String, int> _stats = {for (final k in kStatLabels.keys) k: 0};
+  String? _family; // famiglia di elementi (abilita.md)
+  String? _primary; // il tipo, dentro la famiglia
   Color _color = kDefaultColor;
   bool _saving = false;
 
-  int get _total => _stats.values.fold(0, (s, c) => s + (int.tryParse(c.text) ?? 0));
-
-  String? _statValidator(String? v) {
-    if (v == null || v.isEmpty) return 'Richiesto';
-    final n = int.tryParse(v);
-    if (n == null) return 'Usa numeri';
-    if (n < 0) return 'Min 0';
-    if (n > kStatMax) return 'Max $kStatMax';
-    return null;
-  }
+  int get _total => _stats.values.fold(0, (s, v) => s + v);
 
   Future<void> _pickColor() async {
     var tmp = _color;
@@ -67,7 +59,7 @@ class _CreateCharacterScreenState extends State<CreateCharacterScreen> {
   Future<void> _save() async {
     if (!_form.currentState!.validate()) return;
     if (_primary == null) {
-      snack(context, 'Seleziona il tipo primario', error: true);
+      snack(context, 'Scegli la famiglia e il tipo', error: true);
       return;
     }
     if (_total > kStatPointsTotal) {
@@ -99,8 +91,7 @@ class _CreateCharacterScreenState extends State<CreateCharacterScreen> {
       await userRef.collection('Pokemon').doc(pk).set({
         'PkmName': pk,
         'PkmTypePrim': _primary,
-        'PkmTypeSec': _secondary ?? '',
-        for (final e in _stats.entries) e.key: int.parse(e.value.text),
+        for (final e in _stats.entries) e.key: e.value,
         'PokemonDocumentID': pk,
         'PkmExp': 0,
         'PkmInitialLife': kInitialLife,
@@ -123,21 +114,88 @@ class _CreateCharacterScreenState extends State<CreateCharacterScreen> {
     }
   }
 
-  Widget _typeDropdown(String label, String? value, ValueChanged<String?> onChanged,
-      {bool optional = false}) {
+  /// Le famiglie: tipi e abilità di ognuna. Toccandone una la scegli.
+  Widget _families() => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        const Text('Famiglia', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+        const SizedBox(height: 4),
+        Text('Decide le abilità del tuo Pokémon e il suo tipo', style: TextStyle(color: Pal.sub, fontSize: 12)),
+        const SizedBox(height: 8),
+        for (final f in kFamilies)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(14),
+              onTap: () => setState(() {
+                _family = f.key;
+                _primary = f.types.length == 1 ? f.types.first : (f.types.contains(_primary) ? _primary : null);
+              }),
+              child: Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: _family == f.key ? Pal.tint(lighten(typeColors(f.types.first).first, 0.85)) : Pal.card,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                      color: _family == f.key ? typeColors(f.types.first).first : Pal.line, width: _family == f.key ? 2.5 : 1),
+                ),
+                child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Icon(f.icon, color: typeColors(f.types.first).first, size: 28),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(f.name, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+                      Wrap(spacing: 6, children: [
+                        for (final t in f.types)
+                          Row(mainAxisSize: MainAxisSize.min, children: [TypeIcon(t, size: 16), const SizedBox(width: 3), Text(t, style: const TextStyle(fontSize: 12))]),
+                      ]),
+                      const SizedBox(height: 4),
+                      // solo le passive: le attive si scoprono durante il gioco
+                      for (final k in f.abilities)
+                        if (abilityDef(k)?.active == false)
+                          Text('◆ ${abilityDef(k)!.name}: ${abilityDef(k)!.text}',
+                              style: TextStyle(fontSize: 11, color: Pal.sub, height: 1.3)),
+                      Text('Le abilità attive le scopri durante il gioco.',
+                          style: TextStyle(fontSize: 11, color: Pal.sub, height: 1.3, fontStyle: FontStyle.italic)),
+                      const SizedBox(height: 4),
+                      for (final t in f.types) _weakResist(t),
+                    ]),
+                  ),
+                ]),
+              ),
+            ),
+          ),
+      ]);
+
+  /// Debolezze e resistenze di un tipo (icone dei tipi).
+  Widget _weakResist(String t) {
+    Widget icons(String label, List<String> l, Color col) => Row(mainAxisSize: MainAxisSize.min, children: [
+          Text(label, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: col)),
+          Flexible(child: Text(l.isEmpty ? '—' : l.join(', '), style: const TextStyle(fontSize: 11))),
+        ]);
+    return Padding(
+      padding: const EdgeInsets.only(top: 3),
+      child: Wrap(spacing: 10, runSpacing: 2, crossAxisAlignment: WrapCrossAlignment.center, children: [
+        Text(t, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
+        icons('Debole a ', kTypeWeak[t] ?? const [], const Color(0xFFD9534F)),
+        icons('Resiste a ', kTypeResist[t] ?? const [], const Color(0xFF3C9D5D)),
+      ]),
+    );
+  }
+
+  /// Il tipo dentro la famiglia (se ce n'è più di uno).
+  Widget _typeDropdown() {
+    final f = familyDef(_family);
+    if (f == null || f.types.length < 2) return const SizedBox.shrink();
     return DropdownButtonFormField<String>(
-      value: value,
-      decoration: InputDecoration(labelText: label, border: const OutlineInputBorder()),
+      value: _primary,
+      decoration: const InputDecoration(labelText: 'Tipo', border: OutlineInputBorder()),
       items: [
-        if (optional)
-          const DropdownMenuItem(value: '', child: Text('Nessuno')),
-        for (final t in kTypes)
+        for (final t in f.types)
           DropdownMenuItem(
             value: t,
             child: Row(children: [TypeIcon(t, size: 22), const SizedBox(width: 8), Text(t)]),
           ),
       ],
-      onChanged: onChanged,
+      onChanged: (v) => setState(() => _primary = v),
     );
   }
 
@@ -163,25 +221,34 @@ class _CreateCharacterScreenState extends State<CreateCharacterScreen> {
               validator: (v) => (v == null || v.trim().isEmpty) ? 'Inserisci nome Pokémon' : null,
             ),
             const SizedBox(height: 14),
-            _typeDropdown('Tipo primario', _primary, (v) => setState(() => _primary = v)),
-            const SizedBox(height: 14),
-            _typeDropdown('Tipo secondario', _secondary ?? '',
-                (v) => setState(() => _secondary = (v == null || v.isEmpty) ? null : v),
-                optional: true),
+            _families(),
+            _typeDropdown(),
             const SizedBox(height: 20),
-            for (final e in kStatLabels.entries) ...[
-              TextFormField(
-                controller: _stats[e.key],
-                keyboardType: TextInputType.number,
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                decoration: InputDecoration(labelText: e.value, border: const OutlineInputBorder()),
-                validator: _statValidator,
-                onChanged: (_) => setState(() {}),
-              ),
-              const SizedBox(height: 12),
-            ],
+            const Text('Statistiche', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+            for (final e in kStatLabels.entries)
+              Row(children: [
+                SizedBox(width: 120, child: Text(e.value, style: const TextStyle(fontSize: 13))),
+                Expanded(
+                  child: Slider(
+                    value: _stats[e.key]!.toDouble(),
+                    min: 0,
+                    max: kStatMax.toDouble(),
+                    divisions: kStatMax,
+                    label: '${_stats[e.key]}',
+                    // non si superano i punti totali: lo slider si ferma ai punti rimasti
+                    onChanged: (v) => setState(() {
+                      final free = kStatPointsTotal - (_total - _stats[e.key]!);
+                      _stats[e.key] = v.round().clamp(0, free);
+                    }),
+                  ),
+                ),
+                SizedBox(
+                  width: 28,
+                  child: Text('${_stats[e.key]}', textAlign: TextAlign.end, style: const TextStyle(fontWeight: FontWeight.w800)),
+                ),
+              ]),
             Text(
-              'Punti Statistica Totali: $_total / $kStatPointsTotal',
+              'Punti usati: $_total / $kStatPointsTotal',
               textAlign: TextAlign.center,
               style: TextStyle(fontWeight: FontWeight.bold, color: over ? Colors.red : null),
             ),

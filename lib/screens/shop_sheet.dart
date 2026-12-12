@@ -52,6 +52,7 @@ class _ShopBody extends StatefulWidget {
 class _ShopBodyState extends State<_ShopBody> {
   Future<Position?>? _pos;
   bool _busy = false;
+  ItemId? _tradeIn; // strumento dato in cambio (vale metà del suo prezzo)
 
   @override
   void initState() {
@@ -149,7 +150,7 @@ class _ShopBodyState extends State<_ShopBody> {
             final shop = _shop(user, posSnap.data);
             final showShop = !widget.craftOnly;
             return ListView(padding: const EdgeInsets.fromLTRB(16, 0, 16, 24), children: [
-              Text(showShop ? shop.title : 'La Forgia', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: Pal.ink)),
+              Text(showShop ? shop.title : 'La Forgia', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: Pal.ink)),
               const SizedBox(height: 8),
               Row(children: [
                 InfoChip('🪙 $coins', color: const Color(0xFFD08A00)),
@@ -161,7 +162,7 @@ class _ShopBodyState extends State<_ShopBody> {
                 ],
               ]),
               if (kTableMode && showShop && shop.closed == null)
-                const Padding(
+                Padding(
                   padding: EdgeInsets.only(top: 6),
                   child: Text('Al tavolo comprare lascia una traccia debole nel settore (non si vede cosa compri).',
                       style: TextStyle(color: Pal.sub, fontSize: 12)),
@@ -174,21 +175,25 @@ class _ShopBodyState extends State<_ShopBody> {
               else if (shop.closed != null)
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 16),
-                  child: Text(shop.closed!, style: const TextStyle(color: Pal.sub)),
+                  child: Text(shop.closed!, style: TextStyle(color: Pal.sub)),
                 )
-              else
-                for (final item in shop.stock) _row(item, inv, coins, full, ItemService.priceFor(item, user, passives: passives)),
+              else ...[
+                _tradeInPicker(inv),
+                for (final item in shop.stock)
+                  _row(item, inv, coins, full && _tradeIn == null,
+                      ItemService.priceWithTradeIn(ItemService.priceFor(item, user, passives: passives), _tradeIn)),
+              ],
               if (!showShop)
-                const Text('L’emporio si apre dalla tab Tavolo, quando sei in un settore cittadino.',
+                Text('L’emporio si apre dalla tab Tavolo, quando sei in un settore cittadino.',
                     style: TextStyle(color: Pal.sub, fontSize: 12)),
               const SizedBox(height: 16),
-              const Text('La Forgia (crafting)', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: Pal.ink)),
+              Text('La Forgia (crafting)', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: Pal.ink)),
               const SizedBox(height: 4),
               Text(
                   ItemService.forgeBlock(user) == null
                       ? 'Unisci strumenti che hai già in borsa.'
                       : '${ItemService.forgeBlock(user)}: solo lì puoi unire gli strumenti. Le ricette sono queste.',
-                  style: const TextStyle(color: Pal.sub, fontSize: 12)),
+                  style: TextStyle(color: Pal.sub, fontSize: 12)),
               const SizedBox(height: 8),
               for (final r in kRecipes) _recipe(r, inv, forge: ItemService.forgeBlock(user) == null),
               const SizedBox(height: 16),
@@ -198,7 +203,7 @@ class _ShopBodyState extends State<_ShopBody> {
                 'Vittorie contro altri giocatori (+$kCoinsPvpWin 🪙), capipalestra (+$kCoinsGymWin 🪙), '
                 'leggendari (+$kCoinsLegendary 🪙), indizi dichiarati (+$kCoinsDeclare 🪙). '
                 'Cercando indizi puoi trovare strumenti, e puoi scambiarli con gli altri giocatori.',
-                style: const TextStyle(color: Pal.sub, fontSize: 12, height: 1.4),
+                style: TextStyle(color: Pal.sub, fontSize: 12, height: 1.4),
               ),
             ]);
             },
@@ -208,13 +213,41 @@ class _ShopBodyState extends State<_ShopBody> {
     );
   }
 
+  /// "Dai in cambio": uno strumento della borsa, che l'emporio prende per metà del suo prezzo.
+  Widget _tradeInPicker(Map<String, int> inv) {
+    final opts = ItemService.tradeInOptions(inv);
+    if (_tradeIn != null && !opts.contains(_tradeIn)) _tradeIn = null;
+    if (opts.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: DropdownButtonFormField<ItemId?>(
+        value: _tradeIn,
+        isExpanded: true,
+        decoration: const InputDecoration(
+          labelText: 'Dai in cambio',
+          helperText: 'L’emporio lo prende per metà del suo prezzo, scalata da quello che compri',
+          border: OutlineInputBorder(),
+        ),
+        items: [
+          const DropdownMenuItem<ItemId?>(value: null, child: Text('Niente: paghi tutto in monete')),
+          for (final id in opts)
+            DropdownMenuItem<ItemId?>(
+              value: id,
+              child: Text('${itemDef(id).name} (×${inv[id.name]}) · vale ${ItemService.tradeInValue(id)} 🪙'),
+            ),
+        ],
+        onChanged: (v) => setState(() => _tradeIn = v),
+      ),
+    );
+  }
+
   Widget _row(ItemDef item, Map<String, int> inv, int coins, bool full, int price) {
     final can = coins >= price && !full && !_busy;
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: Pal.card,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: item.colors.first, width: 2),
       ),
@@ -232,13 +265,21 @@ class _ShopBodyState extends State<_ShopBody> {
             Text(item.description,
                 maxLines: 3,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 12, color: Colors.black54)),
+                style: TextStyle(fontSize: 12, color: Pal.sub)),
           ]),
         ),
         const SizedBox(width: 8),
         FilledButton(
           style: FilledButton.styleFrom(backgroundColor: item.colors.first, visualDensity: VisualDensity.compact),
-          onPressed: can ? () => _do(() => ItemService.buy(widget.uid, item.id), '${item.name} acquistato') : null,
+          onPressed: can
+              ? () {
+                  final give = _tradeIn;
+                  _do(() async {
+                    await ItemService.buy(widget.uid, item.id, tradeIn: give);
+                    if (mounted) setState(() => _tradeIn = null);
+                  }, give == null ? '${item.name} acquistato' : '${item.name} preso in cambio di ${itemDef(give).name}');
+                }
+              : null,
           child: Text(price < item.price ? '$price 🪙 (era ${item.price})' : '$price 🪙'),
         ),
       ]),
@@ -253,7 +294,7 @@ class _ShopBodyState extends State<_ShopBody> {
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: Pal.card,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: Pal.line, width: 2),
       ),

@@ -333,7 +333,11 @@ class ClueService {
     String? item;
     // nei settori impervi si trova qualcosa più spesso
     final itemChance = sectorType == SectorType.impervio ? kImperviousSearchItemChance : kSearchItemChance;
-    if (found.isEmpty && foreign.isEmpty && _rnd.nextDouble() < itemChance) {
+    // Anima Zenit: nei settori impervi si tira prima dello strumento normale (solo al tavolo)
+    if (found.isEmpty && foreign.isEmpty && kTableMode && sectorType == SectorType.impervio) {
+      item = await ItemService.tryAnima(uid, kAnimaSearchChance, rnd: _rnd);
+    }
+    if (item == null && found.isEmpty && foreign.isEmpty && _rnd.nextDouble() < itemChance) {
       final id = ItemService.randomDrop(rnd: _rnd);
       final txt = await ItemService.grant(uid, items: await ItemService.luckyDrops(uid, [id], rnd: _rnd)); // Fortuna
       item = txt;

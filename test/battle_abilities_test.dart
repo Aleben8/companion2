@@ -113,6 +113,19 @@ void main() {
     expect(wildTurn(5, 20)['captured'], isNull); // troppi PS
   });
 
+  test('Poké Ball al tavolo: decide il tiro approvato (catch_ok), non il dado della app', () {
+    Map<String, dynamic> tableTurn(bool ok, int roll) => BattleService.computeTurn({
+          'turn_number': 0,
+          'wild': true,
+          'playerA': _fighter('A', action: 'item')
+            ..['last_item'] = 'pokeball'
+            ..['catch_ok'] = ok,
+          'playerB': _fighter('B', action: 'attack', move: hit)..['current_hp'] = 4,
+        }, rnd: _Fixed(roll)).updates;
+    expect(tableTurn(true, 1)['captured'], true);
+    expect(tableTurn(false, 20)['captured'], isNull);
+  });
+
   test('Statico e Aura del drago: l’avversario parte con −2 energie', () {
     final a = _fighter('A'), b = _fighter('B');
     BattleService.applyStartMods(a, b, [Ab.statico, Ab.auraDrago], const []);

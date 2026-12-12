@@ -6,11 +6,13 @@ import 'package:provider/provider.dart';
 
 import '../abilities.dart';
 import '../mode.dart';
+import '../screens/battle_tab.dart';
 import '../screens/table_sheets.dart';
 import '../services/ability_service.dart';
 import '../services/clue_service.dart';
 import '../services/item_service.dart';
 import '../services/party_service.dart';
+import '../services/resonance_service.dart';
 import '../services/session.dart';
 import '../services/table_service.dart';
 import '../table/events.dart';
@@ -21,6 +23,7 @@ import '../theme.dart';
 import 'abilities_card.dart';
 import 'common.dart';
 import 'drop.dart';
+import 'resonance.dart';
 
 int _i(dynamic v) => v is num ? v.toInt() : 0;
 String _err(Object e) => '$e'.replaceFirst('Exception: ', '');
@@ -198,7 +201,7 @@ class SpottedActions extends StatelessWidget {
       builder: (ctx) => SimpleDialog(title: const Text('Dove fuggi?'), children: [
         for (final s in options)
           SimpleDialogOption(onPressed: () => Navigator.pop(ctx, s), child: Text(TableLayout.title(zone, s))),
-        SimpleDialogOption(onPressed: () => Navigator.pop(ctx), child: const Text('Annulla', style: TextStyle(color: Pal.sub))),
+        SimpleDialogOption(onPressed: () => Navigator.pop(ctx), child: Text('Annulla', style: TextStyle(color: Pal.sub))),
       ]),
     );
     if (to == null) throw const _Cancelled();
@@ -212,7 +215,7 @@ class SpottedActions extends StatelessWidget {
           final u = snap.data;
           final sp = u?['spotted'] as Map?;
           if (u != null && sp == null) {
-            return const Text('Fatto: nessuno ti sta più osservando.', style: TextStyle(color: Pal.sub));
+            return Text('Fatto: nessuno ti sta più osservando.', style: TextStyle(color: Pal.sub));
           }
           final ropes = ItemService.readInventory(u)['fune'] ?? 0;
           return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
@@ -221,7 +224,7 @@ class SpottedActions extends StatelessWidget {
                   'qualcuno ti ha visto.',
                   style: const TextStyle(fontWeight: FontWeight.w700)),
               Text('Tiro ${sp['roll']} + destrezza = ${sp['total']}, serviva ${sp['cd']}.',
-                  style: const TextStyle(color: Pal.sub, fontSize: 12)),
+                  style: TextStyle(color: Pal.sub, fontSize: 12)),
             ],
             const SizedBox(height: 4),
             const Text('Decidi tu per primo: chi ti ha notato può reagire solo se resti allo scoperto.',
@@ -268,7 +271,7 @@ class GamePopupsWatcher extends StatefulWidget {
 }
 
 class _GamePopupsWatcherState extends State<GamePopupsWatcher> {
-  StreamSubscription? _userSub, _stateSub, _checksSub, _partySub, _playersSub;
+  StreamSubscription? _userSub, _stateSub, _checksSub, _partySub, _playersSub, _betsSub;
   bool _master = false;
   String? _cluePhase;
   List<Map<String, dynamic>> _players = const [];
@@ -290,6 +293,7 @@ class _GamePopupsWatcherState extends State<GamePopupsWatcher> {
     _checksSub?.cancel();
     _partySub?.cancel();
     _playersSub?.cancel();
+    _betsSub?.cancel();
     super.dispose();
   }
 
@@ -307,6 +311,7 @@ class _GamePopupsWatcherState extends State<GamePopupsWatcher> {
       _checksSub?.cancel();
       _partySub?.cancel();
       _playersSub?.cancel();
+      _betsSub?.cancel();
       _master = false;
       _cluePhase = null;
       _players = const [];
@@ -332,6 +337,7 @@ class _GamePopupsWatcherState extends State<GamePopupsWatcher> {
               content: (context, close) => _gameOver(go)));
         });
         _stateSub = TableService.watchState(party).listen(_onState);
+        _betsSub = ResonanceService.watch(party).listen((q) => _onResonance(party, q));
         _checksSub = TableService.watchLocalsRequests(party).listen((q) {
           for (final r in q.docs) {
             if (r.data()['approver'] != _uid) continue;
@@ -387,6 +393,39 @@ class _GamePopupsWatcherState extends State<GamePopupsWatcher> {
 
   static const _spotColors = [Color(0xFFC0563A), Color(0xFFE89A6A)];
 
+  /// Risonanza: una lotta importante comincia (popup con la puntata) o finisce (l'esito e le vincite).
+  /// Solo a chi non combatte; chi è in un'altra lotta non viene interrotto (gli resta la spilla che pulsa).
+  void _onResonance(String party, QuerySnapshot<Map<String, dynamic>> q) {
+    bool fresh(dynamic t) => t is Timestamp && DateTime.now().difference(t.toDate()).inSeconds <= 60;
+    bool fighter(Map d) => (d['a'] as Map?)?['uid'] == _uid || (d['b'] as Map?)?['uid'] == _uid;
+    final busy = kActiveBattle.value != null || q.docs.any((d) => d.data()['settled'] != true && fighter(d.data()));
+    for (final doc in q.docs) {
+      final d = doc.data();
+      if (!((d['to'] as List?) ?? const []).contains(_uid)) continue;
+      final title = '${fighterName(d['a'] as Map?)} contro ${fighterName(d['b'] as Map?)}';
+      if (d['settled'] == true) {
+        PopupCenter.instance.unpin('res:${doc.id}');
+        if (busy || !fresh(d['endedAt'])) continue;
+        _later(() => showGamePopup(context,
+            key: 'resEnd:${doc.id}',
+            title: 'La risonanza si spegne',
+            colors: kResonanceColors,
+            content: (context, close) => Text(resonanceResult(d), style: const TextStyle(fontWeight: FontWeight.w700))));
+      } else {
+        if (busy || !fresh(d['at'])) continue;
+        _later(() => showGamePopup(context,
+            key: 'res:${doc.id}',
+            title: 'Risonanza! $title',
+            colors: kResonanceColors,
+            content: (context, close) => Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  const Center(child: GuildPin(size: 48)),
+                  const SizedBox(height: 8),
+                  ResonanceCard(party: party, battleId: doc.id, close: close),
+                ])));
+      }
+    }
+  }
+
   /// Al Master: tutti hanno nascosto i loro indizi e il piazzamento è ancora aperto → "Avvia la partita".
   void _checkAllReady(String party) {
     if (!_master || _cluePhase != 'placing' || _players.isEmpty) return;
@@ -439,14 +478,14 @@ class _GamePopupsWatcherState extends State<GamePopupsWatcher> {
         builder: (context, snap) {
           final u = snap.data;
           if (u != null && !TableService.priorityValid(u)) {
-            return const Text('Non hai più la priorità: l’occasione è passata.', style: TextStyle(color: Pal.sub));
+            return Text('Non hai più la priorità: l’occasione è passata.', style: TextStyle(color: Pal.sub));
           }
           return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
             Text('$target è entrato nel tuo settore, ti ha visto e non si è nascosto. Hai la priorità: puoi reagire '
                 'subito, anche se hai appena agito.'),
             const SizedBox(height: 4),
             Text('La priorità vale finché $target non fa la sua prossima azione (o fino alla fine della fase).',
-                style: const TextStyle(color: Pal.sub, fontSize: 12)),
+                style: TextStyle(color: Pal.sub, fontSize: 12)),
             _PopupButton(
               label: 'Sfida $target ($kPriorityChallengeCost azione)',
               icon: Icons.sports_mma,
@@ -520,7 +559,7 @@ class _GamePopupsWatcherState extends State<GamePopupsWatcher> {
             const Text('Inizia una nuova fase del giorno. Chi è in un rifugio ha recuperato PS ed energie.'),
             const SizedBox(height: 8),
             if (events.isEmpty)
-              const Text('Nessun evento di zona in corso o in arrivo.', style: TextStyle(color: Pal.sub))
+              Text('Nessun evento di zona in corso o in arrivo.', style: TextStyle(color: Pal.sub))
             else
               for (final e in events)
                 Padding(
@@ -557,9 +596,14 @@ class CheckAnswer extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-        Text(cd == null ? '$who: ha superato la prova?' : '$who: serve $cd o più?',
+        Text(
+            data['kind'] == 'capture'
+                ? '$who lancia una Poké Ball contro ${data['place'] ?? 'il selvatico'}: serve $cd o più?'
+                : cd == null
+                    ? '$who: ha superato la prova?'
+                    : '$who: serve $cd o più?',
             style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
-        const Text('Guarda il suo tiro al tavolo e rispondi.', style: TextStyle(color: Pal.sub, fontSize: 12)),
+        Text('Guarda il suo tiro al tavolo e rispondi.', style: TextStyle(color: Pal.sub, fontSize: 12)),
         _PopupButton(label: 'No', icon: Icons.close, colors: const [Color(0xFF8C8C8C), Color(0xFFBDBDBD)], close: close, action: () => answer(false)),
         _PopupButton(label: cd == null ? 'Sì' : 'Sì, $cd o più', icon: Icons.check, colors: Pal.gold, close: close, action: () => answer(true)),
         if (locals && cd != null)

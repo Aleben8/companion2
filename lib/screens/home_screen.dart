@@ -5,7 +5,9 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../constants.dart';
+import '../progress.dart';
 import '../mode.dart';
+import '../services/ability_service.dart';
 import '../services/battle_service.dart';
 import '../services/item_service.dart';
 import '../services/mode_service.dart';
@@ -13,7 +15,9 @@ import '../services/session.dart';
 import '../theme.dart';
 import '../widgets/abilities_card.dart';
 import '../widgets/level_card.dart';
+import '../widgets/resonance.dart';
 import '../widgets/badge_row.dart';
+import '../widgets/catches_row.dart';
 import '../widgets/common.dart';
 import '../widgets/drop.dart';
 import '../widgets/game_popups.dart';
@@ -63,13 +67,20 @@ class _HomeScreenState extends State<HomeScreen> {
     final pk = s.pokemon ?? {};
     final name = (pk['PkmName'] ?? s.pokemonId ?? '').toString();
     final prim = (pk['PkmTypePrim'] ?? '').toString();
-    final sec = (pk['PkmTypeSec'] ?? '').toString();
-    final level = (pk['PkmLv'] as num?)?.round() ?? 1;
     final color = s.color;
 
     return Scaffold(
       extendBody: true, // il contenuto scorre sotto il menu (che è di vetro)
       appBar: AppBar(
+        // a sinistra: la fase del giorno (al tavolo) e la spilla della Gilda, visibili da ogni tab
+        leadingWidth: 120,
+        leading: const Padding(
+          padding: EdgeInsets.only(left: 12),
+          child: Row(children: [
+            PhaseIcon(),
+            GuildPin(size: 30),
+          ]),
+        ),
         title: const Text('Companion', style: TextStyle(fontWeight: FontWeight.w800)),
         actions: [
           IconButton(
@@ -100,7 +111,7 @@ class _HomeScreenState extends State<HomeScreen> {
               builder: (context, open, _) => SliverPersistentHeader(
                 pinned: true,
                 delegate: _HeroHeader(
-                  hero: _Hero(color: color, name: name, prim: prim, sec: sec, level: level),
+                  hero: _Hero(color: color, name: name, prim: prim),
                   name: name,
                   color: color,
                   bg: Theme.of(context).scaffoldBackgroundColor,
@@ -141,12 +152,25 @@ class _HomeScreenState extends State<HomeScreen> {
                 const AbilityOfferCard(),
                 // eventi di gioco come popup (avvistamenti, sfide, fasi del giorno) e le schede che hai fissato
                 GamePopupsWatcher(onBattle: _openBattle),
+                // la tab Battaglia non è nel menu: finché la lotta è aperta, da qui ci si torna
+                if (_openBattleId != null && _tab != HomeTab.battle)
+                  _BackToBattle(battleId: _openBattleId!, onTap: () => setState(() => _tab = HomeTab.battle)),
                 const PinnedPopups(),
                 const SizedBox(height: 8),
                 switch (_tab) {
                   HomeTab.stats => _StatsPanel(pk: pk, color: color, onBattle: _openBattle),
-                  HomeTab.party => const PartyTab(),
-                  HomeTab.battle => BattleTab(key: ValueKey(_openBattleId), initialBattleId: _openBattleId),
+                  HomeTab.party => PartyTab(onBattle: _openBattle),
+                  HomeTab.battle => BattleTab(
+                      key: ValueKey(_openBattleId),
+                      initialBattleId: _openBattleId,
+                      onExit: () {
+                        if (!mounted) return;
+                        setState(() {
+                          _openBattleId = null;
+                          _tab = HomeTab.map;
+                        });
+                      },
+                    ),
                   HomeTab.bag => const InventoryTab(),
                   HomeTab.map => kTableMode
                       ? TableTab(onBattle: _openBattle)
@@ -177,7 +201,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   gradient: LinearGradient(
                     begin: Alignment.topCenter,
                     end: Alignment.bottomCenter,
-                    colors: [Colors.white.withOpacity(0.55), Colors.white.withOpacity(0.35)],
+                    colors: [Pal.card.withOpacity(0.55), Pal.card.withOpacity(0.35)],
                   ),
                   borderRadius: BorderRadius.circular(26),
                   border: Border.all(color: Colors.white.withOpacity(0.7), width: 1.2),
@@ -280,13 +304,12 @@ class _HeroHeader extends SliverPersistentHeaderDelegate {
 /// Copertina con il Pokémon sul colore identificativo del giocatore.
 class _Hero extends StatelessWidget {
   final Color color;
-  final String name, prim, sec;
-  final int level;
-  const _Hero({required this.color, required this.name, required this.prim, required this.sec, required this.level});
+  final String name, prim;
+  const _Hero({required this.color, required this.name, required this.prim});
 
   Widget _typePill(String t) => Container(
         padding: const EdgeInsets.fromLTRB(6, 4, 12, 4),
-        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20)),
+        decoration: BoxDecoration(color: Pal.card, borderRadius: BorderRadius.circular(20)),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           TypeIcon(t, size: 22),
           const SizedBox(width: 6),
@@ -345,12 +368,15 @@ class _Hero extends StatelessWidget {
               const SizedBox(height: 8),
               Wrap(spacing: 8, runSpacing: 6, alignment: WrapAlignment.center, children: [
                 if (prim.isNotEmpty) _typePill(prim),
-                if (sec.isNotEmpty) _typePill(sec),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-                  decoration: BoxDecoration(color: Colors.black.withOpacity(0.22), borderRadius: BorderRadius.circular(20)),
-                  child: Text('Livello $level',
-                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 12)),
+                // livello della partita, dal vivo (gameLevel)
+                StreamBuilder<Map<String, dynamic>?>(
+                  stream: AbilityService.watchPokemon(context.read<Session>().userName!, context.read<Session>().pokemonId!),
+                  builder: (context, snap) => Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                    decoration: BoxDecoration(color: Colors.black.withOpacity(0.22), borderRadius: BorderRadius.circular(20)),
+                    child: Text('Livello ${levelOf(snap.data)}',
+                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 12)),
+                  ),
                 ),
                 const _HpPill(),
               ]),
@@ -396,7 +422,7 @@ class _HpPillState extends State<_HpPill> {
           final color = ko || frac <= 0.25 ? Pal.bad : (frac <= 0.5 ? Pal.warn : Pal.ok);
           return Container(
             padding: const EdgeInsets.fromLTRB(8, 5, 12, 5),
-            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20)),
+            decoration: BoxDecoration(color: Pal.card, borderRadius: BorderRadius.circular(20)),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
               Icon(ko ? Icons.heart_broken : Icons.favorite, size: 16, color: color),
               const SizedBox(width: 6),
@@ -450,7 +476,7 @@ class _Tabs extends StatelessWidget {
           height: 58,
           decoration: BoxDecoration(
             gradient: sel ? LinearGradient(colors: [color, lighten(color, 0.3)]) : null,
-            color: sel ? null : Colors.white.withOpacity(0.35),
+            color: sel ? null : Pal.card.withOpacity(0.35),
             border: sel ? null : Border.all(color: Colors.white.withOpacity(0.8), width: 1.5),
             borderRadius: const BorderRadius.only(
               topLeft: Radius.circular(22),
@@ -483,7 +509,6 @@ class _Tabs extends StatelessWidget {
   Widget build(BuildContext context) => Row(children: [
         _btn(HomeTab.stats, 'Statistiche', asset: 'assets/images/stats.png'),
         _btn(HomeTab.party, 'Party', asset: 'assets/images/party.png'),
-        _btn(HomeTab.battle, 'Battaglia', asset: 'assets/images/battle.png'),
         _btn(HomeTab.bag, 'Borsa', asset: 'assets/images/borsa.png'),
         kTableMode
             ? _btn(HomeTab.map, 'Tavolo', icon: Icons.casino_outlined)
@@ -543,7 +568,7 @@ class _StatsPanel extends StatelessWidget {
       label: title,
       labelOnTop: true,
       child: l.isEmpty
-          ? const Text('Nessuna', style: TextStyle(color: Pal.sub))
+          ? Text('Nessuna', style: TextStyle(color: Pal.sub))
           : Wrap(spacing: 8, runSpacing: 8, children: [
               for (final t in l)
                 Container(
@@ -563,34 +588,80 @@ class _StatsPanel extends StatelessWidget {
     );
   }
 
+  // Pokémon dal vivo: livello, PE e statistiche cambiano durante la partita (il pk della sessione è quello dell'accesso)
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => StreamBuilder<Map<String, dynamic>?>(
+        stream: AbilityService.watchPokemon(context.read<Session>().userName!, context.read<Session>().pokemonId!),
+        builder: (context, snap) => _build(context, snap.data ?? pk),
+      );
+
+  Widget _build(BuildContext context, Map<String, dynamic> live) {
     final c = [color, lighten(color, 0.4)];
     return Column(children: [
-      // abilità del Pokémon, subito sotto PS ed energie
+      // sotto PS ed energie: livello e PE della partita, le abilità e le mosse
+      ExperienceCard(pokemon: live),
       AbilitiesCard(onBattle: onBattle),
-      ExperienceCard(pokemon: pk), // livello e PE della partita
-      DropCard(
-        colors: c,
-        label: 'Statistiche',
-        labelOnTop: true,
-        child: Column(children: [
-          for (final e in kStatLabels.entries) ...[
-            Row(children: [
-              Text(e.value, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
-              const Spacer(),
-              GradientText('${(pk[e.key] as num?)?.round() ?? 0}',
-                  colors: kStatGradients[e.key]!, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+      const CatchesRow(),
+      const MyMoves(),
+      // statistiche con i punti guadagnati salendo di livello (gameStatBonus)
+      Builder(
+        builder: (context) {
+          final bonus = statBonusOf(live);
+          return DropCard(
+            colors: c,
+            label: 'Statistiche',
+            labelOnTop: true,
+            child: Column(children: [
+              for (final e in kStatLabels.entries) ...[
+                Row(children: [
+                  Text(e.value, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+                  if ((bonus[e.key] ?? 0) > 0)
+                    Padding(
+                      padding: const EdgeInsets.only(left: 6),
+                      child: Text('+${bonus[e.key]} dai livelli',
+                          style: TextStyle(fontSize: 11, color: Pal.ok, fontWeight: FontWeight.w700)),
+                    ),
+                  const Spacer(),
+                  GradientText('${statWithBonus(live, e.key)}',
+                      colors: kStatGradients[e.key]!, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+                ]),
+                const SizedBox(height: 4),
+                _bar(statWithBonus(live, e.key), kStatGradients[e.key]!),
+                const SizedBox(height: 12),
+              ],
             ]),
-            const SizedBox(height: 4),
-            _bar((pk[e.key] as num?)?.round() ?? 0, kStatGradients[e.key]!),
-            const SizedBox(height: 12),
-          ],
-        ]),
+          );
+        },
       ),
-      _types('Debolezze', pk['Debolezze'], const [Pal.bad, Color(0xFFF3A0A0)]),
-      _types('Resistenze', pk['Resistenze'], const [Pal.ok, Color(0xFF9BDFA0)]),
+      _types('Debolezze', live['Debolezze'], const [Pal.bad, Color(0xFFF3A0A0)]),
+      _types('Resistenze', live['Resistenze'], const [Pal.ok, Color(0xFF9BDFA0)]),
       DropCard(colors: Pal.gold, label: 'Badge', labelOnTop: true, child: const BadgeRow()),
     ]);
   }
+}
+
+/// "Torna alla lotta": la lotta aperta (in attesa o in corso) quando sei in un'altra tab.
+class _BackToBattle extends StatelessWidget {
+  final String battleId;
+  final VoidCallback onTap;
+  const _BackToBattle({required this.battleId, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) => StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+        stream: BattleService.watch(battleId),
+        builder: (context, snap) {
+          final st = snap.data?.data()?['status'];
+          if (st != 'in_progress' && st != 'pending') return const SizedBox.shrink();
+          return Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: DropButton(
+              label: st == 'pending' ? 'Torna alla lotta (in attesa dello sfidante)' : 'Torna alla lotta',
+              icon: Icons.sports_mma,
+              colors: typeColors('Lotta'),
+              height: 46,
+              onTap: onTap,
+            ),
+          );
+        },
+      );
 }

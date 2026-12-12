@@ -10,15 +10,18 @@ import '../mode.dart';
 import '../progress.dart';
 import '../table/phases.dart';
 import '../table/sectors.dart';
+import '../table/type_chart.dart';
 import '../table/victory.dart';
 import 'ability_service.dart';
 import 'clue_service.dart';
+import 'companion_service.dart';
 import 'gym_service.dart';
 import 'item_service.dart';
 import 'table_service.dart';
 import 'victory_service.dart';
 import 'party_service.dart';
 import 'progress_service.dart';
+import 'resonance_service.dart';
 import 'shared_stream.dart';
 
 int _i(dynamic v, [int def = 0]) => v is num ? v.round() : def;
@@ -338,6 +341,7 @@ class BattleService {
       ...await _zoneFields(uid),
     });
     await TableService.setFighting(party, [uid, target], id);
+    await ResonanceService.start(id); // le spille del party risuonano
     return id;
   }
 
@@ -372,6 +376,7 @@ class BattleService {
       'last_turn_log': ['La battaglia è iniziata! Scegli la tua mossa.', ...start].join('\n'),
     });
     await TableService.setFighting(await PartyService.actualParty(uid), [uid, if (creator != null) creator], id);
+    await ResonanceService.start(id); // le spille del party risuonano
   }
 
   /// Registra la scelta del turno. `action`: attack | attackSpec | defense | dodge.
@@ -403,6 +408,8 @@ class BattleService {
       '$npcKey.last_move_used': dec.move,
       '$npcKey.turn_ready': true,
     });
+    // contro un NPC il turno si risolve subito, senza aspettare che lo schermo se ne accorga
+    await processTurn(battleId);
   }
 
   /// Scelta del capopalestra: Difesa/Schiva con le probabilità del suo tipo
@@ -489,6 +496,7 @@ class BattleService {
       ...?extra,
     });
     await TableService.setFighting(party, [uid], id);
+    await ResonanceService.start(id); // capipalestra, leggendari e Campione (i selvatici no)
     return id;
   }
 
@@ -516,7 +524,24 @@ class BattleService {
     final opp = d?[playerKey == 'playerA' ? 'playerB' : 'playerA'] as Map?;
     if (d == null || d['wild'] != true) throw Exception('Si cattura solo un Pokémon selvatico');
     if (_i(opp?['current_hp']) > kCatchMaxHp) throw Exception('Prima indeboliscilo: deve avere $kCatchMaxHp PS o meno');
+    if (d['catchPending'] is Map) throw Exception('C’è già una cattura in attesa di approvazione');
+    final party = d['party'] as String?;
     await ItemService.consume(uid, ItemId.pokeball);
+    if (kTableMode && party != null) {
+      // al tavolo il giocatore tira il d20 e un altro giocatore approva (come le prove dei locali)
+      final approver = await TableService.requestCatch(party,
+          uid: uid, battleId: battleId, playerKey: playerKey, wild: '${opp?['pokemon_name'] ?? 'il selvatico'}');
+      if (approver != null) {
+        await battleRef(battleId).update({'catchPending': {'by': uid, 'approver': approver}});
+        return;
+      }
+    }
+    await chooseAction(battleId: battleId, playerKey: playerKey, action: 'item', itemKey: ItemId.pokeball.name);
+  }
+
+  /// Risposta dell'approvatore alla cattura: il turno si risolve con la Poké Ball già decisa ([success]).
+  static Future<void> resolveCatch({required String battleId, required String playerKey, required bool success}) async {
+    await battleRef(battleId).update({'catchPending': FieldValue.delete(), '$playerKey.catch_ok': success});
     await chooseAction(battleId: battleId, playerKey: playerKey, action: 'item', itemKey: ItemId.pokeball.name);
   }
 
@@ -601,7 +626,7 @@ class BattleService {
     for (final p in fighters) {
       await _saveHp(p);
     }
-    await _fightOver((await ref.get()).data());
+    await _fightOver(battleId, (await ref.get()).data());
     return dir;
   }
 
@@ -690,7 +715,7 @@ class BattleService {
   }
 
   /// Lotta finita (vinta, persa o con la fuga): al tavolo chi lottava torna a contare per il cambio di fase.
-  static Future<void> _fightOver(Map<String, dynamic>? data) async {
+  static Future<void> _fightOver(String battleId, Map<String, dynamic>? data) async {
     if (data == null) return;
     final uids = [
       for (final k in ['playerA', 'playerB'])
@@ -700,6 +725,8 @@ class BattleService {
     if (real.isEmpty) return;
     final party = data['party'] as String? ?? await PartyService.actualParty(real.first);
     await TableService.setFighting(party, real, null);
+    // risonanza: il totalizzatore paga (senza vincitore, cioè Fune di fuga o pareggio, rimborsa tutti)
+    if (party != null) await ResonanceService.settle(party, battleId, data['winnerUid'] as String?);
     // al tavolo una lotta lascia una traccia (anche con il Passo felpato o Svanire): forte quanto l'attacco più
     // forte lanciato, visibile almeno un giorno. Contro un altro giocatore si legge anche contro chi.
     if (!kTableMode || party == null) return;
@@ -721,29 +748,56 @@ class BattleService {
 
   /// Il client che vede entrambi i giocatori pronti prova a risolvere il turno.
   /// Una transazione assicura che un solo client lo elabori.
-  static Future<void> processTurn(String battleId) async {
+  /// Un blocco "processing" più vecchio di così è rimasto appeso (chi lo aveva preso si è chiuso): si può riprendere.
+  static const Duration kStaleProcessing = Duration(seconds: 20);
+
+  /// Risolve il turno quando tutti e due sono pronti. Restituisce false se non c'è riuscito (chi chiama riprova):
+  /// prima la lotta poteva restare ferma per sempre se il primo tentativo falliva.
+  static Future<bool> processTurn(String battleId, {int attempt = 0}) async {
     final ref = battleRef(battleId);
     bool skip;
     try {
       skip = await _db.runTransaction<bool>((tx) async {
         final d = (await tx.get(ref)).data() ?? {};
-        if (d['status'] != 'in_progress' || d['processing'] == true) return true;
+        if (d['status'] != 'in_progress') return true;
+        if (d['processing'] == true) {
+          final at = d['processingAt'];
+          final stale = at is Timestamp && DateTime.now().difference(at.toDate()) > kStaleProcessing;
+          if (!stale) return true;
+        }
         final a = d['playerA'] as Map?;
         final b = d['playerB'] as Map?;
         final ready = a != null && a['turn_ready'] == true && b != null && b['turn_ready'] == true;
         if (!ready) return true;
-        tx.update(ref, {'processing': true});
+        tx.update(ref, {'processing': true, 'processingAt': Timestamp.now()});
         return false;
       });
     } catch (e) {
-      debugPrint('processBattleTurn: transaction lock fallita: $e');
-      return;
+      debugPrint('processBattleTurn: transaction lock fallita ($attempt): $e');
+      if (attempt >= 3) return false;
+      await Future<void>.delayed(Duration(milliseconds: 400 * (attempt + 1)));
+      return processTurn(battleId, attempt: attempt + 1);
     }
-    if (skip) return;
+    if (skip) return true;
 
-    final data = (await ref.get()).data()!;
-    final result = computeTurn(data);
-    await ref.update(result.updates);
+    final Map<String, dynamic> data;
+    final ({Map<String, dynamic> updates, String status, String? winnerUid}) result;
+    try {
+      data = (await ref.get()).data()!;
+      result = computeTurn(data);
+      await ref.update(result.updates);
+    } catch (e) {
+      // il turno non è stato scritto: si libera il blocco così si può riprovare
+      debugPrint('processBattleTurn: turno non risolto: $e');
+      await ref.update({'processing': false}).catchError((_) {});
+      return false;
+    }
+    // fine del primo turno: le scommesse sulla lavagna della Gilda si chiudono
+    if (_i(data['turn_number']) == 0) {
+      final a = (data['playerA'] as Map?)?['uid'] as String?;
+      final rParty = data['party'] as String? ?? (a == null ? null : await PartyService.actualParty(a));
+      if (rParty != null) await ResonanceService.close(rParty, battleId);
+    }
 
     // Fine scontro: i PS finali restano al Pokémon (non si ricaricano).
     if (result.status != 'in_progress') {
@@ -760,7 +814,9 @@ class BattleService {
       }
     }
 
-    if (result.status != 'in_progress') await _fightOver({...data, 'maxAtkCat': result.updates['maxAtkCat']});
+    if (result.status != 'in_progress') {
+      await _fightOver(battleId, {...data, 'maxAtkCat': result.updates['maxAtkCat'], 'winnerUid': result.winnerUid});
+    }
 
     // Sconfitta: il Pokémon perdente è esausto per qualche minuto (al tavolo: rifugio e una fase da fermo).
     final loserKey = result.status == 'playerA_win'
@@ -812,6 +868,13 @@ class BattleService {
           final got = await ClueService.onPvpWin(cParty, result.winnerUid!, loserUid);
           if (got != null) txt = '$txt · recuperi il tuo indizio $got';
         }
+        // Anima Zenit: 25% se hai battuto un giocatore di livello più alto
+        if (loserUid != null && !loserUid.startsWith('gym:')) {
+          final higher =
+              await ProgressService.levelOfUser(loserUid) > await ProgressService.levelOfUser(result.winnerUid!);
+          final anima = higher ? await ItemService.tryAnima(result.winnerUid!, kAnimaPvpChance, rnd: _rnd) : null;
+          if (anima != null) txt = '$txt · $anima';
+        }
         await ref.update({'rewardText': txt, 'rewardFor': result.winnerUid});
         // Il più temuto: i giocatori diversi battuti in PvP (lo stesso conta una volta sola)
         if (loserUid != null && !loserUid.startsWith('gym:')) {
@@ -854,11 +917,24 @@ class BattleService {
                   'catches': {zone: wildName},
                 }, SetOptions(merge: true));
               }
+              // catture della partita: da qui si sceglie il compagno (solo al tavolo)
+              if (kTableMode) {
+                await CompanionService.record(result.winnerUid!,
+                    name: wildName, type: data['wildType'] as String?, family: data['family'] as String?, zone: zone);
+              }
               txt = 'Hai catturato $wildName! · $txt';
               final vParty = data['party'] as String? ?? await PartyService.actualParty(result.winnerUid!);
               if (vParty != null) await VictoryService.check(vParty, result.winnerUid!);
             }
             await ref.update({'rewardText': txt, 'rewardFor': result.winnerUid});
+          }
+          // incontro finito: l'eventuale allenatore che si era nascosto nel settore (distrazione)
+          final wildParty = data['party'] as String?;
+          if (wildParty != null) {
+            for (final k in ['playerA', 'playerB']) {
+              final u = (data[k] as Map?)?['uid'] as String?;
+              if (u != null && !u.startsWith('gym:')) await TableService.trainerSeenNotice(wildParty, u);
+            }
           }
         } else if (data['legendary'] == true) {
           // Leggendario: ricompensa al primo che lo batte.
@@ -944,6 +1020,7 @@ class BattleService {
       await give(result.winnerUid, pe);
     }
     if (xp.isNotEmpty) await ref.update({'xpText': xp});
+    return true;
   }
 
   /// Funzione pura: dato lo stato della battaglia calcola gli aggiornamenti.
@@ -971,12 +1048,17 @@ class BattleService {
         case 'pokeball':
           // cattura: solo selvatici con al massimo kCatchMaxHp PS, d20 ≥ kCatchRoll
           final wildOpp = identical(p, a) ? b : a;
-          final roll = (rnd ?? _rnd).nextInt(20) + 1;
-          if (data['wild'] == true && _i(wildOpp['current_hp']) > 0 && _i(wildOpp['current_hp']) <= kCatchMaxHp && roll >= kCatchRoll) {
+          // al tavolo il dado l'ha tirato il giocatore e un altro l'ha approvato (catch_ok); dal vivo lo tira la app
+          final table = p['catch_ok'] is bool;
+          final roll = table ? 0 : (rnd ?? _rnd).nextInt(20) + 1;
+          final hit = table ? p['catch_ok'] == true : roll >= kCatchRoll;
+          p.remove('catch_ok');
+          final dice = table ? 'dado al tavolo' : 'dado $roll';
+          if (data['wild'] == true && _i(wildOpp['current_hp']) > 0 && _i(wildOpp['current_hp']) <= kCatchMaxHp && hit) {
             p['captured'] = true;
-            log.write('$name lancia una Poké Ball (dado $roll)... ${wildOpp['pokemon_name']} è catturato!\n');
+            log.write('$name lancia una Poké Ball ($dice)... ${wildOpp['pokemon_name']} è catturato!\n');
           } else {
-            log.write('$name lancia una Poké Ball (dado $roll)... ${wildOpp['pokemon_name']} si libera!\n');
+            log.write('$name lancia una Poké Ball ($dice)... ${wildOpp['pokemon_name']} si libera!\n');
           }
         case 'superPozione':
           final healedS = max(0, min(kSuperPotionHeal, _i(p['max_hp']) - _i(p['current_hp'])));
@@ -1042,7 +1124,9 @@ class BattleService {
             (_i(data['turn_number']) == 0 ? _i(atk['firstTurnDice']) : 0) + // Imboscata: primo turno
             (_has(atk, Ab.danzaDrago) ? kDragonDanceDice : 0) + // Danza del drago
             _i(atk['eventDice']) + // capopalestra nel suo elemento (evento nella sua zona)
-            (data['legendary'] == true && _has(atk, Ab.sangueAntico) ? kAncientBloodDice : 0), // Sangue antico
+            ((data['legendary'] == true || data['champion'] == true) && _has(atk, Ab.sangueAntico)
+                ? kAncientBloodDice
+                : 0), // Sangue antico: leggendario e Campione
         rnd: rnd,
       );
       final defAction = def['last_action'];
@@ -1064,6 +1148,11 @@ class BattleService {
       var total = max(0, dmg + bonus + elem);
       if (category == 'Nullo') total = 0; // tiro 1 = attacco Nullo
       final moveType = (move?['MoveType'] ?? '').toString().trim().toLowerCase();
+      // tipo della mossa (solo i giocatori): +1 se è del tuo tipo, −1 se è un tipo a cui sei debole (minimo 1)
+      final typeMod = '${atk['uid'] ?? ''}'.startsWith('gym:') || atk['uid'] == null
+          ? 0
+          : moveTypeModifier('${atk['type'] ?? ''}', _lowerList(atk['debolezze']), moveType);
+      if (total > 0 && typeMod != 0) total = max(1, total + typeMod);
       final zb = zoneBonus[moveType] ?? 0;
       if (total > 0 && zb > 0) total += zb; // bonus di zona (evento attivo)
       final ardor = total > 0 && moveType == 'fuoco' && _has(atk, Ab.ardore);
@@ -1074,6 +1163,8 @@ class BattleService {
 
       log.write('${atk['pokemon_name']} lancia $moveName '
           '($category, Dado: ${roll.rawDice}${roll.dice != roll.rawDice ? '+${roll.dice - roll.rawDice}' : ''}).\n');
+      if (typeMod > 0 && total > 0) log.write('Mossa del suo tipo: +$typeMod.\n');
+      if (typeMod < 0 && total > 0) log.write('Mossa di un tipo a cui è debole: $typeMod.\n');
       if (zb > 0 && total > 0) log.write('Bonus di zona: +$zb.\n');
       if (ardor) log.write('Ardore: +$kArdorFireBonus al danno Fuoco.\n');
       if (glove) log.write('Il Guanto aggiunge +$kGloveDamage al danno.\n');

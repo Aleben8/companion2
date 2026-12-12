@@ -13,6 +13,7 @@ import '../services/session.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/drop.dart';
+import '../widgets/resonance.dart';
 import '../widgets/game_popups.dart';
 
 /// Tab "Battaglia".
@@ -24,7 +25,9 @@ import '../widgets/game_popups.dart';
 class BattleTab extends StatefulWidget {
   /// Se valorizzato (sfida a un capopalestra) apre direttamente quella battaglia.
   final String? initialBattleId;
-  const BattleTab({super.key, this.initialBattleId});
+  /// Lotta finita: si torna al Tavolo (dal vivo alla mappa).
+  final VoidCallback? onExit;
+  const BattleTab({super.key, this.initialBattleId, this.onExit});
   @override
   State<BattleTab> createState() => _BattleTabState();
 }
@@ -39,10 +42,8 @@ void _setActiveBattle(String? id) {
 }
 
 class _BattleTabState extends State<BattleTab> {
-  final _joinCtrl = TextEditingController();
   String? _battleId;
   String? _processedKey;
-  bool _busy = false;
 
   // selezione locale del turno (prima della conferma)
   String? _selAction; // attack | attackSpec | defense | dodge | potion
@@ -71,43 +72,23 @@ class _BattleTabState extends State<BattleTab> {
     }
   }
 
-  Future<void> _create() async {
-    setState(() => _busy = true);
-    await _run(() async {
-      final id = await BattleService.createBattle(_s.userName!, _s.pokemonId!);
-      if (mounted) setState(() => _battleId = id);
-    });
-    if (mounted) setState(() => _busy = false);
-  }
-
-  Future<void> _join() async {
-    final id = _joinCtrl.text.trim();
-    if (id.isEmpty) {
-      snack(context, 'Inserisci il codice della battaglia');
-      return;
-    }
-    setState(() => _busy = true);
-    await _run(() async {
-      await BattleService.joinBattle(id, _s.userName!, _s.pokemonId!);
-      if (mounted) setState(() => _battleId = id);
-    });
-    if (mounted) setState(() => _busy = false);
-  }
-
   @override
   void dispose() {
     _setActiveBattle(null);
     super.dispose();
   }
 
-  void _leave() => setState(() {
-        _setActiveBattle(null);
-        _battleId = null;
-        _selAction = null;
-        _selMove = null;
-        _sending = false;
-        _turnSeen = -1;
-      });
+  void _leave() {
+    setState(() {
+      _setActiveBattle(null);
+      _battleId = null;
+      _selAction = null;
+      _selMove = null;
+      _sending = false;
+      _turnSeen = -1;
+    });
+    widget.onExit?.call(); // si torna al Tavolo (la lobby delle lotte con codice sta nella tab Party)
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -144,64 +125,22 @@ class _BattleTabState extends State<BattleTab> {
       final key = '${_battleId}_${d['turn_number']}';
       if (_processedKey == key) return;
       _processedKey = key;
-      WidgetsBinding.instance.addPostFrameCallback((_) => BattleService.processTurn(_battleId!));
+      final id = _battleId!;
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
+        final ok = await BattleService.processTurn(id);
+        // non è riuscito (o un altro client ci sta lavorando): fra poco si riprova, se il turno è ancora fermo
+        Future<void>.delayed(Duration(seconds: ok ? 6 : 2), () {
+          if (!mounted || _processedKey != key) return;
+          setState(() => _processedKey = null);
+        });
+      });
     }
   }
 
   // ------------------------------------------------------------- lobby
 
-  Widget _lobby() {
-    final s = context.watch<Session>();
-    final c = [s.color, lighten(s.color)];
-    return Column(
-      children: [
-        DropCard(
-          colors: c,
-          label: 'Crea',
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Text('Inizia una nuova battaglia', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
-            const SizedBox(height: 4),
-            const Text('Riceverai un codice da dare al tuo sfidante.',
-                style: TextStyle(color: Pal.sub, fontStyle: FontStyle.italic, fontSize: 13)),
-            const SizedBox(height: 14),
-            DropButton(label: 'Crea battaglia', icon: Icons.add, colors: c, busy: _busy, onTap: _create),
-          ]),
-        ),
-        DropCard(
-          colors: const [Color(0xFF2845F5), Color(0xFF64B5F6)],
-          label: 'Unisciti',
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Text('Hai un codice?', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
-            const SizedBox(height: 10),
-            TextField(
-              controller: _joinCtrl,
-              decoration: const InputDecoration(
-                hintText: 'es. Selfenid-k4b-1121',
-                filled: true,
-                fillColor: Pal.bg,
-                border: OutlineInputBorder(borderSide: BorderSide.none, borderRadius: BorderRadius.all(Radius.circular(14))),
-              ),
-            ),
-            const SizedBox(height: 12),
-            DropButton(
-              label: 'Unisciti',
-              icon: Icons.login,
-              colors: const [Color(0xFF2845F5), Color(0xFF64B5F6)],
-              busy: _busy,
-              onTap: _join,
-            ),
-          ]),
-        ),
-        const SectionTitle('Le tue mosse'),
-        StreamBuilder<Map<String, Map<String, dynamic>>>(
-          stream: BattleService.watchMoves(s.userName!, s.pokemonId!),
-          builder: (context, snap) => Column(children: [
-            for (final m in (snap.data ?? {}).values) MoveCard(move: m),
-          ]),
-        ),
-      ],
-    );
-  }
+  /// Senza lotta aperta (di solito non succede: la tab si apre su una lotta): crea o unisciti con un codice.
+  Widget _lobby() => BattleLobby(onBattle: (id) => setState(() => _battleId = id));
 
   Widget _waiting(String id, Map<String, dynamic> data) {
     return DropCard(
@@ -345,8 +284,12 @@ class _BattleTabState extends State<BattleTab> {
     } else if (_liveSeen == _battleId) {
       _liveSeen = null;
       final id = _battleId!;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) showBattleResultPopup(context, id, me);
+      final exit = widget.onExit;
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
+        if (!mounted) return;
+        // il popup con l'esito, poi si torna da soli al Tavolo
+        await showBattleResultPopup(context, id, me);
+        exit?.call();
       });
     }
 
@@ -385,6 +328,7 @@ class _BattleTabState extends State<BattleTab> {
           oppReady: oppReady,
           oppLabel: oppLabel,
         ),
+        if (d['wild'] != true) BoardLine(battleId: _battleId!, me: me), // "Sulla lavagna: 5 su di te, 2 contro"
         // mentre scegli l'azione i due combattenti si riducono a strisce (come la barra del Pokémon nella home);
         // a ogni nuovo turno tornano grandi per vedere com'è andata
         AnimatedCrossFade(
@@ -395,7 +339,7 @@ class _BattleTabState extends State<BattleTab> {
               : CrossFadeState.showFirst,
           firstChild: Column(children: [
             Combatant(player: opp, colors: oppColors, tag: oppLabel),
-            const Padding(
+            Padding(
               padding: EdgeInsets.symmetric(vertical: 2),
               child: Text('VS', style: TextStyle(color: Pal.sub, fontWeight: FontWeight.w800, letterSpacing: 2)),
             ),
@@ -406,7 +350,9 @@ class _BattleTabState extends State<BattleTab> {
         ),
         _LogCard(log: (d['last_turn_log'] ?? '').toString(), turn: turn),
         if (over)
-          _ResultCard(data: d, me: me, onNew: _leave)
+          _ResultCard(data: d, me: me, onNew: _leave, onExit: widget.onExit)
+        else if (d['catchPending'] is Map)
+          _CatchWait(pending: Map<String, dynamic>.from(d['catchPending'] as Map), me: me)
         else
           StreamBuilder<Map<String, dynamic>>(
             stream: ItemService.watchUserFields(me, const ['inventory']),
@@ -448,7 +394,7 @@ class _BattleTabState extends State<BattleTab> {
 
               return Column(children: [
                 const SectionTitle('Scegli la tua azione'),
-                const Padding(
+                Padding(
                   padding: EdgeInsets.only(left: 4, bottom: 2),
                   child: Text("Tocca un'azione: sotto si apre il pulsante Conferma.",
                       style: TextStyle(color: Pal.sub, fontSize: 12)),
@@ -597,7 +543,7 @@ class _TurnHeader extends StatelessWidget {
           const SizedBox(width: 8),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(who, style: const TextStyle(fontSize: 11, color: Pal.sub, fontWeight: FontWeight.w700)),
+              Text(who, style: TextStyle(fontSize: 11, color: Pal.sub, fontWeight: FontWeight.w700)),
               Text(ready ? done : waiting,
                   style: TextStyle(fontSize: 12, color: c, fontWeight: FontWeight.w700),
                   maxLines: 1,
@@ -632,7 +578,7 @@ class _TurnHeader extends StatelessWidget {
               child: Text(phase,
                   key: ValueKey(phase),
                   textAlign: TextAlign.right,
-                  style: const TextStyle(color: Pal.sub, fontWeight: FontWeight.w600, fontSize: 13)),
+                  style: TextStyle(color: Pal.sub, fontWeight: FontWeight.w600, fontSize: 13)),
             ),
           ),
         ]),
@@ -698,7 +644,7 @@ class Combatant extends StatelessWidget {
             Text(name, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
             if (trainer != null)
               Text('Capopalestra $trainer',
-                  style: const TextStyle(color: Pal.sub, fontStyle: FontStyle.italic, fontSize: 12)),
+                  style: TextStyle(color: Pal.sub, fontStyle: FontStyle.italic, fontSize: 12)),
             const SizedBox(height: 8),
             HpBar(current: hp, max: maxHp),
             const SizedBox(height: 8),
@@ -793,7 +739,7 @@ class CombatantStrip extends StatelessWidget {
   Widget _pill(List<Widget> children) => Container(
         margin: const EdgeInsets.only(left: 6),
         padding: const EdgeInsets.fromLTRB(8, 5, 10, 5),
-        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20)),
+        decoration: BoxDecoration(color: Pal.card, borderRadius: BorderRadius.circular(20)),
         child: Row(mainAxisSize: MainAxisSize.min, children: children),
       );
 
@@ -804,7 +750,7 @@ class CombatantStrip extends StatelessWidget {
         child: Container(
           margin: const EdgeInsets.only(right: 6),
           padding: const EdgeInsets.fromLTRB(4, 2, 8, 2),
-          decoration: BoxDecoration(color: Colors.white.withOpacity(0.9), borderRadius: BorderRadius.circular(12)),
+          decoration: BoxDecoration(color: Pal.card.withOpacity(0.9), borderRadius: BorderRadius.circular(12)),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             Image.asset(
               buff ? 'assets/images/icons/buff.png' : 'assets/images/icons/debuff.png',
@@ -950,7 +896,6 @@ class MoveCard extends StatelessWidget {
     final speciale = move['MoveTypo'] == 'Speciale';
     final effect = move['AltEffect'] as String?;
     final perc = (move['AltStatusPerc'] as num?)?.toDouble() ?? 0;
-    final desc = (move['Description'] ?? '').toString();
 
     return DropCard(
       colors: colors,
@@ -964,8 +909,6 @@ class MoveCard extends StatelessWidget {
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text((move['MoveName'] ?? '').toString(),
                 style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
-            if (desc.isNotEmpty)
-              Text(desc, style: const TextStyle(color: Pal.sub, fontStyle: FontStyle.italic, fontSize: 12)),
             const SizedBox(height: 8),
             Wrap(spacing: 6, runSpacing: 6, children: [
               InfoChip('Danno $dmg', color: colors.first),
@@ -976,7 +919,7 @@ class MoveCard extends StatelessWidget {
               const SizedBox(height: 6),
               Text('Effetto: $effect · prob. ${(perc * 100).round()}%'
                   '${move['targetStat'] != null ? ' · ${move['targetStat']}' : ''}',
-                  style: const TextStyle(fontSize: 12, color: Pal.sub)),
+                  style: TextStyle(fontSize: 12, color: Pal.sub)),
             ],
             if (disabledReason != null) ...[
               const SizedBox(height: 6),
@@ -1036,7 +979,7 @@ class _ActionTile extends StatelessWidget {
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
-              Text(subtitle, style: const TextStyle(color: Pal.sub, fontSize: 11)),
+              Text(subtitle, style: TextStyle(color: Pal.sub, fontSize: 11)),
             ]),
           ),
         ]),
@@ -1083,7 +1026,7 @@ class _ChoiceFooter extends StatelessWidget {
         ]),
         const SizedBox(height: 4),
         Text(oppReady ? '$oppLabel ha scelto' : '$oppLabel sta ancora scegliendo…',
-            style: const TextStyle(color: Pal.sub, fontSize: 12)),
+            style: TextStyle(color: Pal.sub, fontSize: 12)),
         const SizedBox(height: 8),
         const LinearProgressIndicator(minHeight: 5),
       ]);
@@ -1120,7 +1063,7 @@ class _ChoiceFooter extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        const Divider(height: 1, color: Pal.line),
+        Divider(height: 1, color: Pal.line),
         const SizedBox(height: 12),
         body,
       ]),
@@ -1175,7 +1118,7 @@ Future<void> showBattleResultPopup(BuildContext context, String battleId, String
         final opp = (data['playerA'] as Map?)?['uid'] == me ? data['playerB'] : data['playerA'];
         return Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
           Text(data['gymName'] != null ? 'Contro ${data['gymName']}' : 'Contro ${(opp as Map?)?['pokemon_name'] ?? 'l’avversario'}',
-              style: const TextStyle(color: Pal.sub)),
+              style: TextStyle(color: Pal.sub)),
           if (data['badgeEarned'] != null) ...[
             const SizedBox(height: 8),
             InfoChip('🏅 Badge ottenuto: ${data['badgeEarned']}', color: const Color(0xFFD08A00)),
@@ -1197,6 +1140,7 @@ Future<void> showBattleResultPopup(BuildContext context, String battleId, String
                         ? 'Sei stato sconfitto: torni al rifugio e resti fermo per una fase (o usa un Revitalizzante).'
                         : 'Il tuo Pokémon è esausto: aspetta il recupero o usa un Revitalizzante.',
                 style: const TextStyle(fontSize: 12)),
+            _ReviveNow(me: me, close: close),
           ],
         ]);
       },
@@ -1222,7 +1166,8 @@ class _ResultCard extends StatelessWidget {
   final Map<String, dynamic> data;
   final String me;
   final VoidCallback onNew;
-  const _ResultCard({required this.data, required this.me, required this.onNew});
+  final VoidCallback? onExit;
+  const _ResultCard({required this.data, required this.me, required this.onNew, this.onExit});
 
   @override
   Widget build(BuildContext context) {
@@ -1267,8 +1212,197 @@ class _ResultCard extends StatelessWidget {
           InfoChip('✨ ${(data['xpText'] as Map)[me]}', color: const Color(0xFF3E8ED0)),
         ],
         const SizedBox(height: 14),
-        DropButton(label: 'Nuova battaglia', icon: Icons.refresh, colors: colors, onTap: onNew),
+        DropButton(
+            label: kTableMode ? 'Torna al tavolo' : 'Torna alla mappa', icon: Icons.map_outlined, colors: colors, onTap: onNew),
       ]),
     );
   }
+}
+
+/// Lotte con codice (nella tab Party, sezione "Battaglia"): crea una lotta e passa il codice, oppure unisciti.
+class BattleLobby extends StatefulWidget {
+  final ValueChanged<String> onBattle;
+  const BattleLobby({super.key, required this.onBattle});
+  @override
+  State<BattleLobby> createState() => _BattleLobbyState();
+}
+
+class _BattleLobbyState extends State<BattleLobby> {
+  final _joinCtrl = TextEditingController();
+  bool _busy = false;
+
+  Session get _s => context.read<Session>();
+
+  @override
+  void dispose() {
+    _joinCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _run(Future<String> Function() f) async {
+    setState(() => _busy = true);
+    try {
+      final id = await f();
+      if (mounted) widget.onBattle(id);
+    } catch (e) {
+      if (mounted) snack(context, '$e'.replaceFirst('Exception: ', ''), error: true);
+    }
+    if (mounted) setState(() => _busy = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.watch<Session>();
+    final c = [s.color, lighten(s.color)];
+    return Column(children: [
+      DropCard(
+        colors: c,
+        label: 'Crea',
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('Inizia una nuova battaglia', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+          const SizedBox(height: 4),
+          Text('Riceverai un codice da dare al tuo sfidante.',
+              style: TextStyle(color: Pal.sub, fontStyle: FontStyle.italic, fontSize: 13)),
+          const SizedBox(height: 14),
+          DropButton(
+              label: 'Crea battaglia',
+              icon: Icons.add,
+              colors: c,
+              busy: _busy,
+              onTap: () => _run(() => BattleService.createBattle(_s.userName!, _s.pokemonId!))),
+        ]),
+      ),
+      DropCard(
+        colors: const [Color(0xFF2845F5), Color(0xFF64B5F6)],
+        label: 'Unisciti',
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('Hai un codice?', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+          const SizedBox(height: 10),
+          TextField(
+            controller: _joinCtrl,
+            decoration: InputDecoration(
+              hintText: 'es. Selfenid-k4b-1121',
+              filled: true,
+              fillColor: Pal.bg,
+              border: const OutlineInputBorder(borderSide: BorderSide.none, borderRadius: BorderRadius.all(Radius.circular(14))),
+            ),
+          ),
+          const SizedBox(height: 12),
+          DropButton(
+            label: 'Unisciti',
+            icon: Icons.login,
+            colors: const [Color(0xFF2845F5), Color(0xFF64B5F6)],
+            busy: _busy,
+            onTap: () {
+              final id = _joinCtrl.text.trim();
+              if (id.isEmpty) {
+                snack(context, 'Inserisci il codice della battaglia');
+                return;
+              }
+              _run(() async {
+                await BattleService.joinBattle(id, _s.userName!, _s.pokemonId!);
+                return id;
+              });
+            },
+          ),
+        ]),
+      ),
+    ]);
+  }
+}
+
+/// Le mosse del tuo Pokémon (tab Statistiche, sotto le abilità).
+class MyMoves extends StatelessWidget {
+  const MyMoves({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.watch<Session>();
+    return Column(children: [
+      const SectionTitle('Le tue mosse'),
+      StreamBuilder<Map<String, Map<String, dynamic>>>(
+        stream: BattleService.watchMoves(s.userName!, s.pokemonId!),
+        builder: (context, snap) => Column(children: [
+          for (final m in (snap.data ?? {}).values) MoveCard(move: m),
+        ]),
+      ),
+    ]);
+  }
+}
+
+
+/// Cattura al tavolo: chi ha lanciato la Poké Ball tira il d20, un altro giocatore approva.
+class _CatchWait extends StatelessWidget {
+  final Map<String, dynamic> pending;
+  final String me;
+  const _CatchWait({required this.pending, required this.me});
+
+  @override
+  Widget build(BuildContext context) {
+    final mine = pending['by'] == me;
+    final who = pending['approver'] as String?;
+    return DropCard(
+      colors: const [Color(0xFFE84A4A), Color(0xFFF59C9C)],
+      label: 'Poké Ball',
+      labelOnTop: true,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text(mine ? 'Tira il d20 al tavolo!' : 'Cattura in corso',
+            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+        const SizedBox(height: 4),
+        Text(
+            mine
+                ? 'Serve $kCatchRoll o più. ${who ?? 'Un altro giocatore'} guarda il tiro e approva la cattura.'
+                : 'In attesa che ${who ?? 'un altro giocatore'} approvi il tiro.',
+            style: TextStyle(color: Pal.sub, fontSize: 13)),
+        const SizedBox(height: 10),
+        const Center(child: SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2))),
+      ]),
+    );
+  }
+}
+
+
+/// Subito dopo la sconfitta: "Usa Revitalizzante" (se ne hai uno e il Pokémon è esausto). Al tavolo torni nel settore
+/// dove hai lottato invece di restare nel rifugio, e non perdi la fase.
+class _ReviveNow extends StatefulWidget {
+  final String me;
+  final VoidCallback close;
+  const _ReviveNow({required this.me, required this.close});
+  @override
+  State<_ReviveNow> createState() => _ReviveNowState();
+}
+
+class _ReviveNowState extends State<_ReviveNow> {
+  bool _busy = false;
+
+  @override
+  Widget build(BuildContext context) => StreamBuilder<Map<String, dynamic>?>(
+        stream: ItemService.watchUser(widget.me),
+        builder: (context, snap) {
+          final u = snap.data;
+          final have = ItemService.readInventory(u)[ItemId.revitalizzante.name] ?? 0;
+          if (have <= 0 || !ItemService.isActive(u?['koUntil'])) return const SizedBox.shrink();
+          return Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: DropButton(
+              label: kTableMode ? 'Usa Revitalizzante: resti dove hai lottato' : 'Usa Revitalizzante',
+              icon: Icons.favorite,
+              colors: itemDef(ItemId.revitalizzante).colors,
+              height: 44,
+              busy: _busy,
+              onTap: () async {
+                setState(() => _busy = true);
+                try {
+                  await ItemService.useRevive(widget.me);
+                  if (context.mounted) snack(context, 'Pokémon rivitalizzato!');
+                  widget.close();
+                } catch (e) {
+                  if (context.mounted) snack(context, '$e'.replaceFirst('Exception: ', ''), error: true);
+                  if (mounted) setState(() => _busy = false);
+                }
+              },
+            ),
+          );
+        },
+      );
 }

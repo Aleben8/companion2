@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../constants.dart';
 import 'item_service.dart';
@@ -15,6 +16,36 @@ class Session extends ChangeNotifier {
   bool loading = false;
 
   bool get isLoggedIn => userName != null && pokemonId != null;
+
+  /// true finché all'avvio si controlla se c'è una sessione salvata (si mostra un caricamento, non il login).
+  bool restoring = true;
+
+  static const _kUser = 'session.user', _kPokemon = 'session.pokemon';
+
+  /// All'avvio: rientra con l'ultimo giocatore e Pokémon usati su questo browser (la ricarica non fa più il logout).
+  Future<void> restore() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final user = prefs.getString(_kUser), pk = prefs.getString(_kPokemon);
+      if (user != null && pk != null && (await _db.collection('Users').doc(user).collection('Pokemon').doc(pk).get()).exists) {
+        userName = user;
+        pokemonId = pk;
+        await ItemService.ensureInventory(user);
+        await reload();
+      }
+    } catch (_) {
+      // sessione non recuperabile: si torna al login
+    } finally {
+      restoring = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> _remember() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_kUser, userName!);
+    await prefs.setString(_kPokemon, pokemonId!);
+  }
 
   DocumentReference<Map<String, dynamic>> get userRef =>
       _db.collection('Users').doc(userName);
@@ -47,6 +78,7 @@ class Session extends ChangeNotifier {
       pokemonId = pokemonName;
       await ItemService.ensureInventory(user);
       await _saveActive();
+      await _remember();
       await reload();
       return true;
     } catch (_) {
@@ -63,6 +95,7 @@ class Session extends ChangeNotifier {
     pokemonId = pokemonName;
     await ItemService.ensureInventory(user);
     await _saveActive();
+    await _remember();
     await reload();
   }
 
@@ -75,10 +108,20 @@ class Session extends ChangeNotifier {
     pokemon = snap.data() == null
         ? null
         : {...snap.data()!, 'PokemonDocumentID': pokemonId};
+    // famiglie (abilita.md, seconda versione): niente più tipo doppio, resta il tipo principale
+    if ('${pokemon?['PkmTypeSec'] ?? ''}'.isNotEmpty) {
+      await pokemonRef.update({'PkmTypeSec': FieldValue.delete()});
+      pokemon!.remove('PkmTypeSec');
+    }
     notifyListeners();
   }
 
   void logout() {
+    // "Esci" dimentica la sessione su questo browser
+    SharedPreferences.getInstance().then((p) {
+      p.remove(_kUser);
+      p.remove(_kPokemon);
+    });
     userName = null;
     pokemonId = null;
     pokemon = null;

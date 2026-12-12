@@ -194,6 +194,10 @@ class _InventoryTabState extends State<InventoryTab> {
           final saved = await Navigator.of(context).push<bool>(
               MaterialPageRoute(builder: (_) => MovesScreen(replaceWithTm: true, party: partyMt)));
           if (saved == true && mounted) snack(context, 'Nuova mossa salvata: la MT è stata usata');
+        case ItemId.anima:
+          if (!await _confirm(item.name, 'Ricevi una nuova abilità: scegli tra le carte della tua famiglia.')) break;
+          final msg = await ItemService.useAnima(_uid, await _party());
+          if (mounted) snack(context, msg);
         case ItemId.biglietto:
         case ItemId.caramella:
         case ItemId.fune:
@@ -213,18 +217,18 @@ class _InventoryTabState extends State<InventoryTab> {
       builder: (_) => Padding(
         padding: const EdgeInsets.all(20),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          const Text('Radar', style: TextStyle(color: Pal.ink, fontSize: 24, fontWeight: FontWeight.w800)),
+          Text('Radar', style: TextStyle(color: Pal.ink, fontSize: 24, fontWeight: FontWeight.w800)),
           const SizedBox(height: 12),
           if (contacts.isEmpty)
-            const Text('Nessun altro party individuato.', style: TextStyle(color: Pal.sub))
+            Text('Nessun altro party individuato.', style: TextStyle(color: Pal.sub))
           else
             for (final c in contacts)
               ListTile(
                 leading: const Icon(Icons.radar, color: Color(0xFF7FBCD0)),
-                title: Text(c.name, style: const TextStyle(color: Pal.ink, fontWeight: FontWeight.w700)),
+                title: Text(c.name, style: TextStyle(color: Pal.ink, fontWeight: FontWeight.w700)),
                 subtitle: Text(c.place ?? '${formatDistance(c.distance)} verso ${c.direction}',
-                    style: const TextStyle(color: Pal.sub)),
-                trailing: c.place != null ? null : Text(formatAge(c.age), style: const TextStyle(color: Pal.sub, fontSize: 12)),
+                    style: TextStyle(color: Pal.sub)),
+                trailing: c.place != null ? null : Text(formatAge(c.age), style: TextStyle(color: Pal.sub, fontSize: 12)),
               ),
         ]),
       ),
@@ -279,7 +283,7 @@ class _InventoryTabState extends State<InventoryTab> {
                   onChanged: (v) => set(() => want = v),
                 ),
                 if (kTableMode)
-                  const Padding(
+                  Padding(
                     padding: EdgeInsets.only(top: 8),
                     child: Text('Al tavolo dovete essere nella stessa zona.', style: TextStyle(fontSize: 12, color: Pal.sub)),
                   ),
@@ -371,7 +375,7 @@ class _InventoryTabState extends State<InventoryTab> {
                 const SizedBox(width: 14),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(item.name, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: Pal.ink)),
+                    Text(item.name, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: Pal.ink)),
                     Text('Ne hai $qty', style: TextStyle(color: item.colors.first, fontWeight: FontWeight.w800)),
                   ]),
                 ),
@@ -379,7 +383,7 @@ class _InventoryTabState extends State<InventoryTab> {
               const SizedBox(height: 14),
               Text(item.description, style: const TextStyle(fontStyle: FontStyle.italic, fontSize: 15, height: 1.35)),
               const SizedBox(height: 8),
-              Text(item.usage, style: const TextStyle(fontSize: 13, color: Pal.sub)),
+              Text(item.usage, style: TextStyle(fontSize: 13, color: Pal.sub)),
               if (item.id == ItemId.sensore)
                 FutureBuilder<DocumentSnapshot<Map<String, dynamic>>>(
                   future: ItemService.userRef(_uid).get(),
@@ -462,7 +466,7 @@ class _InventoryTabState extends State<InventoryTab> {
           const SizedBox(height: 8),
           _incomingTrades(),
           if (visible.isEmpty)
-            const Padding(
+            Padding(
               padding: EdgeInsets.all(24),
               child: Text('La borsa è vuota: passa all’Emporio, cerca indizi o sfida una palestra.',
                   textAlign: TextAlign.center, style: TextStyle(color: Pal.sub)),
@@ -524,7 +528,7 @@ class ItemTile extends StatelessWidget {
             width: 76,
             height: 76,
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: Pal.card,
               borderRadius: BorderRadius.circular(18),
               border: Border.all(color: item.colors.first, width: 2),
               boxShadow: [BoxShadow(color: item.colors.first.withOpacity(0.18), blurRadius: 8, offset: const Offset(0, 3))],

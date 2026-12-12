@@ -83,8 +83,9 @@ Entrambe le modalità usano lo stesso progetto Firebase (`lib/firebase_options.d
   senza pagare azioni né lasciare tracce, e **resti fermo per una fase**: perdi le azioni che ti restano, o se non ne hai
   quelle della fase dopo (con il limite di 2). Da fermo puoi usare la Borsa (strumenti che non costano azioni) e scambiare
   (la Forgia è solo nella Gilda); non puoi muoverti, cercare, usare attive né lottare. Poi riparti con PS pieni e senza status.
-  **Tenacia**: vai al rifugio ma senza la fase da fermo, con metà PS. **Revitalizzante**: annulla la fase da fermo (resti nel
-  rifugio). `TableService.onDefeat`, `Users/{uid}.koUntil` = ultima fase da fermo.
+  **Tenacia**: vai al rifugio ma senza la fase da fermo, con metà PS. **Revitalizzante**: annulla la fase da fermo e il rifugio:
+  torni nel settore dove hai lottato (`Users/{uid}.defeatFrom`, scritto da `onDefeat`). Si può usare subito dal popup
+  della sconfitta ("Usa Revitalizzante"). `TableService.onDefeat`, `Users/{uid}.koUntil` = ultima fase da fermo.
 - La scheda in cima alla tab Tavolo dice giorno, fase, le tue azioni (in rosso quelle perse, e quelle che perderai nella
   prossima), chi deve ancora finire, chi è in lotta e se puoi agire (e perché no).
   Stato: `state.actionsPerPlayer`, `used`, `lost`, `lostNext`, `done`, `fighting`, `fightCarry`, `priorityPairs`
@@ -226,6 +227,12 @@ Riposare fa di più. Capipalestra, selvatici e leggendari partono sempre pieni.
 
 ### Furtività: entrare in un settore dove c'è qualcuno
 
+**Distrazione**: il tiro del selvatico si fa prima della furtività. Se esce un selvatico e nel settore c'è qualcuno, il
+selvatico ha la precedenza: niente tiro di furtività, chi è nel settore si nasconde gratis (riceve un avviso con il nome di
+chi è entrato) e chi è entrato ha `Users/{uid}.trainerSeen`. Finito l'incontro (fine della lotta in `_fightOver` o
+`fleeWild`) riceve l'avviso "hai notato il passaggio di un allenatore" (`TableService.trainerSeenNotice`), senza nome. Se
+il selvatico non può uscire (trappola o altri avvisi all'ingresso) la furtività si tira come sempre.
+
 Quando ti sposti in un settore dove ci sono altri giocatori la app tira **d20 + destrezza** contro una CD:
 
 - **destrezza** = Velocità del tuo Pokémon attivo × 0,5 (per ora; poi potrà essere una statistica dedicata);
@@ -343,21 +350,77 @@ Dopo il pilot del 10 dicembre (`esperienza-livelli.md`). Regole pure in `lib/pro
   accanto al livello apre la tabella **"Come si guadagnano i PE"**, con i valori presi dalle costanti), "Lv 3" accanto al nome
   nella Corsa al titolo, e la sezione "Esperienza e livelli" del manuale.
 
+## Risonanza e scommesse
+
+Da `risonanza-scommesse.md` (10 dicembre), al tavolo e dal vivo. Regole pure in `lib/table/bets.dart` (test in
+`test/bets_test.dart`), servizio in `lib/services/resonance_service.dart`, interfaccia in `lib/widgets/resonance.dart`.
+
+- **Quando**: all'inizio di ogni lotta con un giocatore tranne i selvatici (PvP da codice, Sfida, Imboscata, priorità;
+  capipalestra di zona e palestre GPS; leggendario dell'evento e personale; Campione). `ResonanceService.start` è chiamato
+  da `createForcedBattle`, `joinBattle` e `createGymBattle`.
+- **Dati**: un documento per lotta, `Party/{codice}/bets/{battleId}`: combattenti (`a`, `b`: uid, Pokémon, tipo, livello),
+  `label` (contro chi, mai il luogo di una lotta tra giocatori o con il leggendario personale), `favorite`, `to` (chi non
+  combatte), `stakes`, `open`, `settled` e l'esito (`winnerSide`, `payouts`, `toFighter`, `toBank`). Fa da risonanza e da
+  lavagna insieme (al posto degli eventi `resonance` / `resonanceEnd` del documento). Si cancella a ogni nuova partita
+  (le monete si azzerano comunque).
+- **Popup "Risonanza!"** (`GamePopupsWatcher`, fissabile) a chi non combatte e non è in un'altra lotta (non si interrompe:
+  gli resta la spilla), con i due combattenti, i PS dal vivo, la lavagna e la puntata. A fine lotta "La risonanza si
+  spegne" con l'esito.
+- **Scommesse**: da `kBetMin` (1) a `kBetMax` (3) monete, una per lotta, solo chi non combatte, non costa azioni, da
+  qualsiasi posto. Aperte fino alla fine del primo turno (`turn_number` ≥ 1; `processTurn` mette `open: false`, e la
+  transazione di `ResonanceService.bet` controlla anche la lotta). Le monete si tolgono subito.
+- **Totalizzatore** (`settleBets`, chiamato da `BattleService._fightOver` in transazione con `settled`):
+  - chi ha puntato sul vincitore si divide il piatto in proporzione, per difetto; il resto al combattente vincitore se è
+    un giocatore, altrimenti resta a Gustaf;
+  - **favorito dimezzato**: il favorito è chi ha almeno una mossa superefficace sull'avversario quando l'altro non ne ha
+    (`favoriteSide`, fissato all'inizio); se vince, chi ha puntato su di lui prende metà del guadagno (per difetto);
+  - nessuno sul vincitore: se è un giocatore prende tutto il piatto; se ha vinto un capopalestra, il Campione o un
+    leggendario ognuno riprende **metà** della puntata, per eccesso (decisione del 12 dicembre);
+  - senza vincitore (Fune di fuga, pareggio): tutti rimborsati.
+- **Dove si vede**: scheda "Lotta in corso" in cima alla tab Tavolo (`ResonanceStrip`, non per chi combatte); riga
+  "Sulla lavagna: 5 su di te, 2 contro" nella schermata di lotta (`BoardLine`); la **spilla della Gilda** (`GuildPin`)
+  nella barra in alto, a sinistra, accanto al riquadro della fase del giorno (`PhaseIcon`), visibile da ogni tab: spenta, pulsa veloce (scommesse aperte, 1 s), lenta
+  (chiuse, 2,5 s), un lampo a fine lotta, accesa fissa se combatti tu; con `disableAnimations` niente pulsazione.
+  Toccandola si apre la lavagna della Gilda (`showGuildBoard`): lotte in corso e ultime 5 finite.
+- **Icone**: `assets/images/icons/spilla.png` (rosa dei venti, colorata in ottone) e `spilla_cristallo.png` (la stella,
+  sfondo reso trasparente, colorata dal grigio-azzurro all'azzurro acceso).
+- Scommettere non dà PE.
+
 ## Abilità dei Pokémon
 
-Progetto completo (regole, tabella delle 54 abilità, note di bilanciamento) in [`abilita.md`](abilita.md). Le regole valgono
+Progetto completo (regole, famiglie, note di bilanciamento) in [`abilita.md`](abilita.md). Le regole valgono
 identiche al tavolo e dal vivo: l'unità è il **giro** (al tavolo una fase del giorno, dal vivo `roundMinutes` minuti), lo
 stesso contatore (`state.round`) degli eventi di zona. Definizioni e regole in `lib/abilities.dart`, Firestore in
 `lib/services/ability_service.dart`, interfaccia in `lib/widgets/abilities_card.dart`.
 
-- **Ogni tipo ha 3 abilità**: 2 attive e 1 passiva (`kAbilities`, chiavi dei tipi come in `kTypes`, `Tipi` e
-  `PkmTypePrim`/`PkmTypeSec`). **Riserva** (`abilityPool`): tipo singolo = le 3 del suo tipo; tipo doppio = le 6 dei due tipi.
-  **Kit completo**: al massimo `kMaxActives` (2) attive e `kMaxPassives` (1) passiva.
+- **Famiglie** (`lib/families.dart`, seconda versione di `abilita.md`): 11 famiglie (`kFamilies`: Psico e Spettro formano la famiglia Spirito, separata da Arcano), ogni tipo in una sola.
+  Ogni famiglia ha 3 abilità principali (2 attive e 1 passiva) più quelle della prima versione dei suoi tipi. Il Pokémon ha **un solo tipo** (`PkmTypePrim`): alla creazione si
+  sceglie la famiglia e poi il tipo; `PkmTypeSec` non si scrive più e al login viene tolto ai Pokémon che lo avevano
+  (`Session.reload`). **Riserva** (`abilityPool`): tutte quelle della famiglia, più quelle del compagno (`companionPool`, al massimo
+  una presa). **Kit completo**: al massimo `kMaxActives` (2) attive e `kMaxPassives` (1) passiva.
+- **Compagno** (solo al tavolo, `CompanionService`): ogni cattura riuscita va in
+  `Users/{uid}/Pokemon/{pk}/gameCatches/{id}` (`name`, `type`, `family`, `zone`, `round`), cancellate a ogni nuova partita.
+  Nella tab Statistiche la scheda **Catture** (`widgets/catches_row.dart`): toccando una cattura di un'altra famiglia si
+  stringe un legame (`companionCatchId`, `companionFamily` sul Pokémon; non costa azioni). Da allora `badgeReward` aggiunge
+  alle 2 carte della famiglia una **terza carta** del compagno (bordo azzurro e cristallo); presa quella
+  (`companionAbility`) il legame è definitivo.
+- **Creazione**: per ogni famiglia si vedono solo le passive (le attive si scoprono in gioco) e debolezze e resistenze
+  dei suoi tipi (`kTypeWeak`/`kTypeResist`); le statistiche si danno con uno slider 0–`kStatMax` per statistica (totale
+  `kStatPointsTotal`).
+- **Tipo delle mosse** (`moveTypeModifier`, `lib/table/type_chart.dart`): qualsiasi tipo, anche con la MT. In lotta, solo
+  per i giocatori, +`kSameTypeMoveBonus` (1) al danno se la mossa è del tipo del Pokémon, −`kOtherTypeMoveMalus` (1) se è di
+  un altro tipo, −`kWeakTypeMoveMalus` (2) se è di un tipo a cui il Pokémon è debole (`Debolezze`); minimo 1.
+- **Selvatici per famiglia**: `pickWild(zone)` estrae la famiglia da `kWildFamilyOdds` e poi un tipo della famiglia
+  (`wildEncounter.family`/`type`); i profili dei 18 tipi sono in `kTypeProfiles` (`lib/gyms.dart`).
+- **Anima Zenit** (`ItemId.anima`): vale una "Nuova abilità" (`AbilityService.onBadge`). Non si compra, non si scambia, non
+  esce nei premi casuali, massimo 1 in borsa. Si trova con `ItemService.tryAnima`: `kAnimaSearchChance` (5%) nella Cerca e
+  nello Scavo dei settori impervi (solo al tavolo, tirato prima dello strumento normale) e `kAnimaPvpChance` (25%) vincendo
+  in PvP contro un giocatore di livello più alto. Si usa dalla borsa (`useAnima`: 1 azione, dal vivo un'attesa); con il kit
+  completo dà "Kit completo".
 - **Sblocco salendo di livello** (`esperienza-livelli.md`, al posto dello sblocco con i badge). A ogni passaggio di livello si
   apre il popup **"Sali di livello!"**: oltre a "Migliora una statistica" c'è **"Nuova abilità"**, che apre la scelta tra
-  `kAbilityChoices` (2) abilità ancora sbloccabili (rispettando il kit massimo); se ne resta una sola si sblocca subito. Il
-  **tipo singolo**, alla seconda volta che sceglie "Nuova abilità", riceve insieme le due rimaste. A kit completo resta solo la
-  statistica. Le palestre non sbloccano più abilità.
+  `kAbilityChoices` (2) abilità ancora sbloccabili della famiglia (più la terza del compagno); se ne resta una sola si
+  sblocca subito. A kit completo resta solo la statistica. Le palestre non sbloccano più abilità.
 - **Badge della partita**: `Users/{uid}.gameBadges` (lista delle palestre vinte in questa partita), aggiornato alla vittoria su
   un capopalestra di zona o una palestra GPS. Si azzera a ogni avvio della partita (al tavolo "Nuova partita", dal vivo
   "Avvia/Riavvia la partita"), insieme a monete, tracce e stato delle abilità. `Users/{uid}.badges` resta lo storico.
@@ -480,7 +543,11 @@ Dopo il primo pilot (`vie-della-vittoria.md`) si vince in uno di cinque modi; og
     (Dmg 1–3), tipo della zona. **Abbattuto dà solo 1 PE** (niente monete; con Nido, dopo ogni lotta vinta con un selvatico, anche una cattura, il 50% di uno strumento).
   - **Poké Ball** (2 monete, in tutti gli empori, 3 nella dotazione iniziale; a ogni nuova partita chi ne ha meno arriva a 3):
     quando il selvatico ha **4 PS o meno** in lotta compare **"Lancia Poké Ball"** al posto della mossa; riesce con
-    **d20 ≥ 15** (`kCatchMaxHp`, `kCatchRoll`). Riuscita: la lotta finisce, monete del selvatico, niente strumento, una
+    **d20 ≥ 15** (`kCatchMaxHp`, `kCatchRoll`). Il d20 lo tira il giocatore al tavolo: la richiesta (`localsRequests`,
+    `kind: 'capture'`, `TableService.requestCatch`) va a un altro giocatore a rotazione come le prove dei locali; intanto
+    la lotta mostra "Tira il d20 al tavolo" (`battle.catchPending`). La risposta (`answerCheck` → `BattleService.resolveCatch`)
+    scrive `catch_ok` sul combattente e il turno si risolve con quell'esito. Se non c'è nessun altro giocatore il dado lo
+    tira la app. Riuscita: la lotta finisce, monete del selvatico, niente strumento, una
     cattura per la zona (`catches.{zona}`). Fallita: la palla è persa e il selvatico agisce. `BattleService.throwBall`.
   - **Il tuo leggendario**: con le catture complete compare in un **settore impervio a caso** di una zona in gioco
     (`Users/{uid}.myLegendary`); lo sai solo tu (gli altri ricevono l'avviso, non il posto). Stessa forza del leggendario
@@ -693,7 +760,7 @@ Tutte le durate e i valori sono costanti in `lib/items.dart`.
 | Trappola | zaino | piazzata nella tua posizione GPS; il primo altro giocatore entro 30 m viene bloccato 5 min (salvo Fune di fuga) |
 | Pozione | battaglia | cura 8 PS al posto della mossa di quel turno (cura prima dei danni) |
 | Calmanella | zaino | avvisa tutti i giocatori del party con distanza e direzione |
-| Revitalizzante | zaino | dopo una sconfitta: al tavolo annulla la fase da fermo (resti nel rifugio), dal vivo i 5 min di recupero |
+| Revitalizzante | zaino o popup della sconfitta | dopo una sconfitta: al tavolo annulla la fase da fermo e il rifugio (torni dove hai lottato), dal vivo i 5 min di recupero |
 | Radar | zaino | elenca gli altri giocatori con distanza, direzione e "aggiornato X fa" (esclusi quelli con Repellente) |
 | MT | borsa, fuori dalla lotta | sovrascrive una delle 2 mosse con una nuova (qualsiasi tipo, stesse regole della creazione); costa 1 azione al tavolo, dal vivo 1 minuto di attesa; si consuma solo al salvataggio. Solo come premio della prima vittoria su un capopalestra, massimo 1 in borsa, non si compra né si scambia |
 
@@ -719,6 +786,9 @@ Tutte le regole numeriche sono in `lib/items.dart` (costanti `k...`).
 Il Radar meteo sostituisce il Telescopio.
 
 **Emporio** (al tavolo: bottone nella scheda "La tua posizione" della tab Tavolo; dal vivo: bottone nella Borsa)
+- **Scambio all'emporio** (`ItemService.buy(tradeIn:)`): si può dare in cambio uno strumento della borsa, che vale metà
+  del suo prezzo per difetto (`tradeInValue`); il valore si scala dal prezzo dell'acquisto (minimo 0, niente resto) e
+  libera il suo posto in borsa. Non si danno in cambio gli strumenti senza prezzo (MT, Anima Zenit).
 - Tavolo: ogni zona ha il suo emporio (Pozione, Fune, Antidoto, Elisir, Sensore, **Biglietto** + la protezione del suo bioma); il **Mercato centrale** con tutti gli strumenti è nella **Gilda** (gli altri settori cittadini dell'Hub hanno l'emporio normale). È aperto solo in un **settore cittadino**: fuori il bottone è grigio e dice in quale settore andare. Nella Borsa al tavolo resta solo la **Forgia**, che si usa solo nella Gilda.
 - Dal vivo: dentro una zona come al tavolo; fuori dalle zone si compra entro `kGymRadiusMeters` da una palestra (tutti gli strumenti tranne il Biglietto).
 - Prezzi: `price` di ogni `ItemDef`.

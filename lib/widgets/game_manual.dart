@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../abilities.dart';
 import '../gyms.dart';
 import '../items.dart';
+import '../table/type_chart.dart';
 import '../mode.dart';
 import '../services/clue_service.dart';
 import '../table/phases.dart';
@@ -22,7 +23,7 @@ class GameManualButton extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.only(top: 8),
         child: Material(
-          color: Colors.white,
+          color: Pal.card,
           borderRadius: BorderRadius.circular(16),
           child: InkWell(
             borderRadius: BorderRadius.circular(16),
@@ -34,12 +35,12 @@ class GameManualButton extends StatelessWidget {
                 border: Border.all(color: Pal.line, width: 2),
               ),
               child: Row(children: [
-                const Icon(Icons.menu_book, color: Pal.sub), // icona provvisoria
+                Icon(Icons.menu_book, color: Pal.sub), // icona provvisoria
                 const SizedBox(width: 10),
                 const Expanded(
                   child: Text('Come si gioca', style: TextStyle(fontWeight: FontWeight.w800)),
                 ),
-                Text(live ? 'il manuale dal vivo' : 'il manuale', style: const TextStyle(color: Pal.sub, fontSize: 12)),
+                Text(live ? 'il manuale dal vivo' : 'il manuale', style: TextStyle(color: Pal.sub, fontSize: 12)),
                 Icon(Icons.chevron_right, color: Pal.sub),
               ]),
             ),
@@ -72,7 +73,7 @@ Future<void> showGameManual(BuildContext context, {bool live = false}) => showMo
             const SizedBox(height: 12),
             Text(live ? 'Come si gioca dal vivo' : 'Come si gioca',
                 style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
-            const Text('Tocca una sezione per aprirla.', style: TextStyle(color: Pal.sub)),
+            Text('Tocca una sezione per aprirla.', style: TextStyle(color: Pal.sub)),
             const SizedBox(height: 12),
             for (final s in live ? _liveSections : _sections) _Section(s.$1, s.$2, initiallyExpanded: s == (live ? _liveSections : _sections).first),
           ],
@@ -90,7 +91,7 @@ class _Section extends StatelessWidget {
   Widget build(BuildContext context) => Container(
         margin: const EdgeInsets.only(bottom: 8),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: Pal.card,
           borderRadius: BorderRadius.circular(16),
           border: Border.all(color: Pal.line, width: 2),
         ),
@@ -106,7 +107,7 @@ class _Section extends StatelessWidget {
                 Padding(
                   padding: const EdgeInsets.only(bottom: 6),
                   child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    const Text('•  ', style: TextStyle(color: Pal.sub, height: 1.4)),
+                    Text('•  ', style: TextStyle(color: Pal.sub, height: 1.4)),
                     Expanded(child: Text(l, style: const TextStyle(height: 1.4))),
                   ]),
                 ),
@@ -200,7 +201,8 @@ final List<(String, List<String>)> _sections = [
           '${((kWildChanceBySector[SectorType.selvaggio] ?? 0) * 100).round()}%, impervio '
           '${((kWildChanceBySector[SectorType.impervio] ?? 0) * 100).round()}%, passaggio '
           '${((kWildChanceBySector[SectorType.passaggio] ?? 0) * 100).round()}% (mai nei rifugi e nella Gilda).',
-      'I selvatici hanno $kWildHp PS: portali a $kCatchMaxHp PS o meno e lancia una Poké Ball (riesce con d20 ≥ $kCatchRoll). '
+      'I selvatici hanno $kWildHp PS: portali a $kCatchMaxHp PS o meno e lancia una Poké Ball: tiri il d20 al tavolo e un altro '
+          'giocatore approva se hai fatto $kCatchRoll o più. '
           'Se li abbatti prendi solo i punti esperienza.',
       'Impervio: entrare costa di più, le tracce si vedono meglio, cercando trovi strumenti più spesso. Qui compare il '
           'leggendario.',
@@ -237,6 +239,8 @@ final List<(String, List<String>)> _sections = [
           'restare allo scoperto.',
       'Se resti allo scoperto, chi ti ha notato ha la priorità: può sfidarti, usare un’abilità o uno strumento anche se ha '
           'appena agito. Dura fino alla tua prossima azione, una volta per coppia per fase.',
+      'Distrazione: se entrando ti ingaggia un selvatico, chi è nel settore si nasconde senza costo. Finito l’incontro '
+          '(lotta o fuga) ti accorgi che è passato un allenatore, ma non chi.',
     ],
   ),
   (
@@ -254,6 +258,22 @@ final List<(String, List<String>)> _sections = [
     ],
   ),
   (
+    'Risonanza e scommesse',
+    [
+      'Quando comincia una lotta importante (tra giocatori, con un capopalestra, un leggendario o il Campione; mai con i '
+          'selvatici) le spille della Gilda di tutti risuonano: chi non combatte vede chi lotta, con Pokémon, livello e PS, '
+          'ma non dove (per capipalestra, Campione e leggendario dell’evento si sa).',
+      'Puoi scommettere da 1 a 3 monete su uno dei due, fino alla fine del primo turno: una sola puntata, non costa azioni. '
+          'Le puntate sono pubbliche, sulla lavagna di Gustaf.',
+      'Chi ha puntato sul vincitore si divide il piatto in proporzione; se il vincitore era il favorito (aveva una mossa '
+          'superefficace e l’altro no) il guadagno si dimezza. Se nessuno ha puntato sul vincitore il piatto va a lui; se '
+          'ha vinto un capopalestra, il Campione o un leggendario ognuno riprende metà della sua puntata. Senza vincitore '
+          '(fuga, pareggio) tutti rimborsati.',
+      'La spilla in alto pulsa quando una lotta risuona (veloce: scommesse aperte; lenta: chiuse); toccala per la lavagna '
+          'e le ultime lotte.',
+    ],
+  ),
+  (
     'Esperienza e livelli',
     [
       'Ogni lotta, vinta o persa, dà punti esperienza (PE): selvatico 1, giocatore 3 (1 se già battuto o più debole, +1 se '
@@ -263,6 +283,23 @@ final List<(String, List<String>)> _sections = [
       'Livelli: 2 a 5 PE, 3 a 12, 4 a 21, 5 a 32, 6 a 45. A ogni livello scegli: +2 a una statistica (al massimo +4 sulla '
           'stessa) oppure una nuova abilità.',
       'La scheda Esperienza nella tab Statistiche mostra livello e PE. Tutto si azzera a ogni nuova partita.',
+    ],
+  ),
+  (
+    'Famiglie, abilità e compagno',
+    [
+      'Ogni Pokémon ha un solo tipo, e il tipo sta in una delle 11 famiglie (Fiamma, Marea, Gelo, Natura, Terra, '
+          'Tempesta, Acciaio, Arcano, Spirito, Notte, Comune). Ogni famiglia ha le sue abilità, attive e passive.',
+      'Alla creazione vedi solo le passive della famiglia: le attive le scopri durante il gioco. Nuova abilità: scegli '
+          'tra 2 carte della tua famiglia. Il kit completo è 2 attive e 1 passiva.',
+      'Le mosse possono essere di qualsiasi tipo: del tipo del tuo Pokémon fanno +$kSameTypeMoveBonus danno, di un altro '
+          'tipo −$kOtherTypeMoveMalus, di un tipo a cui sei debole −$kWeakTypeMoveMalus (minimo 1). Vale anche per le MT.',
+      'Catturando un selvatico (Poké Ball) lo trovi nella scheda Catture della tab Statistiche. Con una cattura di '
+          'un’altra famiglia puoi stringere un legame (non costa azioni): diventa il tuo compagno, segnato dal cristallo.',
+      'Con un compagno, alla Nuova abilità compare una terza carta della sua famiglia. Se la prendi il legame diventa '
+          'definitivo; puoi prenderne al massimo una. Catture e compagno si azzerano a ogni nuova partita.',
+      'Anima Zenit: vale una Nuova abilità. Si trova di rado cercando o scavando nei settori impervi ($kAnimaSearchPct%) '
+          'e vincendo in PvP contro un giocatore di livello più alto ($kAnimaPvpPct%). Si usa dalla borsa (1 azione).',
     ],
   ),
   (
@@ -282,6 +319,8 @@ final List<(String, List<String>)> _sections = [
     [
       'Si parte con $kStartingCoins monete. Si guadagnano vincendo lotte, trovando e prendendo indizi.',
       'L’emporio si apre solo in un settore cittadino. La borsa tiene al massimo $kBagLimit oggetti.',
+      'All’emporio puoi dare in cambio uno strumento della borsa: vale metà del suo prezzo (per difetto), che si scala '
+          'dal prezzo di quello che compri. Non si danno resti.',
       'Gli strumenti si scambiano con chi è nella tua stessa zona. Il crafting si fa solo nella Forgia della Gilda (Hub '
           'centrale); dalla Borsa puoi vedere le ricette.',
     ],
@@ -368,7 +407,7 @@ final List<(String, List<String>)> _liveSections = [
   (
     'Le lotte',
     [
-      'Contro un altro giocatore: uno crea la lotta dal tab Battaglia e l’altro si unisce con il codice.',
+      'Contro un altro giocatore: uno crea la lotta dalla sezione Battaglia della tab Party e l’altro si unisce con il codice.',
       'Ogni turno scegli una mossa, Difesa o Schiva. Ogni attacco tira un d20: la statistica aiuta poco, conta di più come '
           'gestisci le energie.',
       'Difesa: danno dimezzato e +3 energie. Schiva: eviti i colpi che non sono imbloccabili.',
@@ -376,6 +415,22 @@ final List<(String, List<String>)> _liveSections = [
       'PS ed energie restano tra una lotta e l’altra: si recuperano con gli strumenti (Pozioni, Elisir) dalla Borsa.',
       'Sconfitta: il Pokémon è esausto per $kKoMinutes minuti (il Revitalizzante lo rimette in piedi subito).',
       'Dopo una fuga con la Fune, per $kFleeBlockMinutes minuti non potete affrontarvi di nuovo.',
+    ],
+  ),
+  (
+    'Risonanza e scommesse',
+    [
+      'Quando comincia una lotta importante (tra giocatori, con un capopalestra, un leggendario o il Campione; mai con i '
+          'selvatici) le spille della Gilda di tutti risuonano: chi non combatte vede chi lotta, con Pokémon, livello e PS, '
+          'ma non dove (per capipalestra, Campione e leggendario dell’evento si sa).',
+      'Puoi scommettere da 1 a 3 monete su uno dei due, fino alla fine del primo turno: una sola puntata, non costa azioni. '
+          'Le puntate sono pubbliche, sulla lavagna di Gustaf.',
+      'Chi ha puntato sul vincitore si divide il piatto in proporzione; se il vincitore era il favorito (aveva una mossa '
+          'superefficace e l’altro no) il guadagno si dimezza. Se nessuno ha puntato sul vincitore il piatto va a lui; se '
+          'ha vinto un capopalestra, il Campione o un leggendario ognuno riprende metà della sua puntata. Senza vincitore '
+          '(fuga, pareggio) tutti rimborsati.',
+      'La spilla in alto pulsa quando una lotta risuona (veloce: scommesse aperte; lenta: chiuse); toccala per la lavagna '
+          'e le ultime lotte.',
     ],
   ),
   (
@@ -387,6 +442,17 @@ final List<(String, List<String>)> _liveSections = [
       'Livelli: 2 a 5 PE, 3 a 12, 4 a 21, 5 a 32, 6 a 45. A ogni livello scegli: +2 a una statistica (al massimo +4 sulla '
           'stessa) oppure una nuova abilità.',
       'La scheda Esperienza nella tab Statistiche mostra livello e PE. Tutto si azzera a ogni nuova partita.',
+    ],
+  ),
+  (
+    'Famiglie e abilità',
+    [
+      'Ogni Pokémon ha un solo tipo, e il tipo sta in una delle 11 famiglie. Ogni famiglia ha le sue abilità, attive e '
+          'passive. Nuova abilità: scegli tra 2 carte della tua famiglia (kit completo: 2 attive e 1 passiva).',
+      'Le mosse possono essere di qualsiasi tipo: del tipo del tuo Pokémon fanno +$kSameTypeMoveBonus danno, di un altro '
+          'tipo −$kOtherTypeMoveMalus, di un tipo a cui sei debole −$kWeakTypeMoveMalus (minimo 1). Vale anche per le MT.',
+      'Anima Zenit: vale una Nuova abilità. Si ottiene vincendo in PvP contro un giocatore di livello più alto '
+          '($kAnimaPvpPct%). Si usa dalla borsa (1 minuto di attesa).',
     ],
   ),
   (

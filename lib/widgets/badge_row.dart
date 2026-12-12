@@ -22,7 +22,7 @@ class BadgeRow extends StatelessWidget {
         final badges = raw is Map ? raw : const {};
         final owned = kGyms.where((g) => badges[g.id] != null).length;
         return Column(children: [
-          Text('Badge: $owned/${kGyms.length}', style: const TextStyle(color: Pal.sub, fontSize: 14, fontWeight: FontWeight.w700)),
+          Text('Badge: $owned/${kGyms.length}', style: TextStyle(color: Pal.sub, fontSize: 14, fontWeight: FontWeight.w700)),
           const SizedBox(height: 8),
           Wrap(
             spacing: 10,

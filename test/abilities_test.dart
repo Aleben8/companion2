@@ -2,51 +2,81 @@ import 'dart:math';
 
 import 'package:companion2/abilities.dart';
 import 'package:companion2/constants.dart';
+import 'package:companion2/families.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  test('54 abilità: per ogni tipo 2 attive e 1 passiva, chiavi uniche', () {
-    expect(kAbilities.length, 54);
-    expect(kAbilities.map((a) => a.key).toSet().length, 54);
+  test('famiglie: 11, ogni tipo in una sola, ogni abilità in una famiglia', () {
+    expect(kFamilies.length, 11);
     for (final t in kTypes) {
-      final l = abilitiesOfType(t);
-      expect(l.where((a) => a.active).length, 2, reason: t);
-      expect(l.where((a) => !a.active).length, 1, reason: t);
+      expect(kFamilies.where((f) => f.types.contains(t)).length, 1, reason: t);
     }
-    for (final a in kAbilities.where((a) => a.active)) {
-      expect([2, 4, 8].contains(a.cooldown), isTrue, reason: a.key);
+    for (final f in kFamilies) {
+      final l = abilitiesOfFamily(f.key);
+      // le prime 3: attiva, attiva, passiva
+      expect(l.take(3).map((a) => a.active), [true, true, false], reason: f.key);
     }
+    for (final a in kAbilities) {
+      expect(kFamilies.where((f) => f.abilities.contains(a.key)).length, 1, reason: a.key);
+    }
+    expect(kAbilities.map((a) => a.key).toSet().length, kAbilities.length);
   });
 
-  test('riserva: tipo singolo 3 abilità, tipo doppio 6', () {
-    expect(abilityPool({'PkmTypePrim': 'Fuoco', 'PkmTypeSec': ''}).length, 3);
-    expect(abilityPool({'PkmTypePrim': 'Fuoco', 'PkmTypeSec': 'Volante'}).length, 6);
+  test('riserva: le abilità della famiglia, il tipo secondario non conta', () {
+    expect(abilityPool({'PkmTypePrim': 'Fuoco', 'PkmTypeSec': 'Volante'}).length, 3);
+    expect(abilityPool({'PkmTypePrim': 'Coleottero'}).map((a) => a.key), contains(Ab.nido));
+    expect(abilityPool({'PkmTypePrim': 'Coleottero'}).map((a) => a.key), familyDef(Fam.natura)!.abilities);
   });
 
-  test('tipo singolo: sceglie tra 2 al 1º badge, riceve le 2 rimaste al 2º', () {
-    final pk = <String, dynamic>{'PkmTypePrim': 'Acqua', 'PkmTypeSec': ''};
-    final r1 = badgeReward(pk, rnd: Random(1));
-    expect(r1.offer.length, kAbilityChoices);
-    pk['abilities'] = [r1.offer.first];
-    final r2 = badgeReward(pk);
-    expect(r2.offer, isEmpty);
-    expect(r2.unlock.length, 2);
-    pk['abilities'] = [...pk['abilities'] as List, ...r2.unlock];
+  test('senza compagno: 2 carte, poi l’ultima sbloccata subito', () {
+    final pk = <String, dynamic>{'PkmTypePrim': 'Acqua', 'abilities': <String>[]}; // Marea: 3 abilità
+    for (var i = 0; i < 3; i++) {
+      final r = badgeReward(pk, rnd: Random(i));
+      if (i < 2) expect(r.offer.length, kAbilityChoices);
+      final got = r.offer.isNotEmpty ? r.offer.first : r.unlock.first;
+      pk['abilities'] = [...pk['abilities'] as List, got];
+    }
     expect(kitComplete(pk), isTrue);
+    expect(badgeReward(pk).offer, isEmpty);
     expect(badgeReward(pk).unlock, isEmpty);
   });
 
-  test('tipo doppio: kit completo in 3 badge, max 2 attive e 1 passiva', () {
-    final pk = <String, dynamic>{'PkmTypePrim': 'Drago', 'PkmTypeSec': 'Buio', 'abilities': <String>[]};
-    for (var i = 0; i < 3; i++) {
+  test('compagno: terza carta della sua famiglia, al massimo una, kit 2+1', () {
+    final pk = <String, dynamic>{'PkmTypePrim': 'Drago', 'companionFamily': Fam.fiamma, 'abilities': <String>[]};
+    final r = badgeReward(pk, rnd: Random(3));
+    expect(r.offer.length, 3);
+    final comp = r.offer.last;
+    expect(familyDef(Fam.fiamma)!.abilities, contains(comp));
+    // Arcano ne ha molte: le carte della famiglia restano 2
+    expect(r.offer.where((k) => familyOfAbility(k)?.key == Fam.arcano).length, 2);
+    expect(isCompanionAbility(pk, comp), isTrue);
+    expect(isCompanionAbility(pk, r.offer.first), isFalse);
+    pk['abilities'] = [comp];
+    pk['companionAbility'] = comp;
+    expect(companionPool(pk), isEmpty);
+    for (var i = 0; i < 3 && !kitComplete(pk); i++) {
       final r = badgeReward(pk, rnd: Random(i));
+      expect(r.offer.where((k) => familyOfAbility(k)?.key == Fam.fiamma), isEmpty);
       final got = r.offer.isNotEmpty ? r.offer.first : r.unlock.first;
       pk['abilities'] = [...pk['abilities'] as List, got];
     }
     final have = unlockedAbilities(pk).map((k) => abilityDef(k)!).toList();
     expect(have.where((a) => a.active).length, kMaxActives);
     expect(have.where((a) => !a.active).length, kMaxPassives);
-    expect(kitComplete(pk), isTrue);
+    // compagno della stessa famiglia: niente terza carta
+    expect(companionPool({'PkmTypePrim': 'Psico', 'companionFamily': Fam.spirito}), isEmpty);
+  });
+
+  test('selvatici: famiglia dalla tabella della zona, tipo della famiglia', () {
+    final r = Random(7);
+    for (var i = 0; i < 200; i++) {
+      final w = pickWild('neve', rnd: r);
+      expect(kWildFamilyOdds['neve']!.keys, contains(w.family));
+      expect(familyDef(w.family)!.types, contains(w.type));
+    }
+    for (final o in kWildFamilyOdds.values) {
+      expect(o.values.fold<double>(0, (a, b) => a + b), closeTo(1, 1e-9));
+    }
   });
 
   test('ricarica, una alla volta, una per giro', () {

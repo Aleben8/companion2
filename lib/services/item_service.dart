@@ -129,6 +129,41 @@ class ItemService {
 
   static Future<void> consume(String uid, ItemId id) => _consume(uid, id);
 
+  // ------------------------------------------------------------ Anima Zenit
+
+  /// Tiro per l'Anima Zenit: con probabilità [chance] la ricevi, se non ne hai già una. Restituisce il testo del premio.
+  static Future<String?> tryAnima(String uid, double chance, {Random? rnd}) async {
+    if ((rnd ?? Random()).nextDouble() >= chance) return null;
+    final u = (await userRef(uid).get()).data();
+    if ((readInventory(u)[ItemId.anima.name] ?? 0) > 0) return null;
+    return grant(uid, items: const [ItemId.anima]);
+  }
+
+  /// Usa l'Anima Zenit: 1 azione al tavolo (dal vivo un'attesa breve), poi una "Nuova abilità".
+  static Future<String> useAnima(String uid, String party) async {
+    final u = (await userRef(uid).get()).data();
+    if ((readInventory(u)[ItemId.anima.name] ?? 0) <= 0) throw Exception('Non hai un’Anima Zenit');
+    if (u?['wildEncounter'] is Map) throw Exception('Prima affronta o sfuggi al Pokémon selvatico');
+    if (u?['spotted'] is Map) throw Exception('Ti hanno notato: prima elùdili (azione o Fune di fuga)');
+    if (kitComplete(await AbilityService.pokemonOf(uid, u))) throw Exception('Kit completo');
+    final st = (await TableService.stateRef(party).get()).data();
+    if (kTableMode) {
+      if (st?['started'] == true && !kTableTurns) {
+        final why = actBlock(state: st, user: u, uid: uid, kind: ActKind.item);
+        if (why != null) throw Exception(why);
+      }
+    } else {
+      LiveService.assertNotBusy(u);
+    }
+    await _consume(uid, ItemId.anima);
+    if (kTableMode && st?['started'] == true) {
+      await TableService.spendAction(party, uid, kind: ActKind.item);
+    } else if (!kTableMode) {
+      await userRef(uid).set(LiveService.addBusy(u, kLiveEnterWaitMinutes), SetOptions(merge: true));
+    }
+    return await AbilityService.onBadge(uid) ?? 'Hai già tutte le abilità';
+  }
+
   // ------------------------------------------------------------ restrizioni
 
   /// Controlla che il giocatore (e l'eventuale avversario) possano combattere.
@@ -162,8 +197,8 @@ class ItemService {
       kTableMode && ((u?['waitUntilAction'] as num?)?.toInt() ?? 0) > TableClock.actions;
 
   /// Sconfitta: il Pokémon è esausto (minuti dal vivo, giri al tavolo).
-  static Future<void> setKo(String uid) => userRef(uid)
-      .set({'koUntil': until(minutes: kKoMinutes, rounds: kKoRounds)}, SetOptions(merge: true));
+  static Future<void> setKo(String uid) => userRef(uid).set(
+      {'koUntil': until(minutes: kKoMinutes, rounds: kKoRounds), 'defeatFrom': FieldValue.delete()}, SetOptions(merge: true));
 
   // -------------------------------------------------------------- oggetti
 
@@ -172,12 +207,20 @@ class ItemService {
         return {'repellentUntil': until(minutes: kRepellentMinutes, rounds: kRepellentRounds)};
       });
 
-  /// Revitalizzante: il Pokémon sconfitto si rialza subito. Al tavolo annulla la fase da fermo dopo la sconfitta
-  /// (resti nel rifugio, ma hai di nuovo le tue azioni).
+  /// Revitalizzante: il Pokémon sconfitto si rialza subito. Al tavolo annulla la fase da fermo dopo la sconfitta e
+  /// non finisci nel rifugio: torni nel settore dove hai lottato (`defeatFrom`) e hai di nuovo le tue azioni.
   static Future<void> useRevive(String uid) async {
     await _consume(uid, ItemId.revitalizzante, effect: (u) {
       if (!isActive(u['koUntil'])) throw Exception('Il tuo Pokémon non è esausto');
-      return {'koUntil': FieldValue.delete()};
+      final from = u['defeatFrom'];
+      return {
+        'koUntil': FieldValue.delete(),
+        'defeatFrom': FieldValue.delete(),
+        if (kTableMode && from is Map && from['zone'] != null && from['sector'] != null) ...{
+          'pos': {'zone': from['zone'], 'sector': from['sector']},
+          if (from['zoneSince'] != null) 'zoneSince': from['zoneSince'],
+        },
+      };
     });
     if (kTableMode && !kTableTurns) {
       final party = await PartyService.actualParty(uid);
@@ -453,7 +496,20 @@ class ItemService {
     return max(1, p);
   }
 
-  static Future<void> buy(String uid, ItemId id) async {
+  /// Valore di uno strumento dato in cambio all'emporio: metà del suo prezzo, per difetto (0 = non si scambia).
+  static int tradeInValue(ItemId id) => itemDef(id).price ~/ 2;
+
+  /// Strumenti della borsa che l'emporio prende in cambio.
+  static List<ItemId> tradeInOptions(Map<String, int> inv) => [
+        for (final d in kItems)
+          if ((inv[d.key] ?? 0) > 0 && tradeInValue(d.id) > 0) d.id,
+      ];
+
+  /// Prezzo da pagare dando in cambio [tradeIn]: il suo valore si scala dal prezzo (minimo 0, niente resto).
+  static int priceWithTradeIn(int price, ItemId? tradeIn) => tradeIn == null ? price : max(0, price - tradeInValue(tradeIn));
+
+  /// Acquisto all'emporio; con [tradeIn] dai in cambio uno strumento della borsa (vale metà del suo prezzo).
+  static Future<void> buy(String uid, ItemId id, {ItemId? tradeIn}) async {
     final ref = userRef(uid);
     final passives = await AbilityService.passives(uid);
     final limit = bagLimitFor(passives, kBagLimit);
@@ -463,9 +519,14 @@ class ItemService {
       final def = itemDef(id);
       if (!def.buyable) throw Exception('${def.name} non si compra');
       final coins = coinsOf(u);
-      final price = priceFor(def, u, passives: passives);
-      if (coins < price) throw Exception('Monete insufficienti (servono $price 🪙)');
       final inv = readInventory(u);
+      if (tradeIn != null) {
+        if (tradeInValue(tradeIn) <= 0) throw Exception('${itemDef(tradeIn).name} non si scambia all’emporio');
+        if ((inv[tradeIn.name] ?? 0) <= 0) throw Exception('Non hai più ${itemDef(tradeIn).name}');
+        inv[tradeIn.name] = inv[tradeIn.name]! - 1; // libera anche il posto in borsa
+      }
+      final price = priceWithTradeIn(priceFor(def, u, passives: passives), tradeIn);
+      if (coins < price) throw Exception('Monete insufficienti (servono $price 🪙)');
       if (!addItem(inv, id.name, 1, limit)) throw Exception('Borsa piena ($limit oggetti)');
       tx.set(ref, {'inventory': inv, 'coins': coins - price}, SetOptions(merge: true));
     });
@@ -508,13 +569,14 @@ class ItemService {
   static Future<void> craft(String uid, Recipe r) => _craft(uid, r.inputs, r.output);
 
   /// Forgia: la ricetta [r] fatta con 1 solo ingrediente ([pay]).
-  static Future<void> craftWith(String uid, Recipe r, ItemId pay) => _craft(uid, {pay: 1}, r.output);
+  static Future<void> craftWith(String uid, Recipe r, ItemId pay, {bool anywhere = false}) =>
+      _craft(uid, {pay: 1}, r.output, anywhere: anywhere);
 
-  static Future<void> _craft(String uid, Map<ItemId, int> inputs, ItemId output) async {
+  static Future<void> _craft(String uid, Map<ItemId, int> inputs, ItemId output, {bool anywhere = false}) async {
     final ref = userRef(uid);
     final limit = await bagLimit(uid);
     // fuori dalla transazione: sul web gli errori lanciati lì dentro arrivano illeggibili
-    final where = forgeBlock((await ref.get()).data());
+    final where = anywhere ? null : forgeBlock((await ref.get()).data());
     if (where != null) throw Exception(where);
     return _db.runTransaction<void>((tx) async {
       final u = (await tx.get(ref)).data() ?? {};

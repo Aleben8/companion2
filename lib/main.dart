@@ -8,14 +8,17 @@ import 'screens/login_screen.dart';
 import 'services/location_service.dart';
 import 'services/mode_service.dart';
 import 'services/session.dart';
+import 'services/theme_settings.dart';
 import 'theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  final dark = await ThemeSettings.load();
   runApp(MultiProvider(
     providers: [
-      ChangeNotifierProvider(create: (_) => Session()),
+      ChangeNotifierProvider(create: (_) => ThemeSettings(dark)),
+      ChangeNotifierProvider(create: (_) => Session()..restore()),
       ChangeNotifierProvider(create: (_) => LocationService()),
       ChangeNotifierProvider(create: (_) => ModeService()),
     ],
@@ -28,12 +31,21 @@ class CompanionApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final dark = context.watch<ThemeSettings>().dark;
     return MaterialApp(
       title: 'Companion',
       debugShowCheckedModeBanner: false,
-      theme: buildTheme(),
-      home: Consumer<Session>(
-        builder: (_, s, __) => s.isLoggedIn ? const HomeScreen() : const LoginScreen(),
+      theme: buildTheme(dark: dark),
+      // cambiando tema la Home si ricostruisce da capo: i colori (Pal) si rileggono ovunque
+      home: KeyedSubtree(
+        key: ValueKey(dark),
+        child: Consumer<Session>(
+          builder: (_, s, __) => s.isLoggedIn
+              ? const HomeScreen()
+              : s.restoring
+                  ? const Scaffold(body: Center(child: CircularProgressIndicator()))
+                  : const LoginScreen(),
+        ),
       ),
     );
   }

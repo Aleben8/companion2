@@ -176,7 +176,7 @@ class _HereSectorsState extends State<HereSectors> {
       Padding(
         padding: const EdgeInsets.only(top: 4),
         child: myZoneTraces.isEmpty
-            ? const Text('Non hai lasciato tracce visibili in questa zona.', style: TextStyle(color: Pal.sub, fontSize: 12))
+            ? Text('Non hai lasciato tracce visibili in questa zona.', style: TextStyle(color: Pal.sub, fontSize: 12))
             : Row(children: [
                 Text('Le tue tracce in ${z.name}: ', style: const TextStyle(fontSize: 12)),
                 TraceMeter(_strongest(myZoneTraces)),
@@ -185,7 +185,7 @@ class _HereSectorsState extends State<HereSectors> {
                       ' · ${myZoneTraces.length} ${myZoneTraces.length == 1 ? 'traccia' : 'tracce'} in '
                       '${{for (final t in myZoneTraces) _i(t['sector'])}.length} '
                       '${{for (final t in myZoneTraces) _i(t['sector'])}.length == 1 ? 'settore' : 'settori'}',
-                      style: const TextStyle(fontSize: 12, color: Pal.sub),
+                      style: TextStyle(fontSize: 12, color: Pal.sub),
                       overflow: TextOverflow.ellipsis),
                 ),
               ]),
@@ -193,7 +193,7 @@ class _HereSectorsState extends State<HereSectors> {
       if (!widget.myTurn && widget.blockReason != null)
         Padding(
           padding: const EdgeInsets.only(top: 2),
-          child: Text(widget.blockReason!, style: const TextStyle(color: Pal.sub, fontSize: 12)),
+          child: Text(widget.blockReason!, style: TextStyle(color: Pal.sub, fontSize: 12)),
         ),
       const SizedBox(height: 6),
       for (var s = 1; s <= z.sectors; s++) _row(s, notes(s), canGo(s), sel == s, cost(s), reason(s), colors, mineAt(s), round),
@@ -215,7 +215,7 @@ class _HereSectorsState extends State<HereSectors> {
           child: Row(children: [
             const Text('Entrando lascerai una traccia ', style: TextStyle(fontSize: 12)),
             TraceMeter(traceStrength(TableLayout.typeOf(_zone, sel), visible: _visible), label: true),
-            const Expanded(
+            Expanded(
               child: Text(' (nessuna con Passo felpato o Svanire)',
                   style: TextStyle(fontSize: 11, color: Pal.sub), overflow: TextOverflow.ellipsis),
             ),
@@ -252,7 +252,7 @@ class _HereSectorsState extends State<HereSectors> {
         margin: const EdgeInsets.only(bottom: 6),
         padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
         decoration: BoxDecoration(
-          color: here ? colors.first.withOpacity(0.15) : (grey ? const Color(0xFFF1F2F4) : Colors.white),
+          color: here ? colors.first.withOpacity(0.15) : (grey ? Pal.soft : Pal.card),
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
             color: selected ? Pal.ink : (here ? colors.first : (grey ? Pal.line : colors.first.withOpacity(0.6))),
@@ -289,7 +289,7 @@ class _HereSectorsState extends State<HereSectors> {
               if (here && type != null)
                 Padding(
                   padding: const EdgeInsets.only(top: 2),
-                  child: Text(type.rules, style: const TextStyle(fontSize: 12, color: Pal.sub, height: 1.25)),
+                  child: Text(type.rules, style: TextStyle(fontSize: 12, color: Pal.sub, height: 1.25)),
                 ),
               if (mine.isNotEmpty) _traceLine(mine, round),
               for (final n in notes)
@@ -351,7 +351,7 @@ Widget myTraceLine(List<Map<String, dynamic>> mine, int round, {String lead = 'L
     TraceMeter(strongestTrace(mine), label: true),
     Flexible(
       child: Text(' · $kinds · ancora ${left <= 0 ? 'per questa fase' : '$left ${left == 1 ? 'fase' : 'fasi'}'}',
-          style: const TextStyle(fontSize: 12, color: Pal.sub), overflow: TextOverflow.ellipsis),
+          style: TextStyle(fontSize: 12, color: Pal.sub), overflow: TextOverflow.ellipsis),
     ),
   ]);
 }
@@ -380,24 +380,24 @@ class MyTracesHere extends StatelessWidget {
           return Container(
             margin: const EdgeInsets.only(top: 8),
             padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
-            decoration: BoxDecoration(color: const Color(0xFFF6F3EC), borderRadius: BorderRadius.circular(12)),
+            decoration: BoxDecoration(color: Pal.tint(const Color(0xFFF6F3EC)), borderRadius: BorderRadius.circular(12)),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               const Text('Le tue tracce', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
               const SizedBox(height: 3),
               if (here.isEmpty)
-                const Text('Qui non hai lasciato tracce visibili.', style: TextStyle(fontSize: 12, color: Pal.sub))
+                Text('Qui non hai lasciato tracce visibili.', style: TextStyle(fontSize: 12, color: Pal.sub))
               else
                 myTraceLine(here, round, lead: 'Qui: '),
               const SizedBox(height: 2),
               if (elsewhere.isEmpty)
-                Text('Nel resto di ${zoneSpec(zone).name}: nessuna.', style: const TextStyle(fontSize: 12, color: Pal.sub))
+                Text('Nel resto di ${zoneSpec(zone).name}: nessuna.', style: TextStyle(fontSize: 12, color: Pal.sub))
               else
                 Row(children: [
                   Text('Nel resto di ${zoneSpec(zone).name}: ', style: const TextStyle(fontSize: 12)),
                   TraceMeter(strongestTrace(elsewhere)),
                   Flexible(
                     child: Text(' in $sectors ${sectors == 1 ? 'settore' : 'settori'}',
-                        style: const TextStyle(fontSize: 12, color: Pal.sub), overflow: TextOverflow.ellipsis),
+                        style: TextStyle(fontSize: 12, color: Pal.sub), overflow: TextOverflow.ellipsis),
                   ),
                 ]),
             ]),
@@ -421,7 +421,7 @@ class TraceImpact extends StatelessWidget {
           if (strength != null) TraceMeter(strength!, label: true),
           if (note != null)
             Flexible(
-              child: Text(' · $note', style: const TextStyle(fontSize: 11, color: Pal.sub), overflow: TextOverflow.ellipsis),
+              child: Text(' · $note', style: TextStyle(fontSize: 11, color: Pal.sub), overflow: TextOverflow.ellipsis),
             ),
         ]),
       );

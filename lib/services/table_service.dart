@@ -8,6 +8,7 @@ import '../items.dart';
 import '../mode.dart';
 import '../progress.dart';
 import '../constants.dart';
+import '../families.dart';
 import '../table/events.dart';
 import '../table/phases.dart';
 import '../table/sectors.dart';
@@ -18,6 +19,7 @@ import '../table/zones.dart';
 import 'ability_service.dart';
 import 'battle_service.dart';
 import 'clue_service.dart';
+import 'companion_service.dart';
 import 'gym_service.dart';
 import 'item_service.dart';
 import 'live_service.dart';
@@ -171,7 +173,7 @@ class TableService {
     for (final d in (await trapsCol(party).get()).docs) {
       batch.delete(d.reference);
     }
-    for (final name in ['alarms', 'traces', 'trades', 'localsRequests', 'sectorEffects']) {
+    for (final name in ['alarms', 'traces', 'trades', 'localsRequests', 'sectorEffects', 'bets']) {
       for (final d in (await PartyService.party(party).collection(name).get()).docs) {
         batch.delete(d.reference);
       }
@@ -227,6 +229,8 @@ class TableService {
           'searchReadyAt': FieldValue.delete(),
           'wildEncounter': FieldValue.delete(),
           'spotted': FieldValue.delete(),
+          'trainerSeen': FieldValue.delete(),
+          'defeatFrom': FieldValue.delete(),
           'ticketReturn': FieldValue.delete(),
           'lastKind': FieldValue.delete(),
           'waitUntilAction': FieldValue.delete(),
@@ -262,7 +266,13 @@ class TableService {
         SetOptions(merge: true),
       );
       final pk = await AbilityService.pokemonRef(uid);
-      if (pk != null) batch.set(pk, AbilityService.resetFields(), SetOptions(merge: true));
+      if (pk != null) {
+        batch.set(pk, AbilityService.resetFields(), SetOptions(merge: true));
+        // catture della partita precedente (il compagno riparte da zero)
+        for (final c in (await CompanionService.catchesOf(pk).get()).docs) {
+          batch.delete(c.reference);
+        }
+      }
     }
     if (!manualEvents) {
       for (final e in _schedule()) {
@@ -884,6 +894,8 @@ class TableService {
     await uref.set({
       if (to.sector != null) 'pos': {'zone': to.zone, 'sector': to.sector},
       if (to.sector != null && to.zone != zone) 'zoneSince': round,
+      // dove hai lottato: con un Revitalizzante usato mentre sei esausto ci torni (vedi ItemService.useRevive)
+      'defeatFrom': pos != null && !tenacity ? {'zone': pos['zone'], 'sector': pos['sector'], 'zoneSince': me?['zoneSince']} : FieldValue.delete(),
       'spotted': FieldValue.delete(),
       'wildEncounter': FieldValue.delete(),
       'priority': FieldValue.delete(),
@@ -1144,6 +1156,16 @@ class TableService {
     }
     final type = TableLayout.typeOf(zone, sector);
     final msgs = <String>[];
+    // incontri selvatici: con la via della Cattura in gioco in quasi tutti i settori (kWildChanceBySector, mai nella
+    // Gilda), altrimenti solo nei selvaggi come prima. Si tira subito: se esce un selvatico ha la precedenza su chi è
+    // nel settore (che si nasconde gratis, "distrazione"); chi entra lo saprà a incontro finito.
+    final catching = activeWays((await stateRef(party).get()).data()).contains(Way.cattura);
+    final wildChance = catching
+        ? (TableLayout.isGuild(zone, sector) ? 0.0 : (kWildChanceBySector[type] ?? 0))
+        : (type == SectorType.selvaggio ? kWildEncounterChance : 0.0);
+    final wildRoll = wildChance > 0 && _rnd.nextDouble() < wildChance;
+    final hereOthers = wildRoll ? await _playersIn(party, uid, zone, sector) : const <String>[];
+    var distracted = false;
     // Correnti ascensionali: il primo ingresso in una zona a ogni giro non lascia traccia
     final updraft = zone != from && mob.passives.contains(Ab.correnti) && _i(me?['updraftRound'], -1) != TableClock.round;
     if (updraft) {
@@ -1164,7 +1186,10 @@ class TableService {
         }, force: brambles);
       }
       await _checkAlarms(party, uid, zone, sector);
-      if (await _checkSpotted(party, uid, zone, sector)) {
+      if (hereOthers.isNotEmpty) {
+        // il selvatico ingaggia chi entra: chi è nel settore lo elude senza costo
+        distracted = true;
+      } else if (await _checkSpotted(party, uid, zone, sector)) {
         msgs.add('Qualcuno nel settore ti ha notato! Per eluderlo usa $kEludeCost azione oppure una Fune di fuga.');
       }
       if (await _checkTrap(party, uid, zone, sector)) {
@@ -1185,15 +1210,18 @@ class TableService {
     }
     // abilità degli altri in questo settore/zona: Rovi, Esca tossica, Gelata, Imboscata, Vedetta
     msgs.addAll(await AbilityService.onEnter(party: party, uid: uid, fromZone: from, zone: zone, sector: sector));
-    // incontri selvatici: con la via della Cattura in gioco in quasi tutti i settori (kWildChanceBySector, mai nella
-    // Gilda), altrimenti solo nei selvaggi come prima
-    final catching = activeWays((await stateRef(party).get()).data()).contains(Way.cattura);
-    final wildChance = catching
-        ? (TableLayout.isGuild(zone, sector) ? 0.0 : (kWildChanceBySector[type] ?? 0))
-        : (type == SectorType.selvaggio ? kWildEncounterChance : 0.0);
-    if (msgs.isEmpty && wildChance > 0 && _rnd.nextDouble() < wildChance) {
+    if (msgs.isEmpty && wildRoll) {
       final name = await _startWildEncounter(uid, zone, sector);
       msgs.add('Un $name selvatico ti sbarra la strada! Affrontalo o fuggi (costa $kWildFleeCost azione).');
+      if (distracted) {
+        // Distrazione: chi è nel settore si nasconde gratis; chi entra lo scopre a incontro finito
+        await ItemService.userRef(uid).set({'trainerSeen': {'zone': zone, 'sector': sector}}, SetOptions(merge: true));
+        await AbilityService.notice(party, hereOthers,
+            '🫥 $uid è entrato nel tuo settore, ma un $name selvatico l’ha ingaggiato: ti sei nascosto senza costo');
+      }
+    } else if (distracted && await _checkSpotted(party, uid, zone, sector)) {
+      // il selvatico non è uscito (trappola, Rovi...): la furtività si tira come sempre
+      msgs.add('Qualcuno nel settore ti ha notato! Per eluderlo usa $kEludeCost azione oppure una Fune di fuga.');
     }
     if (zoneXp != null) msgs.add('Nuova zona: $zoneXp');
     return msgs.isEmpty ? null : msgs.join('\n');
@@ -1208,6 +1236,26 @@ class TableService {
     final p = (await ItemService.userRef(uid).collection('Pokemon').doc(pk).get()).data();
     // destrezza (Vel) e percezione (DefSpec) contano anche i bonus dei livelli
     return p == null ? null : BattleService.withLevelStats(p);
+  }
+
+  /// Gli altri giocatori nel settore [zone]/[sector].
+  static Future<List<String>> _playersIn(String party, String uid, String zone, int sector) async => [
+        for (final p in (await PartyService.players(party).get()).docs)
+          if (p.id != uid)
+            if ((await ItemService.userRef(p.id).get()).data()?['pos'] case final Map pos
+                when pos['zone'] == zone && _i(pos['sector']) == sector)
+              p.id,
+      ];
+
+  /// Finito l'incontro selvatico: se intanto un allenatore si era nascosto nel settore, chi è entrato lo scopre.
+  static Future<void> trainerSeenNotice(String party, String uid) async {
+    final uref = ItemService.userRef(uid);
+    final seen = (await uref.get()).data()?['trainerSeen'];
+    if (seen is! Map) return;
+    await uref.set({'trainerSeen': FieldValue.delete()}, SetOptions(merge: true));
+    final place = '${zoneSpec('${seen['zone']}').name}, settore ${seen['sector']}';
+    await AbilityService.notice(party, [uid],
+        '👣 Mentre eri alle prese con il selvatico hai notato il passaggio di un allenatore ($place). Ormai si è nascosto.');
   }
 
   /// Chi entra in un settore dove ci sono altri giocatori tira d20 + destrezza (Velocità) contro la CD
@@ -1536,6 +1584,25 @@ class TableService {
     });
   }
 
+  /// Cattura al tavolo: il giocatore tira il d20 e un altro giocatore (a rotazione) approva se ha fatto [kCatchRoll] o
+  /// più. Restituisce chi approva (null se non c'è nessun altro giocatore: allora il dado lo tira la app).
+  static Future<String?> requestCatch(String party,
+      {required String uid, required String battleId, required String playerKey, required String wild}) async {
+    final approver = await _pickApprover(party, uid);
+    if (approver == null) return null;
+    await localsRequests(party).add({
+      'uid': uid,
+      'kind': 'capture',
+      'cd': kCatchRoll,
+      'battleId': battleId,
+      'playerKey': playerKey,
+      'place': wild,
+      'approver': approver,
+      'at': FieldValue.serverTimestamp(),
+    });
+    return approver;
+  }
+
   /// Risposta a una richiesta ai locali: il giocatore ha superato la CD ([great]: di 5 o più)?
   static Future<void> answerLocals(String party, String requestId, String uid, {required bool success, bool great = false}) async {
     await sendLocals(party, uid, success: success, great: great);
@@ -1788,6 +1855,11 @@ class TableService {
     final uid = '${r['uid']}';
     final kind = r['kind'] as String?;
     if (kind == null || kind == 'locals') return answerLocals(party, requestId, uid, success: success, great: great);
+    if (kind == 'capture') {
+      await ref.delete();
+      await BattleService.resolveCatch(battleId: '${r['battleId']}', playerKey: '${r['playerKey']}', success: success);
+      return;
+    }
     final round = _i((await stateRef(party).get()).data()?['round'], 1);
     final uref = ItemService.userRef(uid);
     final lines = <String>[];
@@ -1960,17 +2032,30 @@ class TableService {
   /// Genera il Pokémon selvatico (tipo della zona, forza simile alla tua) e lo mette in attesa
   /// su `Users/{uid}.wildEncounter` finché il giocatore non sceglie se affrontarlo o fuggire.
   static Future<String> _startWildEncounter(String uid, String zone, int sector) async {
-    final spec = zoneSpec(zone);
+    // famiglia estratta dalla tabella della zona, poi un tipo a caso della famiglia (abilita.md)
+    final w = pickWild(zone, rnd: _rnd);
     // selvatici più deboli di un giocatore: kWildStatPoints punti, kWildHp PS, 3 mosse leggere (si possono catturare)
-    final leader = await GymService.generateLeader(spec.type, wild: true, statPoints: kWildStatPoints);
+    final leader = await GymService.generateLeader(w.type, wild: true, statPoints: kWildStatPoints);
     await ItemService.userRef(uid).set({
-      'wildEncounter': {'zone': zone, 'sector': sector, 'type': spec.type, 'name': leader['pokemon'], 'leader': leader},
+      'wildEncounter': {
+        'zone': zone,
+        'sector': sector,
+        'type': w.type,
+        'family': w.family,
+        'name': leader['pokemon'],
+        'leader': leader,
+      },
     }, SetOptions(merge: true));
     return '${leader['pokemon']}';
   }
 
   /// Fuga dall'incontro selvatico: costa [kWildFleeCost] azione (se non ne hai, la perdi al prossimo turno).
   static Future<void> fleeWild(String party, String uid) async {
+    await _fleeWild(party, uid);
+    await trainerSeenNotice(party, uid);
+  }
+
+  static Future<void> _fleeWild(String party, String uid) async {
     final uref = ItemService.userRef(uid);
     final u = (await uref.get()).data();
     if (u?['wildEncounter'] is! Map) throw Exception('Non c’è nessun Pokémon selvatico');
@@ -2006,7 +2091,7 @@ class TableService {
       gym: {'name': '${w['name']} selvatico', 'type': w['type'], 'leader': w['leader']},
       uid: uid,
       pk: pk,
-      extra: {'wild': true, 'zone': w['zone']},
+      extra: {'wild': true, 'zone': w['zone'], 'wildType': w['type'], 'family': w['family']},
       npcHp: kWildHp,
     );
     await uref.set({'wildEncounter': FieldValue.delete()}, SetOptions(merge: true));

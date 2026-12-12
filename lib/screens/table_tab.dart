@@ -38,6 +38,7 @@ import '../widgets/game_manual.dart';
 import '../widgets/game_popups.dart';
 import '../widgets/game_status.dart';
 import 'here_sectors.dart';
+import '../widgets/resonance.dart';
 import '../widgets/race_card.dart';
 
 int _i(dynamic v) => v is num ? v.toInt() : 0;
@@ -186,7 +187,7 @@ class _TableTabState extends State<TableTab> {
                 '$players giocatori: l’Hub più ${min(7, players + 1)} biomi estratti a caso. Puoi cambiarli. '
                 '${started ? 'Giro, posizioni, trappole, eventi e indizi ripartono da zero: ognuno ridispone i suoi indizi (strumenti e badge restano). ' : ''}'
                 '${kTableTurns ? 'Tutti partono dall’Hub e l’ordine dei turni è sorteggiato.' : 'Tutti partono dall’Hub. Non ci sono turni: si gioca a fasi del giorno.'}',
-                style: const TextStyle(fontSize: 12, color: Pal.sub),
+                style: TextStyle(fontSize: 12, color: Pal.sub),
               ),
               if (!kTableTurns) ...[
                 const SizedBox(height: 12),
@@ -206,7 +207,7 @@ class _TableTabState extends State<TableTab> {
                   'Ognuno ha $perPhase ${perPhase == 1 ? 'azione' : 'azioni'} per fase; quando tutti le hanno usate si passa '
                   'alla fase successiva (mattina → pomeriggio → sera → notte). Le azioni perse (Trappola, eventi) contano '
                   'come usate; chi non vuole fare nulla può "stare fermo" (+$kWaitHp PS, +$kWaitEnergy energie).',
-                  style: const TextStyle(fontSize: 12, color: Pal.sub),
+                  style: TextStyle(fontSize: 12, color: Pal.sub),
                 ),
               ],
               const SizedBox(height: 12),
@@ -225,7 +226,7 @@ class _TableTabState extends State<TableTab> {
                 threshold('Catture (zone diverse) per il leggendario', catches ?? suggested, (v) => catches = v),
               if (ways.contains(Way.palestre) || ways.contains(Way.cattura))
                 Text('Proposta: zone in gioco − 2, al massimo $kMaxWinThreshold (ora $suggested).',
-                    style: const TextStyle(fontSize: 12, color: Pal.sub)),
+                    style: TextStyle(fontSize: 12, color: Pal.sub)),
               if (ways.isEmpty)
                 const Text('Scegli almeno una via.', style: TextStyle(fontSize: 12, color: Pal.bad)),
               const SizedBox(height: 8),
@@ -292,7 +293,7 @@ class _TableTabState extends State<TableTab> {
                 'Scegli quanti settori ha ogni zona e di che tipo sono (${work.values.fold<int>(0, (a, l) => a + l.length)} '
                 'settori in tutto). Se togli dei settori a partita in corso, quello che c’era (giocatori, tracce, '
                 'indizi, trappole) finisce nell’ultimo settore rimasto.',
-                style: const TextStyle(fontSize: 12, color: Pal.sub),
+                style: TextStyle(fontSize: 12, color: Pal.sub),
               ),
               for (final z in kZones) ...[
                 Row(children: [
@@ -312,7 +313,7 @@ class _TableTabState extends State<TableTab> {
                 Wrap(spacing: 8, runSpacing: 4, children: [
                   for (var i = 0; i < work[z.id]!.length; i++)
                     Row(mainAxisSize: MainAxisSize.min, children: [
-                      Text('${i + 1}', style: const TextStyle(fontWeight: FontWeight.w700, color: Pal.sub)),
+                      Text('${i + 1}', style: TextStyle(fontWeight: FontWeight.w700, color: Pal.sub)),
                       const SizedBox(width: 4),
                       DropdownButton<SectorType>(
                         value: work[z.id]![i],
@@ -364,7 +365,7 @@ class _TableTabState extends State<TableTab> {
       label: info['title'] == null ? 'I locali ti raccontano' : '${info['title']} · ${ok ? 'riuscito' : 'non riuscito'}',
       labelOnTop: true,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text('${info['place']}', style: const TextStyle(color: Pal.sub, fontSize: 12)),
+        Text('${info['place']}', style: TextStyle(color: Pal.sub, fontSize: 12)),
         const SizedBox(height: 6),
         if (!ok) Text('${info['failText'] ?? 'I locali non sanno nulla (o non vogliono parlare).'}'),
         for (final l in lines) Padding(padding: const EdgeInsets.only(bottom: 4), child: Text('• $l')),
@@ -413,7 +414,7 @@ class _TableTabState extends State<TableTab> {
           content: SizedBox(
             width: 380,
             child: ListView(shrinkWrap: true, children: [
-              const Text(
+              Text(
                 'Spunta le coppie di zone che confinano: ci si sposta solo tra zone collegate '
                 '(altrimenti serve un Biglietto o un treno/traghetto).',
                 style: TextStyle(fontSize: 12, color: Pal.sub),
@@ -528,7 +529,7 @@ class _TableTabState extends State<TableTab> {
       return const Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator()));
     }
     if (_party == null) {
-      return const Padding(
+      return Padding(
         padding: EdgeInsets.all(30),
         child: Center(child: Text('Entra prima in un party (tab Party)', style: TextStyle(color: Pal.sub))),
       );
@@ -572,7 +573,7 @@ class _TableTabState extends State<TableTab> {
                   // al tavolo gli strumenti del Master stanno in fondo (prima dell'avvio restano in cima)
                   if (_master && (!table || !started)) _masterTools(started, st, events),
                   if (!started)
-                    const Padding(
+                    Padding(
                       padding: EdgeInsets.all(24),
                       child: Text(
                         'La partita non è ancora iniziata. Quando tutti sono nel party, chi ha il ruolo di Master la avvia da qui.',
@@ -582,6 +583,7 @@ class _TableTabState extends State<TableTab> {
                     )
                   else ...[
                     // le azioni stanno in tre pannelli che salgono dal basso: in cima, sopra il giorno
+                    ResonanceStrip(party: _party!, me: me), // lotte che risuonano adesso
                     if (table) MyCluesStrip(party: _party!, me: me),
                     RaceCard(party: _party!, me: me), // Corsa al titolo: le vie della vittoria di tutti
                     if (table) _actionTiles(me),
@@ -636,7 +638,7 @@ class _TableTabState extends State<TableTab> {
           ),
         ),
         if (_masterOpen) ...[
-        const Text(
+        Text(
           'Solo per preparare la partita: dopo l’avvio tutti giocano alla pari.',
           style: TextStyle(color: Pal.sub, fontSize: 12),
         ),
@@ -740,7 +742,7 @@ class _TableTabState extends State<TableTab> {
       labelOnTop: true,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Text('Un ${wild['name']} selvatico!', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
-        Text('${z.name}, settore ${wild['sector']}', style: const TextStyle(color: Pal.sub, fontSize: 12)),
+        Text('${z.name}, settore ${wild['sector']}', style: TextStyle(color: Pal.sub, fontSize: 12)),
         const SizedBox(height: 6),
         Text('Ha $kWildHp PS. Se lo abbatti prendi $kXpWild PE (niente monete). Se lo indebolisci fino a $kCatchMaxHp PS o meno puoi lanciare una Poké Ball e '
             'catturarlo (d20 ≥ $kCatchRoll): +$kCoinsWild 🪙 e una cattura per questa zona. '
@@ -776,7 +778,7 @@ class _TableTabState extends State<TableTab> {
           Text(
             'Zone sulla mappa (${zones.length}/${kZones.length}). Mettiti sul posto e premi "Qui", '
             'oppure tieni premuto sulla mappa qui sopra. I settori sono i 4 spicchi Nord, Est, Sud e Ovest.',
-            style: const TextStyle(color: Pal.sub, fontSize: 12),
+            style: TextStyle(color: Pal.sub, fontSize: 12),
           ),
           for (final z in kZones)
             Row(children: [
@@ -820,7 +822,7 @@ class _TableTabState extends State<TableTab> {
         ]),
         const SizedBox(height: 4),
         Text('Un giro ogni ${_i(st['roundMinutes']) == 0 ? kDefaultRoundMinutes : _i(st['roundMinutes'])} minuti. '
-            'Niente turni: si gioca tutti insieme.', style: const TextStyle(color: Pal.sub, fontSize: 12)),
+            'Niente turni: si gioca tutti insieme.', style: TextStyle(color: Pal.sub, fontSize: 12)),
         if (busy != null || search != null) ...[
           const SizedBox(height: 8),
           Wrap(spacing: 6, runSpacing: 6, children: [
@@ -871,7 +873,7 @@ class _TableTabState extends State<TableTab> {
           Flexible(
             child: Text(
               'Le tue azioni: ${per - used} di $per${lostNow > 0 ? ' ($lostNow perse)' : ''}',
-              style: const TextStyle(color: Pal.sub, fontWeight: FontWeight.w700, fontSize: 13),
+              style: TextStyle(color: Pal.sub, fontWeight: FontWeight.w700, fontSize: 13),
             ),
           ),
         ]),
@@ -903,7 +905,7 @@ class _TableTabState extends State<TableTab> {
           style: TextStyle(color: hold.isNotEmpty ? Pal.bad : Pal.sub, fontSize: 12, fontWeight: hold.isNotEmpty ? FontWeight.w700 : null),
         ),
         if (fighting.isNotEmpty && hold.isEmpty)
-          Text('In lotta: ${fighting.join(', ')} (la fase non li aspetta)', style: const TextStyle(color: Pal.sub, fontSize: 12)),
+          Text('In lotta: ${fighting.join(', ')} (la fase non li aspetta)', style: TextStyle(color: Pal.sub, fontSize: 12)),
         const SizedBox(height: 10),
         Text(
           general == null ? '✅ Puoi agire' : '⏳ $general',
@@ -912,14 +914,14 @@ class _TableTabState extends State<TableTab> {
         if (user?['freeAction'] == true)
           const Text('⌛ Clessidra: la prossima azione è libera', style: TextStyle(fontSize: 12)),
         if (general == null && last != null && user?['freeAction'] != true)
-          Text('Ora non puoi ${ActKind.label(last)}: l’hai appena fatto', style: const TextStyle(color: Pal.sub, fontSize: 12)),
+          Text('Ora non puoi ${ActKind.label(last)}: l’hai appena fatto', style: TextStyle(color: Pal.sub, fontSize: 12)),
         Text(
           'Cambi di zona oggi: $today/$kZoneMovesPerDay'
           '${zoneBlock != null && general == null && today < kZoneMovesPerDay ? ' · $zoneBlock' : ''}',
-          style: const TextStyle(color: Pal.sub, fontSize: 12),
+          style: TextStyle(color: Pal.sub, fontSize: 12),
         ),
         if (lastUid != null)
-          Text('Ultimo ad agire: ${lastUid == me ? 'tu' : lastUid}', style: const TextStyle(color: Pal.sub, fontSize: 12)),
+          Text('Ultimo ad agire: ${lastUid == me ? 'tu' : lastUid}', style: TextStyle(color: Pal.sub, fontSize: 12)),
         const SizedBox(height: 10),
         DropButton(
           label: waitBlock == null ? 'Stai fermo (1 azione · +$kWaitHp PS, +$kWaitEnergy energie)' : 'Stai fermo · ${waitBlock.toLowerCase()}',
@@ -1007,7 +1009,7 @@ class _TableTabState extends State<TableTab> {
               child: Icon(i < left ? Icons.circle : Icons.circle_outlined, size: 20, color: i < left ? Pal.warn : Pal.line),
             ),
           const SizedBox(width: 6),
-          Text('$left/$per azioni', style: const TextStyle(color: Pal.sub, fontWeight: FontWeight.w700, fontSize: 13)),
+          Text('$left/$per azioni', style: TextStyle(color: Pal.sub, fontWeight: FontWeight.w700, fontSize: 13)),
         ]),
         const SizedBox(height: 12),
         if (mine)
@@ -1030,13 +1032,13 @@ class _TableTabState extends State<TableTab> {
       margin: const EdgeInsets.only(top: 8),
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
-        color: Colors.white.withOpacity(0.7),
+        color: Pal.card.withOpacity(0.7),
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: const Color(0xFFD08A00), width: 2),
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         const Text('🪙 Il Titolo di Magnate', style: TextStyle(fontWeight: FontWeight.w800)),
-        const Text('Costa $kTitlePrice monete e non costa azioni: chi lo compra vince la partita.',
+        Text('Costa $kTitlePrice monete e non costa azioni: chi lo compra vince la partita.',
             style: TextStyle(color: Pal.sub, fontSize: 12)),
         const SizedBox(height: 8),
         DropButton(
@@ -1067,14 +1069,14 @@ class _TableTabState extends State<TableTab> {
       margin: const EdgeInsets.only(top: 8),
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
-        color: Colors.white.withOpacity(0.7),
+        color: Pal.card.withOpacity(0.7),
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: colors.first, width: 2),
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Text('🐉 Il tuo leggendario: ${l['name']}', style: const TextStyle(fontWeight: FontWeight.w800)),
         Text('Ti aspetta a ${TableService.myLegendaryPlace(l)}. Battilo per diventare Maestro Pokémon (non si cattura). '
-            'Lo sai solo tu.', style: const TextStyle(color: Pal.sub, fontSize: 12)),
+            'Lo sai solo tu.', style: TextStyle(color: Pal.sub, fontSize: 12)),
         const SizedBox(height: 8),
         DropButton(
           label: block ?? 'Sfida il tuo leggendario',
@@ -1109,7 +1111,7 @@ class _TableTabState extends State<TableTab> {
           margin: const EdgeInsets.only(top: 8),
           padding: const EdgeInsets.all(10),
           decoration: BoxDecoration(
-            color: Colors.white.withOpacity(0.7),
+            color: Pal.card.withOpacity(0.7),
             borderRadius: BorderRadius.circular(12),
             border: Border.all(color: Pal.gold.first, width: 2),
           ),
@@ -1120,7 +1122,7 @@ class _TableTabState extends State<TableTab> {
               const Expanded(child: Text('Il Campione', style: TextStyle(fontWeight: FontWeight.w800))),
             ]),
             Text('${leader['trainer'] ?? kChampionTrainer} con ${leader['pokemon'] ?? '?'} ($type) · chi lo batte vince la partita',
-                style: const TextStyle(color: Pal.sub, fontSize: 12)),
+                style: TextStyle(color: Pal.sub, fontSize: 12)),
             const SizedBox(height: 8),
             DropButton(
               label: block ?? 'Sfida il Campione',
@@ -1162,7 +1164,7 @@ class _TableTabState extends State<TableTab> {
           margin: const EdgeInsets.only(top: 8),
           padding: const EdgeInsets.all(10),
           decoration: BoxDecoration(
-            color: Colors.white.withOpacity(0.7),
+            color: Pal.card.withOpacity(0.7),
             borderRadius: BorderRadius.circular(12),
             border: Border.all(color: typeColors('${gym['type']}').first, width: 1.5),
           ),
@@ -1179,7 +1181,7 @@ class _TableTabState extends State<TableTab> {
             Text(
               '${leader['trainer'] ?? 'Allenatore'} con ${leader['pokemon'] ?? '?'} (${gym['type']}) · '
               '${TableLayout.title(zone, sector)}',
-              style: const TextStyle(color: Pal.sub, fontSize: 12),
+              style: TextStyle(color: Pal.sub, fontSize: 12),
             ),
             if (closed != null)
               Text('🚫 $closed: si apre con la protezione di bioma o con una Chiave.',
@@ -1304,7 +1306,7 @@ class _TableTabState extends State<TableTab> {
               : (kTableMode ? z.name : '${z.name} · ${LiveService.sectorLabel(z.id, pos!['sector'])}'),
           style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
         ),
-        if (!kTableMode) const Text('La aggiorna il GPS mentre cammini.', style: TextStyle(color: Pal.sub, fontSize: 12)),
+        if (!kTableMode) Text('La aggiorna il GPS mentre cammini.', style: TextStyle(color: Pal.sub, fontSize: 12)),
         if (table && z != null) ...[
           Builder(builder: (_) {
             final t = TableLayout.typeOf(z.id, _i(pos!['sector']));
@@ -1320,7 +1322,7 @@ class _TableTabState extends State<TableTab> {
                           ? 'La Gilda (${t.label.toLowerCase()} ${pos['sector']}) · qui partono tutti: Mercato centrale e Forgia, '
                               'l’unico posto dove si fa crafting. ${t.rules}'
                           : '${t.label} ${pos['sector']} · ${t.rules}',
-                      style: const TextStyle(color: Pal.sub, fontSize: 12)),
+                      style: TextStyle(color: Pal.sub, fontSize: 12)),
                 ),
               ]),
             );
@@ -1390,12 +1392,12 @@ class _TableTabState extends State<TableTab> {
                 Text(active ? 'EVENTO IN CORSO' : 'EVENTO IN ARRIVO',
                     style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: active ? Pal.bad : Pal.warn)),
               Text(title, style: TextStyle(fontSize: inCard ? 16 : 18, fontWeight: FontWeight.w800)),
-              Text('${z.name} · $when', style: const TextStyle(color: Pal.sub, fontSize: 12)),
+              Text('${z.name} · $when', style: TextStyle(color: Pal.sub, fontSize: 12)),
               const SizedBox(height: 8),
               Text(text, style: const TextStyle(height: 1.35)),
               if (active) ...[
                 const SizedBox(height: 6),
-                Text(def.table, style: const TextStyle(color: Pal.sub, fontStyle: FontStyle.italic, fontSize: 12)),
+                Text(def.table, style: TextStyle(color: Pal.sub, fontStyle: FontStyle.italic, fontSize: 12)),
               ],
               if (blocked.isNotEmpty) ...[
                 const SizedBox(height: 8),
@@ -1465,7 +1467,7 @@ class _TableTabState extends State<TableTab> {
               margin: const EdgeInsets.only(top: 8),
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                color: Colors.white.withOpacity(0.7),
+                color: Pal.card.withOpacity(0.7),
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(color: active ? Pal.bad : Pal.warn, width: 1.5),
               ),
@@ -1500,7 +1502,7 @@ class _TableTabState extends State<TableTab> {
         if (kTableMode) ...[
           Text(
             linked.isEmpty ? 'Nessun collegamento diretto' : 'Collegata a: ${linked.join(', ')}',
-            style: const TextStyle(color: Pal.sub, fontSize: 12),
+            style: TextStyle(color: Pal.sub, fontSize: 12),
           ),
           const SizedBox(height: 6),
         ],
@@ -1535,13 +1537,13 @@ class _TableTabState extends State<TableTab> {
         decoration: BoxDecoration(
           shape: BoxShape.circle,
           gradient: here ? LinearGradient(colors: colors) : null,
-          color: here ? null : (blocked ? Pal.line : Colors.white),
+          color: here ? null : (blocked ? Pal.line : Pal.card),
           border: Border.all(color: blocked ? Pal.sub : colors.first, width: 2),
         ),
         child: here
             ? const Icon(Icons.person_pin_circle, color: Colors.white)
             : blocked
-                ? const Icon(Icons.block, color: Pal.sub, size: 20)
+                ? Icon(Icons.block, color: Pal.sub, size: 20)
                 : Text(
                     // dal vivo i settori sono i punti cardinali
                     !kTableMode && z.sectors == 4 ? const ['N', 'E', 'S', 'O'][s - 1] : '$s',
@@ -1557,34 +1559,51 @@ class _TableTabState extends State<TableTab> {
 // =============================================================================
 
 /// Barra compatta sempre visibile: giro, chi gioca, azioni rimaste.
+/// Al tavolo, nella barra in alto a sinistra di "Companion": l'icona della fase del giorno (toccandola: giorno e fase).
+class PhaseIcon extends StatelessWidget {
+  const PhaseIcon({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    if (!kTableMode || kTableTurns) return const SizedBox.shrink();
+    final uid = context.read<Session>().userName;
+    if (uid == null) return const SizedBox.shrink();
+    return StreamBuilder<String?>(
+      stream: ItemService.watchActualParty(uid),
+      builder: (context, ps) {
+        final p = ps.data;
+        if (p == null) return const SizedBox.shrink();
+        return StreamBuilder<Map<String, dynamic>?>(
+          stream: TableService.watchState(p),
+          builder: (context, snap) {
+            final st = snap.data;
+            if (st == null || st['started'] != true) return const SizedBox.shrink();
+            final round = _i(st['round']);
+            // riquadro nello stile della striscia degli eventi in corso
+            return Tooltip(
+              message: phaseLabel(round),
+              triggerMode: TooltipTriggerMode.tap,
+              child: Container(
+                margin: const EdgeInsets.only(right: 8),
+                width: 38,
+                height: 34,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(color: Pal.strip, borderRadius: BorderRadius.circular(12)),
+                child: Text(phaseIcon(round), style: const TextStyle(fontSize: 18)),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+}
+
 /// Dal vivo: giro, conto alla rovescia al prossimo e zona in cui ti trovi.
 class TurnBar extends StatelessWidget {
   const TurnBar({super.key});
 
   /// Fasi del giorno: giorno, fase e azioni che mancano alla prossima.
-  Widget _phaseBar(Map<String, dynamic> st) {
-    final round = max(1, _i(st['round']));
-    final waiting = waitingFor(st).length;
-    return Container(
-      margin: const EdgeInsets.only(top: 8),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Pal.line, width: 2),
-      ),
-      child: Row(children: [
-        Text(phaseIcon(round), style: const TextStyle(fontSize: 18)),
-        const SizedBox(width: 10),
-        Expanded(
-          child: Text(phaseLabel(round), overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800)),
-        ),
-        Text(waiting == 0 ? 'tutti pronti' : (waiting == 1 ? 'manca 1 giocatore' : 'mancano $waiting giocatori'),
-            style: const TextStyle(color: Pal.sub, fontWeight: FontWeight.w700, fontSize: 12)),
-      ]),
-    );
-  }
-
   Widget _liveBar(Map<String, dynamic> st, Map<String, dynamic>? user) {
     final next = TableService.nextRoundAt(st);
     final pos = user?['pos'] as Map?;
@@ -1593,12 +1612,12 @@ class TurnBar extends StatelessWidget {
       margin: const EdgeInsets.only(top: 8),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       decoration: BoxDecoration(
-        color: busy ? const Color(0xFFFFE9E9) : Colors.white,
+        color: busy ? Pal.tint(const Color(0xFFFFE9E9)) : Pal.card,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: busy ? Pal.bad : Pal.line, width: 2),
       ),
       child: Row(children: [
-        const Icon(Icons.timer_outlined, color: Pal.sub),
+        Icon(Icons.timer_outlined, color: Pal.sub),
         const SizedBox(width: 10),
         Text('Giro ${_i(st['round'])}', style: const TextStyle(fontWeight: FontWeight.w800)),
         const SizedBox(width: 10),
@@ -1606,11 +1625,11 @@ class TurnBar extends StatelessWidget {
           child: Text(
             pos == null ? 'Fuori dalle zone' : zoneSpec('${pos['zone']}').name,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontWeight: FontWeight.w700, color: Pal.sub),
+            style: TextStyle(fontWeight: FontWeight.w700, color: Pal.sub),
           ),
         ),
         if (next != null) ...[
-          const Text('prossimo ', style: TextStyle(fontSize: 12, color: Pal.sub)),
+          Text('prossimo ', style: TextStyle(fontSize: 12, color: Pal.sub)),
           Countdown(next, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
         ],
       ]),
@@ -1631,7 +1650,7 @@ class TurnBar extends StatelessWidget {
             final st = snap.data;
             if (st == null || st['started'] != true) return const SizedBox.shrink();
             if (!kTableMode) return _liveBar(st, uSnap.data);
-            if (!kTableTurns) return _phaseBar(st);
+            if (!kTableTurns) return const SizedBox.shrink(); // la fase è nell'icona in alto, accanto a "Companion"
             if (st['order'] is! List) return const SizedBox.shrink();
             final order = List<String>.from(st['order'] as List);
             final current = order[_i(st['idx'])];
@@ -1640,7 +1659,7 @@ class TurnBar extends StatelessWidget {
               margin: const EdgeInsets.only(top: 8),
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
               decoration: BoxDecoration(
-                color: mine ? const Color(0xFFFFF4D6) : Colors.white,
+                color: mine ? Pal.tint(const Color(0xFFFFF4D6)) : Pal.card,
                 borderRadius: BorderRadius.circular(16),
                 border: Border.all(color: mine ? Pal.warn : Pal.line, width: 2),
               ),
@@ -1655,7 +1674,7 @@ class TurnBar extends StatelessWidget {
                       style: TextStyle(fontWeight: FontWeight.w700, color: mine ? Pal.ink : Pal.sub)),
                 ),
                 Text('${_i(st['actionsLeft'])}/${_i(st['actionsPerTurn'])} azioni',
-                    style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12, color: Pal.sub)),
+                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12, color: Pal.sub)),
               ]),
             );
           },
@@ -1885,7 +1904,7 @@ class ZoneEventsStrip extends StatelessWidget {
                 return Container(
                   margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                  decoration: BoxDecoration(color: Pal.ink, borderRadius: BorderRadius.circular(18)),
+                  decoration: BoxDecoration(color: Pal.strip, borderRadius: BorderRadius.circular(18)),
                   child: Column(children: [
                     for (var i = 0; i < events.length; i++) ...[
                       if (i > 0) Divider(height: 1, color: Colors.white.withOpacity(0.12)),
@@ -2000,7 +2019,7 @@ class PositionStrip extends StatelessWidget {
         return Container(
           margin: const EdgeInsets.fromLTRB(16, 8, 16, 0),
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-          decoration: BoxDecoration(color: Pal.ink, borderRadius: BorderRadius.circular(18)),
+          decoration: BoxDecoration(color: Pal.strip, borderRadius: BorderRadius.circular(18)),
           child: Row(children: [
             Container(
               width: 34,
@@ -2066,7 +2085,7 @@ class MyCluesStrip extends StatelessWidget {
                 margin: const EdgeInsets.only(top: 10),
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: Pal.card,
                   borderRadius: BorderRadius.circular(16),
                   border: Border.all(color: Pal.line, width: 2),
                 ),
@@ -2077,7 +2096,7 @@ class MyCluesStrip extends StatelessWidget {
                       const SizedBox(height: 6),
                       Wrap(spacing: 6, runSpacing: 4, children: [
                         if (mine.isEmpty)
-                          const Text('Nessuno ti ha ancora assegnato indizi', style: TextStyle(color: Pal.sub, fontSize: 12)),
+                          Text('Nessuno ti ha ancora assegnato indizi', style: TextStyle(color: Pal.sub, fontSize: 12)),
                         for (final c in mine)
                           Builder(builder: (_) {
                             final inHand = ClueService.holderOf(c) == me;
@@ -2096,7 +2115,7 @@ class MyCluesStrip extends StatelessWidget {
                           }),
                       ]),
                       const SizedBox(height: 6),
-                      const Text('Per leggerli e sapere dove cercare gli altri vai nella tab Party',
+                      Text('Per leggerli e sapere dove cercare gli altri vai nella tab Party',
                           style: TextStyle(color: Pal.sub, fontSize: 11)),
                     ]),
                   ),
@@ -2104,7 +2123,7 @@ class MyCluesStrip extends StatelessWidget {
                   // il numero di quelli che hai già in mano, in evidenza
                   Text.rich(TextSpan(children: [
                     TextSpan(text: '$found', style: TextStyle(fontSize: 30, fontWeight: FontWeight.w900, color: _colors.first)),
-                    TextSpan(text: '/$total', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: Pal.sub)),
+                    TextSpan(text: '/$total', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: Pal.sub)),
                   ])),
                 ]),
               );

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../abilities.dart';
+import '../families.dart';
 import '../mode.dart';
 import '../services/ability_service.dart';
 import '../services/item_service.dart';
@@ -112,6 +113,7 @@ class _AbilityOfferCardState extends State<AbilityOfferCard> {
     if (!mounted) return;
     final offer = [for (final k in offerKeys) if (abilityDef(k) != null) abilityDef(k)!];
     final notice = [for (final k in noticeKeys) if (abilityDef(k) != null) abilityDef(k)!];
+    final pk = context.read<Session>().pokemon;
     _open = true;
     await showDialog<void>(
       context: context,
@@ -120,18 +122,15 @@ class _AbilityOfferCardState extends State<AbilityOfferCard> {
         content: SingleChildScrollView(
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             if (offer.isNotEmpty)
-              const Text('Sei salito di livello: scegli una delle due abilità per il tuo Pokémon.',
+              Text('Sei salito di livello: scegli una delle abilità per il tuo Pokémon.',
                   style: TextStyle(color: Pal.sub, fontSize: 12)),
             for (final d in offer.isNotEmpty ? offer : notice)
               Container(
                 margin: const EdgeInsets.only(top: 10),
                 padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: typeColors(d.type).first, width: 1.5),
-                ),
+                decoration: _offerBox(d, _fromCompanion(pk, d)),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  if (_fromCompanion(pk, d)) _companionTag(pk),
                   AbilityTile(d),
                   if (offer.isNotEmpty) ...[
                     const SizedBox(height: 8),
@@ -207,18 +206,15 @@ class _AbilityOfferCardState extends State<AbilityOfferCard> {
           label: 'Nuova abilità',
           labelOnTop: true,
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            const Text('Sei salito di livello: scegli una delle due abilità per il tuo Pokémon.',
+            Text('Sei salito di livello: scegli una delle abilità per il tuo Pokémon.',
                 style: TextStyle(color: Pal.sub, fontSize: 12)),
             for (final d in offer)
               Container(
                 margin: const EdgeInsets.only(top: 10),
                 padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: typeColors(d.type).first, width: 1.5),
-                ),
+                decoration: _offerBox(d, _fromCompanion(pk, d)),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  if (_fromCompanion(pk, d)) _companionTag(pk),
                   AbilityTile(d),
                   const SizedBox(height: 8),
                   DropButton(
@@ -256,7 +252,7 @@ class _AbilitiesCardState extends State<AbilitiesCard> {
         context: context,
         builder: (ctx) => SimpleDialog(title: Text(title), children: [
           for (final o in options) SimpleDialogOption(onPressed: () => Navigator.pop(ctx, o.$1), child: Text(o.$2)),
-          SimpleDialogOption(onPressed: () => Navigator.pop(ctx), child: const Text('Annulla', style: TextStyle(color: Pal.sub))),
+          SimpleDialogOption(onPressed: () => Navigator.pop(ctx), child: Text('Annulla', style: TextStyle(color: Pal.sub))),
         ]),
       );
 
@@ -354,9 +350,9 @@ class _AbilitiesCardState extends State<AbilitiesCard> {
           border: Border.all(color: Pal.line, width: 1.5),
         ),
         child: Row(children: [
-          const Icon(Icons.lock_outline, size: 18, color: Pal.sub),
+          Icon(Icons.lock_outline, size: 18, color: Pal.sub),
           const SizedBox(width: 8),
-          Expanded(child: Text(text, style: const TextStyle(color: Pal.sub, fontSize: 12))),
+          Expanded(child: Text(text, style: TextStyle(color: Pal.sub, fontSize: 12))),
         ]),
       );
 
@@ -396,7 +392,7 @@ class _AbilitiesCardState extends State<AbilitiesCard> {
                   if (!widget.compact)
                     Padding(
                       padding: const EdgeInsets.only(top: 3, left: 4),
-                      child: Text('${d.text} Ricarica ${d.cooldown} giri.', style: const TextStyle(color: Pal.sub, fontSize: 12)),
+                      child: Text('${d.text} Ricarica ${d.cooldown} giri.', style: TextStyle(color: Pal.sub, fontSize: 12)),
                     ),
                 ]),
               );
@@ -438,13 +434,66 @@ class _AbilitiesCardState extends State<AbilitiesCard> {
           labelOnTop: true,
           child: have.isEmpty
               ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  const Text('Il tuo Pokémon non ha ancora abilità: a ogni palestra vinta in questa partita ne sblocchi una.',
+                  _familyLine(pk),
+                  Text('Il tuo Pokémon non ha ancora abilità: ne sblocchi una a ogni nuova abilità guadagnata in partita.',
                       style: TextStyle(color: Pal.sub, fontSize: 12)),
                   body,
                 ])
-              : body,
+              : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [_familyLine(pk), body]),
         );
       }));
+}
+
+/// La carta viene dal compagno (terza carta della "Nuova abilità")?
+bool _fromCompanion(Map<String, dynamic>? pk, AbilityDef d) {
+  final f = familyOfAbility(d.key)?.key;
+  return f != null && f == pk?['companionFamily'] && f != familyOfPokemon(pk)?.key;
+}
+
+/// Bordo della carta: quella del compagno ha il bordo doppio azzurro, come il cristallo.
+BoxDecoration _offerBox(AbilityDef d, bool companion) => BoxDecoration(
+      color: companion ? Pal.tint(const Color(0xFFEAF6FD)) : Pal.card,
+      borderRadius: BorderRadius.circular(14),
+      border: Border.all(color: companion ? const Color(0xFF84A9F5) : typeColors(d.type).first, width: companion ? 3 : 1.5),
+    );
+
+/// "Dal tuo compagno": cristallo e nome della cattura.
+Widget _companionTag(Map<String, dynamic>? pk) {
+  final fam = familyDef('${pk?['companionFamily'] ?? ''}');
+  return Padding(
+    padding: const EdgeInsets.only(bottom: 6),
+    child: Row(children: [
+      Image.asset('assets/images/icons/spilla_cristallo.png', width: 22, height: 22),
+      const SizedBox(width: 6),
+      Expanded(
+        child: Text('Dal tuo compagno${fam != null ? ' · famiglia ${fam.name}' : ''}',
+            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Color(0xFF5A7FD6))),
+      ),
+    ]),
+  );
+}
+
+/// Famiglia del Pokémon (e del compagno, se c'è): da lì vengono le abilità.
+Widget _familyLine(Map<String, dynamic> pk) {
+  final f = familyOfPokemon(pk);
+  if (f == null) return const SizedBox.shrink();
+  final comp = familyDef('${pk['companionFamily'] ?? ''}');
+  return Padding(
+    padding: const EdgeInsets.only(bottom: 6),
+    child: Wrap(spacing: 8, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
+      Row(mainAxisSize: MainAxisSize.min, children: [
+        Icon(f.icon, size: 16, color: typeColors(f.types.first).first),
+        const SizedBox(width: 4),
+        Text('Famiglia ${f.name}', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12)),
+      ]),
+      if (comp != null && comp.key != f.key)
+        Row(mainAxisSize: MainAxisSize.min, children: [
+          Image.asset('assets/images/icons/spilla_cristallo.png', width: 16, height: 16),
+          const SizedBox(width: 4),
+          Text('Compagno: ${comp.name}', style: TextStyle(fontSize: 12, color: Pal.sub)),
+        ]),
+    ]),
+  );
 }
 
 class _Cancel implements Exception {

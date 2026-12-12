@@ -41,3 +41,18 @@ const Map<String, List<String>> kTypeResist = {
   'Acciaio': ['Normale', 'Erba', 'Ghiaccio', 'Volante', 'Psico', 'Coleottero', 'Roccia', 'Drago', 'Acciaio', 'Folletto'],
   'Folletto': ['Lotta', 'Coleottero', 'Buio'],
 };
+
+// ---- Tipo della mossa (modificale qui) -------------------------------------------
+const int kSameTypeMoveBonus = 1; // mossa del tipo del tuo Pokémon: +1 al danno
+const int kOtherTypeMoveMalus = 1; // mossa di un altro tipo: −1 al danno (minimo 1)
+const int kWeakTypeMoveMalus = 2; // mossa di un tipo a cui il tuo Pokémon è debole: −2 al danno (minimo 1)
+
+/// Bonus (+) o malus (−) al danno (senza tipo della mossa o del Pokémon: 0) di una mossa di tipo [moveType] usata da un Pokémon di tipo [pokemonType] con le
+/// debolezze [weak]. Vale anche per le mosse create con la MT.
+int moveTypeModifier(String? pokemonType, List<String> weak, String? moveType) {
+  final m = (moveType ?? '').trim().toLowerCase();
+  if (m.isEmpty || (pokemonType ?? '').trim().isEmpty) return 0;
+  if ((pokemonType ?? '').trim().toLowerCase() == m) return kSameTypeMoveBonus;
+  if (weak.any((w) => w.trim().toLowerCase() == m)) return -kWeakTypeMoveMalus;
+  return -kOtherTypeMoveMalus;
+}

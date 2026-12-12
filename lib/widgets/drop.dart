@@ -68,7 +68,7 @@ class DropCard extends StatelessWidget {
     final inner = ClipRRect(
       borderRadius: BorderRadius.circular(radius - b),
       child: Container(
-        color: fill ?? (selected ? lighten(colors.first, 0.92) : Colors.white),
+        color: fill ?? (selected ? Pal.tint(lighten(colors.first, 0.92)) : Pal.card),
         child: sideLabel
             ? Stack(children: [
                 Padding(padding: const EdgeInsets.only(left: 36), child: body),
@@ -173,7 +173,7 @@ class _LeafPainter extends CustomPainter {
       ..cubicTo(0, h * 0.35, w * 0.30, 0, w, 0)
       ..cubicTo(w, h * 0.65, w * 0.70, h, 0, h)
       ..close();
-    c.drawPath(p, Paint()..color = Colors.white);
+    c.drawPath(p, Paint()..color = Pal.card);
     c.drawPath(
       p,
       Paint()
@@ -253,7 +253,7 @@ class SectionTitle extends StatelessWidget {
         child: Row(children: [
           const Icon(Icons.water_drop, size: 16, color: Pal.accent),
           const SizedBox(width: 8),
-          Text(text, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: Pal.ink)),
+          Text(text, style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: Pal.ink)),
         ]),
       );
 }
@@ -291,7 +291,7 @@ class HpBar extends StatelessWidget {
         final c = v > 0.5 ? const Color(0xFF58C46B) : (v > 0.2 ? Pal.warn : Pal.bad);
         return Column(children: [
           Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-            const Text('PS', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Pal.sub)),
+            Text('PS', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Pal.sub)),
             Text('$current / $max', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
           ]),
           const SizedBox(height: 4),

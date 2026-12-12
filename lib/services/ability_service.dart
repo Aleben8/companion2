@@ -50,6 +50,9 @@ class AbilityService {
         'abilityUsedRound': FieldValue.delete(),
         'abilityActiveUntil': FieldValue.delete(),
         'abilityActiveKey': FieldValue.delete(),
+        'companionCatchId': FieldValue.delete(), // compagno e sua abilità (le catture si cancellano a parte)
+        'companionFamily': FieldValue.delete(),
+        'companionAbility': FieldValue.delete(),
         ...ProgressService.resetFields(), // PE, livello e statistiche aggiunte: si riparte da zero
       };
 
@@ -167,9 +170,11 @@ class AbilityService {
         return 'Nuova abilità: scegline una';
       }
       if (r.unlock.isNotEmpty) {
+        final comp = [for (final k in r.unlock) if (isCompanionAbility(p, k)) k];
         tx.set(ref, {
           'abilities': FieldValue.arrayUnion(r.unlock),
           'abilityNotice': FieldValue.arrayUnion(r.unlock),
+          if (comp.isNotEmpty) 'companionAbility': comp.first,
         }, SetOptions(merge: true));
         return 'Hai sbloccato: ${r.unlock.map((k) => abilityDef(k)!.name).join(' e ')}';
       }
@@ -185,10 +190,16 @@ class AbilityService {
       final p = (await tx.get(ref)).data() ?? {};
       final offer = [for (final k in (p['abilityOffer'] as List? ?? const [])) '$k'];
       if (!offer.contains(key)) return false;
-      final after = {...p, 'abilities': [...unlockedAbilities(p), key]};
+      final after = {
+        ...p,
+        'abilities': [...unlockedAbilities(p), key],
+        if (isCompanionAbility(p, key)) 'companionAbility': key,
+      };
       final update = <String, dynamic>{
         'abilities': FieldValue.arrayUnion([key]),
         'abilityOffer': FieldValue.delete(),
+        // l'abilità del compagno: il legame diventa definitivo
+        if (isCompanionAbility(p, key)) 'companionAbility': key,
       };
       // badge vinti mentre la scelta era in sospeso
       final next = _i(p['abilityOfferNext']);
@@ -199,6 +210,9 @@ class AbilityService {
         if (r.unlock.isNotEmpty) {
           update['abilities'] = FieldValue.arrayUnion([key, ...r.unlock]);
           update['abilityNotice'] = FieldValue.arrayUnion(r.unlock);
+          for (final k in r.unlock) {
+            if (isCompanionAbility(after, k)) update['companionAbility'] = k;
+          }
         }
       }
       tx.set(ref, update, SetOptions(merge: true));
@@ -316,6 +330,17 @@ class AbilityService {
         if (def.key == Ab.sfida) await assertCanChallenge(party, uid, target);
       case Ab.sismo:
         if (sector == null || !(await quakeSectors(party, uid)).contains(sector)) throw Exception('Scegli un altro settore');
+      case Ab.barricata:
+        // non nel settore di un capopalestra o del leggendario
+        if (kTableMode) {
+          await TableService.loadLayout(party);
+          final pos = (await ItemService.userRef(uid).get()).data()?['pos'] as Map?;
+          final z = '${pos?['zone']}', s = _i(pos?['sector']);
+          if (TableLayout.gymSector(z) == s) throw Exception('Nel settore del capopalestra non si può barricare');
+          final legend = (await TableService.activeEvents(party))
+              .any((e) => e['zone'] == z && e['legendary'] == true && e['defeatedBy'] == null && _i(e['sector']) == s);
+          if (legend) throw Exception('Nel settore del leggendario non si può barricare');
+        }
       case Ab.forgia:
         final opts = forgeOptions();
         if (recipe == null || recipe < 0 || recipe >= opts.length) throw Exception('Scegli una ricetta');
@@ -394,6 +419,11 @@ class AbilityService {
         await map(Ab.escaTossica);
         return AbilityResult('Esca tossica in $place per 2 giri: il primo che entra sarà avvelenato');
       case Ab.scavo:
+        // Anima Zenit: nei settori impervi si tira prima dello strumento normale
+        if (kTableMode && zone != null && here != null && TableLayout.typeOf(zone, here) == SectorType.impervio) {
+          final anima = await ItemService.tryAnima(uid, kAnimaSearchChance, rnd: _rnd);
+          if (anima != null) return AbilityResult('Scavando hai trovato: $anima');
+        }
         if (_rnd.nextDouble() >= kDigChance) return const AbilityResult('Hai scavato, ma non hai trovato niente');
         final txt = await ItemService.grant(uid, items: await ItemService.luckyDrops(uid, [ItemService.randomDrop(rnd: _rnd)]));
         return AbilityResult('Scavando hai trovato: $txt');
@@ -435,7 +465,7 @@ class AbilityService {
         return AbilityResult('Imboscata in $place per 2 giri: se qualcuno entra potrai sfidarlo');
       case Ab.forgia:
         final o = forgeOptions()[recipe!];
-        await ItemService.craftWith(uid, o.recipe, o.pay);
+        await ItemService.craftWith(uid, o.recipe, o.pay, anywhere: true); // Forgia: anche lontano dalla Gilda
         return AbilityResult('Forgia: ${itemDef(o.recipe.output).name} creato con 1 ${itemDef(o.pay).name}');
       case Ab.sonda:
         final lines = await _probe(party, uid, zone!, here!);
@@ -581,7 +611,8 @@ class AbilityService {
       }
     }
     for (final e in await activeEffects(party)) {
-      if ((e['kind'] != Ab.gelata && e['kind'] != Ab.escaTossica) || e['owner'] == uid) continue;
+      // tutti gli effetti di settore degli altri (Gelata, Rovi, Barricata, Esca tossica, Sismo…)
+      if (e['owner'] == uid || e['sector'] == null) continue;
       if (e['zone'] != zone || _i(e['sector']) != sector) continue;
       await effectsCol(party).doc(e['id'] as String).update({'active': false, 'disabledBy': uid});
       out.add('${abilityDef('${e['kind']}')!.name} di ${e['owner']} disattivata');
