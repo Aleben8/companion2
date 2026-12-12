@@ -8,6 +8,7 @@ import '../items.dart';
 import '../mode.dart';
 import '../progress.dart';
 import '../constants.dart';
+import '../families.dart';
 import '../table/events.dart';
 import '../table/phases.dart';
 import '../table/sectors.dart';
@@ -1960,11 +1961,19 @@ class TableService {
   /// Genera il Pokémon selvatico (tipo della zona, forza simile alla tua) e lo mette in attesa
   /// su `Users/{uid}.wildEncounter` finché il giocatore non sceglie se affrontarlo o fuggire.
   static Future<String> _startWildEncounter(String uid, String zone, int sector) async {
-    final spec = zoneSpec(zone);
+    // famiglia estratta dalla tabella della zona, poi un tipo a caso della famiglia (abilita.md)
+    final w = pickWild(zone, rnd: _rnd);
     // selvatici più deboli di un giocatore: kWildStatPoints punti, kWildHp PS, 3 mosse leggere (si possono catturare)
-    final leader = await GymService.generateLeader(spec.type, wild: true, statPoints: kWildStatPoints);
+    final leader = await GymService.generateLeader(w.type, wild: true, statPoints: kWildStatPoints);
     await ItemService.userRef(uid).set({
-      'wildEncounter': {'zone': zone, 'sector': sector, 'type': spec.type, 'name': leader['pokemon'], 'leader': leader},
+      'wildEncounter': {
+        'zone': zone,
+        'sector': sector,
+        'type': w.type,
+        'family': w.family,
+        'name': leader['pokemon'],
+        'leader': leader,
+      },
     }, SetOptions(merge: true));
     return '${leader['pokemon']}';
   }
