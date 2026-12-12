@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../services/battle_service.dart';
+import '../services/ability_service.dart';
 import '../services/item_service.dart';
 import '../services/resonance_service.dart';
 import '../services/session.dart';
@@ -334,17 +335,28 @@ Future<void> showGuildBoard(BuildContext context, String party) => showModalBott
 
 enum _PinState { off, open, closed, fighting }
 
-/// La spilla della Gilda: rosa dei venti di ottone con il cristallo che pulsa quando una lotta risuona.
+/// La spilla della Gilda: rosa dei venti (nel colore del giocatore) con il cristallo che pulsa quando una lotta risuona.
 /// Spenta: cristallo opaco. Scommesse aperte: battito veloce (1 s), con il numero di lotte se più di una.
 /// Scommesse chiuse: battito lento (2,5 s). Fine lotta: un lampo. Combatti tu: cristallo acceso fisso.
-/// Toccandola si apre la lavagna della Gilda.
+/// Toccandola si apre la lavagna della Gilda. La rosa dei venti ha il colore identificativo scelto dal giocatore.
 class GuildPin extends StatelessWidget {
   final double size;
   const GuildPin({super.key, this.size = 34});
 
   @override
   Widget build(BuildContext context) {
-    final uid = context.read<Session>().userName!;
+    final s = context.read<Session>();
+    final uid = s.userName!;
+    final pk = s.pokemonId;
+    if (pk == null) return _pin(context, uid, s.color);
+    // colore dal vivo: se lo cambi nelle impostazioni la spilla si aggiorna subito
+    return StreamBuilder<Map<String, dynamic>?>(
+      stream: AbilityService.watchPokemon(uid, pk),
+      builder: (context, snap) => _pin(context, uid, Session.parseColor(snap.data?['Color']) ?? s.color),
+    );
+  }
+
+  Widget _pin(BuildContext context, String uid, Color color) {
     return StreamBuilder<String?>(
       stream: ItemService.watchActualParty(uid),
       builder: (context, ps) {
@@ -369,7 +381,7 @@ class GuildPin extends StatelessWidget {
               onTap: () => showGuildBoard(context, party),
               child: Tooltip(
                 message: 'La spilla della Gilda',
-                child: _AnimatedPin(state: state, count: live.length, size: size, flashKey: lastEnded),
+                child: _AnimatedPin(state: state, count: live.length, size: size, flashKey: lastEnded, color: color),
               ),
             );
           },
@@ -384,7 +396,8 @@ class _AnimatedPin extends StatefulWidget {
   final int count;
   final double size;
   final String? flashKey;
-  const _AnimatedPin({required this.state, required this.count, required this.size, this.flashKey});
+  final Color color; // colore della rosa dei venti (quello scelto dal giocatore)
+  const _AnimatedPin({required this.state, required this.count, required this.size, this.flashKey, this.color = _brass});
   @override
   State<_AnimatedPin> createState() => _AnimatedPinState();
 }
@@ -467,7 +480,7 @@ class _AnimatedPinState extends State<_AnimatedPin> with TickerProviderStateMixi
                   BoxShadow(color: kResonanceGlow.withOpacity(0.75 * glow), blurRadius: 4 + 12 * glow, spreadRadius: 1 + 4 * glow),
               ]),
             ),
-            Image.asset('assets/images/icons/spilla.png', width: s, height: s, color: _brass, colorBlendMode: BlendMode.srcIn),
+            Image.asset('assets/images/icons/spilla.png', width: s, height: s, color: widget.color, colorBlendMode: BlendMode.srcIn),
             Image.asset('assets/images/icons/spilla_cristallo.png',
                 width: s * 0.62, height: s * 0.62, color: crystal, colorBlendMode: BlendMode.srcIn),
             if (widget.count > 1)

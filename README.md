@@ -382,7 +382,7 @@ Da `risonanza-scommesse.md` (10 dicembre), al tavolo e dal vivo. Regole pure in 
   nella barra in alto, a sinistra, accanto al riquadro della fase del giorno (`PhaseIcon`), visibile da ogni tab: spenta, pulsa veloce (scommesse aperte, 1 s), lenta
   (chiuse, 2,5 s), un lampo a fine lotta, accesa fissa se combatti tu; con `disableAnimations` niente pulsazione.
   Toccandola si apre la lavagna della Gilda (`showGuildBoard`): lotte in corso e ultime 5 finite.
-- **Icone**: `assets/images/icons/spilla.png` (rosa dei venti, colorata in ottone) e `spilla_cristallo.png` (la stella,
+- **Icone**: `assets/images/icons/spilla.png` (rosa dei venti, colorata con il colore identificativo del giocatore, `Color` del Pokémon) e `spilla_cristallo.png` (la stella,
   sfondo reso trasparente, colorata dal grigio-azzurro all'azzurro acceso).
 - Scommettere non dà PE.
 
