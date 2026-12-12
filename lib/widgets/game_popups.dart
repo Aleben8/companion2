@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../abilities.dart';
+import '../items.dart';
 import '../mode.dart';
 import '../screens/battle_tab.dart';
 import '../screens/table_sheets.dart';
@@ -340,10 +341,19 @@ class _GamePopupsWatcherState extends State<GamePopupsWatcher> {
         _betsSub = ResonanceService.watch(party).listen((q) => _onResonance(party, q));
         _checksSub = TableService.watchLocalsRequests(party).listen((q) {
           for (final r in q.docs) {
-            if (r.data()['approver'] != _uid) continue;
+            // Quadrifoglio: la tua prova è fallita, puoi ritirare il dado
+            if (r.data()['uid'] == _uid && r.data()['failed'] == true) {
+              _later(() => showGamePopup(context,
+                  key: 'clover:${r.id}',
+                  title: '🍀 Prova fallita',
+                  colors: itemDef(ItemId.quadrifoglio).colors,
+                  content: (context, close) => CloverCheck(party: party, id: r.id, data: r.data(), me: _uid, close: close)));
+              continue;
+            }
+            if (r.data()['approver'] != _uid || r.data()['failed'] == true) continue;
             // tocca a te approvare una prova
             _later(() => showGamePopup(context,
-                key: 'check:${r.id}',
+                key: 'check:${r.id}:${r.data()['clover'] == true}',
                 title: 'Prova da approvare',
                 colors: Pal.gold,
                 content: (context, close) => CheckAnswer(party: party, id: r.id, data: r.data(), me: _uid, close: close)));
@@ -603,7 +613,11 @@ class CheckAnswer extends StatelessWidget {
                     ? '$who: ha superato la prova?'
                     : '$who: serve $cd o più?',
             style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
-        Text('Guarda il suo tiro al tavolo e rispondi.', style: TextStyle(color: Pal.sub, fontSize: 12)),
+        Text(
+            data['clover'] == true
+                ? '🍀 Ha usato un Quadrifoglio: guarda il nuovo tiro al tavolo e rispondi.'
+                : 'Guarda il suo tiro al tavolo e rispondi.',
+            style: TextStyle(color: Pal.sub, fontSize: 12)),
         _PopupButton(label: 'No', icon: Icons.close, colors: const [Color(0xFF8C8C8C), Color(0xFFBDBDBD)], close: close, action: () => answer(false)),
         _PopupButton(label: cd == null ? 'Sì' : 'Sì, $cd o più', icon: Icons.check, colors: Pal.gold, close: close, action: () => answer(true)),
         if (locals && cd != null)
@@ -612,5 +626,35 @@ class CheckAnswer extends StatelessWidget {
               action: () => answer(true, great: true)),
       ]),
     );
+  }
+}
+
+
+/// Quadrifoglio dopo una prova fallita: ritiri il d20 (si consuma e chi approva giudica il nuovo tiro) o accetti il fallimento.
+class CloverCheck extends StatelessWidget {
+  final String party, id, me;
+  final Map<String, dynamic> data;
+  final VoidCallback? close;
+  const CloverCheck({super.key, required this.party, required this.id, required this.data, required this.me, this.close});
+
+  @override
+  Widget build(BuildContext context) {
+    final cd = (data['cd'] as num?)?.toInt();
+    final def = itemDef(ItemId.quadrifoglio);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+      Text(
+          data['kind'] == 'capture'
+              ? '${data['approver'] ?? 'Chi approva'} dice che la Poké Ball non ha preso ${data['place'] ?? 'il selvatico'}.'
+              : '${data['approver'] ?? 'Chi approva'} dice che la prova non è riuscita.',
+          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+      Text('Hai un Quadrifoglio: puoi ritirare il d20${cd == null ? '' : ' (serve $cd o più)'}. Si consuma.',
+          style: TextStyle(color: Pal.sub, fontSize: 12)),
+      _PopupButton(
+          label: 'Usa il Quadrifoglio e ritira', icon: Icons.casino, colors: def.colors, close: close,
+          action: () => TableService.answerCheckClover(party, id, me, use: true)),
+      _PopupButton(
+          label: 'Accetta il fallimento', icon: Icons.close, colors: const [Color(0xFF8C8C8C), Color(0xFFBDBDBD)], close: close,
+          action: () => TableService.answerCheckClover(party, id, me, use: false)),
+    ]);
   }
 }

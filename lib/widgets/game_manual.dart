@@ -300,6 +300,10 @@ final List<(String, List<String>)> _sections = [
           'definitivo; puoi prenderne al massimo una. Catture e compagno si azzerano a ogni nuova partita.',
       'Anima Zenit: vale una Nuova abilità. Si trova di rado cercando o scavando nei settori impervi ($kAnimaSearchPct%) '
           'e vincendo in PvP contro un giocatore di livello più alto ($kAnimaPvpPct%). Si usa dalla borsa (1 azione).',
+      'Quadrifoglio: ritiri un dado dopo un fallimento. In lotta, se il dado del tuo attacco esce sotto il $kCloverBelow, '
+          'la app ti chiede se usarlo. Fuori dalla lotta, quando chi approva dice che la prova (locali, azioni di settore, '
+          'Poké Ball) non è riuscita, puoi ritirare il d20 e lui giudica il nuovo tiro. Si trova solo con Cerca e Cerca '
+          'tracce ($kCloverFindPct%); non si compra e non si scambia.',
     ],
   ),
   (
@@ -453,6 +457,8 @@ final List<(String, List<String>)> _liveSections = [
           'tipo −$kOtherTypeMoveMalus, di un tipo a cui sei debole −$kWeakTypeMoveMalus (minimo 1). Vale anche per le MT.',
       'Anima Zenit: vale una Nuova abilità. Si ottiene vincendo in PvP contro un giocatore di livello più alto '
           '($kAnimaPvpPct%). Si usa dalla borsa (1 minuto di attesa).',
+      'Quadrifoglio: in lotta, se il dado del tuo attacco esce sotto il $kCloverBelow, la app ti chiede se usarlo per '
+          'ritirarlo. Si trova solo cercando indizi ($kCloverFindPct%); non si compra e non si scambia.',
     ],
   ),
   (

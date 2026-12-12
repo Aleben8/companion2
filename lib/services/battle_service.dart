@@ -389,7 +389,15 @@ class BattleService {
     bool boost = false,
   }) async {
     final ref = battleRef(battleId);
+    // Quadrifoglio: chi ne ha uno tira subito il dado dell'attacco; sotto il 10 la app chiede se ritirarlo
+    final attacking = action == 'attack' || action == 'attackSpec';
+    final String? me = attacking ? (((await ref.get()).data()?[playerKey] as Map?)?['uid'] as String?) : null;
+    final clover = me != null && !me.startsWith('gym:') && await ItemService.hasClover(me);
+    final int? pre = clover ? _rnd.nextInt(20) + 1 : null;
     await ref.update({
+      '$playerKey.preDice': pre ?? FieldValue.delete(),
+      '$playerKey.cloverAsk': pre != null && pre < kCloverBelow ? pre : FieldValue.delete(),
+      '$playerKey.cloverUsed': FieldValue.delete(),
       '$playerKey.boost': boost && (action == 'attack' || action == 'attackSpec'),
       '$playerKey.last_item': action == 'item' ? itemKey : null,
       '$playerKey.last_action': action,
@@ -409,6 +417,25 @@ class BattleService {
       '$npcKey.turn_ready': true,
     });
     // contro un NPC il turno si risolve subito, senza aspettare che lo schermo se ne accorga
+    await processTurn(battleId);
+  }
+
+  /// Risposta al Quadrifoglio ([use]: ritira il dado e lo consuma; altrimenti tieni il tiro). Poi il turno si risolve.
+  static Future<void> answerClover({required String battleId, required String playerKey, required String uid, required bool use}) async {
+    final ref = battleRef(battleId);
+    final p = (await ref.get()).data()?[playerKey] as Map?;
+    final old = p?['cloverAsk'];
+    if (old == null) return;
+    if (use) {
+      await ItemService.consume(uid, ItemId.quadrifoglio);
+      await ref.update({
+        '$playerKey.preDice': _rnd.nextInt(20) + 1,
+        '$playerKey.cloverUsed': old,
+        '$playerKey.cloverAsk': FieldValue.delete(),
+      });
+    } else {
+      await ref.update({'$playerKey.cloverAsk': FieldValue.delete()});
+    }
     await processTurn(battleId);
   }
 
@@ -645,10 +672,11 @@ class BattleService {
     required String action,
     required List<String> targetRes,
     int diceBonus = 0,
+    int? forcedRaw, // dado già tirato (Quadrifoglio: tirato prima del turno, eventualmente ritirato)
     Random? rnd,
   }) {
     final r = rnd ?? _rnd;
-    final rawDice = r.nextInt(20) + 1;
+    final rawDice = forcedRaw ?? r.nextInt(20) + 1;
     final dice = rawDice + diceBonus; // il bonus sposta il tiro verso le categorie più forti
     final stat = (action == 'attack' ? atk : atkSpec) * 0.3;
     final tWeak = (9 - stat).clamp(2, 9).toDouble();
@@ -769,6 +797,8 @@ class BattleService {
         final b = d['playerB'] as Map?;
         final ready = a != null && a['turn_ready'] == true && b != null && b['turn_ready'] == true;
         if (!ready) return true;
+        // Quadrifoglio: si aspetta che chi ha tirato sotto il 10 decida se ritirare
+        if (a['cloverAsk'] != null || b['cloverAsk'] != null) return true;
         tx.update(ref, {'processing': true, 'processingAt': Timestamp.now()});
         return false;
       });
@@ -1128,8 +1158,12 @@ class BattleService {
             ((data['legendary'] == true || data['champion'] == true) && _has(atk, Ab.sangueAntico)
                 ? kAncientBloodDice
                 : 0), // Sangue antico: leggendario e Campione
+        forcedRaw: atk['preDice'] is num ? (atk['preDice'] as num).toInt() : null,
         rnd: rnd,
       );
+      if (atk['cloverUsed'] is num) {
+        log.write('🍀 Quadrifoglio: ${atk['pokemon_name']} ritira il dado (era ${atk['cloverUsed']}).\n');
+      }
       final defAction = def['last_action'];
       // Riflessi: la prima Schiva riesce anche contro un attacco imbloccabile
       final reflexes = defAction == 'dodge' && _has(def, Ab.riflessi) && def['used_riflessi'] != true;
@@ -1317,6 +1351,9 @@ class BattleService {
         if (p[f] == true) updates['$k.$f'] = true;
       }
       if (p['boost'] == true) updates['$k.boost'] = false; // il boost vale per un solo turno
+      for (final f in const ['preDice', 'cloverAsk', 'cloverUsed']) {
+        if (p.containsKey(f)) updates['$k.$f'] = FieldValue.delete();
+      }
     }
     updates['turn_number'] = FieldValue.increment(1);
     updates['maxAtkCat'] = maxCat;

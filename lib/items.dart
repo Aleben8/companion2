@@ -21,6 +21,8 @@ enum ItemId {
   pokeball,
   // abilità (abilita.md): vale una "Nuova abilità"
   anima,
+  // fortuna: ritira un dado dopo un fallimento
+  quadrifoglio,
 }
 
 enum ItemCategory { esplorazione, battaglia, zona }
@@ -503,6 +505,29 @@ const List<ItemDef> kItems = [
     maxInBag: 1,
   ),
 
+  // ---- Quadrifoglio ---------------------------------------------------------------
+  // Non si compra, non esce nei premi casuali e non si scambia: si trova solo cercando indizi e tracce.
+  ItemDef(
+    ItemId.quadrifoglio,
+    'Quadrifoglio',
+    'Porta fortuna: ritiri un dado dopo un fallimento. In lotta, se il dado del tuo attacco esce sotto il $kCloverBelow, '
+        'la app ti chiede se usarlo e tira di nuovo. Fuori dalla lotta, quando una prova al tavolo (locali, azioni di '
+        'settore, Poké Ball) non riesce, puoi ritirare il d20 e chi approva giudica il nuovo tiro. Si trova solo cercando '
+        'indizi e tracce ($kCloverFindPct%). Non si compra e non si scambia.',
+    'Si usa da solo: te lo propone la app dopo un tiro fallito. Si consuma.',
+    [Color(0xFF3F9A5B), Color(0xFF9BD8A6)],
+    liveDescription: 'Porta fortuna: ritiri un dado dopo un fallimento. In lotta, se il dado del tuo attacco esce '
+        'sotto il $kCloverBelow, la app ti chiede se usarlo e tira di nuovo. Si trova solo cercando indizi '
+        '($kCloverFindPct%). Non si compra e non si scambia.',
+    category: ItemCategory.battaglia,
+    price: 0,
+    icon: Icons.spa,
+    rarity: 1,
+    buyable: false,
+    random: false,
+    tradable: false,
+  ),
+
   // ---- Anima Zenit ----------------------------------------------------------------
   // Un frammento di cristallo di richiamo che ha assorbito lo spirito di un Pokémon. Come la MT: niente prezzo, non
   // esce nei premi casuali, non si scambia, al massimo 1 in borsa. Sprite: assets/images/items/anima.png.
@@ -533,6 +558,11 @@ const List<ItemDef> kItems = [
 /// Anima Zenit: probabilità di trovarla (Cerca e Scavo nei settori impervi, solo al tavolo; vittoria in PvP contro
 /// un giocatore di livello più alto).
 const double kAnimaSearchChance = 0.05;
+
+// ---- Quadrifoglio ------------------------------------------------------------------
+const int kCloverBelow = 10; // in battaglia: se il dado dell'attacco esce sotto il 10 puoi ritirarlo
+const double kCloverFindChance = 0.08; // probabilità di trovarlo con Cerca (senza indizi) e con Cerca tracce
+const int kCloverFindPct = 8;
 const double kAnimaPvpChance = 0.25;
 const int kAnimaSearchPct = 5;
 const int kAnimaPvpPct = 25;

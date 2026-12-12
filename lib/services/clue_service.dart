@@ -337,6 +337,8 @@ class ClueService {
     if (found.isEmpty && foreign.isEmpty && kTableMode && sectorType == SectorType.impervio) {
       item = await ItemService.tryAnima(uid, kAnimaSearchChance, rnd: _rnd);
     }
+    // Quadrifoglio: si trova solo cercando indizi e tracce
+    if (item == null && found.isEmpty && foreign.isEmpty) item = await ItemService.tryClover(uid, rnd: _rnd);
     if (item == null && found.isEmpty && foreign.isEmpty && _rnd.nextDouble() < itemChance) {
       final id = ItemService.randomDrop(rnd: _rnd);
       final txt = await ItemService.grant(uid, items: await ItemService.luckyDrops(uid, [id], rnd: _rnd)); // Fortuna

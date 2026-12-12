@@ -139,6 +139,15 @@ class ItemService {
     return grant(uid, items: const [ItemId.anima]);
   }
 
+  /// Quadrifoglio: con probabilità [kCloverFindChance] lo trovi (Cerca senza indizi, Cerca tracce).
+  static Future<String?> tryClover(String uid, {Random? rnd}) async {
+    if ((rnd ?? Random()).nextDouble() >= kCloverFindChance) return null;
+    return grant(uid, items: const [ItemId.quadrifoglio]);
+  }
+
+  static Future<bool> hasClover(String uid) async =>
+      (readInventory((await userRef(uid).get()).data())[ItemId.quadrifoglio.name] ?? 0) > 0;
+
   /// Usa l'Anima Zenit: 1 azione al tavolo (dal vivo un'attesa breve), poi una "Nuova abilità".
   static Future<String> useAnima(String uid, String party) async {
     final u = (await userRef(uid).get()).data();

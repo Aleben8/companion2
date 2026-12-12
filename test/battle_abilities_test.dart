@@ -132,4 +132,12 @@ void main() {
     expect(b['current_energies'], 6);
     expect(a['current_energies'], 10);
   });
+
+  test('Quadrifoglio: vale il dado ritirato (preDice) e il registro lo dice', () {
+    // il Random truccato darebbe 5 (Debole), ma il dado già ritirato è 20
+    final u = _turn({..._fighter('A', action: 'attack', move: hit), 'preDice': 20, 'cloverUsed': 3}, _fighter('B'), 5);
+    expect(u['playerB.current_hp'], 35); // Forte e imbloccabile: 2 + 3
+    expect('${u['last_turn_log']}', contains('Quadrifoglio'));
+    expect(u.containsKey('playerA.preDice'), isTrue); // cancellato a fine turno
+  });
 }

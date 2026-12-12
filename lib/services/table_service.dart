@@ -1549,6 +1549,9 @@ class TableService {
         out.add('👣 ${t['uid']} è partito da qui verso ${zoneSpec('${t['zone']}').name} ($when)');
       }
     }
+    // Quadrifoglio: si trova solo cercando indizi e tracce
+    final clover = await ItemService.tryClover(uid, rnd: _rnd);
+    if (clover != null) out.add('🍀 Tra le tracce hai trovato: $clover');
     if (tracksXp != null) out.add('✨ $tracksXp');
     return out;
   }
@@ -1852,6 +1855,33 @@ class TableService {
     final r = (await ref.get()).data();
     if (r == null) return;
     if (by != null && r['approver'] != null && r['approver'] != by) throw Exception('Questa prova la approva ${r['approver']}');
+    if (r['failed'] == true) return; // aspetta che il giocatore decida sul Quadrifoglio
+    final uid = '${r['uid']}';
+    // Quadrifoglio: prova fallita, chi ha tirato può ritirare il d20 (una volta per prova)
+    if (!success && r['clover'] != true && await ItemService.hasClover(uid)) {
+      await ref.update({'failed': true});
+      return;
+    }
+    return _finishCheck(party, requestId, r, success: success, great: great);
+  }
+
+  /// Risposta al Quadrifoglio dopo una prova fallita: [use] = ritiri il d20 (si consuma) e chi approva giudica il nuovo
+  /// tiro; altrimenti la prova resta fallita.
+  static Future<void> answerCheckClover(String party, String requestId, String uid, {required bool use}) async {
+    final ref = localsRequests(party).doc(requestId);
+    final r = (await ref.get()).data();
+    if (r == null || r['failed'] != true || r['uid'] != uid) return;
+    if (use) {
+      await ItemService.consume(uid, ItemId.quadrifoglio);
+      await ref.update({'failed': FieldValue.delete(), 'clover': true});
+      return;
+    }
+    await _finishCheck(party, requestId, r, success: false);
+  }
+
+  static Future<void> _finishCheck(String party, String requestId, Map<String, dynamic> r,
+      {required bool success, bool great = false}) async {
+    final ref = localsRequests(party).doc(requestId);
     final uid = '${r['uid']}';
     final kind = r['kind'] as String?;
     if (kind == null || kind == 'locals') return answerLocals(party, requestId, uid, success: success, great: great);

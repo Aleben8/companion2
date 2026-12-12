@@ -351,6 +351,8 @@ class _BattleTabState extends State<BattleTab> {
         _LogCard(log: (d['last_turn_log'] ?? '').toString(), turn: turn),
         if (over)
           _ResultCard(data: d, me: me, onNew: _leave, onExit: widget.onExit)
+        else if (mine['cloverAsk'] != null)
+          _CloverAsk(battleId: _battleId!, playerKey: myKey, me: me, roll: (mine['cloverAsk'] as num).toInt())
         else if (d['catchPending'] is Map)
           _CatchWait(pending: Map<String, dynamic>.from(d['catchPending'] as Map), me: me)
         else
@@ -1361,6 +1363,51 @@ class _CatchWait extends StatelessWidget {
   }
 }
 
+
+/// Quadrifoglio in lotta: il dado del tuo attacco è uscito sotto il [kCloverBelow]. Lo ritiri (e il Quadrifoglio si
+/// consuma) o tieni il tiro? Finché non rispondi il turno aspetta.
+class _CloverAsk extends StatefulWidget {
+  final String battleId, playerKey, me;
+  final int roll;
+  const _CloverAsk({required this.battleId, required this.playerKey, required this.me, required this.roll});
+  @override
+  State<_CloverAsk> createState() => _CloverAskState();
+}
+
+class _CloverAskState extends State<_CloverAsk> {
+  bool _busy = false;
+
+  Future<void> _answer(bool use) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      await BattleService.answerClover(battleId: widget.battleId, playerKey: widget.playerKey, uid: widget.me, use: use);
+    } catch (e) {
+      if (mounted) snack(context, '$e'.replaceFirst('Exception: ', ''), error: true);
+    }
+    if (mounted) setState(() => _busy = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final def = itemDef(ItemId.quadrifoglio);
+    return DropCard(
+      colors: def.colors,
+      label: '🍀 Quadrifoglio',
+      labelOnTop: true,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text('Il dado del tuo attacco è ${widget.roll}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+        const SizedBox(height: 4),
+        Text('È sotto il $kCloverBelow. Vuoi usare il Quadrifoglio per ritirarlo? Si consuma e vale il nuovo tiro.',
+            style: TextStyle(color: Pal.sub, fontSize: 13)),
+        const SizedBox(height: 10),
+        DropButton(label: 'Usa il Quadrifoglio', colors: def.colors, height: 44, onTap: _busy ? null : () => _answer(true)),
+        const SizedBox(height: 8),
+        DropButton(label: 'Tieni il tiro', colors: [Pal.sub, Pal.sub], height: 44, onTap: _busy ? null : () => _answer(false)),
+      ]),
+    );
+  }
+}
 
 /// Subito dopo la sconfitta: "Usa Revitalizzante" (se ne hai uno e il Pokémon è esausto). Al tavolo torni nel settore
 /// dove hai lottato invece di restare nel rifugio, e non perdi la fase.

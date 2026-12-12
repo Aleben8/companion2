@@ -417,6 +417,13 @@ stesso contatore (`state.round`) degli eventi di zona. Definizioni e regole in `
   nello Scavo dei settori impervi (solo al tavolo, tirato prima dello strumento normale) e `kAnimaPvpChance` (25%) vincendo
   in PvP contro un giocatore di livello più alto. Si usa dalla borsa (`useAnima`: 1 azione, dal vivo un'attesa); con il kit
   completo dà "Kit completo".
+- **Quadrifoglio** (`ItemId.quadrifoglio`): ritira un dado dopo un fallimento. Non si compra, non si scambia, non esce nei
+  premi casuali: si trova solo con `ItemService.tryClover` (`kCloverFindChance`, 8%) nella Cerca senza indizi e in Cerca
+  tracce. In lotta: chi ne ha uno tira il dado dell'attacco già in `chooseAction` (`playerX.preDice`); sotto
+  `kCloverBelow` (10) scrive `cloverAsk` e `processTurn` aspetta la risposta (`answerClover`: ritira e consuma, oppure
+  tieni il tiro); `rollAttack(forcedRaw:)` usa quel dado. Fuori dalla lotta: se l'approvatore dice "No" a una prova
+  (`answerCheck`) e chi ha tirato ha un Quadrifoglio, la richiesta resta con `failed: true`; il giocatore sceglie
+  (`answerCheckClover`): ritira (`clover: true`, torna all'approvatore, una volta per prova) o accetta il fallimento.
 - **Sblocco salendo di livello** (`esperienza-livelli.md`, al posto dello sblocco con i badge). A ogni passaggio di livello si
   apre il popup **"Sali di livello!"**: oltre a "Migliora una statistica" c'è **"Nuova abilità"**, che apre la scelta tra
   `kAbilityChoices` (2) abilità ancora sbloccabili della famiglia (più la terza del compagno); se ne resta una sola si

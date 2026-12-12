@@ -199,6 +199,7 @@ class _InventoryTabState extends State<InventoryTab> {
           final msg = await ItemService.useAnima(_uid, await _party());
           if (mounted) snack(context, msg);
         case ItemId.biglietto:
+        case ItemId.quadrifoglio:
         case ItemId.caramella:
         case ItemId.fune:
         case ItemId.amuleto:
