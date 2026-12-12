@@ -129,6 +129,41 @@ class ItemService {
 
   static Future<void> consume(String uid, ItemId id) => _consume(uid, id);
 
+  // ------------------------------------------------------------ Anima Zenit
+
+  /// Tiro per l'Anima Zenit: con probabilità [chance] la ricevi, se non ne hai già una. Restituisce il testo del premio.
+  static Future<String?> tryAnima(String uid, double chance, {Random? rnd}) async {
+    if ((rnd ?? Random()).nextDouble() >= chance) return null;
+    final u = (await userRef(uid).get()).data();
+    if ((readInventory(u)[ItemId.anima.name] ?? 0) > 0) return null;
+    return grant(uid, items: const [ItemId.anima]);
+  }
+
+  /// Usa l'Anima Zenit: 1 azione al tavolo (dal vivo un'attesa breve), poi una "Nuova abilità".
+  static Future<String> useAnima(String uid, String party) async {
+    final u = (await userRef(uid).get()).data();
+    if ((readInventory(u)[ItemId.anima.name] ?? 0) <= 0) throw Exception('Non hai un’Anima Zenit');
+    if (u?['wildEncounter'] is Map) throw Exception('Prima affronta o sfuggi al Pokémon selvatico');
+    if (u?['spotted'] is Map) throw Exception('Ti hanno notato: prima elùdili (azione o Fune di fuga)');
+    if (kitComplete(await AbilityService.pokemonOf(uid, u))) throw Exception('Kit completo');
+    final st = (await TableService.stateRef(party).get()).data();
+    if (kTableMode) {
+      if (st?['started'] == true && !kTableTurns) {
+        final why = actBlock(state: st, user: u, uid: uid, kind: ActKind.item);
+        if (why != null) throw Exception(why);
+      }
+    } else {
+      LiveService.assertNotBusy(u);
+    }
+    await _consume(uid, ItemId.anima);
+    if (kTableMode && st?['started'] == true) {
+      await TableService.spendAction(party, uid, kind: ActKind.item);
+    } else if (!kTableMode) {
+      await userRef(uid).set(LiveService.addBusy(u, kLiveEnterWaitMinutes), SetOptions(merge: true));
+    }
+    return await AbilityService.onBadge(uid) ?? 'Hai già tutte le abilità';
+  }
+
   // ------------------------------------------------------------ restrizioni
 
   /// Controlla che il giocatore (e l'eventuale avversario) possano combattere.

@@ -827,6 +827,13 @@ class BattleService {
           final got = await ClueService.onPvpWin(cParty, result.winnerUid!, loserUid);
           if (got != null) txt = '$txt · recuperi il tuo indizio $got';
         }
+        // Anima Zenit: 25% se hai battuto un giocatore di livello più alto
+        if (loserUid != null && !loserUid.startsWith('gym:')) {
+          final higher =
+              await ProgressService.levelOfUser(loserUid) > await ProgressService.levelOfUser(result.winnerUid!);
+          final anima = higher ? await ItemService.tryAnima(result.winnerUid!, kAnimaPvpChance, rnd: _rnd) : null;
+          if (anima != null) txt = '$txt · $anima';
+        }
         await ref.update({'rewardText': txt, 'rewardFor': result.winnerUid});
         // Il più temuto: i giocatori diversi battuti in PvP (lo stesso conta una volta sola)
         if (loserUid != null && !loserUid.startsWith('gym:')) {

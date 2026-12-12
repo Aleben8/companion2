@@ -381,19 +381,34 @@ Da `risonanza-scommesse.md` (10 dicembre), al tavolo e dal vivo. Regole pure in 
 
 ## Abilità dei Pokémon
 
-Progetto completo (regole, tabella delle 54 abilità, note di bilanciamento) in [`abilita.md`](abilita.md). Le regole valgono
+Progetto completo (regole, famiglie, note di bilanciamento) in [`abilita.md`](abilita.md). Le regole valgono
 identiche al tavolo e dal vivo: l'unità è il **giro** (al tavolo una fase del giorno, dal vivo `roundMinutes` minuti), lo
 stesso contatore (`state.round`) degli eventi di zona. Definizioni e regole in `lib/abilities.dart`, Firestore in
 `lib/services/ability_service.dart`, interfaccia in `lib/widgets/abilities_card.dart`.
 
-- **Ogni tipo ha 3 abilità**: 2 attive e 1 passiva (`kAbilities`, chiavi dei tipi come in `kTypes`, `Tipi` e
-  `PkmTypePrim`/`PkmTypeSec`). **Riserva** (`abilityPool`): tipo singolo = le 3 del suo tipo; tipo doppio = le 6 dei due tipi.
-  **Kit completo**: al massimo `kMaxActives` (2) attive e `kMaxPassives` (1) passiva.
+- **Famiglie** (`lib/families.dart`, seconda versione di `abilita.md`): 10 famiglie (`kFamilies`), ogni tipo in una sola.
+  Ogni famiglia ha 3 abilità: 2 attive e 1 passiva. Il Pokémon ha **un solo tipo** (`PkmTypePrim`): alla creazione si
+  sceglie la famiglia e poi il tipo; `PkmTypeSec` non si scrive più e al login viene tolto ai Pokémon che lo avevano
+  (`Session.reload`). **Riserva** (`abilityPool`): le 3 della famiglia, più quelle del compagno (`companionPool`, al massimo
+  una presa). **Kit completo**: al massimo `kMaxActives` (2) attive e `kMaxPassives` (1) passiva. Le abilità della prima
+  versione rimaste fuori dalle famiglie restano nel codice e continuano a funzionare per chi le ha già.
+- **Compagno** (solo al tavolo, `CompanionService`): ogni cattura riuscita va in
+  `Users/{uid}/Pokemon/{pk}/gameCatches/{id}` (`name`, `type`, `family`, `zone`, `round`), cancellate a ogni nuova partita.
+  Nella tab Statistiche la scheda **Catture** (`widgets/catches_row.dart`): toccando una cattura di un'altra famiglia si
+  stringe un legame (`companionCatchId`, `companionFamily` sul Pokémon; non costa azioni). Da allora `badgeReward` aggiunge
+  alle 2 carte della famiglia una **terza carta** del compagno (bordo azzurro e cristallo); presa quella
+  (`companionAbility`) il legame è definitivo.
+- **Selvatici per famiglia**: `pickWild(zone)` estrae la famiglia da `kWildFamilyOdds` e poi un tipo della famiglia
+  (`wildEncounter.family`/`type`); i profili dei 18 tipi sono in `kTypeProfiles` (`lib/gyms.dart`).
+- **Anima Zenit** (`ItemId.anima`): vale una "Nuova abilità" (`AbilityService.onBadge`). Non si compra, non si scambia, non
+  esce nei premi casuali, massimo 1 in borsa. Si trova con `ItemService.tryAnima`: `kAnimaSearchChance` (5%) nella Cerca e
+  nello Scavo dei settori impervi (solo al tavolo, tirato prima dello strumento normale) e `kAnimaPvpChance` (25%) vincendo
+  in PvP contro un giocatore di livello più alto. Si usa dalla borsa (`useAnima`: 1 azione, dal vivo un'attesa); con il kit
+  completo dà "Kit completo".
 - **Sblocco salendo di livello** (`esperienza-livelli.md`, al posto dello sblocco con i badge). A ogni passaggio di livello si
   apre il popup **"Sali di livello!"**: oltre a "Migliora una statistica" c'è **"Nuova abilità"**, che apre la scelta tra
-  `kAbilityChoices` (2) abilità ancora sbloccabili (rispettando il kit massimo); se ne resta una sola si sblocca subito. Il
-  **tipo singolo**, alla seconda volta che sceglie "Nuova abilità", riceve insieme le due rimaste. A kit completo resta solo la
-  statistica. Le palestre non sbloccano più abilità.
+  `kAbilityChoices` (2) abilità ancora sbloccabili della famiglia (più la terza del compagno); se ne resta una sola si
+  sblocca subito. A kit completo resta solo la statistica. Le palestre non sbloccano più abilità.
 - **Badge della partita**: `Users/{uid}.gameBadges` (lista delle palestre vinte in questa partita), aggiornato alla vittoria su
   un capopalestra di zona o una palestra GPS. Si azzera a ogni avvio della partita (al tavolo "Nuova partita", dal vivo
   "Avvia/Riavvia la partita"), insieme a monete, tracce e stato delle abilità. `Users/{uid}.badges` resta lo storico.

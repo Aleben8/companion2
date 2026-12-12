@@ -194,6 +194,10 @@ class _InventoryTabState extends State<InventoryTab> {
           final saved = await Navigator.of(context).push<bool>(
               MaterialPageRoute(builder: (_) => MovesScreen(replaceWithTm: true, party: partyMt)));
           if (saved == true && mounted) snack(context, 'Nuova mossa salvata: la MT è stata usata');
+        case ItemId.anima:
+          if (!await _confirm(item.name, 'Ricevi una nuova abilità: scegli tra le carte della tua famiglia.')) break;
+          final msg = await ItemService.useAnima(_uid, await _party());
+          if (mounted) snack(context, msg);
         case ItemId.biglietto:
         case ItemId.caramella:
         case ItemId.fune:

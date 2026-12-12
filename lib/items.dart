@@ -19,6 +19,8 @@ enum ItemId {
   mt,
   // cattura (vie della vittoria: Maestro Pokémon)
   pokeball,
+  // abilità (abilita.md): vale una "Nuova abilità"
+  anima,
 }
 
 enum ItemCategory { esplorazione, battaglia, zona }
@@ -499,6 +501,39 @@ const List<ItemDef> kItems = [
     tradable: false,
     maxInBag: 1,
   ),
+
+  // ---- Anima Zenit ----------------------------------------------------------------
+  // Un frammento di cristallo di richiamo che ha assorbito lo spirito di un Pokémon. Come la MT: niente prezzo, non
+  // esce nei premi casuali, non si scambia, al massimo 1 in borsa. Sprite: assets/images/items/anima.png.
+  ItemDef(
+    ItemId.anima,
+    'Anima Zenit',
+    'Un frammento di cristallo che ha assorbito lo spirito di un Pokémon. Vale come una "Nuova abilità": scegli tra '
+        'le carte della tua famiglia (e del compagno, se c\'è). Si trova di rado cercando o scavando nei settori impervi '
+        '($kAnimaSearchPct%) e vincendo in PvP contro un giocatore di livello più alto ($kAnimaPvpPct%). Non si compra e '
+        'non si scambia (massimo 1 in borsa).',
+    'Si usa dalla borsa, fuori dalla lotta: costa 1 azione. Inutile con il kit completo.',
+    [Color(0xFF5E6472), Color(0xFFB8C0CC)],
+    liveDescription: 'Un frammento di cristallo che ha assorbito lo spirito di un Pokémon. Vale come una "Nuova '
+        'abilità". Si ottiene vincendo in PvP contro un giocatore di livello più alto ($kAnimaPvpPct%). Non si compra e '
+        'non si scambia (massimo 1 in borsa).',
+    liveUsage: 'Si usa dalla borsa, fuori dalla lotta: poi aspetti 1 minuto. Inutile con il kit completo.',
+    category: ItemCategory.battaglia,
+    price: 0,
+    icon: Icons.blur_circular,
+    rarity: 1,
+    buyable: false,
+    random: false,
+    tradable: false,
+    maxInBag: 1,
+  ),
 ];
+
+/// Anima Zenit: probabilità di trovarla (Cerca e Scavo nei settori impervi, solo al tavolo; vittoria in PvP contro
+/// un giocatore di livello più alto).
+const double kAnimaSearchChance = 0.05;
+const double kAnimaPvpChance = 0.25;
+const int kAnimaSearchPct = 5;
+const int kAnimaPvpPct = 25;
 
 ItemDef itemDef(ItemId id) => kItems.firstWhere((i) => i.id == id);

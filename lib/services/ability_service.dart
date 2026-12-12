@@ -419,6 +419,11 @@ class AbilityService {
         await map(Ab.escaTossica);
         return AbilityResult('Esca tossica in $place per 2 giri: il primo che entra sarà avvelenato');
       case Ab.scavo:
+        // Anima Zenit: nei settori impervi si tira prima dello strumento normale
+        if (kTableMode && zone != null && here != null && TableLayout.typeOf(zone, here) == SectorType.impervio) {
+          final anima = await ItemService.tryAnima(uid, kAnimaSearchChance, rnd: _rnd);
+          if (anima != null) return AbilityResult('Scavando hai trovato: $anima');
+        }
         if (_rnd.nextDouble() >= kDigChance) return const AbilityResult('Hai scavato, ma non hai trovato niente');
         final txt = await ItemService.grant(uid, items: await ItemService.luckyDrops(uid, [ItemService.randomDrop(rnd: _rnd)]));
         return AbilityResult('Scavando hai trovato: $txt');

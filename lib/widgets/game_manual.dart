@@ -282,6 +282,20 @@ final List<(String, List<String>)> _sections = [
     ],
   ),
   (
+    'Famiglie, abilità e compagno',
+    [
+      'Ogni Pokémon ha un solo tipo, e il tipo sta in una delle 10 famiglie (Fiamma, Marea, Gelo, Natura, Terra, '
+          'Tempesta, Acciaio, Arcano, Notte, Comune). Ogni famiglia ha 3 abilità: 2 attive e 1 passiva.',
+      'Nuova abilità: scegli tra 2 carte della tua famiglia. Il kit completo è 2 attive e 1 passiva.',
+      'Catturando un selvatico (Poké Ball) lo trovi nella scheda Catture della tab Statistiche. Con una cattura di '
+          'un’altra famiglia puoi stringere un legame (non costa azioni): diventa il tuo compagno, segnato dal cristallo.',
+      'Con un compagno, alla Nuova abilità compare una terza carta della sua famiglia. Se la prendi il legame diventa '
+          'definitivo; puoi prenderne al massimo una. Catture e compagno si azzerano a ogni nuova partita.',
+      'Anima Zenit: vale una Nuova abilità. Si trova di rado cercando o scavando nei settori impervi ($kAnimaSearchPct%) '
+          'e vincendo in PvP contro un giocatore di livello più alto ($kAnimaPvpPct%). Si usa dalla borsa (1 azione).',
+    ],
+  ),
+  (
     'Capipalestra, badge e abilità',
     [
       'In ogni zona c’è un capopalestra del tipo della zona. Lo sfidi dal suo settore, dopo essere rimasto nella zona per '
@@ -419,6 +433,15 @@ final List<(String, List<String>)> _liveSections = [
       'Livelli: 2 a 5 PE, 3 a 12, 4 a 21, 5 a 32, 6 a 45. A ogni livello scegli: +2 a una statistica (al massimo +4 sulla '
           'stessa) oppure una nuova abilità.',
       'La scheda Esperienza nella tab Statistiche mostra livello e PE. Tutto si azzera a ogni nuova partita.',
+    ],
+  ),
+  (
+    'Famiglie e abilità',
+    [
+      'Ogni Pokémon ha un solo tipo, e il tipo sta in una delle 10 famiglie. Ogni famiglia ha 3 abilità: 2 attive e 1 '
+          'passiva. Nuova abilità: scegli tra 2 carte della tua famiglia (kit completo: 2 attive e 1 passiva).',
+      'Anima Zenit: vale una Nuova abilità. Si ottiene vincendo in PvP contro un giocatore di livello più alto '
+          '($kAnimaPvpPct%). Si usa dalla borsa (1 minuto di attesa).',
     ],
   ),
   (
