@@ -343,6 +343,42 @@ Dopo il pilot del 10 dicembre (`esperienza-livelli.md`). Regole pure in `lib/pro
   accanto al livello apre la tabella **"Come si guadagnano i PE"**, con i valori presi dalle costanti), "Lv 3" accanto al nome
   nella Corsa al titolo, e la sezione "Esperienza e livelli" del manuale.
 
+## Risonanza e scommesse
+
+Da `risonanza-scommesse.md` (10 dicembre), al tavolo e dal vivo. Regole pure in `lib/table/bets.dart` (test in
+`test/bets_test.dart`), servizio in `lib/services/resonance_service.dart`, interfaccia in `lib/widgets/resonance.dart`.
+
+- **Quando**: all'inizio di ogni lotta con un giocatore tranne i selvatici (PvP da codice, Sfida, Imboscata, priorità;
+  capipalestra di zona e palestre GPS; leggendario dell'evento e personale; Campione). `ResonanceService.start` è chiamato
+  da `createForcedBattle`, `joinBattle` e `createGymBattle`.
+- **Dati**: un documento per lotta, `Party/{codice}/bets/{battleId}`: combattenti (`a`, `b`: uid, Pokémon, tipo, livello),
+  `label` (contro chi, mai il luogo di una lotta tra giocatori o con il leggendario personale), `favorite`, `to` (chi non
+  combatte), `stakes`, `open`, `settled` e l'esito (`winnerSide`, `payouts`, `toFighter`, `toBank`). Fa da risonanza e da
+  lavagna insieme (al posto degli eventi `resonance` / `resonanceEnd` del documento). Si cancella a ogni nuova partita
+  (le monete si azzerano comunque).
+- **Popup "Risonanza!"** (`GamePopupsWatcher`, fissabile) a chi non combatte e non è in un'altra lotta (non si interrompe:
+  gli resta la spilla), con i due combattenti, i PS dal vivo, la lavagna e la puntata. A fine lotta "La risonanza si
+  spegne" con l'esito.
+- **Scommesse**: da `kBetMin` (1) a `kBetMax` (3) monete, una per lotta, solo chi non combatte, non costa azioni, da
+  qualsiasi posto. Aperte fino alla fine del primo turno (`turn_number` ≥ 1; `processTurn` mette `open: false`, e la
+  transazione di `ResonanceService.bet` controlla anche la lotta). Le monete si tolgono subito.
+- **Totalizzatore** (`settleBets`, chiamato da `BattleService._fightOver` in transazione con `settled`):
+  - chi ha puntato sul vincitore si divide il piatto in proporzione, per difetto; il resto al combattente vincitore se è
+    un giocatore, altrimenti resta a Gustaf;
+  - **favorito dimezzato**: il favorito è chi ha almeno una mossa superefficace sull'avversario quando l'altro non ne ha
+    (`favoriteSide`, fissato all'inizio); se vince, chi ha puntato su di lui prende metà del guadagno (per difetto);
+  - nessuno sul vincitore: se è un giocatore prende tutto il piatto; se ha vinto un capopalestra, il Campione o un
+    leggendario ognuno riprende **metà** della puntata, per eccesso (decisione del 12 dicembre);
+  - senza vincitore (Fune di fuga, pareggio): tutti rimborsati.
+- **Dove si vede**: scheda "Lotta in corso" in cima alla tab Tavolo (`ResonanceStrip`, non per chi combatte); riga
+  "Sulla lavagna: 5 su di te, 2 contro" nella schermata di lotta (`BoardLine`); la **spilla della Gilda** (`GuildPin`)
+  nella barra in alto della Home e accanto a `BattleSelfBar`: spenta, pulsa veloce (scommesse aperte, 1 s), lenta
+  (chiuse, 2,5 s), un lampo a fine lotta, accesa fissa se combatti tu; con `disableAnimations` niente pulsazione.
+  Toccandola si apre la lavagna della Gilda (`showGuildBoard`): lotte in corso e ultime 5 finite.
+- **Icone**: `assets/images/icons/spilla.png` (rosa dei venti, colorata in ottone) e `spilla_cristallo.png` (la stella,
+  sfondo reso trasparente, colorata dal grigio-azzurro all'azzurro acceso).
+- Scommettere non dà PE.
+
 ## Abilità dei Pokémon
 
 Progetto completo (regole, tabella delle 54 abilità, note di bilanciamento) in [`abilita.md`](abilita.md). Le regole valgono

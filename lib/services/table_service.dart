@@ -171,7 +171,7 @@ class TableService {
     for (final d in (await trapsCol(party).get()).docs) {
       batch.delete(d.reference);
     }
-    for (final name in ['alarms', 'traces', 'trades', 'localsRequests', 'sectorEffects']) {
+    for (final name in ['alarms', 'traces', 'trades', 'localsRequests', 'sectorEffects', 'bets']) {
       for (final d in (await PartyService.party(party).collection(name).get()).docs) {
         batch.delete(d.reference);
       }

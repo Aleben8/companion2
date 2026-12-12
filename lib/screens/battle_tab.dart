@@ -13,6 +13,7 @@ import '../services/session.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/drop.dart';
+import '../widgets/resonance.dart';
 import '../widgets/game_popups.dart';
 
 /// Tab "Battaglia".
@@ -385,6 +386,7 @@ class _BattleTabState extends State<BattleTab> {
           oppReady: oppReady,
           oppLabel: oppLabel,
         ),
+        if (d['wild'] != true) BoardLine(battleId: _battleId!, me: me), // "Sulla lavagna: 5 su di te, 2 contro"
         // mentre scegli l'azione i due combattenti si riducono a strisce (come la barra del Pokémon nella home);
         // a ogni nuovo turno tornano grandi per vedere com'è andata
         AnimatedCrossFade(
@@ -912,13 +914,19 @@ class BattleSelfBar extends StatelessWidget {
           if (d == null || d['playerA'] is! Map) return const SizedBox.shrink();
           final myKey = (d['playerA'] as Map)['uid'] == me ? 'playerA' : 'playerB';
           if (d[myKey] is! Map) return const SizedBox.shrink();
-          return CombatantStrip(
-            player: Map<String, dynamic>.from(d[myKey] as Map),
-            colors: [color, lighten(color, 0.3)],
-            tag: 'Tu',
-            showEnergy: true,
-            margin: EdgeInsets.zero,
-          );
+          return Row(children: [
+            Expanded(
+              child: CombatantStrip(
+                player: Map<String, dynamic>.from(d[myKey] as Map),
+                colors: [color, lighten(color, 0.3)],
+                tag: 'Tu',
+                showEnergy: true,
+                margin: EdgeInsets.zero,
+              ),
+            ),
+            const SizedBox(width: 8),
+            const GuildPin(), // la spilla resta anche in lotta: acceso fisso, sei tu a far risuonare gli altri
+          ]);
         },
       );
 }

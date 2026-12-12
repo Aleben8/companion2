@@ -6,11 +6,13 @@ import 'package:provider/provider.dart';
 
 import '../abilities.dart';
 import '../mode.dart';
+import '../screens/battle_tab.dart';
 import '../screens/table_sheets.dart';
 import '../services/ability_service.dart';
 import '../services/clue_service.dart';
 import '../services/item_service.dart';
 import '../services/party_service.dart';
+import '../services/resonance_service.dart';
 import '../services/session.dart';
 import '../services/table_service.dart';
 import '../table/events.dart';
@@ -21,6 +23,7 @@ import '../theme.dart';
 import 'abilities_card.dart';
 import 'common.dart';
 import 'drop.dart';
+import 'resonance.dart';
 
 int _i(dynamic v) => v is num ? v.toInt() : 0;
 String _err(Object e) => '$e'.replaceFirst('Exception: ', '');
@@ -268,7 +271,7 @@ class GamePopupsWatcher extends StatefulWidget {
 }
 
 class _GamePopupsWatcherState extends State<GamePopupsWatcher> {
-  StreamSubscription? _userSub, _stateSub, _checksSub, _partySub, _playersSub;
+  StreamSubscription? _userSub, _stateSub, _checksSub, _partySub, _playersSub, _betsSub;
   bool _master = false;
   String? _cluePhase;
   List<Map<String, dynamic>> _players = const [];
@@ -290,6 +293,7 @@ class _GamePopupsWatcherState extends State<GamePopupsWatcher> {
     _checksSub?.cancel();
     _partySub?.cancel();
     _playersSub?.cancel();
+    _betsSub?.cancel();
     super.dispose();
   }
 
@@ -307,6 +311,7 @@ class _GamePopupsWatcherState extends State<GamePopupsWatcher> {
       _checksSub?.cancel();
       _partySub?.cancel();
       _playersSub?.cancel();
+      _betsSub?.cancel();
       _master = false;
       _cluePhase = null;
       _players = const [];
@@ -332,6 +337,7 @@ class _GamePopupsWatcherState extends State<GamePopupsWatcher> {
               content: (context, close) => _gameOver(go)));
         });
         _stateSub = TableService.watchState(party).listen(_onState);
+        _betsSub = ResonanceService.watch(party).listen((q) => _onResonance(party, q));
         _checksSub = TableService.watchLocalsRequests(party).listen((q) {
           for (final r in q.docs) {
             if (r.data()['approver'] != _uid) continue;
@@ -386,6 +392,39 @@ class _GamePopupsWatcherState extends State<GamePopupsWatcher> {
   }
 
   static const _spotColors = [Color(0xFFC0563A), Color(0xFFE89A6A)];
+
+  /// Risonanza: una lotta importante comincia (popup con la puntata) o finisce (l'esito e le vincite).
+  /// Solo a chi non combatte; chi è in un'altra lotta non viene interrotto (gli resta la spilla che pulsa).
+  void _onResonance(String party, QuerySnapshot<Map<String, dynamic>> q) {
+    bool fresh(dynamic t) => t is Timestamp && DateTime.now().difference(t.toDate()).inSeconds <= 60;
+    bool fighter(Map d) => (d['a'] as Map?)?['uid'] == _uid || (d['b'] as Map?)?['uid'] == _uid;
+    final busy = kActiveBattle.value != null || q.docs.any((d) => d.data()['settled'] != true && fighter(d.data()));
+    for (final doc in q.docs) {
+      final d = doc.data();
+      if (!((d['to'] as List?) ?? const []).contains(_uid)) continue;
+      final title = '${fighterName(d['a'] as Map?)} contro ${fighterName(d['b'] as Map?)}';
+      if (d['settled'] == true) {
+        PopupCenter.instance.unpin('res:${doc.id}');
+        if (busy || !fresh(d['endedAt'])) continue;
+        _later(() => showGamePopup(context,
+            key: 'resEnd:${doc.id}',
+            title: 'La risonanza si spegne',
+            colors: kResonanceColors,
+            content: (context, close) => Text(resonanceResult(d), style: const TextStyle(fontWeight: FontWeight.w700))));
+      } else {
+        if (busy || !fresh(d['at'])) continue;
+        _later(() => showGamePopup(context,
+            key: 'res:${doc.id}',
+            title: 'Risonanza! $title',
+            colors: kResonanceColors,
+            content: (context, close) => Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  const Center(child: GuildPin(size: 48)),
+                  const SizedBox(height: 8),
+                  ResonanceCard(party: party, battleId: doc.id, close: close),
+                ])));
+      }
+    }
+  }
 
   /// Al Master: tutti hanno nascosto i loro indizi e il piazzamento è ancora aperto → "Avvia la partita".
   void _checkAllReady(String party) {

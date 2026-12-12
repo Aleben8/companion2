@@ -38,6 +38,7 @@ import '../widgets/game_manual.dart';
 import '../widgets/game_popups.dart';
 import '../widgets/game_status.dart';
 import 'here_sectors.dart';
+import '../widgets/resonance.dart';
 import '../widgets/race_card.dart';
 
 int _i(dynamic v) => v is num ? v.toInt() : 0;
@@ -582,6 +583,7 @@ class _TableTabState extends State<TableTab> {
                     )
                   else ...[
                     // le azioni stanno in tre pannelli che salgono dal basso: in cima, sopra il giorno
+                    ResonanceStrip(party: _party!, me: me), // lotte che risuonano adesso
                     if (table) MyCluesStrip(party: _party!, me: me),
                     RaceCard(party: _party!, me: me), // Corsa al titolo: le vie della vittoria di tutti
                     if (table) _actionTiles(me),

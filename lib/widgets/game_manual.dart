@@ -254,6 +254,22 @@ final List<(String, List<String>)> _sections = [
     ],
   ),
   (
+    'Risonanza e scommesse',
+    [
+      'Quando comincia una lotta importante (tra giocatori, con un capopalestra, un leggendario o il Campione; mai con i '
+          'selvatici) le spille della Gilda di tutti risuonano: chi non combatte vede chi lotta, con Pokémon, livello e PS, '
+          'ma non dove (per capipalestra, Campione e leggendario dell’evento si sa).',
+      'Puoi scommettere da 1 a 3 monete su uno dei due, fino alla fine del primo turno: una sola puntata, non costa azioni. '
+          'Le puntate sono pubbliche, sulla lavagna di Gustaf.',
+      'Chi ha puntato sul vincitore si divide il piatto in proporzione; se il vincitore era il favorito (aveva una mossa '
+          'superefficace e l’altro no) il guadagno si dimezza. Se nessuno ha puntato sul vincitore il piatto va a lui; se '
+          'ha vinto un capopalestra, il Campione o un leggendario ognuno riprende metà della sua puntata. Senza vincitore '
+          '(fuga, pareggio) tutti rimborsati.',
+      'La spilla in alto pulsa quando una lotta risuona (veloce: scommesse aperte; lenta: chiuse); toccala per la lavagna '
+          'e le ultime lotte.',
+    ],
+  ),
+  (
     'Esperienza e livelli',
     [
       'Ogni lotta, vinta o persa, dà punti esperienza (PE): selvatico 1, giocatore 3 (1 se già battuto o più debole, +1 se '
@@ -376,6 +392,22 @@ final List<(String, List<String>)> _liveSections = [
       'PS ed energie restano tra una lotta e l’altra: si recuperano con gli strumenti (Pozioni, Elisir) dalla Borsa.',
       'Sconfitta: il Pokémon è esausto per $kKoMinutes minuti (il Revitalizzante lo rimette in piedi subito).',
       'Dopo una fuga con la Fune, per $kFleeBlockMinutes minuti non potete affrontarvi di nuovo.',
+    ],
+  ),
+  (
+    'Risonanza e scommesse',
+    [
+      'Quando comincia una lotta importante (tra giocatori, con un capopalestra, un leggendario o il Campione; mai con i '
+          'selvatici) le spille della Gilda di tutti risuonano: chi non combatte vede chi lotta, con Pokémon, livello e PS, '
+          'ma non dove (per capipalestra, Campione e leggendario dell’evento si sa).',
+      'Puoi scommettere da 1 a 3 monete su uno dei due, fino alla fine del primo turno: una sola puntata, non costa azioni. '
+          'Le puntate sono pubbliche, sulla lavagna di Gustaf.',
+      'Chi ha puntato sul vincitore si divide il piatto in proporzione; se il vincitore era il favorito (aveva una mossa '
+          'superefficace e l’altro no) il guadagno si dimezza. Se nessuno ha puntato sul vincitore il piatto va a lui; se '
+          'ha vinto un capopalestra, il Campione o un leggendario ognuno riprende metà della sua puntata. Senza vincitore '
+          '(fuga, pareggio) tutti rimborsati.',
+      'La spilla in alto pulsa quando una lotta risuona (veloce: scommesse aperte; lenta: chiuse); toccala per la lavagna '
+          'e le ultime lotte.',
     ],
   ),
   (

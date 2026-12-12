@@ -13,6 +13,7 @@ import '../services/session.dart';
 import '../theme.dart';
 import '../widgets/abilities_card.dart';
 import '../widgets/level_card.dart';
+import '../widgets/resonance.dart';
 import '../widgets/badge_row.dart';
 import '../widgets/common.dart';
 import '../widgets/drop.dart';
@@ -264,6 +265,8 @@ class _HeroHeader extends SliverPersistentHeaderDelegate {
                         style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w800)),
                   ),
                   const _HpPill(),
+                  const SizedBox(width: 6),
+                  const GuildPin(), // la spilla della Gilda: pulsa quando una lotta risuona
                 ]),
               ),
             ),

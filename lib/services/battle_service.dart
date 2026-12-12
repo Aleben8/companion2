@@ -19,6 +19,7 @@ import 'table_service.dart';
 import 'victory_service.dart';
 import 'party_service.dart';
 import 'progress_service.dart';
+import 'resonance_service.dart';
 import 'shared_stream.dart';
 
 int _i(dynamic v, [int def = 0]) => v is num ? v.round() : def;
@@ -338,6 +339,7 @@ class BattleService {
       ...await _zoneFields(uid),
     });
     await TableService.setFighting(party, [uid, target], id);
+    await ResonanceService.start(id); // le spille del party risuonano
     return id;
   }
 
@@ -372,6 +374,7 @@ class BattleService {
       'last_turn_log': ['La battaglia è iniziata! Scegli la tua mossa.', ...start].join('\n'),
     });
     await TableService.setFighting(await PartyService.actualParty(uid), [uid, if (creator != null) creator], id);
+    await ResonanceService.start(id); // le spille del party risuonano
   }
 
   /// Registra la scelta del turno. `action`: attack | attackSpec | defense | dodge.
@@ -489,6 +492,7 @@ class BattleService {
       ...?extra,
     });
     await TableService.setFighting(party, [uid], id);
+    await ResonanceService.start(id); // capipalestra, leggendari e Campione (i selvatici no)
     return id;
   }
 
@@ -601,7 +605,7 @@ class BattleService {
     for (final p in fighters) {
       await _saveHp(p);
     }
-    await _fightOver((await ref.get()).data());
+    await _fightOver(battleId, (await ref.get()).data());
     return dir;
   }
 
@@ -690,7 +694,7 @@ class BattleService {
   }
 
   /// Lotta finita (vinta, persa o con la fuga): al tavolo chi lottava torna a contare per il cambio di fase.
-  static Future<void> _fightOver(Map<String, dynamic>? data) async {
+  static Future<void> _fightOver(String battleId, Map<String, dynamic>? data) async {
     if (data == null) return;
     final uids = [
       for (final k in ['playerA', 'playerB'])
@@ -700,6 +704,8 @@ class BattleService {
     if (real.isEmpty) return;
     final party = data['party'] as String? ?? await PartyService.actualParty(real.first);
     await TableService.setFighting(party, real, null);
+    // risonanza: il totalizzatore paga (senza vincitore, cioè Fune di fuga o pareggio, rimborsa tutti)
+    if (party != null) await ResonanceService.settle(party, battleId, data['winnerUid'] as String?);
     // al tavolo una lotta lascia una traccia (anche con il Passo felpato o Svanire): forte quanto l'attacco più
     // forte lanciato, visibile almeno un giorno. Contro un altro giocatore si legge anche contro chi.
     if (!kTableMode || party == null) return;
@@ -744,6 +750,12 @@ class BattleService {
     final data = (await ref.get()).data()!;
     final result = computeTurn(data);
     await ref.update(result.updates);
+    // fine del primo turno: le scommesse sulla lavagna della Gilda si chiudono
+    if (_i(data['turn_number']) == 0) {
+      final a = (data['playerA'] as Map?)?['uid'] as String?;
+      final rParty = data['party'] as String? ?? (a == null ? null : await PartyService.actualParty(a));
+      if (rParty != null) await ResonanceService.close(rParty, battleId);
+    }
 
     // Fine scontro: i PS finali restano al Pokémon (non si ricaricano).
     if (result.status != 'in_progress') {
@@ -760,7 +772,9 @@ class BattleService {
       }
     }
 
-    if (result.status != 'in_progress') await _fightOver({...data, 'maxAtkCat': result.updates['maxAtkCat']});
+    if (result.status != 'in_progress') {
+      await _fightOver(battleId, {...data, 'maxAtkCat': result.updates['maxAtkCat'], 'winnerUid': result.winnerUid});
+    }
 
     // Sconfitta: il Pokémon perdente è esausto per qualche minuto (al tavolo: rifugio e una fase da fermo).
     final loserKey = result.status == 'playerA_win'
