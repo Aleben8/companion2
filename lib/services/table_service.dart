@@ -229,6 +229,7 @@ class TableService {
           'searchReadyAt': FieldValue.delete(),
           'wildEncounter': FieldValue.delete(),
           'spotted': FieldValue.delete(),
+          'trainerSeen': FieldValue.delete(),
           'ticketReturn': FieldValue.delete(),
           'lastKind': FieldValue.delete(),
           'waitUntilAction': FieldValue.delete(),
@@ -1152,6 +1153,16 @@ class TableService {
     }
     final type = TableLayout.typeOf(zone, sector);
     final msgs = <String>[];
+    // incontri selvatici: con la via della Cattura in gioco in quasi tutti i settori (kWildChanceBySector, mai nella
+    // Gilda), altrimenti solo nei selvaggi come prima. Si tira subito: se esce un selvatico ha la precedenza su chi è
+    // nel settore (che si nasconde gratis, "distrazione"); chi entra lo saprà a incontro finito.
+    final catching = activeWays((await stateRef(party).get()).data()).contains(Way.cattura);
+    final wildChance = catching
+        ? (TableLayout.isGuild(zone, sector) ? 0.0 : (kWildChanceBySector[type] ?? 0))
+        : (type == SectorType.selvaggio ? kWildEncounterChance : 0.0);
+    final wildRoll = wildChance > 0 && _rnd.nextDouble() < wildChance;
+    final hereOthers = wildRoll ? await _playersIn(party, uid, zone, sector) : const <String>[];
+    var distracted = false;
     // Correnti ascensionali: il primo ingresso in una zona a ogni giro non lascia traccia
     final updraft = zone != from && mob.passives.contains(Ab.correnti) && _i(me?['updraftRound'], -1) != TableClock.round;
     if (updraft) {
@@ -1172,7 +1183,10 @@ class TableService {
         }, force: brambles);
       }
       await _checkAlarms(party, uid, zone, sector);
-      if (await _checkSpotted(party, uid, zone, sector)) {
+      if (hereOthers.isNotEmpty) {
+        // il selvatico ingaggia chi entra: chi è nel settore lo elude senza costo
+        distracted = true;
+      } else if (await _checkSpotted(party, uid, zone, sector)) {
         msgs.add('Qualcuno nel settore ti ha notato! Per eluderlo usa $kEludeCost azione oppure una Fune di fuga.');
       }
       if (await _checkTrap(party, uid, zone, sector)) {
@@ -1193,15 +1207,18 @@ class TableService {
     }
     // abilità degli altri in questo settore/zona: Rovi, Esca tossica, Gelata, Imboscata, Vedetta
     msgs.addAll(await AbilityService.onEnter(party: party, uid: uid, fromZone: from, zone: zone, sector: sector));
-    // incontri selvatici: con la via della Cattura in gioco in quasi tutti i settori (kWildChanceBySector, mai nella
-    // Gilda), altrimenti solo nei selvaggi come prima
-    final catching = activeWays((await stateRef(party).get()).data()).contains(Way.cattura);
-    final wildChance = catching
-        ? (TableLayout.isGuild(zone, sector) ? 0.0 : (kWildChanceBySector[type] ?? 0))
-        : (type == SectorType.selvaggio ? kWildEncounterChance : 0.0);
-    if (msgs.isEmpty && wildChance > 0 && _rnd.nextDouble() < wildChance) {
+    if (msgs.isEmpty && wildRoll) {
       final name = await _startWildEncounter(uid, zone, sector);
       msgs.add('Un $name selvatico ti sbarra la strada! Affrontalo o fuggi (costa $kWildFleeCost azione).');
+      if (distracted) {
+        // Distrazione: chi è nel settore si nasconde gratis; chi entra lo scopre a incontro finito
+        await ItemService.userRef(uid).set({'trainerSeen': {'zone': zone, 'sector': sector}}, SetOptions(merge: true));
+        await AbilityService.notice(party, hereOthers,
+            '🫥 $uid è entrato nel tuo settore, ma un $name selvatico l’ha ingaggiato: ti sei nascosto senza costo');
+      }
+    } else if (distracted && await _checkSpotted(party, uid, zone, sector)) {
+      // il selvatico non è uscito (trappola, Rovi...): la furtività si tira come sempre
+      msgs.add('Qualcuno nel settore ti ha notato! Per eluderlo usa $kEludeCost azione oppure una Fune di fuga.');
     }
     if (zoneXp != null) msgs.add('Nuova zona: $zoneXp');
     return msgs.isEmpty ? null : msgs.join('\n');
@@ -1216,6 +1233,26 @@ class TableService {
     final p = (await ItemService.userRef(uid).collection('Pokemon').doc(pk).get()).data();
     // destrezza (Vel) e percezione (DefSpec) contano anche i bonus dei livelli
     return p == null ? null : BattleService.withLevelStats(p);
+  }
+
+  /// Gli altri giocatori nel settore [zone]/[sector].
+  static Future<List<String>> _playersIn(String party, String uid, String zone, int sector) async => [
+        for (final p in (await PartyService.players(party).get()).docs)
+          if (p.id != uid)
+            if ((await ItemService.userRef(p.id).get()).data()?['pos'] case final Map pos
+                when pos['zone'] == zone && _i(pos['sector']) == sector)
+              p.id,
+      ];
+
+  /// Finito l'incontro selvatico: se intanto un allenatore si era nascosto nel settore, chi è entrato lo scopre.
+  static Future<void> trainerSeenNotice(String party, String uid) async {
+    final uref = ItemService.userRef(uid);
+    final seen = (await uref.get()).data()?['trainerSeen'];
+    if (seen is! Map) return;
+    await uref.set({'trainerSeen': FieldValue.delete()}, SetOptions(merge: true));
+    final place = '${zoneSpec('${seen['zone']}').name}, settore ${seen['sector']}';
+    await AbilityService.notice(party, [uid],
+        '👣 Mentre eri alle prese con il selvatico hai notato il passaggio di un allenatore ($place). Ormai si è nascosto.');
   }
 
   /// Chi entra in un settore dove ci sono altri giocatori tira d20 + destrezza (Velocità) contro la CD
@@ -2011,6 +2048,11 @@ class TableService {
 
   /// Fuga dall'incontro selvatico: costa [kWildFleeCost] azione (se non ne hai, la perdi al prossimo turno).
   static Future<void> fleeWild(String party, String uid) async {
+    await _fleeWild(party, uid);
+    await trainerSeenNotice(party, uid);
+  }
+
+  static Future<void> _fleeWild(String party, String uid) async {
     final uref = ItemService.userRef(uid);
     final u = (await uref.get()).data();
     if (u?['wildEncounter'] is! Map) throw Exception('Non c’è nessun Pokémon selvatico');

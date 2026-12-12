@@ -905,6 +905,14 @@ class BattleService {
             }
             await ref.update({'rewardText': txt, 'rewardFor': result.winnerUid});
           }
+          // incontro finito: l'eventuale allenatore che si era nascosto nel settore (distrazione)
+          final wildParty = data['party'] as String?;
+          if (wildParty != null) {
+            for (final k in ['playerA', 'playerB']) {
+              final u = (data[k] as Map?)?['uid'] as String?;
+              if (u != null && !u.startsWith('gym:')) await TableService.trainerSeenNotice(wildParty, u);
+            }
+          }
         } else if (data['legendary'] == true) {
           // Leggendario: ricompensa al primo che lo batte.
           if (!result.winnerUid!.startsWith('gym:')) {

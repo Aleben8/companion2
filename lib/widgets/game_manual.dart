@@ -239,6 +239,8 @@ final List<(String, List<String>)> _sections = [
           'restare allo scoperto.',
       'Se resti allo scoperto, chi ti ha notato ha la priorità: può sfidarti, usare un’abilità o uno strumento anche se ha '
           'appena agito. Dura fino alla tua prossima azione, una volta per coppia per fase.',
+      'Distrazione: se entrando ti ingaggia un selvatico, chi è nel settore si nasconde senza costo. Finito l’incontro '
+          '(lotta o fuga) ti accorgi che è passato un allenatore, ma non chi.',
     ],
   ),
   (

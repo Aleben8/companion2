@@ -226,6 +226,12 @@ Riposare fa di più. Capipalestra, selvatici e leggendari partono sempre pieni.
 
 ### Furtività: entrare in un settore dove c'è qualcuno
 
+**Distrazione**: il tiro del selvatico si fa prima della furtività. Se esce un selvatico e nel settore c'è qualcuno, il
+selvatico ha la precedenza: niente tiro di furtività, chi è nel settore si nasconde gratis (riceve un avviso con il nome di
+chi è entrato) e chi è entrato ha `Users/{uid}.trainerSeen`. Finito l'incontro (fine della lotta in `_fightOver` o
+`fleeWild`) riceve l'avviso "hai notato il passaggio di un allenatore" (`TableService.trainerSeenNotice`), senza nome. Se
+il selvatico non può uscire (trappola o altri avvisi all'ingresso) la furtività si tira come sempre.
+
 Quando ti sposti in un settore dove ci sono altri giocatori la app tira **d20 + destrezza** contro una CD:
 
 - **destrezza** = Velocità del tuo Pokémon attivo × 0,5 (per ora; poi potrà essere una statistica dedicata);
