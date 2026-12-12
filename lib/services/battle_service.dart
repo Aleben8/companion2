@@ -13,6 +13,7 @@ import '../table/sectors.dart';
 import '../table/victory.dart';
 import 'ability_service.dart';
 import 'clue_service.dart';
+import 'companion_service.dart';
 import 'gym_service.dart';
 import 'item_service.dart';
 import 'table_service.dart';
@@ -867,6 +868,11 @@ class BattleService {
                 await _db.collection('Users').doc(result.winnerUid!).set({
                   'catches': {zone: wildName},
                 }, SetOptions(merge: true));
+              }
+              // catture della partita: da qui si sceglie il compagno (solo al tavolo)
+              if (kTableMode) {
+                await CompanionService.record(result.winnerUid!,
+                    name: wildName, type: data['wildType'] as String?, family: data['family'] as String?, zone: zone);
               }
               txt = 'Hai catturato $wildName! · $txt';
               final vParty = data['party'] as String? ?? await PartyService.actualParty(result.winnerUid!);

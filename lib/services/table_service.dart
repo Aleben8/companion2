@@ -19,6 +19,7 @@ import '../table/zones.dart';
 import 'ability_service.dart';
 import 'battle_service.dart';
 import 'clue_service.dart';
+import 'companion_service.dart';
 import 'gym_service.dart';
 import 'item_service.dart';
 import 'live_service.dart';
@@ -263,7 +264,13 @@ class TableService {
         SetOptions(merge: true),
       );
       final pk = await AbilityService.pokemonRef(uid);
-      if (pk != null) batch.set(pk, AbilityService.resetFields(), SetOptions(merge: true));
+      if (pk != null) {
+        batch.set(pk, AbilityService.resetFields(), SetOptions(merge: true));
+        // catture della partita precedente (il compagno riparte da zero)
+        for (final c in (await CompanionService.catchesOf(pk).get()).docs) {
+          batch.delete(c.reference);
+        }
+      }
     }
     if (!manualEvents) {
       for (final e in _schedule()) {
@@ -2015,7 +2022,7 @@ class TableService {
       gym: {'name': '${w['name']} selvatico', 'type': w['type'], 'leader': w['leader']},
       uid: uid,
       pk: pk,
-      extra: {'wild': true, 'zone': w['zone']},
+      extra: {'wild': true, 'zone': w['zone'], 'wildType': w['type'], 'family': w['family']},
       npcHp: kWildHp,
     );
     await uref.set({'wildEncounter': FieldValue.delete()}, SetOptions(merge: true));

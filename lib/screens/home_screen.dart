@@ -15,6 +15,7 @@ import '../widgets/abilities_card.dart';
 import '../widgets/level_card.dart';
 import '../widgets/resonance.dart';
 import '../widgets/badge_row.dart';
+import '../widgets/catches_row.dart';
 import '../widgets/common.dart';
 import '../widgets/drop.dart';
 import '../widgets/game_popups.dart';
@@ -590,6 +591,7 @@ class _StatsPanel extends StatelessWidget {
       // sotto PS ed energie: livello e PE della partita, le abilità e le mosse
       ExperienceCard(pokemon: pk),
       AbilitiesCard(onBattle: onBattle),
+      const CatchesRow(),
       const MyMoves(),
       DropCard(
         colors: c,
