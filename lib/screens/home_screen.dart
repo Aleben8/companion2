@@ -71,7 +71,11 @@ class _HomeScreenState extends State<HomeScreen> {
     return Scaffold(
       extendBody: true, // il contenuto scorre sotto il menu (che è di vetro)
       appBar: AppBar(
-        title: const Text('Companion', style: TextStyle(fontWeight: FontWeight.w800)),
+        // al tavolo, a sinistra del nome, l'icona della fase del giorno (tocca per il giorno e la fase)
+        title: const Row(mainAxisSize: MainAxisSize.min, children: [
+          PhaseIcon(),
+          Text('Companion', style: TextStyle(fontWeight: FontWeight.w800)),
+        ]),
         actions: [
           IconButton(
             tooltip: 'Impostazioni',
@@ -142,11 +146,14 @@ class _HomeScreenState extends State<HomeScreen> {
                 const AbilityOfferCard(),
                 // eventi di gioco come popup (avvistamenti, sfide, fasi del giorno) e le schede che hai fissato
                 GamePopupsWatcher(onBattle: _openBattle),
+                // la tab Battaglia non è nel menu: finché la lotta è aperta, da qui ci si torna
+                if (_openBattleId != null && _tab != HomeTab.battle)
+                  _BackToBattle(battleId: _openBattleId!, onTap: () => setState(() => _tab = HomeTab.battle)),
                 const PinnedPopups(),
                 const SizedBox(height: 8),
                 switch (_tab) {
                   HomeTab.stats => _StatsPanel(pk: pk, color: color, onBattle: _openBattle),
-                  HomeTab.party => const PartyTab(),
+                  HomeTab.party => PartyTab(onBattle: _openBattle),
                   HomeTab.battle => BattleTab(
                       key: ValueKey(_openBattleId),
                       initialBattleId: _openBattleId,
@@ -496,7 +503,6 @@ class _Tabs extends StatelessWidget {
   Widget build(BuildContext context) => Row(children: [
         _btn(HomeTab.stats, 'Statistiche', asset: 'assets/images/stats.png'),
         _btn(HomeTab.party, 'Party', asset: 'assets/images/party.png'),
-        _btn(HomeTab.battle, 'Battaglia', asset: 'assets/images/battle.png'),
         _btn(HomeTab.bag, 'Borsa', asset: 'assets/images/borsa.png'),
         kTableMode
             ? _btn(HomeTab.map, 'Tavolo', icon: Icons.casino_outlined)
@@ -580,9 +586,10 @@ class _StatsPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = [color, lighten(color, 0.4)];
     return Column(children: [
-      // abilità del Pokémon, subito sotto PS ed energie
+      // sotto PS ed energie: livello e PE della partita, le abilità e le mosse
+      ExperienceCard(pokemon: pk),
       AbilitiesCard(onBattle: onBattle),
-      ExperienceCard(pokemon: pk), // livello e PE della partita
+      const MyMoves(),
       DropCard(
         colors: c,
         label: 'Statistiche',
@@ -606,4 +613,30 @@ class _StatsPanel extends StatelessWidget {
       DropCard(colors: Pal.gold, label: 'Badge', labelOnTop: true, child: const BadgeRow()),
     ]);
   }
+}
+
+/// "Torna alla lotta": la lotta aperta (in attesa o in corso) quando sei in un'altra tab.
+class _BackToBattle extends StatelessWidget {
+  final String battleId;
+  final VoidCallback onTap;
+  const _BackToBattle({required this.battleId, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) => StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+        stream: BattleService.watch(battleId),
+        builder: (context, snap) {
+          final st = snap.data?.data()?['status'];
+          if (st != 'in_progress' && st != 'pending') return const SizedBox.shrink();
+          return Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: DropButton(
+              label: st == 'pending' ? 'Torna alla lotta (in attesa dello sfidante)' : 'Torna alla lotta',
+              icon: Icons.sports_mma,
+              colors: typeColors('Lotta'),
+              height: 46,
+              onTap: onTap,
+            ),
+          );
+        },
+      );
 }

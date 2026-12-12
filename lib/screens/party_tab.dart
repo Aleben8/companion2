@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../services/party_service.dart';
+import 'battle_tab.dart';
 import '../services/session.dart';
 import '../theme.dart';
 import '../widgets/clues_card.dart';
@@ -11,7 +12,8 @@ import '../widgets/drop.dart';
 
 /// Tab "Party": codice del party, giocatori e indizi sulla mappa.
 class PartyTab extends StatefulWidget {
-  const PartyTab({super.key});
+  final ValueChanged<String> onBattle; // lotta con codice creata o raggiunta: si apre
+  const PartyTab({super.key, required this.onBattle});
   @override
   State<PartyTab> createState() => _PartyTabState();
 }
@@ -52,7 +54,26 @@ class _PartyTabState extends State<PartyTab> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => Column(children: [
+        _main(),
+        // lotte con codice: sezione espandibile
+        DropCard(
+          colors: const [Color(0xFF2845F5), Color(0xFF64B5F6)],
+          child: Theme(
+            data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+            child: ExpansionTile(
+              tilePadding: EdgeInsets.zero,
+              childrenPadding: EdgeInsets.zero,
+              leading: Image.asset('assets/images/battle.png', width: 26, height: 26, color: Pal.ink),
+              title: const Text('Battaglia', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+              subtitle: Text('Inizia una lotta con un codice o unisciti', style: TextStyle(color: Pal.sub, fontSize: 12)),
+              children: [BattleLobby(onBattle: widget.onBattle)],
+            ),
+          ),
+        ),
+      ]);
+
+  Widget _main() {
     if (_loading) {
       return const Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator()));
     }

@@ -384,7 +384,7 @@ final List<(String, List<String>)> _liveSections = [
   (
     'Le lotte',
     [
-      'Contro un altro giocatore: uno crea la lotta dal tab Battaglia e l’altro si unisce con il codice.',
+      'Contro un altro giocatore: uno crea la lotta dalla sezione Battaglia della tab Party e l’altro si unisce con il codice.',
       'Ogni turno scegli una mossa, Difesa o Schiva. Ogni attacco tira un d20: la statistica aiuta poco, conta di più come '
           'gestisci le energie.',
       'Difesa: danno dimezzato e +3 energie. Schiva: eviti i colpi che non sono imbloccabili.',

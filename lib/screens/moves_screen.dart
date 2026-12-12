@@ -32,7 +32,6 @@ class _MovesScreenState extends State<MovesScreen> {
     {'Dmg': 1},
   ];
   final _names = [TextEditingController(), TextEditingController()];
-  final _desc = [TextEditingController(), TextEditingController()];
   bool _saving = false;
   // MT: mosse attuali e quale si sovrascrive
   List<String>? _current;
@@ -58,7 +57,6 @@ class _MovesScreenState extends State<MovesScreen> {
   Future<Map<String, dynamic>> _build(int i) async {
     final m = Map<String, dynamic>.from(_moves[i]);
     m['MoveName'] = _names[i].text.trim();
-    m['Description'] = _desc[i].text.trim();
     final dmg = (m['Dmg'] as int?) ?? 0;
     final perc = altStatusChanceForDmg(dmg);
     m['AltDmg'] = dmg;
@@ -228,12 +226,6 @@ class _MovesScreenState extends State<MovesScreen> {
               onChanged: (v) => setState(() => m['targetStat'] = v),
             ),
           ],
-          const SizedBox(height: 12),
-          TextFormField(
-            controller: _desc[i],
-            maxLines: 2,
-            decoration: const InputDecoration(labelText: 'Descrizione', border: OutlineInputBorder()),
-          ),
         ]),
       ),
     );

@@ -1559,34 +1559,46 @@ class _TableTabState extends State<TableTab> {
 // =============================================================================
 
 /// Barra compatta sempre visibile: giro, chi gioca, azioni rimaste.
+/// Al tavolo, nella barra in alto a sinistra di "Companion": l'icona della fase del giorno (toccandola: giorno e fase).
+class PhaseIcon extends StatelessWidget {
+  const PhaseIcon({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    if (!kTableMode || kTableTurns) return const SizedBox.shrink();
+    final uid = context.read<Session>().userName;
+    if (uid == null) return const SizedBox.shrink();
+    return StreamBuilder<String?>(
+      stream: ItemService.watchActualParty(uid),
+      builder: (context, ps) {
+        final p = ps.data;
+        if (p == null) return const SizedBox.shrink();
+        return StreamBuilder<Map<String, dynamic>?>(
+          stream: TableService.watchState(p),
+          builder: (context, snap) {
+            final st = snap.data;
+            if (st == null || st['started'] != true) return const SizedBox.shrink();
+            final round = _i(st['round']);
+            return Tooltip(
+              message: phaseLabel(round),
+              triggerMode: TooltipTriggerMode.tap,
+              child: Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: Text(phaseIcon(round), style: const TextStyle(fontSize: 22)),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+}
+
 /// Dal vivo: giro, conto alla rovescia al prossimo e zona in cui ti trovi.
 class TurnBar extends StatelessWidget {
   const TurnBar({super.key});
 
   /// Fasi del giorno: giorno, fase e azioni che mancano alla prossima.
-  Widget _phaseBar(Map<String, dynamic> st) {
-    final round = max(1, _i(st['round']));
-    final waiting = waitingFor(st).length;
-    return Container(
-      margin: const EdgeInsets.only(top: 8),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Pal.line, width: 2),
-      ),
-      child: Row(children: [
-        Text(phaseIcon(round), style: const TextStyle(fontSize: 18)),
-        const SizedBox(width: 10),
-        Expanded(
-          child: Text(phaseLabel(round), overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800)),
-        ),
-        Text(waiting == 0 ? 'tutti pronti' : (waiting == 1 ? 'manca 1 giocatore' : 'mancano $waiting giocatori'),
-            style: const TextStyle(color: Pal.sub, fontWeight: FontWeight.w700, fontSize: 12)),
-      ]),
-    );
-  }
-
   Widget _liveBar(Map<String, dynamic> st, Map<String, dynamic>? user) {
     final next = TableService.nextRoundAt(st);
     final pos = user?['pos'] as Map?;
@@ -1633,7 +1645,7 @@ class TurnBar extends StatelessWidget {
             final st = snap.data;
             if (st == null || st['started'] != true) return const SizedBox.shrink();
             if (!kTableMode) return _liveBar(st, uSnap.data);
-            if (!kTableTurns) return _phaseBar(st);
+            if (!kTableTurns) return const SizedBox.shrink(); // la fase è nell'icona in alto, accanto a "Companion"
             if (st['order'] is! List) return const SizedBox.shrink();
             final order = List<String>.from(st['order'] as List);
             final current = order[_i(st['idx'])];
