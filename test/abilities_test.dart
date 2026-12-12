@@ -6,26 +6,30 @@ import 'package:companion2/families.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  test('famiglie: 10, ogni tipo in una sola, 2 attive e 1 passiva', () {
+  test('famiglie: 10, ogni tipo in una sola, ogni abilità in una famiglia', () {
     expect(kFamilies.length, 10);
     for (final t in kTypes) {
       expect(kFamilies.where((f) => f.types.contains(t)).length, 1, reason: t);
     }
     for (final f in kFamilies) {
       final l = abilitiesOfFamily(f.key);
-      expect(l.where((a) => a.active).length, 2, reason: f.key);
-      expect(l.where((a) => !a.active).length, 1, reason: f.key);
+      // le prime 3: attiva, attiva, passiva
+      expect(l.take(3).map((a) => a.active), [true, true, false], reason: f.key);
+    }
+    for (final a in kAbilities) {
+      expect(kFamilies.where((f) => f.abilities.contains(a.key)).length, 1, reason: a.key);
     }
     expect(kAbilities.map((a) => a.key).toSet().length, kAbilities.length);
   });
 
-  test('riserva: le 3 abilità della famiglia, il tipo secondario non conta', () {
+  test('riserva: le abilità della famiglia, il tipo secondario non conta', () {
     expect(abilityPool({'PkmTypePrim': 'Fuoco', 'PkmTypeSec': 'Volante'}).length, 3);
+    expect(abilityPool({'PkmTypePrim': 'Coleottero'}).map((a) => a.key), contains(Ab.nido));
     expect(abilityPool({'PkmTypePrim': 'Coleottero'}).map((a) => a.key), familyDef(Fam.natura)!.abilities);
   });
 
   test('senza compagno: 2 carte, poi l’ultima sbloccata subito', () {
-    final pk = <String, dynamic>{'PkmTypePrim': 'Acqua', 'abilities': <String>[]};
+    final pk = <String, dynamic>{'PkmTypePrim': 'Acqua', 'abilities': <String>[]}; // Marea: 3 abilità
     for (var i = 0; i < 3; i++) {
       final r = badgeReward(pk, rnd: Random(i));
       if (i < 2) expect(r.offer.length, kAbilityChoices);
@@ -43,6 +47,8 @@ void main() {
     expect(r.offer.length, 3);
     final comp = r.offer.last;
     expect(familyDef(Fam.fiamma)!.abilities, contains(comp));
+    // Arcano ne ha molte: le carte della famiglia restano 2
+    expect(r.offer.where((k) => familyOfAbility(k)?.key == Fam.arcano).length, 2);
     expect(isCompanionAbility(pk, comp), isTrue);
     expect(isCompanionAbility(pk, r.offer.first), isFalse);
     pk['abilities'] = [comp];

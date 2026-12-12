@@ -17,7 +17,7 @@ class FamilyDef {
   final String name;
   final List<String> types; // tipi della famiglia (chiavi come in kTypes)
   final String? home; // zona di casa (id di kZones), null per Acciaio, Arcano e Notte
-  final List<String> abilities; // attiva A, attiva B, passiva
+  final List<String> abilities; // attiva A, attiva B, passiva, poi quelle della prima versione del suo tipo
   final IconData icon; // segnaposto finché non arrivano le icone
   const FamilyDef(this.key, this.name, this.types, this.home, this.abilities, this.icon);
 }
@@ -31,15 +31,19 @@ const List<FamilyDef> kFamilies = [
   FamilyDef(Fam.fiamma, 'Fiamma', ['Fuoco'], 'vulcano', [Ab.ardore, Ab.fiammata, Ab.sangueCaldo], Icons.local_fire_department),
   FamilyDef(Fam.marea, 'Marea', ['Acqua'], 'isola', [Ab.idratazione, Ab.pioggia, Ab.nuotatore], Icons.water_drop),
   FamilyDef(Fam.gelo, 'Gelo', ['Ghiaccio'], 'neve', [Ab.ibernazione, Ab.gelata, Ab.pelleSpessa], Icons.ac_unit),
-  FamilyDef(Fam.natura, 'Natura', ['Erba', 'Coleottero'], 'giungla', [Ab.fiuto, Ab.rovi, Ab.fotosintesi], Icons.eco),
-  FamilyDef(Fam.terra, 'Terra', ['Roccia', 'Terra'], 'canyon', [Ab.scavo, Ab.barricata, Ab.corazza], Icons.landscape),
-  FamilyDef(Fam.tempesta, 'Tempesta', ['Volante', 'Elettro'], 'colline', [Ab.ricognizione, Ab.impulso, Ab.correnti],
+  FamilyDef(Fam.natura, 'Natura', ['Erba', 'Coleottero'], 'giungla', [Ab.fiuto, Ab.rovi, Ab.fotosintesi, Ab.sintesi, Ab.sciame, Ab.nido], Icons.eco),
+  FamilyDef(Fam.terra, 'Terra', ['Roccia', 'Terra'], 'canyon', [Ab.scavo, Ab.barricata, Ab.corazza, Ab.sismo, Ab.passoSicuro, Ab.rinforzo], Icons.landscape),
+  FamilyDef(Fam.tempesta, 'Tempesta', ['Volante', 'Elettro'], 'colline', [Ab.ricognizione, Ab.impulso, Ab.correnti, Ab.riflessi, Ab.statico, Ab.vedetta],
       Icons.thunderstorm),
   FamilyDef(Fam.acciaio, 'Acciaio', ['Acciaio'], null, [Ab.sonda, Ab.forgia, Ab.lega], Icons.hardware),
   FamilyDef(Fam.arcano, 'Arcano', ['Psico', 'Spettro', 'Folletto', 'Drago'], null,
-      [Ab.depistaggio, Ab.benedizione, Ab.sangueAntico], Icons.auto_awesome),
-  FamilyDef(Fam.notte, 'Notte', ['Veleno', 'Buio'], null, [Ab.secrezione, Ab.borseggio, Ab.immunita], Icons.dark_mode),
-  FamilyDef(Fam.comune, 'Comune', ['Normale', 'Lotta'], 'hub', [Ab.racimolare, Ab.sfida, Ab.clienteAbituale], Icons.groups),
+      [
+        Ab.depistaggio, Ab.benedizione, Ab.sangueAntico, //
+        Ab.preveggenza, Ab.menteLucida, Ab.svanire, Ab.spavento, Ab.attraversamuri, Ab.auraDrago, Ab.danzaDrago,
+        Ab.incanto, Ab.fortuna,
+      ], Icons.auto_awesome),
+  FamilyDef(Fam.notte, 'Notte', ['Veleno', 'Buio'], null, [Ab.secrezione, Ab.borseggio, Ab.immunita, Ab.escaTossica, Ab.imboscata, Ab.ombra], Icons.dark_mode),
+  FamilyDef(Fam.comune, 'Comune', ['Normale', 'Lotta'], 'hub', [Ab.racimolare, Ab.sfida, Ab.clienteAbituale, Ab.distrazione, Ab.pugnoDiFerro, Ab.tenacia], Icons.groups),
 ];
 
 FamilyDef? familyDef(String? key) {

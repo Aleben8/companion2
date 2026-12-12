@@ -387,11 +387,10 @@ stesso contatore (`state.round`) degli eventi di zona. Definizioni e regole in `
 `lib/services/ability_service.dart`, interfaccia in `lib/widgets/abilities_card.dart`.
 
 - **Famiglie** (`lib/families.dart`, seconda versione di `abilita.md`): 10 famiglie (`kFamilies`), ogni tipo in una sola.
-  Ogni famiglia ha 3 abilità: 2 attive e 1 passiva. Il Pokémon ha **un solo tipo** (`PkmTypePrim`): alla creazione si
+  Ogni famiglia ha 3 abilità principali (2 attive e 1 passiva) più quelle della prima versione dei suoi tipi. Il Pokémon ha **un solo tipo** (`PkmTypePrim`): alla creazione si
   sceglie la famiglia e poi il tipo; `PkmTypeSec` non si scrive più e al login viene tolto ai Pokémon che lo avevano
-  (`Session.reload`). **Riserva** (`abilityPool`): le 3 della famiglia, più quelle del compagno (`companionPool`, al massimo
-  una presa). **Kit completo**: al massimo `kMaxActives` (2) attive e `kMaxPassives` (1) passiva. Le abilità della prima
-  versione rimaste fuori dalle famiglie restano nel codice e continuano a funzionare per chi le ha già.
+  (`Session.reload`). **Riserva** (`abilityPool`): tutte quelle della famiglia, più quelle del compagno (`companionPool`, al massimo
+  una presa). **Kit completo**: al massimo `kMaxActives` (2) attive e `kMaxPassives` (1) passiva.
 - **Compagno** (solo al tavolo, `CompanionService`): ogni cattura riuscita va in
   `Users/{uid}/Pokemon/{pk}/gameCatches/{id}` (`name`, `type`, `family`, `zone`, `round`), cancellate a ogni nuova partita.
   Nella tab Statistiche la scheda **Catture** (`widgets/catches_row.dart`): toccando una cattura di un'altra famiglia si

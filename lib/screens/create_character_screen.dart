@@ -130,7 +130,7 @@ class _CreateCharacterScreenState extends State<CreateCharacterScreen> {
   Widget _families() => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         const Text('Famiglia', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
         const SizedBox(height: 4),
-        Text('Decide le abilità del tuo Pokémon: 2 attive e 1 passiva', style: TextStyle(color: Pal.sub, fontSize: 12)),
+        Text('Decide le abilità tra cui scegliere: il kit completo è 2 attive e 1 passiva', style: TextStyle(color: Pal.sub, fontSize: 12)),
         const SizedBox(height: 8),
         for (final f in kFamilies)
           Padding(
@@ -160,9 +160,12 @@ class _CreateCharacterScreenState extends State<CreateCharacterScreen> {
                           Row(mainAxisSize: MainAxisSize.min, children: [TypeIcon(t, size: 16), const SizedBox(width: 3), Text(t, style: const TextStyle(fontSize: 12))]),
                       ]),
                       const SizedBox(height: 4),
-                      for (final k in f.abilities)
+                      for (final k in f.abilities.take(3))
                         Text('${abilityDef(k)!.active ? '⚡' : '◆'} ${abilityDef(k)!.name}: ${abilityDef(k)!.text}',
                             style: TextStyle(fontSize: 11, color: Pal.sub, height: 1.3)),
+                      if (f.abilities.length > 3)
+                        Text('Anche: ${f.abilities.skip(3).map((k) => abilityDef(k)!.name).join(', ')}',
+                            style: TextStyle(fontSize: 11, color: Pal.sub, height: 1.3, fontStyle: FontStyle.italic)),
                     ]),
                   ),
                 ]),
