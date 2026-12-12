@@ -49,7 +49,7 @@ class RaceCard extends StatelessWidget {
                   return Container(
                     margin: const EdgeInsets.only(top: 10),
                     decoration: BoxDecoration(
-                      color: Colors.white,
+                      color: Pal.card,
                       borderRadius: BorderRadius.circular(16),
                       border: Border.all(color: Pal.line, width: 2),
                     ),
@@ -58,9 +58,9 @@ class RaceCard extends StatelessWidget {
                       child: ExpansionTile(
                         title: const Text('Corsa al titolo', style: TextStyle(fontWeight: FontWeight.w800)),
                         subtitle: leadBest == null || leadBest.ratio == 0
-                            ? const Text('Nessuno è ancora avanti', style: TextStyle(color: Pal.sub, fontSize: 12))
+                            ? Text('Nessuno è ancora avanti', style: TextStyle(color: Pal.sub, fontSize: 12))
                             : Text('In testa: ${lead.uid == me ? 'tu' : lead.uid} · ${leadBest.label}',
-                                style: const TextStyle(color: Pal.sub, fontSize: 12)),
+                                style: TextStyle(color: Pal.sub, fontSize: 12)),
                         childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
                         expandedCrossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -82,7 +82,7 @@ class RaceCard extends StatelessWidget {
                                 '${winWay(id).name}: ${winWay(id).title}'
                                     '${winWay(id).finalChallenge.isEmpty ? '' : ' (poi ${winWay(id).finalChallenge})'}',
                             ].join(' · '),
-                            style: const TextStyle(color: Pal.sub, fontSize: 11),
+                            style: TextStyle(color: Pal.sub, fontSize: 11),
                           ),
                         ],
                       ),

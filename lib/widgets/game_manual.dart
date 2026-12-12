@@ -22,7 +22,7 @@ class GameManualButton extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.only(top: 8),
         child: Material(
-          color: Colors.white,
+          color: Pal.card,
           borderRadius: BorderRadius.circular(16),
           child: InkWell(
             borderRadius: BorderRadius.circular(16),
@@ -34,12 +34,12 @@ class GameManualButton extends StatelessWidget {
                 border: Border.all(color: Pal.line, width: 2),
               ),
               child: Row(children: [
-                const Icon(Icons.menu_book, color: Pal.sub), // icona provvisoria
+                Icon(Icons.menu_book, color: Pal.sub), // icona provvisoria
                 const SizedBox(width: 10),
                 const Expanded(
                   child: Text('Come si gioca', style: TextStyle(fontWeight: FontWeight.w800)),
                 ),
-                Text(live ? 'il manuale dal vivo' : 'il manuale', style: const TextStyle(color: Pal.sub, fontSize: 12)),
+                Text(live ? 'il manuale dal vivo' : 'il manuale', style: TextStyle(color: Pal.sub, fontSize: 12)),
                 Icon(Icons.chevron_right, color: Pal.sub),
               ]),
             ),
@@ -72,7 +72,7 @@ Future<void> showGameManual(BuildContext context, {bool live = false}) => showMo
             const SizedBox(height: 12),
             Text(live ? 'Come si gioca dal vivo' : 'Come si gioca',
                 style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
-            const Text('Tocca una sezione per aprirla.', style: TextStyle(color: Pal.sub)),
+            Text('Tocca una sezione per aprirla.', style: TextStyle(color: Pal.sub)),
             const SizedBox(height: 12),
             for (final s in live ? _liveSections : _sections) _Section(s.$1, s.$2, initiallyExpanded: s == (live ? _liveSections : _sections).first),
           ],
@@ -90,7 +90,7 @@ class _Section extends StatelessWidget {
   Widget build(BuildContext context) => Container(
         margin: const EdgeInsets.only(bottom: 8),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: Pal.card,
           borderRadius: BorderRadius.circular(16),
           border: Border.all(color: Pal.line, width: 2),
         ),
@@ -106,7 +106,7 @@ class _Section extends StatelessWidget {
                 Padding(
                   padding: const EdgeInsets.only(bottom: 6),
                   child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    const Text('•  ', style: TextStyle(color: Pal.sub, height: 1.4)),
+                    Text('•  ', style: TextStyle(color: Pal.sub, height: 1.4)),
                     Expanded(child: Text(l, style: const TextStyle(height: 1.4))),
                   ]),
                 ),

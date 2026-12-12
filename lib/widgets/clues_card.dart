@@ -186,7 +186,7 @@ class _CluesCardState extends State<CluesCard> {
   }
 
   List<Widget> _notOpen() => [
-        const Text('Il piazzamento degli indizi non è ancora aperto.', style: TextStyle(color: Pal.sub)),
+        Text('Il piazzamento degli indizi non è ancora aperto.', style: TextStyle(color: Pal.sub)),
         if (_master) ...[
           const SizedBox(height: 12),
           DropButton(
@@ -241,7 +241,7 @@ class _CluesCardState extends State<CluesCard> {
     final target = _target != null && why(_target!) == null ? _target : null;
     return [
       Row(children: [
-        const Text('Il tuo simbolo: ', style: TextStyle(color: Pal.sub)),
+        Text('Il tuo simbolo: ', style: TextStyle(color: Pal.sub)),
         Text(symbol, style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800)),
         const Spacer(),
         InfoChip('$ready/${players.length} pronti', color: ready == players.length ? Pal.ok : Pal.warn),
@@ -269,7 +269,7 @@ class _CluesCardState extends State<CluesCard> {
           'Scegli a chi sono destinati i tuoi indizi: sarai il suo Babbo Natale segreto. Scrivili e nascondili sulla mappa; '
           'ogni indizio deve aiutare a trovare il successivo ($symbol' '1 → $symbol' '2 → $symbol' '3 → $symbol' '1). '
           'Non li vede nessun altro.',
-          style: const TextStyle(color: Pal.sub, fontSize: 12, height: 1.35),
+          style: TextStyle(color: Pal.sub, fontSize: 12, height: 1.35),
         ),
         const SizedBox(height: 10),
         Container(
@@ -279,7 +279,7 @@ class _CluesCardState extends State<CluesCard> {
             isExpanded: true,
             underline: const SizedBox(),
             value: target,
-            hint: const Text('Destinatario degli indizi', style: TextStyle(color: Pal.sub)),
+            hint: Text('Destinatario degli indizi', style: TextStyle(color: Pal.sub)),
             items: [
               for (final d in others)
                 DropdownMenuItem(
@@ -332,7 +332,7 @@ class _CluesCardState extends State<CluesCard> {
       ],
       if (_master) ...[
         const SizedBox(height: 14),
-        const Divider(color: Pal.line),
+        Divider(color: Pal.line),
         DropButton(
           label: 'Chiudi il piazzamento e inizia',
           icon: Icons.play_arrow,
@@ -351,7 +351,7 @@ class _CluesCardState extends State<CluesCard> {
         Text('$symbol${c['number']} · ${c['text']}', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
         if (c['nextHint'] != null) Text('${c['nextHint']}', style: const TextStyle(fontSize: 12, fontStyle: FontStyle.italic)),
         Text('📍 ${_placeLabel(c['place'] as Map?)}${c['moved'] == true ? ' (spostato da ${c['movedBy']})' : ''}  ·  per ${c['targetUid']}',
-            style: const TextStyle(fontSize: 12, color: Pal.sub)),
+            style: TextStyle(fontSize: 12, color: Pal.sub)),
       ]);
 
   List<Widget> _playing(
@@ -372,7 +372,7 @@ class _CluesCardState extends State<CluesCard> {
         kTableMode
             ? 'Per cercare gli indizi vai nella tab Tavolo, nella sezione Mappa.'
             : 'Per cercare gli indizi vai nella tab Mappa.',
-        style: const TextStyle(color: Pal.sub, fontSize: 12),
+        style: TextStyle(color: Pal.sub, fontSize: 12),
       ),
       const SizedBox(height: 12),
       // progressi pubblici: chi è vicino a vincere (si vede il numero, mai il simbolo)
@@ -386,7 +386,7 @@ class _CluesCardState extends State<CluesCard> {
       const SizedBox(height: 16),
       Text(santaSymbol == null ? 'I tuoi indizi da trovare' : 'I tuoi indizi da trovare: $santaSymbol',
           style: const TextStyle(fontWeight: FontWeight.w800)),
-      const Text('Li ha nascosti il tuo Babbo Natale segreto: chi sia lo scopri a fine partita.',
+      Text('Li ha nascosti il tuo Babbo Natale segreto: chi sia lo scopri a fine partita.',
           style: TextStyle(color: Pal.sub, fontSize: 12)),
       const SizedBox(height: 6),
       for (final c in inHand)
@@ -397,7 +397,7 @@ class _CluesCardState extends State<CluesCard> {
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text('${c['symbol']}${c['number']}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
             Text('${c['text']}', style: const TextStyle(fontStyle: FontStyle.italic)),
-            if (c['nextHint'] != null) Text('${c['nextHint']}', style: const TextStyle(color: Pal.sub, fontSize: 12)),
+            if (c['nextHint'] != null) Text('${c['nextHint']}', style: TextStyle(color: Pal.sub, fontSize: 12)),
           ]),
         ),
       for (final c in heldByOthers)
@@ -406,7 +406,7 @@ class _CluesCardState extends State<CluesCard> {
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Text('${c['symbol']}${c['number']}: ce l’ha ${ClueService.holderOf(c)}',
                 style: const TextStyle(fontWeight: FontWeight.w700)),
-            const Text('Recuperalo con uno scambio o battendolo in una lotta.', style: TextStyle(color: Pal.sub, fontSize: 12)),
+            Text('Recuperalo con uno scambio o battendolo in una lotta.', style: TextStyle(color: Pal.sub, fontSize: 12)),
             const SizedBox(height: 4),
             DropButton(
               label: 'Proponi uno scambio',
@@ -419,7 +419,7 @@ class _CluesCardState extends State<CluesCard> {
           ]),
         ),
       if (inHand.isEmpty && heldByOthers.isEmpty)
-        const Text('Non ne hai ancora trovato nessuno.', style: TextStyle(color: Pal.sub, fontSize: 12)),
+        Text('Non ne hai ancora trovato nessuno.', style: TextStyle(color: Pal.sub, fontSize: 12)),
       for (final c in oldFound)
         Padding(
           padding: const EdgeInsets.only(bottom: 8),
@@ -440,11 +440,11 @@ class _CluesCardState extends State<CluesCard> {
         ]),
       ],
       const SizedBox(height: 14),
-      const Divider(color: Pal.line),
+      Divider(color: Pal.line),
       Text('Gli indizi che hai nascosto ($symbol)', style: const TextStyle(fontWeight: FontWeight.w800)),
       const SizedBox(height: 6),
       if (placedByMe.isEmpty)
-        const Text('Non hai nascosto indizi in questa partita.', style: TextStyle(color: Pal.sub, fontSize: 12)),
+        Text('Non hai nascosto indizi in questa partita.', style: TextStyle(color: Pal.sub, fontSize: 12)),
       for (final c in placedByMe)
         Padding(
           padding: const EdgeInsets.only(bottom: 8),
@@ -459,7 +459,7 @@ class _CluesCardState extends State<CluesCard> {
         ),
       if (_master) ...[
         const SizedBox(height: 14),
-        const Divider(color: Pal.line),
+        Divider(color: Pal.line),
         DropButton(
           label: 'Fine partita',
           icon: Icons.emoji_events,
@@ -552,7 +552,7 @@ class _PlacementBannerState extends State<PlacementBanner> {
                 margin: const EdgeInsets.only(top: 10),
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: Pal.card,
                   borderRadius: BorderRadius.circular(16),
                   border: Border.all(color: all ? Pal.ok : Pal.line, width: 2),
                 ),

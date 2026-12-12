@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../theme.dart';
+
 import '../constants.dart';
 
 String cap(String s) => s.isEmpty ? s : s[0].toUpperCase() + s.substring(1).toLowerCase();
@@ -78,7 +80,7 @@ class StatBar extends StatelessWidget {
         borderRadius: BorderRadius.circular(20),
       ),
       child: Container(
-        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20)),
+        decoration: BoxDecoration(color: Pal.card, borderRadius: BorderRadius.circular(20)),
       ),
     );
   }

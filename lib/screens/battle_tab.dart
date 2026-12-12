@@ -331,7 +331,7 @@ class _BattleTabState extends State<BattleTab> {
               : CrossFadeState.showFirst,
           firstChild: Column(children: [
             Combatant(player: opp, colors: oppColors, tag: oppLabel),
-            const Padding(
+            Padding(
               padding: EdgeInsets.symmetric(vertical: 2),
               child: Text('VS', style: TextStyle(color: Pal.sub, fontWeight: FontWeight.w800, letterSpacing: 2)),
             ),
@@ -384,7 +384,7 @@ class _BattleTabState extends State<BattleTab> {
 
               return Column(children: [
                 const SectionTitle('Scegli la tua azione'),
-                const Padding(
+                Padding(
                   padding: EdgeInsets.only(left: 4, bottom: 2),
                   child: Text("Tocca un'azione: sotto si apre il pulsante Conferma.",
                       style: TextStyle(color: Pal.sub, fontSize: 12)),
@@ -533,7 +533,7 @@ class _TurnHeader extends StatelessWidget {
           const SizedBox(width: 8),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(who, style: const TextStyle(fontSize: 11, color: Pal.sub, fontWeight: FontWeight.w700)),
+              Text(who, style: TextStyle(fontSize: 11, color: Pal.sub, fontWeight: FontWeight.w700)),
               Text(ready ? done : waiting,
                   style: TextStyle(fontSize: 12, color: c, fontWeight: FontWeight.w700),
                   maxLines: 1,
@@ -568,7 +568,7 @@ class _TurnHeader extends StatelessWidget {
               child: Text(phase,
                   key: ValueKey(phase),
                   textAlign: TextAlign.right,
-                  style: const TextStyle(color: Pal.sub, fontWeight: FontWeight.w600, fontSize: 13)),
+                  style: TextStyle(color: Pal.sub, fontWeight: FontWeight.w600, fontSize: 13)),
             ),
           ),
         ]),
@@ -634,7 +634,7 @@ class Combatant extends StatelessWidget {
             Text(name, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
             if (trainer != null)
               Text('Capopalestra $trainer',
-                  style: const TextStyle(color: Pal.sub, fontStyle: FontStyle.italic, fontSize: 12)),
+                  style: TextStyle(color: Pal.sub, fontStyle: FontStyle.italic, fontSize: 12)),
             const SizedBox(height: 8),
             HpBar(current: hp, max: maxHp),
             const SizedBox(height: 8),
@@ -729,7 +729,7 @@ class CombatantStrip extends StatelessWidget {
   Widget _pill(List<Widget> children) => Container(
         margin: const EdgeInsets.only(left: 6),
         padding: const EdgeInsets.fromLTRB(8, 5, 10, 5),
-        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20)),
+        decoration: BoxDecoration(color: Pal.card, borderRadius: BorderRadius.circular(20)),
         child: Row(mainAxisSize: MainAxisSize.min, children: children),
       );
 
@@ -915,7 +915,7 @@ class MoveCard extends StatelessWidget {
               const SizedBox(height: 6),
               Text('Effetto: $effect · prob. ${(perc * 100).round()}%'
                   '${move['targetStat'] != null ? ' · ${move['targetStat']}' : ''}',
-                  style: const TextStyle(fontSize: 12, color: Pal.sub)),
+                  style: TextStyle(fontSize: 12, color: Pal.sub)),
             ],
             if (disabledReason != null) ...[
               const SizedBox(height: 6),
@@ -975,7 +975,7 @@ class _ActionTile extends StatelessWidget {
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
-              Text(subtitle, style: const TextStyle(color: Pal.sub, fontSize: 11)),
+              Text(subtitle, style: TextStyle(color: Pal.sub, fontSize: 11)),
             ]),
           ),
         ]),
@@ -1022,7 +1022,7 @@ class _ChoiceFooter extends StatelessWidget {
         ]),
         const SizedBox(height: 4),
         Text(oppReady ? '$oppLabel ha scelto' : '$oppLabel sta ancora scegliendo…',
-            style: const TextStyle(color: Pal.sub, fontSize: 12)),
+            style: TextStyle(color: Pal.sub, fontSize: 12)),
         const SizedBox(height: 8),
         const LinearProgressIndicator(minHeight: 5),
       ]);
@@ -1059,7 +1059,7 @@ class _ChoiceFooter extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        const Divider(height: 1, color: Pal.line),
+        Divider(height: 1, color: Pal.line),
         const SizedBox(height: 12),
         body,
       ]),
@@ -1114,7 +1114,7 @@ Future<void> showBattleResultPopup(BuildContext context, String battleId, String
         final opp = (data['playerA'] as Map?)?['uid'] == me ? data['playerB'] : data['playerA'];
         return Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
           Text(data['gymName'] != null ? 'Contro ${data['gymName']}' : 'Contro ${(opp as Map?)?['pokemon_name'] ?? 'l’avversario'}',
-              style: const TextStyle(color: Pal.sub)),
+              style: TextStyle(color: Pal.sub)),
           if (data['badgeEarned'] != null) ...[
             const SizedBox(height: 8),
             InfoChip('🏅 Badge ottenuto: ${data['badgeEarned']}', color: const Color(0xFFD08A00)),

@@ -201,7 +201,7 @@ class SpottedActions extends StatelessWidget {
       builder: (ctx) => SimpleDialog(title: const Text('Dove fuggi?'), children: [
         for (final s in options)
           SimpleDialogOption(onPressed: () => Navigator.pop(ctx, s), child: Text(TableLayout.title(zone, s))),
-        SimpleDialogOption(onPressed: () => Navigator.pop(ctx), child: const Text('Annulla', style: TextStyle(color: Pal.sub))),
+        SimpleDialogOption(onPressed: () => Navigator.pop(ctx), child: Text('Annulla', style: TextStyle(color: Pal.sub))),
       ]),
     );
     if (to == null) throw const _Cancelled();
@@ -215,7 +215,7 @@ class SpottedActions extends StatelessWidget {
           final u = snap.data;
           final sp = u?['spotted'] as Map?;
           if (u != null && sp == null) {
-            return const Text('Fatto: nessuno ti sta più osservando.', style: TextStyle(color: Pal.sub));
+            return Text('Fatto: nessuno ti sta più osservando.', style: TextStyle(color: Pal.sub));
           }
           final ropes = ItemService.readInventory(u)['fune'] ?? 0;
           return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
@@ -224,7 +224,7 @@ class SpottedActions extends StatelessWidget {
                   'qualcuno ti ha visto.',
                   style: const TextStyle(fontWeight: FontWeight.w700)),
               Text('Tiro ${sp['roll']} + destrezza = ${sp['total']}, serviva ${sp['cd']}.',
-                  style: const TextStyle(color: Pal.sub, fontSize: 12)),
+                  style: TextStyle(color: Pal.sub, fontSize: 12)),
             ],
             const SizedBox(height: 4),
             const Text('Decidi tu per primo: chi ti ha notato può reagire solo se resti allo scoperto.',
@@ -478,14 +478,14 @@ class _GamePopupsWatcherState extends State<GamePopupsWatcher> {
         builder: (context, snap) {
           final u = snap.data;
           if (u != null && !TableService.priorityValid(u)) {
-            return const Text('Non hai più la priorità: l’occasione è passata.', style: TextStyle(color: Pal.sub));
+            return Text('Non hai più la priorità: l’occasione è passata.', style: TextStyle(color: Pal.sub));
           }
           return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
             Text('$target è entrato nel tuo settore, ti ha visto e non si è nascosto. Hai la priorità: puoi reagire '
                 'subito, anche se hai appena agito.'),
             const SizedBox(height: 4),
             Text('La priorità vale finché $target non fa la sua prossima azione (o fino alla fine della fase).',
-                style: const TextStyle(color: Pal.sub, fontSize: 12)),
+                style: TextStyle(color: Pal.sub, fontSize: 12)),
             _PopupButton(
               label: 'Sfida $target ($kPriorityChallengeCost azione)',
               icon: Icons.sports_mma,
@@ -559,7 +559,7 @@ class _GamePopupsWatcherState extends State<GamePopupsWatcher> {
             const Text('Inizia una nuova fase del giorno. Chi è in un rifugio ha recuperato PS ed energie.'),
             const SizedBox(height: 8),
             if (events.isEmpty)
-              const Text('Nessun evento di zona in corso o in arrivo.', style: TextStyle(color: Pal.sub))
+              Text('Nessun evento di zona in corso o in arrivo.', style: TextStyle(color: Pal.sub))
             else
               for (final e in events)
                 Padding(
@@ -598,7 +598,7 @@ class CheckAnswer extends StatelessWidget {
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
         Text(cd == null ? '$who: ha superato la prova?' : '$who: serve $cd o più?',
             style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
-        const Text('Guarda il suo tiro al tavolo e rispondi.', style: TextStyle(color: Pal.sub, fontSize: 12)),
+        Text('Guarda il suo tiro al tavolo e rispondi.', style: TextStyle(color: Pal.sub, fontSize: 12)),
         _PopupButton(label: 'No', icon: Icons.close, colors: const [Color(0xFF8C8C8C), Color(0xFFBDBDBD)], close: close, action: () => answer(false)),
         _PopupButton(label: cd == null ? 'Sì' : 'Sì, $cd o più', icon: Icons.check, colors: Pal.gold, close: close, action: () => answer(true)),
         if (locals && cd != null)

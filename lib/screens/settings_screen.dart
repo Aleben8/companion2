@@ -8,6 +8,7 @@ import '../mode.dart';
 import '../services/mode_service.dart';
 import '../services/party_service.dart';
 import '../services/session.dart';
+import '../services/theme_settings.dart';
 import '../services/table_service.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
@@ -85,7 +86,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return Container(
       margin: const EdgeInsets.only(top: 16),
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18), border: Border.all(color: Pal.line, width: 2)),
+      decoration: BoxDecoration(color: Pal.card, borderRadius: BorderRadius.circular(18), border: Border.all(color: Pal.line, width: 2)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         const Text('Modalità di gioco', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
         const SizedBox(height: 10),
@@ -108,7 +109,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           _isMaster
               ? 'Vale per tutti i giocatori del party, anche a partita in corso.'
               : 'La sceglie il Master del party.',
-          style: const TextStyle(color: Pal.sub, fontSize: 12),
+          style: TextStyle(color: Pal.sub, fontSize: 12),
         ),
       ]),
     );
@@ -167,8 +168,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    const card = Colors.white;
-    const white = TextStyle(color: Pal.ink);
+    final card = Pal.card;
+    final white = TextStyle(color: Pal.ink);
     final name = _s.pokemon?['PkmName'] ?? _s.pokemonId ?? '';
     return Scaffold(
       appBar: AppBar(
@@ -197,7 +198,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       value: _parties.contains(_party) ? _party : null,
                       dropdownColor: card,
                       style: white.copyWith(fontSize: 18),
-                      decoration: const InputDecoration(
+                      decoration: InputDecoration(
                         labelText: 'Party Corrente',
                         labelStyle: TextStyle(color: Pal.sub),
                       ),
@@ -210,7 +211,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         child: TextField(
                           controller: _newParty,
                           style: white,
-                          decoration: const InputDecoration(
+                          decoration: InputDecoration(
                             hintText: 'Codice nuovo party',
                             hintStyle: TextStyle(color: Pal.sub, fontSize: 20),
                           ),
@@ -228,6 +229,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ]),
                   ]),
                 ),
+                // tema notte: resta salvato su questo browser
+                Container(
+                  margin: const EdgeInsets.only(top: 16),
+                  decoration: BoxDecoration(color: card, borderRadius: BorderRadius.circular(18), border: Border.all(color: Pal.line, width: 2)),
+                  child: SwitchListTile(
+                    secondary: Icon(context.watch<ThemeSettings>().dark ? Icons.dark_mode : Icons.light_mode, color: Pal.ink),
+                    title: Text('Tema notte', style: white.copyWith(fontWeight: FontWeight.w700)),
+                    subtitle: Text('Sfondo scuro, più riposante la sera', style: TextStyle(color: Pal.sub, fontSize: 12)),
+                    value: context.watch<ThemeSettings>().dark,
+                    onChanged: (v) => context.read<ThemeSettings>().setDark(v),
+                  ),
+                ),
                 if (_party != null) _modeCard(),
                 const SizedBox(height: 24),
                 Text('Personalizzazione Colore per: $name', style: white.copyWith(fontSize: 24, fontWeight: FontWeight.w500)),
@@ -235,7 +248,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 InkWell(
                   onTap: _pickColor,
                   child: InputDecorator(
-                    decoration: const InputDecoration(
+                    decoration: InputDecoration(
                       labelText: 'Colore Identificativo',
                       labelStyle: TextStyle(color: Pal.sub),
                       border: OutlineInputBorder(),

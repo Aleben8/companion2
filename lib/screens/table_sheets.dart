@@ -104,8 +104,8 @@ class _TableLive extends StatelessWidget {
 Widget _title(String t, String sub) => Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(t, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: Pal.ink)),
-        Text(sub, style: const TextStyle(color: Pal.sub, fontSize: 12)),
+        Text(t, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: Pal.ink)),
+        Text(sub, style: TextStyle(color: Pal.sub, fontSize: 12)),
       ]),
     );
 
@@ -219,9 +219,9 @@ class _ToolsSheet extends StatelessWidget {
               )
             else
               Row(children: [
-                const Icon(Icons.storefront, size: 16, color: Pal.sub),
+                Icon(Icons.storefront, size: 16, color: Pal.sub),
                 const SizedBox(width: 6),
-                Expanded(child: Text('Emporio chiuso qui · $closed', style: const TextStyle(color: Pal.sub, fontSize: 12))),
+                Expanded(child: Text('Emporio chiuso qui · $closed', style: TextStyle(color: Pal.sub, fontSize: 12))),
               ]),
             // la Forgia: solo nella Gilda
             if (ItemService.forgeBlock(user) == null) ...[
@@ -306,7 +306,7 @@ class _ExploreSheetState extends State<_ExploreSheet> {
           ),
           Padding(
             padding: const EdgeInsets.only(top: 4, left: 4),
-            child: Text(help, style: const TextStyle(color: Pal.sub, fontSize: 12)),
+            child: Text(help, style: TextStyle(color: Pal.sub, fontSize: 12)),
           ),
           if (trace != null) trace,
         ]),
@@ -327,7 +327,7 @@ class _ExploreSheetState extends State<_ExploreSheet> {
           return ListView(padding: const EdgeInsets.fromLTRB(16, 0, 16, 24), children: [
             _title('Esplorazione', 'Cosa puoi fare nel settore in cui ti trovi.'),
             ClueSearchButton(party: widget.party, uid: widget.me, enabled: searchBlock == null, disabledReason: searchBlock),
-            const Padding(
+            Padding(
               padding: EdgeInsets.only(left: 4),
               child: Text('1 azione: trovi gli indizi nascosti qui e, a volte, uno strumento.',
                   style: TextStyle(color: Pal.sub, fontSize: 12)),

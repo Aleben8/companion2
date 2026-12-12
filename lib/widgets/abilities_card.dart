@@ -120,14 +120,14 @@ class _AbilityOfferCardState extends State<AbilityOfferCard> {
         content: SingleChildScrollView(
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             if (offer.isNotEmpty)
-              const Text('Sei salito di livello: scegli una delle due abilità per il tuo Pokémon.',
+              Text('Sei salito di livello: scegli una delle due abilità per il tuo Pokémon.',
                   style: TextStyle(color: Pal.sub, fontSize: 12)),
             for (final d in offer.isNotEmpty ? offer : notice)
               Container(
                 margin: const EdgeInsets.only(top: 10),
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: Pal.card,
                   borderRadius: BorderRadius.circular(14),
                   border: Border.all(color: typeColors(d.type).first, width: 1.5),
                 ),
@@ -207,14 +207,14 @@ class _AbilityOfferCardState extends State<AbilityOfferCard> {
           label: 'Nuova abilità',
           labelOnTop: true,
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            const Text('Sei salito di livello: scegli una delle due abilità per il tuo Pokémon.',
+            Text('Sei salito di livello: scegli una delle due abilità per il tuo Pokémon.',
                 style: TextStyle(color: Pal.sub, fontSize: 12)),
             for (final d in offer)
               Container(
                 margin: const EdgeInsets.only(top: 10),
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: Pal.card,
                   borderRadius: BorderRadius.circular(14),
                   border: Border.all(color: typeColors(d.type).first, width: 1.5),
                 ),
@@ -256,7 +256,7 @@ class _AbilitiesCardState extends State<AbilitiesCard> {
         context: context,
         builder: (ctx) => SimpleDialog(title: Text(title), children: [
           for (final o in options) SimpleDialogOption(onPressed: () => Navigator.pop(ctx, o.$1), child: Text(o.$2)),
-          SimpleDialogOption(onPressed: () => Navigator.pop(ctx), child: const Text('Annulla', style: TextStyle(color: Pal.sub))),
+          SimpleDialogOption(onPressed: () => Navigator.pop(ctx), child: Text('Annulla', style: TextStyle(color: Pal.sub))),
         ]),
       );
 
@@ -354,9 +354,9 @@ class _AbilitiesCardState extends State<AbilitiesCard> {
           border: Border.all(color: Pal.line, width: 1.5),
         ),
         child: Row(children: [
-          const Icon(Icons.lock_outline, size: 18, color: Pal.sub),
+          Icon(Icons.lock_outline, size: 18, color: Pal.sub),
           const SizedBox(width: 8),
-          Expanded(child: Text(text, style: const TextStyle(color: Pal.sub, fontSize: 12))),
+          Expanded(child: Text(text, style: TextStyle(color: Pal.sub, fontSize: 12))),
         ]),
       );
 
@@ -396,7 +396,7 @@ class _AbilitiesCardState extends State<AbilitiesCard> {
                   if (!widget.compact)
                     Padding(
                       padding: const EdgeInsets.only(top: 3, left: 4),
-                      child: Text('${d.text} Ricarica ${d.cooldown} giri.', style: const TextStyle(color: Pal.sub, fontSize: 12)),
+                      child: Text('${d.text} Ricarica ${d.cooldown} giri.', style: TextStyle(color: Pal.sub, fontSize: 12)),
                     ),
                 ]),
               );
@@ -438,7 +438,7 @@ class _AbilitiesCardState extends State<AbilitiesCard> {
           labelOnTop: true,
           child: have.isEmpty
               ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  const Text('Il tuo Pokémon non ha ancora abilità: a ogni palestra vinta in questa partita ne sblocchi una.',
+                  Text('Il tuo Pokémon non ha ancora abilità: a ogni palestra vinta in questa partita ne sblocchi una.',
                       style: TextStyle(color: Pal.sub, fontSize: 12)),
                   body,
                 ])

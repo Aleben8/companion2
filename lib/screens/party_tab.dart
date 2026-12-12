@@ -129,7 +129,7 @@ class _PartyTabState extends State<PartyTab> {
         TextField(
           controller: _code,
           onSubmitted: (_) => _join(),
-          decoration: const InputDecoration(
+          decoration: InputDecoration(
             hintText: 'Codice party',
             filled: true,
             fillColor: Pal.bg,

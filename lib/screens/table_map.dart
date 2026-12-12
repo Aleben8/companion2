@@ -93,7 +93,7 @@ class _TableMapState extends State<TableMap> {
     // la tua zona ha i suoi settori nella scheda "La tua posizione": qui si aprono solo le altre
     final open = _zone != null && _zone != _from && _reachable(_zone!) ? _zone : null;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Text(_hint, style: const TextStyle(color: Pal.sub, fontSize: 12)),
+      Text(_hint, style: TextStyle(color: Pal.sub, fontSize: 12)),
       const SizedBox(height: 8),
       LayoutBuilder(builder: (context, c) {
         final cols = c.maxWidth >= 640 ? 3 : 2;
@@ -257,7 +257,7 @@ class _TableMapState extends State<TableMap> {
                 ? 'Non collegata: con un Biglietto arrivi nel settore di passaggio${arrival == null ? '' : ' ($arrival)'}. '
                     'Il ritorno qui da là sarà gratis.'
                 : 'Con il treno/traghetto arrivi nel settore di passaggio${arrival == null ? '' : ' ($arrival)'}.',
-            style: const TextStyle(color: Pal.sub, fontSize: 12),
+            style: TextStyle(color: Pal.sub, fontSize: 12),
           ),
         if (travel) const SizedBox(height: 8),
         // eventi della zona: cosa succede lì
@@ -344,7 +344,7 @@ class _TableMapState extends State<TableMap> {
         duration: const Duration(milliseconds: 180),
         padding: const EdgeInsets.fromLTRB(8, 6, 10, 6),
         decoration: BoxDecoration(
-          color: grey ? Pal.line : (selected ? colors.first : Colors.white),
+          color: grey ? Pal.line : (selected ? colors.first : Pal.card),
           borderRadius: BorderRadius.circular(12),
           border: Border.all(color: selected ? Pal.ink : (grey ? Pal.sub : colors.first), width: selected ? 2.5 : 1.5),
         ),

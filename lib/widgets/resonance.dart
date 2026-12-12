@@ -93,11 +93,11 @@ class _ResonanceCardState extends State<ResonanceCard> {
       if (d['label'] != null)
         Padding(
           padding: const EdgeInsets.only(bottom: 6),
-          child: Text('${fighterName(a)} ${d['label']}', style: const TextStyle(color: Pal.sub, fontSize: 12)),
+          child: Text('${fighterName(a)} ${d['label']}', style: TextStyle(color: Pal.sub, fontSize: 12)),
         ),
       Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Expanded(child: _fighter('A', a, battle?['playerA'] as Map?, d, total('A'), canBet)),
-        const Padding(
+        Padding(
           padding: EdgeInsets.symmetric(horizontal: 6, vertical: 22),
           child: Text('vs', style: TextStyle(fontWeight: FontWeight.w800, color: Pal.sub)),
         ),
@@ -115,7 +115,7 @@ class _ResonanceCardState extends State<ResonanceCard> {
         Text('Hai puntato ${mine.amount} 🪙 su ${fighterName(mine.on == 'A' ? a : b)}',
             style: const TextStyle(fontWeight: FontWeight.w700))
       else if (!open)
-        const DropButton(label: 'Scommesse chiuse', icon: Icons.lock_outline, colors: [Pal.line, Pal.line], height: 44, onTap: null)
+        DropButton(label: 'Scommesse chiuse', icon: Icons.lock_outline, colors: [Pal.line, Pal.line], height: 44, onTap: null)
       else ...[
         Row(children: [
           const Text('Quante monete ', style: TextStyle(fontSize: 13)),
@@ -149,7 +149,7 @@ class _ResonanceCardState extends State<ResonanceCard> {
                   if (mounted) setState(() => _busy = false);
                 },
         ),
-        const Padding(
+        Padding(
           padding: EdgeInsets.only(top: 4),
           child: Text('Fino alla fine del primo turno, non costa azioni. Puntare sul favorito rende metà del guadagno',
               style: TextStyle(color: Pal.sub, fontSize: 11)),
@@ -168,14 +168,14 @@ class _ResonanceCardState extends State<ResonanceCard> {
         duration: const Duration(milliseconds: 150),
         padding: const EdgeInsets.all(8),
         decoration: BoxDecoration(
-          color: selected ? kResonanceCore : const Color(0xFFF4F6F8),
+          color: selected ? Pal.tint(kResonanceCore) : Pal.soft,
           borderRadius: BorderRadius.circular(12),
           border: Border.all(color: selected ? kResonanceGlow : Pal.line, width: selected ? 2.5 : 1),
         ),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(fighterName(f), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800)),
           Text('${f?['pokemon'] ?? ''}${(f?['type'] ?? '') == '' ? '' : ' · ${f!['type']}'}${level == null ? '' : ' · Lv $level'}',
-              maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, color: Pal.sub)),
+              maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11, color: Pal.sub)),
           const SizedBox(height: 4),
           ClipRRect(
             borderRadius: BorderRadius.circular(4),
@@ -188,7 +188,7 @@ class _ResonanceCardState extends State<ResonanceCard> {
           ),
           const SizedBox(height: 2),
           Text('${max <= 0 ? '?' : hp}/${max <= 0 ? '?' : max} PS · $onIt 🪙 su di lui',
-              style: const TextStyle(fontSize: 11, color: Pal.sub)),
+              style: TextStyle(fontSize: 11, color: Pal.sub)),
           if (d['favorite'] == side)
             const Text('favorito', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Pal.warn)),
         ]),
@@ -304,11 +304,11 @@ Future<void> showGuildBoard(BuildContext context, String party) => showModalBott
             final done = [for (final d in docs) if (d.data()['settled'] == true) d].take(5).toList();
             return ListView(controller: scroll, padding: const EdgeInsets.fromLTRB(16, 0, 16, 24), children: [
               const Text('La lavagna della Gilda', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
-              const Text('Gustaf, il vecchio carovaniere, segna col gesso le lotte che fanno risuonare le spille',
+              Text('Gustaf, il vecchio carovaniere, segna col gesso le lotte che fanno risuonare le spille',
                   style: TextStyle(color: Pal.sub, fontSize: 12)),
               const SizedBox(height: 12),
               if (live.isEmpty)
-                const Text('Nessuna lotta in corso: le spille tacciono', style: TextStyle(color: Pal.sub))
+                Text('Nessuna lotta in corso: le spille tacciono', style: TextStyle(color: Pal.sub))
               else
                 for (final d in live)
                   DropCard(
@@ -320,7 +320,7 @@ Future<void> showGuildBoard(BuildContext context, String party) => showModalBott
               const SizedBox(height: 16),
               const Text('Ultime lotte', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
               const SizedBox(height: 4),
-              if (done.isEmpty) const Text('Ancora nessuna', style: TextStyle(color: Pal.sub)),
+              if (done.isEmpty) Text('Ancora nessuna', style: TextStyle(color: Pal.sub)),
               for (final d in done)
                 Padding(
                   padding: const EdgeInsets.only(top: 6),

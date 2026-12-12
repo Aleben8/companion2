@@ -306,7 +306,7 @@ class _Hero extends StatelessWidget {
 
   Widget _typePill(String t) => Container(
         padding: const EdgeInsets.fromLTRB(6, 4, 12, 4),
-        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20)),
+        decoration: BoxDecoration(color: Pal.card, borderRadius: BorderRadius.circular(20)),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           TypeIcon(t, size: 22),
           const SizedBox(width: 6),
@@ -416,7 +416,7 @@ class _HpPillState extends State<_HpPill> {
           final color = ko || frac <= 0.25 ? Pal.bad : (frac <= 0.5 ? Pal.warn : Pal.ok);
           return Container(
             padding: const EdgeInsets.fromLTRB(8, 5, 12, 5),
-            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20)),
+            decoration: BoxDecoration(color: Pal.card, borderRadius: BorderRadius.circular(20)),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
               Icon(ko ? Icons.heart_broken : Icons.favorite, size: 16, color: color),
               const SizedBox(width: 6),
@@ -562,7 +562,7 @@ class _StatsPanel extends StatelessWidget {
       label: title,
       labelOnTop: true,
       child: l.isEmpty
-          ? const Text('Nessuna', style: TextStyle(color: Pal.sub))
+          ? Text('Nessuna', style: TextStyle(color: Pal.sub))
           : Wrap(spacing: 8, runSpacing: 8, children: [
               for (final t in l)
                 Container(

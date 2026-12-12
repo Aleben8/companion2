@@ -65,7 +65,7 @@ class StatusBanner extends StatelessWidget {
       child: Row(children: [
         Icon(icon, color: color),
         const SizedBox(width: 10),
-        Expanded(child: Text(label, style: const TextStyle(color: Pal.ink, fontSize: 15, fontWeight: FontWeight.w600))),
+        Expanded(child: Text(label, style: TextStyle(color: Pal.ink, fontSize: 15, fontWeight: FontWeight.w600))),
         trailing,
         if (action != null) ...[const SizedBox(width: 8), action],
       ]),
@@ -327,7 +327,7 @@ class _GameWatcherState extends State<GameWatcher> {
     if (loc.error != null) {
       return Padding(
         padding: const EdgeInsets.only(top: 8),
-        child: Text('📍 ${loc.error}', style: const TextStyle(color: Pal.sub, fontSize: 12)),
+        child: Text('📍 ${loc.error}', style: TextStyle(color: Pal.sub, fontSize: 12)),
       );
     }
     return const SizedBox.shrink();

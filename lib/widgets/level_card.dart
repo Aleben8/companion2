@@ -98,7 +98,7 @@ class _LevelUpCardState extends State<LevelUpCard> {
     final kitDone = kitComplete(pk);
     return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Text('Sei al livello ${levelOf(pk)}${n > 1 ? ': hai $n scelte da fare' : ''}. Scegli come crescere.',
-          style: const TextStyle(color: Pal.sub, fontSize: 12)),
+          style: TextStyle(color: Pal.sub, fontSize: 12)),
       const SizedBox(height: 10),
       Text('Migliora una statistica (+$kStatStep, al massimo +$kStatMaxBonus sulla stessa)',
           style: const TextStyle(fontWeight: FontWeight.w800)),
@@ -118,7 +118,7 @@ class _LevelUpCardState extends State<LevelUpCard> {
       if (!kitDone) ...[
         const SizedBox(height: 12),
         const Text('Oppure una nuova abilità', style: TextStyle(fontWeight: FontWeight.w800)),
-        const Text('Si apre la scelta tra le abilità del tuo Pokémon ancora da sbloccare.',
+        Text('Si apre la scelta tra le abilità del tuo Pokémon ancora da sbloccare.',
             style: TextStyle(color: Pal.sub, fontSize: 12)),
         const SizedBox(height: 6),
         DropButton(
@@ -171,12 +171,12 @@ class ExperienceCard extends StatelessWidget {
           IconButton(
             tooltip: 'Come si guadagnano i PE',
             visualDensity: VisualDensity.compact,
-            icon: const Icon(Icons.info_outline, size: 20, color: Pal.sub),
+            icon: Icon(Icons.info_outline, size: 20, color: Pal.sub),
             onPressed: () => showXpTable(context),
           ),
           const Spacer(),
           Text(next == null ? '${xpLabel(xpQ)} PE · livello massimo' : '${xpLabel(xpQ)} / $next PE',
-              style: const TextStyle(color: Pal.sub, fontWeight: FontWeight.w700)),
+              style: TextStyle(color: Pal.sub, fontWeight: FontWeight.w700)),
         ]),
         const SizedBox(height: 8),
         ClipRRect(
@@ -188,13 +188,13 @@ class ExperienceCard extends StatelessWidget {
           bonus.isEmpty
               ? 'Nessuna statistica migliorata finora.'
               : 'Statistiche migliorate: ${bonus.entries.map((e) => '${e.key} +${e.value}').join(', ')}',
-          style: const TextStyle(color: Pal.sub, fontSize: 12),
+          style: TextStyle(color: Pal.sub, fontSize: 12),
         ),
         Text(
             kTableMode
                 ? 'PE: lotte vinte o perse, locali, tracce e cambi di zona. Si azzerano a ogni nuova partita.'
                 : 'PE: lotte vinte o perse e zone nuove. Si azzerano a ogni nuova partita.',
-            style: const TextStyle(color: Pal.sub, fontSize: 11)),
+            style: TextStyle(color: Pal.sub, fontSize: 11)),
       ]),
     );
   }
@@ -209,7 +209,7 @@ Future<void> showXpTable(BuildContext context) {
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(what),
-              if (note != null) Text(note, style: const TextStyle(color: Pal.sub, fontSize: 11)),
+              if (note != null) Text(note, style: TextStyle(color: Pal.sub, fontSize: 11)),
             ]),
           ),
           const SizedBox(width: 8),
@@ -246,7 +246,7 @@ Future<void> showXpTable(BuildContext context) {
           title('Livelli'),
           for (var i = 1; i < kLevelXp.length; i++) row('Livello ${i + 1}', '${kLevelXp[i]} PE'),
           const SizedBox(height: 8),
-          const Text('A ogni livello scegli: +$kStatStep a una statistica (al massimo +$kStatMaxBonus sulla stessa) oppure una '
+          Text('A ogni livello scegli: +$kStatStep a una statistica (al massimo +$kStatMaxBonus sulla stessa) oppure una '
               'nuova abilità. Tutto si azzera a ogni nuova partita.',
               style: TextStyle(color: Pal.sub, fontSize: 12)),
         ]),

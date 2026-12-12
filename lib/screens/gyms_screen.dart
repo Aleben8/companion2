@@ -205,7 +205,7 @@ class _GymsTabState extends State<GymsTab> {
                       ),
                       child: Text(zoneSpec(z.id).name,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Pal.ink)),
+                          style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Pal.ink)),
                     ),
                   ),
                 ),
@@ -284,7 +284,7 @@ class _GymsTabState extends State<GymsTab> {
             width: 52,
             height: 52,
             padding: const EdgeInsets.all(10),
-            decoration: const BoxDecoration(color: Pal.line, shape: BoxShape.circle),
+            decoration: BoxDecoration(color: Pal.line, shape: BoxShape.circle),
             child: TypeIcon(type, size: 32),
           ),
           const SizedBox(width: 12),
@@ -329,11 +329,11 @@ class _GymsTabState extends State<GymsTab> {
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18), border: Border.all(color: Pal.line, width: 2)),
+      decoration: BoxDecoration(color: Pal.card, borderRadius: BorderRadius.circular(18), border: Border.all(color: Pal.line, width: 2)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Text('Avvio e calibrazione', style: TextStyle(color: Pal.ink, fontSize: 18, fontWeight: FontWeight.w800)),
+        Text('Avvio e calibrazione', style: TextStyle(color: Pal.ink, fontSize: 18, fontWeight: FontWeight.w800)),
         const SizedBox(height: 6),
-        const Text(
+        Text(
           'Solo chi ha il ruolo di Master vede questa sezione: serve unicamente a preparare il gioco. '
           'Poi tutti giocano alla pari.',
           style: TextStyle(color: Pal.sub, fontSize: 12),
@@ -346,13 +346,13 @@ class _GymsTabState extends State<GymsTab> {
         ),
         if (docs.isNotEmpty) ...[
           const SizedBox(height: 14),
-          const Text('Posizioni: mettiti sul posto e premi "Imposta qui".',
+          Text('Posizioni: mettiti sul posto e premi "Imposta qui".',
               style: TextStyle(color: Pal.sub, fontSize: 13)),
           for (final d in docs)
             ListTile(
               dense: true,
               contentPadding: EdgeInsets.zero,
-              title: Text((d['name'] ?? '').toString(), style: const TextStyle(color: Pal.ink)),
+              title: Text((d['name'] ?? '').toString(), style: TextStyle(color: Pal.ink)),
               subtitle: Text(d['calibrated'] == true ? 'Calibrata ✓' : 'Provvisoria',
                   style: TextStyle(color: d['calibrated'] == true ? Pal.ok : Pal.warn)),
               trailing: TextButton(onPressed: _busy ? null : () => _calibrate(d.id), child: const Text('Imposta qui')),
@@ -368,7 +368,7 @@ class _GymsTabState extends State<GymsTab> {
       return const Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator()));
     }
     if (_party == null) {
-      return const Padding(
+      return Padding(
         padding: EdgeInsets.all(30),
         child: Center(child: Text('Entra prima in un party', style: TextStyle(color: Pal.sub))),
       );
@@ -395,7 +395,7 @@ class _GymsTabState extends State<GymsTab> {
                     builder: (context, zSnap) => _map(docs, badges, zSnap.data ?? const {}),
                   ),
                   if (_master)
-                    const Padding(
+                    Padding(
                       padding: EdgeInsets.only(top: 4),
                       child: Text('Master: tieni premuto sulla mappa per posizionare una zona.',
                           style: TextStyle(color: Pal.sub, fontSize: 12)),
@@ -405,7 +405,7 @@ class _GymsTabState extends State<GymsTab> {
                   const SizedBox(height: 8),
                   if (_master) _masterTools(started, docs),
                   if (!started)
-                    const Padding(
+                    Padding(
                       padding: EdgeInsets.all(20),
                       child: Text(
                         'Il gioco non è ancora stato avviato: i capipalestra compariranno quando verrà lanciato.',

@@ -149,7 +149,7 @@ class _ShopBodyState extends State<_ShopBody> {
             final shop = _shop(user, posSnap.data);
             final showShop = !widget.craftOnly;
             return ListView(padding: const EdgeInsets.fromLTRB(16, 0, 16, 24), children: [
-              Text(showShop ? shop.title : 'La Forgia', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: Pal.ink)),
+              Text(showShop ? shop.title : 'La Forgia', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: Pal.ink)),
               const SizedBox(height: 8),
               Row(children: [
                 InfoChip('🪙 $coins', color: const Color(0xFFD08A00)),
@@ -161,7 +161,7 @@ class _ShopBodyState extends State<_ShopBody> {
                 ],
               ]),
               if (kTableMode && showShop && shop.closed == null)
-                const Padding(
+                Padding(
                   padding: EdgeInsets.only(top: 6),
                   child: Text('Al tavolo comprare lascia una traccia debole nel settore (non si vede cosa compri).',
                       style: TextStyle(color: Pal.sub, fontSize: 12)),
@@ -174,21 +174,21 @@ class _ShopBodyState extends State<_ShopBody> {
               else if (shop.closed != null)
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 16),
-                  child: Text(shop.closed!, style: const TextStyle(color: Pal.sub)),
+                  child: Text(shop.closed!, style: TextStyle(color: Pal.sub)),
                 )
               else
                 for (final item in shop.stock) _row(item, inv, coins, full, ItemService.priceFor(item, user, passives: passives)),
               if (!showShop)
-                const Text('L’emporio si apre dalla tab Tavolo, quando sei in un settore cittadino.',
+                Text('L’emporio si apre dalla tab Tavolo, quando sei in un settore cittadino.',
                     style: TextStyle(color: Pal.sub, fontSize: 12)),
               const SizedBox(height: 16),
-              const Text('La Forgia (crafting)', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: Pal.ink)),
+              Text('La Forgia (crafting)', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: Pal.ink)),
               const SizedBox(height: 4),
               Text(
                   ItemService.forgeBlock(user) == null
                       ? 'Unisci strumenti che hai già in borsa.'
                       : '${ItemService.forgeBlock(user)}: solo lì puoi unire gli strumenti. Le ricette sono queste.',
-                  style: const TextStyle(color: Pal.sub, fontSize: 12)),
+                  style: TextStyle(color: Pal.sub, fontSize: 12)),
               const SizedBox(height: 8),
               for (final r in kRecipes) _recipe(r, inv, forge: ItemService.forgeBlock(user) == null),
               const SizedBox(height: 16),
@@ -198,7 +198,7 @@ class _ShopBodyState extends State<_ShopBody> {
                 'Vittorie contro altri giocatori (+$kCoinsPvpWin 🪙), capipalestra (+$kCoinsGymWin 🪙), '
                 'leggendari (+$kCoinsLegendary 🪙), indizi dichiarati (+$kCoinsDeclare 🪙). '
                 'Cercando indizi puoi trovare strumenti, e puoi scambiarli con gli altri giocatori.',
-                style: const TextStyle(color: Pal.sub, fontSize: 12, height: 1.4),
+                style: TextStyle(color: Pal.sub, fontSize: 12, height: 1.4),
               ),
             ]);
             },
@@ -214,7 +214,7 @@ class _ShopBodyState extends State<_ShopBody> {
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: Pal.card,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: item.colors.first, width: 2),
       ),
@@ -253,7 +253,7 @@ class _ShopBodyState extends State<_ShopBody> {
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: Pal.card,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: Pal.line, width: 2),
       ),

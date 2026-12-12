@@ -52,10 +52,10 @@ class _ClueSearchButtonState extends State<ClueSearchButton> {
                       if (c['nextHint'] != null) Text('${c['nextHint']}', style: const TextStyle(fontSize: 12)),
                       if (kTableMode)
                         Text('Prendi la carta ${c['symbol']}${c['number']} dal tavolo.',
-                            style: const TextStyle(color: Pal.sub, fontSize: 12)),
+                            style: TextStyle(color: Pal.sub, fontSize: 12)),
                       const SizedBox(height: 10),
                     ],
-                    Text('+$kCoinsDeclare 🪙 per indizio. Li ritrovi nella tab Party.', style: const TextStyle(color: Pal.sub, fontSize: 12)),
+                    Text('+$kCoinsDeclare 🪙 per indizio. Li ritrovi nella tab Party.', style: TextStyle(color: Pal.sub, fontSize: 12)),
                   ]),
             actions: [FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('Ok'))],
           ),
