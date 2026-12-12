@@ -169,17 +169,12 @@ class _CreateCharacterScreenState extends State<CreateCharacterScreen> {
   Widget _weakResist(String t) {
     Widget icons(String label, List<String> l, Color col) => Row(mainAxisSize: MainAxisSize.min, children: [
           Text(label, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: col)),
-          if (l.isEmpty) Text('—', style: TextStyle(fontSize: 11, color: Pal.sub)),
-          for (final x in l) Padding(padding: const EdgeInsets.only(left: 2), child: Tooltip(message: x, child: TypeIcon(x, size: 16))),
+          Flexible(child: Text(l.isEmpty ? '—' : l.join(', '), style: const TextStyle(fontSize: 11))),
         ]);
     return Padding(
       padding: const EdgeInsets.only(top: 3),
       child: Wrap(spacing: 10, runSpacing: 2, crossAxisAlignment: WrapCrossAlignment.center, children: [
-        Row(mainAxisSize: MainAxisSize.min, children: [
-          TypeIcon(t, size: 16),
-          const SizedBox(width: 3),
-          Text(t, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
-        ]),
+        Text(t, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
         icons('Debole a ', kTypeWeak[t] ?? const [], const Color(0xFFD9534F)),
         icons('Resiste a ', kTypeResist[t] ?? const [], const Color(0xFF3C9D5D)),
       ]),

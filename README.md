@@ -401,8 +401,8 @@ stesso contatore (`state.round`) degli eventi di zona. Definizioni e regole in `
   dei suoi tipi (`kTypeWeak`/`kTypeResist`); le statistiche si danno con uno slider 0–`kStatMax` per statistica (totale
   `kStatPointsTotal`).
 - **Tipo delle mosse** (`moveTypeModifier`, `lib/table/type_chart.dart`): qualsiasi tipo, anche con la MT. In lotta, solo
-  per i giocatori, +`kSameTypeMoveBonus` (1) al danno se la mossa è del tipo del Pokémon, −`kWeakTypeMoveMalus` (1, minimo
-  1) se è di un tipo a cui il Pokémon è debole (`Debolezze`).
+  per i giocatori, +`kSameTypeMoveBonus` (1) al danno se la mossa è del tipo del Pokémon, −`kOtherTypeMoveMalus` (1) se è di
+  un altro tipo, −`kWeakTypeMoveMalus` (2) se è di un tipo a cui il Pokémon è debole (`Debolezze`); minimo 1.
 - **Selvatici per famiglia**: `pickWild(zone)` estrae la famiglia da `kWildFamilyOdds` e poi un tipo della famiglia
   (`wildEncounter.family`/`type`); i profili dei 18 tipi sono in `kTypeProfiles` (`lib/gyms.dart`).
 - **Anima Zenit** (`ItemId.anima`): vale una "Nuova abilità" (`AbilityService.onBadge`). Non si compra, non si scambia, non

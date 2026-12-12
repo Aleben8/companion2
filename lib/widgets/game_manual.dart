@@ -289,8 +289,8 @@ final List<(String, List<String>)> _sections = [
           'Tempesta, Acciaio, Arcano, Spirito, Notte, Comune). Ogni famiglia ha le sue abilità, attive e passive.',
       'Alla creazione vedi solo le passive della famiglia: le attive le scopri durante il gioco. Nuova abilità: scegli '
           'tra 2 carte della tua famiglia. Il kit completo è 2 attive e 1 passiva.',
-      'Le mosse possono essere di qualsiasi tipo: del tipo del tuo Pokémon fanno +$kSameTypeMoveBonus danno, di un tipo '
-          'a cui sei debole −$kWeakTypeMoveMalus (minimo 1). Vale anche per le MT.',
+      'Le mosse possono essere di qualsiasi tipo: del tipo del tuo Pokémon fanno +$kSameTypeMoveBonus danno, di un altro '
+          'tipo −$kOtherTypeMoveMalus, di un tipo a cui sei debole −$kWeakTypeMoveMalus (minimo 1). Vale anche per le MT.',
       'Catturando un selvatico (Poké Ball) lo trovi nella scheda Catture della tab Statistiche. Con una cattura di '
           'un’altra famiglia puoi stringere un legame (non costa azioni): diventa il tuo compagno, segnato dal cristallo.',
       'Con un compagno, alla Nuova abilità compare una terza carta della sua famiglia. Se la prendi il legame diventa '
@@ -444,8 +444,8 @@ final List<(String, List<String>)> _liveSections = [
     [
       'Ogni Pokémon ha un solo tipo, e il tipo sta in una delle 11 famiglie. Ogni famiglia ha le sue abilità, attive e '
           'passive. Nuova abilità: scegli tra 2 carte della tua famiglia (kit completo: 2 attive e 1 passiva).',
-      'Le mosse possono essere di qualsiasi tipo: del tipo del tuo Pokémon fanno +$kSameTypeMoveBonus danno, di un tipo '
-          'a cui sei debole −$kWeakTypeMoveMalus (minimo 1). Vale anche per le MT.',
+      'Le mosse possono essere di qualsiasi tipo: del tipo del tuo Pokémon fanno +$kSameTypeMoveBonus danno, di un altro '
+          'tipo −$kOtherTypeMoveMalus, di un tipo a cui sei debole −$kWeakTypeMoveMalus (minimo 1). Vale anche per le MT.',
       'Anima Zenit: vale una Nuova abilità. Si ottiene vincendo in PvP contro un giocatore di livello più alto '
           '($kAnimaPvpPct%). Si usa dalla borsa (1 minuto di attesa).',
     ],

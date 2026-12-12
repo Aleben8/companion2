@@ -204,7 +204,9 @@ class _MovesScreenState extends State<MovesScreen> {
               child: Text(
                 mod > 0
                     ? 'Mossa del tipo del tuo Pokémon: +$mod al danno quando va a segno.'
-                    : 'Il tuo Pokémon è debole a questo tipo: ${-mod} danno in meno quando va a segno (minimo 1).',
+                    : mod == -kWeakTypeMoveMalus
+                        ? 'Il tuo Pokémon è debole a questo tipo: ${-mod} danno in meno quando va a segno (minimo 1).'
+                        : 'Non è del tipo del tuo Pokémon: ${-mod} danno in meno quando va a segno (minimo 1).',
                 style: TextStyle(fontSize: 12, color: mod > 0 ? const Color(0xFF3C9D5D) : const Color(0xFFD9534F)),
               ),
             ),
@@ -236,17 +238,38 @@ class _MovesScreenState extends State<MovesScreen> {
           ),
           DropdownButtonFormField<String>(
             value: effect,
+            isExpanded: true, // il testo lungo va a capo/si accorcia invece di uscire dal riquadro
+            itemHeight: null,
             decoration: const InputDecoration(labelText: 'Effetto alterato', border: OutlineInputBorder()),
+            // nel campo chiuso solo il nome dell'effetto; la spiegazione sta nel menu e sotto
+            selectedItemBuilder: (_) => [
+              const Text('Nessuno'),
+              for (final e in _effects.keys) Text(e, overflow: TextOverflow.ellipsis),
+            ],
             items: [
               const DropdownMenuItem(value: null, child: Text('Nessuno')),
               for (final e in _effects.entries)
-                DropdownMenuItem(value: e.key, child: Text('${e.key} — ${e.value}', overflow: TextOverflow.ellipsis)),
+                DropdownMenuItem(
+                  value: e.key,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 6),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                      Text(e.key, style: const TextStyle(fontWeight: FontWeight.w700)),
+                      Text(e.value, style: const TextStyle(fontSize: 12)),
+                    ]),
+                  ),
+                ),
             ],
             onChanged: (v) => setState(() {
               m['AltEffect'] = v;
               m['targetStat'] = null;
             }),
           ),
+          if (effect != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text(_effects[effect] ?? '', style: const TextStyle(fontSize: 12)),
+            ),
           if (effect == 'Debuff') ...[
             const SizedBox(height: 12),
             DropdownButtonFormField<String>(
@@ -270,7 +293,7 @@ class _MovesScreenState extends State<MovesScreen> {
       key: _form,
       child: ListView(padding: const EdgeInsets.all(16), children: [
         const Text('Scegli quale mossa sovrascrivere e crea quella nuova, di qualsiasi tipo: del tipo del tuo Pokémon '
-            'fa +1 danno, di un tipo a cui sei debole −1. La MT si consuma solo quando salvi; se torni indietro resta nella borsa.'),
+            'fa +1 danno, di un altro tipo −1, di un tipo a cui sei debole −2. La MT si consuma solo quando salvi; se torni indietro resta nella borsa.'),
         const SizedBox(height: 12),
         if (_current!.isEmpty)
           const Text('Il tuo Pokémon non ha ancora mosse: configurale da Impostazioni.')
