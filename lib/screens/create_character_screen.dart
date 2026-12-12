@@ -1,6 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_colorpicker/flutter_colorpicker.dart';
 import 'package:provider/provider.dart';
 
@@ -27,24 +26,13 @@ class _CreateCharacterScreenState extends State<CreateCharacterScreen> {
   final _form = GlobalKey<FormState>();
   final _user = TextEditingController();
   final _name = TextEditingController();
-  final Map<String, TextEditingController> _stats = {
-    for (final k in kStatLabels.keys) k: TextEditingController(text: '0'),
-  };
+  final Map<String, int> _stats = {for (final k in kStatLabels.keys) k: 0};
   String? _family; // famiglia di elementi (abilita.md)
   String? _primary; // il tipo, dentro la famiglia
   Color _color = kDefaultColor;
   bool _saving = false;
 
-  int get _total => _stats.values.fold(0, (s, c) => s + (int.tryParse(c.text) ?? 0));
-
-  String? _statValidator(String? v) {
-    if (v == null || v.isEmpty) return 'Richiesto';
-    final n = int.tryParse(v);
-    if (n == null) return 'Usa numeri';
-    if (n < 0) return 'Min 0';
-    if (n > kStatMax) return 'Max $kStatMax';
-    return null;
-  }
+  int get _total => _stats.values.fold(0, (s, v) => s + v);
 
   Future<void> _pickColor() async {
     var tmp = _color;
@@ -103,7 +91,7 @@ class _CreateCharacterScreenState extends State<CreateCharacterScreen> {
       await userRef.collection('Pokemon').doc(pk).set({
         'PkmName': pk,
         'PkmTypePrim': _primary,
-        for (final e in _stats.entries) e.key: int.parse(e.value.text),
+        for (final e in _stats.entries) e.key: e.value,
         'PokemonDocumentID': pk,
         'PkmExp': 0,
         'PkmInitialLife': kInitialLife,
@@ -130,7 +118,7 @@ class _CreateCharacterScreenState extends State<CreateCharacterScreen> {
   Widget _families() => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         const Text('Famiglia', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
         const SizedBox(height: 4),
-        Text('Decide le abilità tra cui scegliere: il kit completo è 2 attive e 1 passiva', style: TextStyle(color: Pal.sub, fontSize: 12)),
+        Text('Decide le abilità del tuo Pokémon e il suo tipo', style: TextStyle(color: Pal.sub, fontSize: 12)),
         const SizedBox(height: 8),
         for (final f in kFamilies)
           Padding(
@@ -160,12 +148,15 @@ class _CreateCharacterScreenState extends State<CreateCharacterScreen> {
                           Row(mainAxisSize: MainAxisSize.min, children: [TypeIcon(t, size: 16), const SizedBox(width: 3), Text(t, style: const TextStyle(fontSize: 12))]),
                       ]),
                       const SizedBox(height: 4),
-                      for (final k in f.abilities.take(3))
-                        Text('${abilityDef(k)!.active ? '⚡' : '◆'} ${abilityDef(k)!.name}: ${abilityDef(k)!.text}',
-                            style: TextStyle(fontSize: 11, color: Pal.sub, height: 1.3)),
-                      if (f.abilities.length > 3)
-                        Text('Anche: ${f.abilities.skip(3).map((k) => abilityDef(k)!.name).join(', ')}',
-                            style: TextStyle(fontSize: 11, color: Pal.sub, height: 1.3, fontStyle: FontStyle.italic)),
+                      // solo le passive: le attive si scoprono durante il gioco
+                      for (final k in f.abilities)
+                        if (abilityDef(k)?.active == false)
+                          Text('◆ ${abilityDef(k)!.name}: ${abilityDef(k)!.text}',
+                              style: TextStyle(fontSize: 11, color: Pal.sub, height: 1.3)),
+                      Text('Le abilità attive le scopri durante il gioco.',
+                          style: TextStyle(fontSize: 11, color: Pal.sub, height: 1.3, fontStyle: FontStyle.italic)),
+                      const SizedBox(height: 4),
+                      for (final t in f.types) _weakResist(t),
                     ]),
                   ),
                 ]),
@@ -173,6 +164,27 @@ class _CreateCharacterScreenState extends State<CreateCharacterScreen> {
             ),
           ),
       ]);
+
+  /// Debolezze e resistenze di un tipo (icone dei tipi).
+  Widget _weakResist(String t) {
+    Widget icons(String label, List<String> l, Color col) => Row(mainAxisSize: MainAxisSize.min, children: [
+          Text(label, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: col)),
+          if (l.isEmpty) Text('—', style: TextStyle(fontSize: 11, color: Pal.sub)),
+          for (final x in l) Padding(padding: const EdgeInsets.only(left: 2), child: Tooltip(message: x, child: TypeIcon(x, size: 16))),
+        ]);
+    return Padding(
+      padding: const EdgeInsets.only(top: 3),
+      child: Wrap(spacing: 10, runSpacing: 2, crossAxisAlignment: WrapCrossAlignment.center, children: [
+        Row(mainAxisSize: MainAxisSize.min, children: [
+          TypeIcon(t, size: 16),
+          const SizedBox(width: 3),
+          Text(t, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
+        ]),
+        icons('Debole a ', kTypeWeak[t] ?? const [], const Color(0xFFD9534F)),
+        icons('Resiste a ', kTypeResist[t] ?? const [], const Color(0xFF3C9D5D)),
+      ]),
+    );
+  }
 
   /// Il tipo dentro la famiglia (se ce n'è più di uno).
   Widget _typeDropdown() {
@@ -217,19 +229,31 @@ class _CreateCharacterScreenState extends State<CreateCharacterScreen> {
             _families(),
             _typeDropdown(),
             const SizedBox(height: 20),
-            for (final e in kStatLabels.entries) ...[
-              TextFormField(
-                controller: _stats[e.key],
-                keyboardType: TextInputType.number,
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                decoration: InputDecoration(labelText: e.value, border: const OutlineInputBorder()),
-                validator: _statValidator,
-                onChanged: (_) => setState(() {}),
-              ),
-              const SizedBox(height: 12),
-            ],
+            const Text('Statistiche', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+            for (final e in kStatLabels.entries)
+              Row(children: [
+                SizedBox(width: 120, child: Text(e.value, style: const TextStyle(fontSize: 13))),
+                Expanded(
+                  child: Slider(
+                    value: _stats[e.key]!.toDouble(),
+                    min: 0,
+                    max: kStatMax.toDouble(),
+                    divisions: kStatMax,
+                    label: '${_stats[e.key]}',
+                    // non si superano i punti totali: lo slider si ferma ai punti rimasti
+                    onChanged: (v) => setState(() {
+                      final free = kStatPointsTotal - (_total - _stats[e.key]!);
+                      _stats[e.key] = v.round().clamp(0, free);
+                    }),
+                  ),
+                ),
+                SizedBox(
+                  width: 28,
+                  child: Text('${_stats[e.key]}', textAlign: TextAlign.end, style: const TextStyle(fontWeight: FontWeight.w800)),
+                ),
+              ]),
             Text(
-              'Punti Statistica Totali: $_total / $kStatPointsTotal',
+              'Punti usati: $_total / $kStatPointsTotal',
               textAlign: TextAlign.center,
               style: TextStyle(fontWeight: FontWeight.bold, color: over ? Colors.red : null),
             ),

@@ -10,6 +10,7 @@ import '../mode.dart';
 import '../progress.dart';
 import '../table/phases.dart';
 import '../table/sectors.dart';
+import '../table/type_chart.dart';
 import '../table/victory.dart';
 import 'ability_service.dart';
 import 'clue_service.dart';
@@ -1093,6 +1094,11 @@ class BattleService {
       var total = max(0, dmg + bonus + elem);
       if (category == 'Nullo') total = 0; // tiro 1 = attacco Nullo
       final moveType = (move?['MoveType'] ?? '').toString().trim().toLowerCase();
+      // tipo della mossa (solo i giocatori): +1 se è del tuo tipo, −1 se è un tipo a cui sei debole (minimo 1)
+      final typeMod = '${atk['uid'] ?? ''}'.startsWith('gym:') || atk['uid'] == null
+          ? 0
+          : moveTypeModifier('${atk['type'] ?? ''}', _lowerList(atk['debolezze']), moveType);
+      if (total > 0 && typeMod != 0) total = max(1, total + typeMod);
       final zb = zoneBonus[moveType] ?? 0;
       if (total > 0 && zb > 0) total += zb; // bonus di zona (evento attivo)
       final ardor = total > 0 && moveType == 'fuoco' && _has(atk, Ab.ardore);
@@ -1103,6 +1109,8 @@ class BattleService {
 
       log.write('${atk['pokemon_name']} lancia $moveName '
           '($category, Dado: ${roll.rawDice}${roll.dice != roll.rawDice ? '+${roll.dice - roll.rawDice}' : ''}).\n');
+      if (typeMod > 0 && total > 0) log.write('Mossa del suo tipo: +$typeMod.\n');
+      if (typeMod < 0 && total > 0) log.write('Mossa di un tipo a cui è debole: $typeMod.\n');
       if (zb > 0 && total > 0) log.write('Bonus di zona: +$zb.\n');
       if (ardor) log.write('Ardore: +$kArdorFireBonus al danno Fuoco.\n');
       if (glove) log.write('Il Guanto aggiunge +$kGloveDamage al danno.\n');

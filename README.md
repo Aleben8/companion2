@@ -397,6 +397,12 @@ stesso contatore (`state.round`) degli eventi di zona. Definizioni e regole in `
   stringe un legame (`companionCatchId`, `companionFamily` sul Pokémon; non costa azioni). Da allora `badgeReward` aggiunge
   alle 2 carte della famiglia una **terza carta** del compagno (bordo azzurro e cristallo); presa quella
   (`companionAbility`) il legame è definitivo.
+- **Creazione**: per ogni famiglia si vedono solo le passive (le attive si scoprono in gioco) e debolezze e resistenze
+  dei suoi tipi (`kTypeWeak`/`kTypeResist`); le statistiche si danno con uno slider 0–`kStatMax` per statistica (totale
+  `kStatPointsTotal`).
+- **Tipo delle mosse** (`moveTypeModifier`, `lib/table/type_chart.dart`): qualsiasi tipo, anche con la MT. In lotta, solo
+  per i giocatori, +`kSameTypeMoveBonus` (1) al danno se la mossa è del tipo del Pokémon, −`kWeakTypeMoveMalus` (1, minimo
+  1) se è di un tipo a cui il Pokémon è debole (`Debolezze`).
 - **Selvatici per famiglia**: `pickWild(zone)` estrae la famiglia da `kWildFamilyOdds` e poi un tipo della famiglia
   (`wildEncounter.family`/`type`); i profili dei 18 tipi sono in `kTypeProfiles` (`lib/gyms.dart`).
 - **Anima Zenit** (`ItemId.anima`): vale una "Nuova abilità" (`AbilityService.onBadge`). Non si compra, non si scambia, non
