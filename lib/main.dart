@@ -15,7 +15,7 @@ Future<void> main() async {
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
   runApp(MultiProvider(
     providers: [
-      ChangeNotifierProvider(create: (_) => Session()),
+      ChangeNotifierProvider(create: (_) => Session()..restore()),
       ChangeNotifierProvider(create: (_) => LocationService()),
       ChangeNotifierProvider(create: (_) => ModeService()),
     ],
@@ -33,7 +33,11 @@ class CompanionApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       theme: buildTheme(),
       home: Consumer<Session>(
-        builder: (_, s, __) => s.isLoggedIn ? const HomeScreen() : const LoginScreen(),
+        builder: (_, s, __) => s.isLoggedIn
+            ? const HomeScreen()
+            : s.restoring
+                ? const Scaffold(body: Center(child: CircularProgressIndicator()))
+                : const LoginScreen(),
       ),
     );
   }

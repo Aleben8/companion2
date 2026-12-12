@@ -25,7 +25,9 @@ import '../widgets/game_popups.dart';
 class BattleTab extends StatefulWidget {
   /// Se valorizzato (sfida a un capopalestra) apre direttamente quella battaglia.
   final String? initialBattleId;
-  const BattleTab({super.key, this.initialBattleId});
+  /// Lotta finita: si torna al Tavolo (dal vivo alla mappa).
+  final VoidCallback? onExit;
+  const BattleTab({super.key, this.initialBattleId, this.onExit});
   @override
   State<BattleTab> createState() => _BattleTabState();
 }
@@ -346,8 +348,12 @@ class _BattleTabState extends State<BattleTab> {
     } else if (_liveSeen == _battleId) {
       _liveSeen = null;
       final id = _battleId!;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) showBattleResultPopup(context, id, me);
+      final exit = widget.onExit;
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
+        if (!mounted) return;
+        // il popup con l'esito, poi si torna da soli al Tavolo
+        await showBattleResultPopup(context, id, me);
+        exit?.call();
       });
     }
 
@@ -408,7 +414,7 @@ class _BattleTabState extends State<BattleTab> {
         ),
         _LogCard(log: (d['last_turn_log'] ?? '').toString(), turn: turn),
         if (over)
-          _ResultCard(data: d, me: me, onNew: _leave)
+          _ResultCard(data: d, me: me, onNew: _leave, onExit: widget.onExit)
         else
           StreamBuilder<Map<String, dynamic>>(
             stream: ItemService.watchUserFields(me, const ['inventory']),
@@ -1230,7 +1236,8 @@ class _ResultCard extends StatelessWidget {
   final Map<String, dynamic> data;
   final String me;
   final VoidCallback onNew;
-  const _ResultCard({required this.data, required this.me, required this.onNew});
+  final VoidCallback? onExit;
+  const _ResultCard({required this.data, required this.me, required this.onNew, this.onExit});
 
   @override
   Widget build(BuildContext context) {
@@ -1275,7 +1282,11 @@ class _ResultCard extends StatelessWidget {
           InfoChip('✨ ${(data['xpText'] as Map)[me]}', color: const Color(0xFF3E8ED0)),
         ],
         const SizedBox(height: 14),
-        DropButton(label: 'Nuova battaglia', icon: Icons.refresh, colors: colors, onTap: onNew),
+        if (onExit != null)
+          DropButton(
+              label: kTableMode ? 'Torna al tavolo' : 'Torna alla mappa', icon: Icons.map_outlined, colors: colors, onTap: onExit),
+        if (onExit != null) const SizedBox(height: 8),
+        DropButton(label: 'Nuova battaglia', icon: Icons.refresh, colors: onExit == null ? colors : Pal.neutral, onTap: onNew),
       ]),
     );
   }

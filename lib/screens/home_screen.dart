@@ -147,7 +147,17 @@ class _HomeScreenState extends State<HomeScreen> {
                 switch (_tab) {
                   HomeTab.stats => _StatsPanel(pk: pk, color: color, onBattle: _openBattle),
                   HomeTab.party => const PartyTab(),
-                  HomeTab.battle => BattleTab(key: ValueKey(_openBattleId), initialBattleId: _openBattleId),
+                  HomeTab.battle => BattleTab(
+                      key: ValueKey(_openBattleId),
+                      initialBattleId: _openBattleId,
+                      onExit: () {
+                        if (!mounted) return;
+                        setState(() {
+                          _openBattleId = null;
+                          _tab = HomeTab.map;
+                        });
+                      },
+                    ),
                   HomeTab.bag => const InventoryTab(),
                   HomeTab.map => kTableMode
                       ? TableTab(onBattle: _openBattle)
