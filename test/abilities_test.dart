@@ -6,8 +6,8 @@ import 'package:companion2/families.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  test('famiglie: 10, ogni tipo in una sola, ogni abilità in una famiglia', () {
-    expect(kFamilies.length, 10);
+  test('famiglie: 11, ogni tipo in una sola, ogni abilità in una famiglia', () {
+    expect(kFamilies.length, 11);
     for (final t in kTypes) {
       expect(kFamilies.where((f) => f.types.contains(t)).length, 1, reason: t);
     }
@@ -64,7 +64,7 @@ void main() {
     expect(have.where((a) => a.active).length, kMaxActives);
     expect(have.where((a) => !a.active).length, kMaxPassives);
     // compagno della stessa famiglia: niente terza carta
-    expect(companionPool({'PkmTypePrim': 'Psico', 'companionFamily': Fam.arcano}), isEmpty);
+    expect(companionPool({'PkmTypePrim': 'Psico', 'companionFamily': Fam.spirito}), isEmpty);
   });
 
   test('selvatici: famiglia dalla tabella della zona, tipo della famiglia', () {

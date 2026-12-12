@@ -284,8 +284,8 @@ final List<(String, List<String>)> _sections = [
   (
     'Famiglie, abilità e compagno',
     [
-      'Ogni Pokémon ha un solo tipo, e il tipo sta in una delle 10 famiglie (Fiamma, Marea, Gelo, Natura, Terra, '
-          'Tempesta, Acciaio, Arcano, Notte, Comune). Ogni famiglia ha le sue abilità, attive e passive.',
+      'Ogni Pokémon ha un solo tipo, e il tipo sta in una delle 11 famiglie (Fiamma, Marea, Gelo, Natura, Terra, '
+          'Tempesta, Acciaio, Arcano, Spirito, Notte, Comune). Ogni famiglia ha le sue abilità, attive e passive.',
       'Nuova abilità: scegli tra 2 carte della tua famiglia. Il kit completo è 2 attive e 1 passiva.',
       'Catturando un selvatico (Poké Ball) lo trovi nella scheda Catture della tab Statistiche. Con una cattura di '
           'un’altra famiglia puoi stringere un legame (non costa azioni): diventa il tuo compagno, segnato dal cristallo.',
@@ -438,7 +438,7 @@ final List<(String, List<String>)> _liveSections = [
   (
     'Famiglie e abilità',
     [
-      'Ogni Pokémon ha un solo tipo, e il tipo sta in una delle 10 famiglie. Ogni famiglia ha le sue abilità, attive e '
+      'Ogni Pokémon ha un solo tipo, e il tipo sta in una delle 11 famiglie. Ogni famiglia ha le sue abilità, attive e '
           'passive. Nuova abilità: scegli tra 2 carte della tua famiglia (kit completo: 2 attive e 1 passiva).',
       'Anima Zenit: vale una Nuova abilità. Si ottiene vincendo in PvP contro un giocatore di livello più alto '
           '($kAnimaPvpPct%). Si usa dalla borsa (1 minuto di attesa).',

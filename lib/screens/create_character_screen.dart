@@ -126,7 +126,7 @@ class _CreateCharacterScreenState extends State<CreateCharacterScreen> {
     }
   }
 
-  /// Le 10 famiglie: tipi e le 3 abilità di ognuna. Toccandone una la scegli.
+  /// Le famiglie: tipi e abilità di ognuna. Toccandone una la scegli.
   Widget _families() => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         const Text('Famiglia', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
         const SizedBox(height: 4),

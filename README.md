@@ -386,7 +386,7 @@ identiche al tavolo e dal vivo: l'unità è il **giro** (al tavolo una fase del 
 stesso contatore (`state.round`) degli eventi di zona. Definizioni e regole in `lib/abilities.dart`, Firestore in
 `lib/services/ability_service.dart`, interfaccia in `lib/widgets/abilities_card.dart`.
 
-- **Famiglie** (`lib/families.dart`, seconda versione di `abilita.md`): 10 famiglie (`kFamilies`), ogni tipo in una sola.
+- **Famiglie** (`lib/families.dart`, seconda versione di `abilita.md`): 11 famiglie (`kFamilies`: Psico e Spettro formano la famiglia Spirito, separata da Arcano), ogni tipo in una sola.
   Ogni famiglia ha 3 abilità principali (2 attive e 1 passiva) più quelle della prima versione dei suoi tipi. Il Pokémon ha **un solo tipo** (`PkmTypePrim`): alla creazione si
   sceglie la famiglia e poi il tipo; `PkmTypeSec` non si scrive più e al login viene tolto ai Pokémon che lo avevano
   (`Session.reload`). **Riserva** (`abilityPool`): tutte quelle della famiglia, più quelle del compagno (`companionPool`, al massimo

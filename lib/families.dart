@@ -25,6 +25,7 @@ class FamilyDef {
 class Fam {
   static const fiamma = 'fiamma', marea = 'marea', gelo = 'gelo', natura = 'natura', terra = 'terra';
   static const tempesta = 'tempesta', acciaio = 'acciaio', arcano = 'arcano', notte = 'notte', comune = 'comune';
+  static const spirito = 'spirito';
 }
 
 const List<FamilyDef> kFamilies = [
@@ -36,12 +37,10 @@ const List<FamilyDef> kFamilies = [
   FamilyDef(Fam.tempesta, 'Tempesta', ['Volante', 'Elettro'], 'colline', [Ab.ricognizione, Ab.impulso, Ab.correnti, Ab.riflessi, Ab.statico, Ab.vedetta],
       Icons.thunderstorm),
   FamilyDef(Fam.acciaio, 'Acciaio', ['Acciaio'], null, [Ab.sonda, Ab.forgia, Ab.lega], Icons.hardware),
-  FamilyDef(Fam.arcano, 'Arcano', ['Psico', 'Spettro', 'Folletto', 'Drago'], null,
-      [
-        Ab.depistaggio, Ab.benedizione, Ab.sangueAntico, //
-        Ab.preveggenza, Ab.menteLucida, Ab.svanire, Ab.spavento, Ab.attraversamuri, Ab.auraDrago, Ab.danzaDrago,
-        Ab.incanto, Ab.fortuna,
-      ], Icons.auto_awesome),
+  FamilyDef(Fam.arcano, 'Arcano', ['Folletto', 'Drago'], null,
+      [Ab.benedizione, Ab.auraDrago, Ab.sangueAntico, Ab.danzaDrago, Ab.incanto, Ab.fortuna], Icons.auto_awesome),
+  FamilyDef(Fam.spirito, 'Spirito', ['Psico', 'Spettro'], null,
+      [Ab.depistaggio, Ab.spavento, Ab.menteLucida, Ab.preveggenza, Ab.svanire, Ab.attraversamuri], Icons.psychology),
   FamilyDef(Fam.notte, 'Notte', ['Veleno', 'Buio'], null, [Ab.secrezione, Ab.borseggio, Ab.immunita, Ab.escaTossica, Ab.imboscata, Ab.ombra], Icons.dark_mode),
   FamilyDef(Fam.comune, 'Comune', ['Normale', 'Lotta'], 'hub', [Ab.racimolare, Ab.sfida, Ab.clienteAbituale, Ab.distrazione, Ab.pugnoDiFerro, Ab.tenacia], Icons.groups),
 ];
@@ -78,14 +77,14 @@ FamilyDef? familyOfAbility(String key) {
 /// A ogni incontro si estrae la famiglia del selvatico con queste probabilità (per zona), poi un tipo a caso
 /// della famiglia. Le zone senza voce usano quella del loro tipo di casa.
 const Map<String, Map<String, double>> kWildFamilyOdds = {
-  'neve': {Fam.gelo: 0.60, Fam.comune: 0.15, Fam.notte: 0.15, Fam.arcano: 0.10},
-  'giungla': {Fam.natura: 0.60, Fam.comune: 0.15, Fam.notte: 0.15, Fam.arcano: 0.10},
-  'isola': {Fam.marea: 0.60, Fam.comune: 0.15, Fam.notte: 0.15, Fam.arcano: 0.10},
-  'colline': {Fam.tempesta: 0.60, Fam.comune: 0.15, Fam.notte: 0.15, Fam.arcano: 0.10},
-  'canyon': {Fam.terra: 0.50, Fam.acciaio: 0.15, Fam.comune: 0.15, Fam.notte: 0.10, Fam.arcano: 0.10},
-  'vulcano': {Fam.fiamma: 0.50, Fam.acciaio: 0.15, Fam.comune: 0.15, Fam.notte: 0.10, Fam.arcano: 0.10},
-  'hub': {Fam.acciaio: 0.15, Fam.comune: 0.55, Fam.notte: 0.15, Fam.arcano: 0.15},
-  'campi': {Fam.comune: 0.70, Fam.notte: 0.15, Fam.arcano: 0.15},
+  'neve': {Fam.gelo: 0.60, Fam.comune: 0.15, Fam.notte: 0.15, Fam.arcano: 0.05, Fam.spirito: 0.05},
+  'giungla': {Fam.natura: 0.60, Fam.comune: 0.15, Fam.notte: 0.15, Fam.arcano: 0.05, Fam.spirito: 0.05},
+  'isola': {Fam.marea: 0.60, Fam.comune: 0.15, Fam.notte: 0.15, Fam.arcano: 0.05, Fam.spirito: 0.05},
+  'colline': {Fam.tempesta: 0.60, Fam.comune: 0.15, Fam.notte: 0.15, Fam.arcano: 0.05, Fam.spirito: 0.05},
+  'canyon': {Fam.terra: 0.50, Fam.acciaio: 0.15, Fam.comune: 0.15, Fam.notte: 0.10, Fam.arcano: 0.05, Fam.spirito: 0.05},
+  'vulcano': {Fam.fiamma: 0.50, Fam.acciaio: 0.15, Fam.comune: 0.15, Fam.notte: 0.10, Fam.arcano: 0.05, Fam.spirito: 0.05},
+  'hub': {Fam.acciaio: 0.15, Fam.comune: 0.55, Fam.notte: 0.15, Fam.arcano: 0.075, Fam.spirito: 0.075},
+  'campi': {Fam.comune: 0.70, Fam.notte: 0.15, Fam.arcano: 0.075, Fam.spirito: 0.075},
 };
 
 /// Famiglia e tipo di un selvatico incontrato in [zone].
