@@ -596,7 +596,12 @@ class CheckAnswer extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-        Text(cd == null ? '$who: ha superato la prova?' : '$who: serve $cd o più?',
+        Text(
+            data['kind'] == 'capture'
+                ? '$who lancia una Poké Ball contro ${data['place'] ?? 'il selvatico'}: serve $cd o più?'
+                : cd == null
+                    ? '$who: ha superato la prova?'
+                    : '$who: serve $cd o più?',
             style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
         Text('Guarda il suo tiro al tavolo e rispondi.', style: TextStyle(color: Pal.sub, fontSize: 12)),
         _PopupButton(label: 'No', icon: Icons.close, colors: const [Color(0xFF8C8C8C), Color(0xFFBDBDBD)], close: close, action: () => answer(false)),

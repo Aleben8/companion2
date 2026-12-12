@@ -343,6 +343,8 @@ class _BattleTabState extends State<BattleTab> {
         _LogCard(log: (d['last_turn_log'] ?? '').toString(), turn: turn),
         if (over)
           _ResultCard(data: d, me: me, onNew: _leave, onExit: widget.onExit)
+        else if (d['catchPending'] is Map)
+          _CatchWait(pending: Map<String, dynamic>.from(d['catchPending'] as Map), me: me)
         else
           StreamBuilder<Map<String, dynamic>>(
             stream: ItemService.watchUserFields(me, const ['inventory']),
@@ -1316,5 +1318,36 @@ class MyMoves extends StatelessWidget {
         ]),
       ),
     ]);
+  }
+}
+
+
+/// Cattura al tavolo: chi ha lanciato la Poké Ball tira il d20, un altro giocatore approva.
+class _CatchWait extends StatelessWidget {
+  final Map<String, dynamic> pending;
+  final String me;
+  const _CatchWait({required this.pending, required this.me});
+
+  @override
+  Widget build(BuildContext context) {
+    final mine = pending['by'] == me;
+    final who = pending['approver'] as String?;
+    return DropCard(
+      colors: const [Color(0xFFE84A4A), Color(0xFFF59C9C)],
+      label: 'Poké Ball',
+      labelOnTop: true,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text(mine ? 'Tira il d20 al tavolo!' : 'Cattura in corso',
+            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+        const SizedBox(height: 4),
+        Text(
+            mine
+                ? 'Serve $kCatchRoll o più. ${who ?? 'Un altro giocatore'} guarda il tiro e approva la cattura.'
+                : 'In attesa che ${who ?? 'un altro giocatore'} approvi il tiro.',
+            style: TextStyle(color: Pal.sub, fontSize: 13)),
+        const SizedBox(height: 10),
+        const Center(child: SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2))),
+      ]),
+    );
   }
 }

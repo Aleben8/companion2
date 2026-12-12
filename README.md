@@ -536,7 +536,11 @@ Dopo il primo pilot (`vie-della-vittoria.md`) si vince in uno di cinque modi; og
     (Dmg 1–3), tipo della zona. **Abbattuto dà solo 1 PE** (niente monete; con Nido, dopo ogni lotta vinta con un selvatico, anche una cattura, il 50% di uno strumento).
   - **Poké Ball** (2 monete, in tutti gli empori, 3 nella dotazione iniziale; a ogni nuova partita chi ne ha meno arriva a 3):
     quando il selvatico ha **4 PS o meno** in lotta compare **"Lancia Poké Ball"** al posto della mossa; riesce con
-    **d20 ≥ 15** (`kCatchMaxHp`, `kCatchRoll`). Riuscita: la lotta finisce, monete del selvatico, niente strumento, una
+    **d20 ≥ 15** (`kCatchMaxHp`, `kCatchRoll`). Il d20 lo tira il giocatore al tavolo: la richiesta (`localsRequests`,
+    `kind: 'capture'`, `TableService.requestCatch`) va a un altro giocatore a rotazione come le prove dei locali; intanto
+    la lotta mostra "Tira il d20 al tavolo" (`battle.catchPending`). La risposta (`answerCheck` → `BattleService.resolveCatch`)
+    scrive `catch_ok` sul combattente e il turno si risolve con quell'esito. Se non c'è nessun altro giocatore il dado lo
+    tira la app. Riuscita: la lotta finisce, monete del selvatico, niente strumento, una
     cattura per la zona (`catches.{zona}`). Fallita: la palla è persa e il selvatico agisce. `BattleService.throwBall`.
   - **Il tuo leggendario**: con le catture complete compare in un **settore impervio a caso** di una zona in gioco
     (`Users/{uid}.myLegendary`); lo sai solo tu (gli altri ricevono l'avviso, non il posto). Stessa forza del leggendario
@@ -775,6 +779,9 @@ Tutte le regole numeriche sono in `lib/items.dart` (costanti `k...`).
 Il Radar meteo sostituisce il Telescopio.
 
 **Emporio** (al tavolo: bottone nella scheda "La tua posizione" della tab Tavolo; dal vivo: bottone nella Borsa)
+- **Scambio all'emporio** (`ItemService.buy(tradeIn:)`): si può dare in cambio uno strumento della borsa, che vale metà
+  del suo prezzo per difetto (`tradeInValue`); il valore si scala dal prezzo dell'acquisto (minimo 0, niente resto) e
+  libera il suo posto in borsa. Non si danno in cambio gli strumenti senza prezzo (MT, Anima Zenit).
 - Tavolo: ogni zona ha il suo emporio (Pozione, Fune, Antidoto, Elisir, Sensore, **Biglietto** + la protezione del suo bioma); il **Mercato centrale** con tutti gli strumenti è nella **Gilda** (gli altri settori cittadini dell'Hub hanno l'emporio normale). È aperto solo in un **settore cittadino**: fuori il bottone è grigio e dice in quale settore andare. Nella Borsa al tavolo resta solo la **Forgia**, che si usa solo nella Gilda.
 - Dal vivo: dentro una zona come al tavolo; fuori dalle zone si compra entro `kGymRadiusMeters` da una palestra (tutti gli strumenti tranne il Biglietto).
 - Prezzi: `price` di ogni `ItemDef`.

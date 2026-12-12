@@ -201,7 +201,8 @@ final List<(String, List<String>)> _sections = [
           '${((kWildChanceBySector[SectorType.selvaggio] ?? 0) * 100).round()}%, impervio '
           '${((kWildChanceBySector[SectorType.impervio] ?? 0) * 100).round()}%, passaggio '
           '${((kWildChanceBySector[SectorType.passaggio] ?? 0) * 100).round()}% (mai nei rifugi e nella Gilda).',
-      'I selvatici hanno $kWildHp PS: portali a $kCatchMaxHp PS o meno e lancia una Poké Ball (riesce con d20 ≥ $kCatchRoll). '
+      'I selvatici hanno $kWildHp PS: portali a $kCatchMaxHp PS o meno e lancia una Poké Ball: tiri il d20 al tavolo e un altro '
+          'giocatore approva se hai fatto $kCatchRoll o più. '
           'Se li abbatti prendi solo i punti esperienza.',
       'Impervio: entrare costa di più, le tracce si vedono meglio, cercando trovi strumenti più spesso. Qui compare il '
           'leggendario.',
@@ -316,6 +317,8 @@ final List<(String, List<String>)> _sections = [
     [
       'Si parte con $kStartingCoins monete. Si guadagnano vincendo lotte, trovando e prendendo indizi.',
       'L’emporio si apre solo in un settore cittadino. La borsa tiene al massimo $kBagLimit oggetti.',
+      'All’emporio puoi dare in cambio uno strumento della borsa: vale metà del suo prezzo (per difetto), che si scala '
+          'dal prezzo di quello che compri. Non si danno resti.',
       'Gli strumenti si scambiano con chi è nella tua stessa zona. Il crafting si fa solo nella Forgia della Gilda (Hub '
           'centrale); dalla Borsa puoi vedere le ricette.',
     ],

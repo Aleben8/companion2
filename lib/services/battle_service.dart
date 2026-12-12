@@ -522,7 +522,24 @@ class BattleService {
     final opp = d?[playerKey == 'playerA' ? 'playerB' : 'playerA'] as Map?;
     if (d == null || d['wild'] != true) throw Exception('Si cattura solo un Pokémon selvatico');
     if (_i(opp?['current_hp']) > kCatchMaxHp) throw Exception('Prima indeboliscilo: deve avere $kCatchMaxHp PS o meno');
+    if (d['catchPending'] is Map) throw Exception('C’è già una cattura in attesa di approvazione');
+    final party = d['party'] as String?;
     await ItemService.consume(uid, ItemId.pokeball);
+    if (kTableMode && party != null) {
+      // al tavolo il giocatore tira il d20 e un altro giocatore approva (come le prove dei locali)
+      final approver = await TableService.requestCatch(party,
+          uid: uid, battleId: battleId, playerKey: playerKey, wild: '${opp?['pokemon_name'] ?? 'il selvatico'}');
+      if (approver != null) {
+        await battleRef(battleId).update({'catchPending': {'by': uid, 'approver': approver}});
+        return;
+      }
+    }
+    await chooseAction(battleId: battleId, playerKey: playerKey, action: 'item', itemKey: ItemId.pokeball.name);
+  }
+
+  /// Risposta dell'approvatore alla cattura: il turno si risolve con la Poké Ball già decisa ([success]).
+  static Future<void> resolveCatch({required String battleId, required String playerKey, required bool success}) async {
+    await battleRef(battleId).update({'catchPending': FieldValue.delete(), '$playerKey.catch_ok': success});
     await chooseAction(battleId: battleId, playerKey: playerKey, action: 'item', itemKey: ItemId.pokeball.name);
   }
 
@@ -999,12 +1016,17 @@ class BattleService {
         case 'pokeball':
           // cattura: solo selvatici con al massimo kCatchMaxHp PS, d20 ≥ kCatchRoll
           final wildOpp = identical(p, a) ? b : a;
-          final roll = (rnd ?? _rnd).nextInt(20) + 1;
-          if (data['wild'] == true && _i(wildOpp['current_hp']) > 0 && _i(wildOpp['current_hp']) <= kCatchMaxHp && roll >= kCatchRoll) {
+          // al tavolo il dado l'ha tirato il giocatore e un altro l'ha approvato (catch_ok); dal vivo lo tira la app
+          final table = p['catch_ok'] is bool;
+          final roll = table ? 0 : (rnd ?? _rnd).nextInt(20) + 1;
+          final hit = table ? p['catch_ok'] == true : roll >= kCatchRoll;
+          p.remove('catch_ok');
+          final dice = table ? 'dado al tavolo' : 'dado $roll';
+          if (data['wild'] == true && _i(wildOpp['current_hp']) > 0 && _i(wildOpp['current_hp']) <= kCatchMaxHp && hit) {
             p['captured'] = true;
-            log.write('$name lancia una Poké Ball (dado $roll)... ${wildOpp['pokemon_name']} è catturato!\n');
+            log.write('$name lancia una Poké Ball ($dice)... ${wildOpp['pokemon_name']} è catturato!\n');
           } else {
-            log.write('$name lancia una Poké Ball (dado $roll)... ${wildOpp['pokemon_name']} si libera!\n');
+            log.write('$name lancia una Poké Ball ($dice)... ${wildOpp['pokemon_name']} si libera!\n');
           }
         case 'superPozione':
           final healedS = max(0, min(kSuperPotionHeal, _i(p['max_hp']) - _i(p['current_hp'])));

@@ -488,7 +488,20 @@ class ItemService {
     return max(1, p);
   }
 
-  static Future<void> buy(String uid, ItemId id) async {
+  /// Valore di uno strumento dato in cambio all'emporio: metà del suo prezzo, per difetto (0 = non si scambia).
+  static int tradeInValue(ItemId id) => itemDef(id).price ~/ 2;
+
+  /// Strumenti della borsa che l'emporio prende in cambio.
+  static List<ItemId> tradeInOptions(Map<String, int> inv) => [
+        for (final d in kItems)
+          if ((inv[d.key] ?? 0) > 0 && tradeInValue(d.id) > 0) d.id,
+      ];
+
+  /// Prezzo da pagare dando in cambio [tradeIn]: il suo valore si scala dal prezzo (minimo 0, niente resto).
+  static int priceWithTradeIn(int price, ItemId? tradeIn) => tradeIn == null ? price : max(0, price - tradeInValue(tradeIn));
+
+  /// Acquisto all'emporio; con [tradeIn] dai in cambio uno strumento della borsa (vale metà del suo prezzo).
+  static Future<void> buy(String uid, ItemId id, {ItemId? tradeIn}) async {
     final ref = userRef(uid);
     final passives = await AbilityService.passives(uid);
     final limit = bagLimitFor(passives, kBagLimit);
@@ -498,9 +511,14 @@ class ItemService {
       final def = itemDef(id);
       if (!def.buyable) throw Exception('${def.name} non si compra');
       final coins = coinsOf(u);
-      final price = priceFor(def, u, passives: passives);
-      if (coins < price) throw Exception('Monete insufficienti (servono $price 🪙)');
       final inv = readInventory(u);
+      if (tradeIn != null) {
+        if (tradeInValue(tradeIn) <= 0) throw Exception('${itemDef(tradeIn).name} non si scambia all’emporio');
+        if ((inv[tradeIn.name] ?? 0) <= 0) throw Exception('Non hai più ${itemDef(tradeIn).name}');
+        inv[tradeIn.name] = inv[tradeIn.name]! - 1; // libera anche il posto in borsa
+      }
+      final price = priceWithTradeIn(priceFor(def, u, passives: passives), tradeIn);
+      if (coins < price) throw Exception('Monete insufficienti (servono $price 🪙)');
       if (!addItem(inv, id.name, 1, limit)) throw Exception('Borsa piena ($limit oggetti)');
       tx.set(ref, {'inventory': inv, 'coins': coins - price}, SetOptions(merge: true));
     });

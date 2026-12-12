@@ -1544,6 +1544,25 @@ class TableService {
     });
   }
 
+  /// Cattura al tavolo: il giocatore tira il d20 e un altro giocatore (a rotazione) approva se ha fatto [kCatchRoll] o
+  /// più. Restituisce chi approva (null se non c'è nessun altro giocatore: allora il dado lo tira la app).
+  static Future<String?> requestCatch(String party,
+      {required String uid, required String battleId, required String playerKey, required String wild}) async {
+    final approver = await _pickApprover(party, uid);
+    if (approver == null) return null;
+    await localsRequests(party).add({
+      'uid': uid,
+      'kind': 'capture',
+      'cd': kCatchRoll,
+      'battleId': battleId,
+      'playerKey': playerKey,
+      'place': wild,
+      'approver': approver,
+      'at': FieldValue.serverTimestamp(),
+    });
+    return approver;
+  }
+
   /// Risposta a una richiesta ai locali: il giocatore ha superato la CD ([great]: di 5 o più)?
   static Future<void> answerLocals(String party, String requestId, String uid, {required bool success, bool great = false}) async {
     await sendLocals(party, uid, success: success, great: great);
@@ -1796,6 +1815,11 @@ class TableService {
     final uid = '${r['uid']}';
     final kind = r['kind'] as String?;
     if (kind == null || kind == 'locals') return answerLocals(party, requestId, uid, success: success, great: great);
+    if (kind == 'capture') {
+      await ref.delete();
+      await BattleService.resolveCatch(battleId: '${r['battleId']}', playerKey: '${r['playerKey']}', success: success);
+      return;
+    }
     final round = _i((await stateRef(party).get()).data()?['round'], 1);
     final uref = ItemService.userRef(uid);
     final lines = <String>[];

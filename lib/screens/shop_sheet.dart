@@ -52,6 +52,7 @@ class _ShopBody extends StatefulWidget {
 class _ShopBodyState extends State<_ShopBody> {
   Future<Position?>? _pos;
   bool _busy = false;
+  ItemId? _tradeIn; // strumento dato in cambio (vale metà del suo prezzo)
 
   @override
   void initState() {
@@ -176,8 +177,12 @@ class _ShopBodyState extends State<_ShopBody> {
                   padding: const EdgeInsets.symmetric(vertical: 16),
                   child: Text(shop.closed!, style: TextStyle(color: Pal.sub)),
                 )
-              else
-                for (final item in shop.stock) _row(item, inv, coins, full, ItemService.priceFor(item, user, passives: passives)),
+              else ...[
+                _tradeInPicker(inv),
+                for (final item in shop.stock)
+                  _row(item, inv, coins, full && _tradeIn == null,
+                      ItemService.priceWithTradeIn(ItemService.priceFor(item, user, passives: passives), _tradeIn)),
+              ],
               if (!showShop)
                 Text('L’emporio si apre dalla tab Tavolo, quando sei in un settore cittadino.',
                     style: TextStyle(color: Pal.sub, fontSize: 12)),
@@ -205,6 +210,34 @@ class _ShopBodyState extends State<_ShopBody> {
           ),
         );
       },
+    );
+  }
+
+  /// "Dai in cambio": uno strumento della borsa, che l'emporio prende per metà del suo prezzo.
+  Widget _tradeInPicker(Map<String, int> inv) {
+    final opts = ItemService.tradeInOptions(inv);
+    if (_tradeIn != null && !opts.contains(_tradeIn)) _tradeIn = null;
+    if (opts.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: DropdownButtonFormField<ItemId?>(
+        value: _tradeIn,
+        isExpanded: true,
+        decoration: const InputDecoration(
+          labelText: 'Dai in cambio',
+          helperText: 'L’emporio lo prende per metà del suo prezzo, scalata da quello che compri',
+          border: OutlineInputBorder(),
+        ),
+        items: [
+          const DropdownMenuItem<ItemId?>(value: null, child: Text('Niente: paghi tutto in monete')),
+          for (final id in opts)
+            DropdownMenuItem<ItemId?>(
+              value: id,
+              child: Text('${itemDef(id).name} (×${inv[id.name]}) · vale ${ItemService.tradeInValue(id)} 🪙'),
+            ),
+        ],
+        onChanged: (v) => setState(() => _tradeIn = v),
+      ),
     );
   }
 
@@ -238,7 +271,15 @@ class _ShopBodyState extends State<_ShopBody> {
         const SizedBox(width: 8),
         FilledButton(
           style: FilledButton.styleFrom(backgroundColor: item.colors.first, visualDensity: VisualDensity.compact),
-          onPressed: can ? () => _do(() => ItemService.buy(widget.uid, item.id), '${item.name} acquistato') : null,
+          onPressed: can
+              ? () {
+                  final give = _tradeIn;
+                  _do(() async {
+                    await ItemService.buy(widget.uid, item.id, tradeIn: give);
+                    if (mounted) setState(() => _tradeIn = null);
+                  }, give == null ? '${item.name} acquistato' : '${item.name} preso in cambio di ${itemDef(give).name}');
+                }
+              : null,
           child: Text(price < item.price ? '$price 🪙 (era ${item.price})' : '$price 🪙'),
         ),
       ]),

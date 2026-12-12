@@ -330,7 +330,7 @@ const List<ItemDef> kItems = [
     ItemId.pokeball,
     'Poké Ball',
     'Cattura un Pokémon selvatico indebolito: quando ha $kCatchMaxHp PS o meno, in lotta compare "Lancia Poké Ball" '
-        '(riesce con d20 ≥ $kCatchRoll; se fallisce la Poké Ball è persa). Una cattura per zona conta per la via della Cattura.',
+        '(al tavolo tiri il d20 e un altro giocatore approva se hai fatto $kCatchRoll o più; se fallisce la Poké Ball è persa). Una cattura per zona conta per la via della Cattura.',
     'Si lancia in lotta contro un selvatico. Il leggendario non si cattura.',
     [Color(0xFFE05A4F), Color(0xFFF2A49C)],
     category: ItemCategory.battaglia,
