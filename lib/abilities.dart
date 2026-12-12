@@ -19,11 +19,12 @@ library;
 
 import 'dart:math';
 
+import 'families.dart';
+
 // ---- Regole (modificale qui) --------------------------------------------------
 const int kMaxActives = 2; // attive nel kit completo
 const int kMaxPassives = 1; // passive nel kit completo
-const int kAbilityChoices = 2; // abilità estratte a ogni badge
-const int kMonoTypeFullKitBadges = 2; // tipo singolo: badge per il kit completo
+const int kAbilityChoices = 2; // abilità estratte a ogni "Nuova abilità" (più la carta del compagno)
 const int kAbilityActionCost = 1; // al tavolo un'attiva costa 1 azione
 const int kLiveAbilityWaitMinutes = 1; // dal vivo: attesa breve dopo un'attiva
 const int kNextBattleRounds = 2; // "nella prossima lotta entro 2 giri"
@@ -128,7 +129,7 @@ const List<AbilityDef> kAbilities = [
   // ---- Erba
   AbilityDef(Ab.sintesi, 'Erba', 'Sintesi', 'Subito +10 PS e +3 energie (fuori dalla lotta).', cooldown: 8),
   AbilityDef(Ab.rovi, 'Erba', 'Rovi',
-      'Per 2 giri nel tuo settore: chi entra perde 2 PS e lascia una traccia evidente (forza 3).',
+      'Per 2 giri nel tuo settore: chi entra perde 2 PS (mai sotto 1) e lascia una traccia evidente (forza 3).',
       cooldown: 8, duration: 2),
   AbilityDef.passive(Ab.fotosintesi, 'Erba', 'Fotosintesi',
       'A ogni nuovo giro +2 PS ovunque (si somma al rifugio); la nebbia della Giungla non acceca il tuo Radar.'),
@@ -145,7 +146,7 @@ const List<AbilityDef> kAbilities = [
       'Per 2 giri il tuo settore è ghiacciato: chi ci entra paga +1 azione e tu ricevi un avviso segreto (come l’Allarme).',
       cooldown: 8, duration: 2),
   AbilityDef(Ab.ibernazione, 'Ghiaccio', 'Ibernazione',
-      'Per 1 giro nessuno può sfidarti (né tu puoi sfidare) e recuperi 5 PS, come in un rifugio.',
+      'Per 1 giro nessuno può sfidarti (né tu puoi sfidare) e recuperi $kHibernateHp PS, come in un rifugio.',
       cooldown: 4, duration: 1),
   AbilityDef.passive(Ab.pelleSpessa, 'Ghiaccio', 'Pelle spessa',
       'La bufera della Regione innevata non ti tocca; in lotta il Rallentamento non ti colpisce.'),
@@ -163,7 +164,7 @@ const List<AbilityDef> kAbilities = [
       cooldown: 4, duration: 2),
   AbilityDef(Ab.secrezione, 'Veleno', 'Secrezione',
       'Nella prossima lotta entro 2 giri il tuo primo attacco a segno avvelena sempre (Danno nel tempo), qualunque sia la mossa.',
-      cooldown: 8, nextBattle: true),
+      cooldown: 4, nextBattle: true),
   AbilityDef.passive(Ab.immunita, 'Veleno', 'Immunità', 'Il Danno nel tempo non ti colpisce.'),
   // ---- Terra
   AbilityDef(Ab.scavo, 'Terra', 'Scavo',
@@ -198,7 +199,8 @@ const List<AbilityDef> kAbilities = [
   AbilityDef.passive(Ab.nido, 'Coleottero', 'Nido',
       'Dagli incontri selvatici fuggi senza costo; vincendo, la probabilità di uno strumento sale al 50%.'),
   // ---- Roccia
-  AbilityDef(Ab.barricata, 'Roccia', 'Barricata', 'Per 1 giro il tuo settore è bloccato per gli altri (come la frana).',
+  AbilityDef(Ab.barricata, 'Roccia', 'Barricata',
+      'Per 1 giro il tuo settore è bloccato per gli altri (come la frana); non nel settore di un capopalestra o del leggendario.',
       cooldown: 4, duration: 1),
   AbilityDef(Ab.rinforzo, 'Roccia', 'Rinforzo',
       'Nella prossima lotta entro 2 giri il primo colpo che subisci è dimezzato, senza dover usare Difesa.',
@@ -220,7 +222,7 @@ const List<AbilityDef> kAbilities = [
   AbilityDef(Ab.danzaDrago, 'Drago', 'Danza del drago', 'Nella prossima lotta entro 2 giri +1 al dado per tutto lo scontro.',
       cooldown: 8, nextBattle: true),
   AbilityDef.passive(Ab.sangueAntico, 'Drago', 'Sangue antico',
-      '+2 al dado contro il leggendario; le vittorie sui capipalestra danno +2 monete.'),
+      '+2 al dado contro il leggendario e il Campione; le vittorie sui capipalestra danno +2 monete.'),
   // ---- Buio
   AbilityDef(Ab.borseggio, 'Buio', 'Borseggio',
       'Un giocatore a caso nel tuo settore ti passa uno strumento a caso, oppure $kPickpocketCoins monete (scegli tu; se non '
@@ -233,10 +235,12 @@ const List<AbilityDef> kAbilities = [
   AbilityDef.passive(Ab.ombra, 'Buio', 'Ombra',
       'Il Radar e la Calmanella degli altri mostrano solo la tua zona, non il settore né la distanza precisa.'),
   // ---- Acciaio
-  AbilityDef(Ab.forgia, 'Acciaio', 'Forgia', 'Fai una ricetta di crafting con un solo ingrediente invece di due.',
+  AbilityDef(Ab.forgia, 'Acciaio', 'Forgia',
+      'Fai una ricetta di crafting con un solo ingrediente invece di due, anche lontano dalla Gilda.',
       cooldown: 2),
   AbilityDef(Ab.sonda, 'Acciaio', 'Sonda',
-      'Disattivi nel tuo settore tutte le Trappole e gli Allarmi e gli effetti di Gelata ed Esca tossica, e scopri di chi erano.',
+      'Disattivi nel tuo settore Trappole, Allarmi ed effetti di settore degli altri (Gelata, Rovi, Barricata…) e scopri di '
+          'chi erano.',
       cooldown: 8),
   AbilityDef.passive(Ab.lega, 'Acciaio', 'Lega', 'La borsa contiene 2 oggetti in più (14); il Debuff non ti colpisce.'),
   // ---- Folletto
@@ -257,24 +261,31 @@ AbilityDef? abilityDef(String key) {
   return null;
 }
 
-/// Abilità di un tipo (2 attive e 1 passiva).
+/// Abilità di un tipo della prima versione (2 attive e 1 passiva; usata solo per le abilità fuori dalle famiglie).
 List<AbilityDef> abilitiesOfType(String type) => [for (final a in kAbilities) if (a.type == type) a];
 
-/// I tipi del Pokémon (documento del Pokémon: PkmTypePrim, PkmTypeSec).
+/// Abilità di una famiglia (attiva A, attiva B, passiva).
+List<AbilityDef> abilitiesOfFamily(String? family) => [for (final k in familyDef(family)?.abilities ?? const <String>[]) abilityDef(k)!];
+
+/// Il tipo del Pokémon (uno solo: `PkmTypePrim`).
 List<String> pokemonTypes(Map<String, dynamic>? pokemon) {
-  final out = <String>[];
-  for (final k in ['PkmTypePrim', 'PkmTypeSec']) {
-    final t = '${pokemon?[k] ?? ''}'.trim();
-    if (t.isNotEmpty && !out.contains(t)) out.add(t);
-  }
-  return out;
+  final t = '${pokemon?['PkmTypePrim'] ?? ''}'.trim();
+  return t.isEmpty ? const [] : [t];
 }
 
-bool isMonoType(Map<String, dynamic>? pokemon) => pokemonTypes(pokemon).length < 2;
+/// Le abilità del compagno ancora prendibili: solo se c'è un legame e non ne è ancora stata presa una.
+List<AbilityDef> companionPool(Map<String, dynamic>? pokemon) {
+  final fam = pokemon?['companionFamily'];
+  if (fam is! String || fam.isEmpty) return const [];
+  final taken = pokemon?['companionAbility'];
+  if (taken is String && taken.isNotEmpty) return const [];
+  if (fam == familyOfPokemon(pokemon)?.key) return const [];
+  return abilitiesOfFamily(fam);
+}
 
-/// Riserva del Pokémon: tipo singolo = 2 attive + passiva del tipo; tipo doppio = attive e passive di entrambi i tipi.
+/// Riserva del Pokémon: le 3 abilità della sua famiglia, più quelle della famiglia del compagno (al massimo una).
 List<AbilityDef> abilityPool(Map<String, dynamic>? pokemon) =>
-    [for (final t in pokemonTypes(pokemon)) ...abilitiesOfType(t)];
+    [...abilitiesOfFamily(familyOfPokemon(pokemon)?.key), ...companionPool(pokemon)];
 
 /// Chiavi sbloccate (documento del Pokémon).
 List<String> unlockedAbilities(Map<String, dynamic>? pokemon) =>
@@ -286,29 +297,35 @@ bool hasAbility(Map<String, dynamic>? pokemon, String key) => unlockedAbilities(
 Set<String> passivesOf(Map<String, dynamic>? pokemon) =>
     {for (final k in unlockedAbilities(pokemon)) if (abilityDef(k)?.active == false) k};
 
-/// Abilità che si possono ancora sbloccare rispettando il kit massimo.
+bool _fits(AbilityDef a, List<String> have) {
+  final actives = have.where((k) => abilityDef(k)!.active).length;
+  return a.active ? actives < kMaxActives : have.length - actives < kMaxPassives;
+}
+
+/// Abilità che si possono ancora sbloccare rispettando il kit massimo (anche quelle del compagno).
 List<AbilityDef> unlockableAbilities(Map<String, dynamic>? pokemon) {
   final have = unlockedAbilities(pokemon);
-  final actives = have.where((k) => abilityDef(k)!.active).length;
-  final passives = have.length - actives;
-  return [
-    for (final a in abilityPool(pokemon))
-      if (!have.contains(a.key) && (a.active ? actives < kMaxActives : passives < kMaxPassives)) a,
-  ];
+  return [for (final a in abilityPool(pokemon)) if (!have.contains(a.key) && _fits(a, have)) a];
 }
 
 bool kitComplete(Map<String, dynamic>? pokemon) => unlockableAbilities(pokemon).isEmpty;
 
-/// Cosa succede a un nuovo badge: [offer] = due abilità da cui scegliere; [unlock] = sbloccate subito
-/// (una sola rimasta, oppure il tipo singolo dopo il primo badge riceve insieme le rimaste).
+/// L'abilità [key] viene dal compagno (non dalla famiglia del Pokémon)?
+bool isCompanionAbility(Map<String, dynamic>? pokemon, String key) =>
+    companionPool(pokemon).any((a) => a.key == key) && familyOfAbility(key)?.key != familyOfPokemon(pokemon)?.key;
+
+/// Cosa succede a una "Nuova abilità" (livello o Anima Zenit): [offer] = le carte da cui scegliere (2 della famiglia
+/// più, se c'è un compagno, una terza delle sue); [unlock] = sbloccata subito (una sola possibile).
 ({List<String> offer, List<String> unlock}) badgeReward(Map<String, dynamic>? pokemon, {Random? rnd}) {
-  final can = [for (final a in unlockableAbilities(pokemon)) a.key];
+  final r = rnd ?? Random();
+  final can = unlockableAbilities(pokemon);
   if (can.isEmpty) return (offer: const [], unlock: const []);
-  if (can.length == 1) return (offer: const [], unlock: can);
-  // tipo singolo: al 1º badge sceglie tra 2, al 2º riceve insieme le rimaste (kit completo in 2 badge)
-  if (isMonoType(pokemon) && unlockedAbilities(pokemon).isNotEmpty) return (offer: const [], unlock: can);
-  final pick = [...can]..shuffle(rnd ?? Random());
-  return (offer: pick.take(kAbilityChoices).toList(), unlock: const []);
+  if (can.length == 1) return (offer: const [], unlock: [can.first.key]);
+  final comp = {for (final a in companionPool(pokemon)) a.key};
+  final own = [for (final a in can) if (!comp.contains(a.key)) a.key]..shuffle(r);
+  final theirs = [for (final a in can) if (comp.contains(a.key)) a.key]..shuffle(r);
+  final offer = [...own.take(kAbilityChoices), if (theirs.isNotEmpty) theirs.first];
+  return offer.length == 1 ? (offer: const [], unlock: offer) : (offer: offer, unlock: const []);
 }
 
 // ---- uso delle attive -----------------------------------------------------------
@@ -364,7 +381,7 @@ const int kSynthesisHp = 10, kSynthesisEnergy = 3; // Sintesi
 const int kPhotosynthesisHp = 2; // Fotosintesi: PS a ogni nuovo giro
 const int kBrambleDamage = 2, kBrambleTrace = 3; // Rovi
 const double kDigChance = 0.5; // Scavo
-const int kHibernateHp = 5; // Ibernazione
+const int kHibernateHp = 4; // Ibernazione (come un rifugio)
 const int kBlessingHp = 8; // Benedizione
 const int kLeagueBagBonus = 2; // Lega: borsa da 14
 const int kPickpocketCoins = 3; // Borseggio: in alternativa a uno strumento, 3 monete

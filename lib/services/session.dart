@@ -108,6 +108,11 @@ class Session extends ChangeNotifier {
     pokemon = snap.data() == null
         ? null
         : {...snap.data()!, 'PokemonDocumentID': pokemonId};
+    // famiglie (abilita.md, seconda versione): niente più tipo doppio, resta il tipo principale
+    if ('${pokemon?['PkmTypeSec'] ?? ''}'.isNotEmpty) {
+      await pokemonRef.update({'PkmTypeSec': FieldValue.delete()});
+      pokemon!.remove('PkmTypeSec');
+    }
     notifyListeners();
   }
 

@@ -508,13 +508,14 @@ class ItemService {
   static Future<void> craft(String uid, Recipe r) => _craft(uid, r.inputs, r.output);
 
   /// Forgia: la ricetta [r] fatta con 1 solo ingrediente ([pay]).
-  static Future<void> craftWith(String uid, Recipe r, ItemId pay) => _craft(uid, {pay: 1}, r.output);
+  static Future<void> craftWith(String uid, Recipe r, ItemId pay, {bool anywhere = false}) =>
+      _craft(uid, {pay: 1}, r.output, anywhere: anywhere);
 
-  static Future<void> _craft(String uid, Map<ItemId, int> inputs, ItemId output) async {
+  static Future<void> _craft(String uid, Map<ItemId, int> inputs, ItemId output, {bool anywhere = false}) async {
     final ref = userRef(uid);
     final limit = await bagLimit(uid);
     // fuori dalla transazione: sul web gli errori lanciati lì dentro arrivano illeggibili
-    final where = forgeBlock((await ref.get()).data());
+    final where = anywhere ? null : forgeBlock((await ref.get()).data());
     if (where != null) throw Exception(where);
     return _db.runTransaction<void>((tx) async {
       final u = (await tx.get(ref)).data() ?? {};

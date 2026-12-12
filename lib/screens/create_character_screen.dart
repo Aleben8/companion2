@@ -4,11 +4,15 @@ import 'package:flutter/services.dart';
 import 'package:flutter_colorpicker/flutter_colorpicker.dart';
 import 'package:provider/provider.dart';
 
+import '../abilities.dart';
 import '../constants.dart';
+import '../families.dart';
 import '../services/item_service.dart';
 import '../table/type_chart.dart';
 import '../services/session.dart';
+import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/drop.dart';
 import 'moves_screen.dart';
 
 /// "Crea Giocatore e Pokémon": nome utente, nome Pokémon, tipi,
@@ -26,8 +30,8 @@ class _CreateCharacterScreenState extends State<CreateCharacterScreen> {
   final Map<String, TextEditingController> _stats = {
     for (final k in kStatLabels.keys) k: TextEditingController(text: '0'),
   };
-  String? _primary;
-  String? _secondary;
+  String? _family; // famiglia di elementi (abilita.md)
+  String? _primary; // il tipo, dentro la famiglia
   Color _color = kDefaultColor;
   bool _saving = false;
 
@@ -67,7 +71,7 @@ class _CreateCharacterScreenState extends State<CreateCharacterScreen> {
   Future<void> _save() async {
     if (!_form.currentState!.validate()) return;
     if (_primary == null) {
-      snack(context, 'Seleziona il tipo primario', error: true);
+      snack(context, 'Scegli la famiglia e il tipo', error: true);
       return;
     }
     if (_total > kStatPointsTotal) {
@@ -99,7 +103,6 @@ class _CreateCharacterScreenState extends State<CreateCharacterScreen> {
       await userRef.collection('Pokemon').doc(pk).set({
         'PkmName': pk,
         'PkmTypePrim': _primary,
-        'PkmTypeSec': _secondary ?? '',
         for (final e in _stats.entries) e.key: int.parse(e.value.text),
         'PokemonDocumentID': pk,
         'PkmExp': 0,
@@ -123,21 +126,66 @@ class _CreateCharacterScreenState extends State<CreateCharacterScreen> {
     }
   }
 
-  Widget _typeDropdown(String label, String? value, ValueChanged<String?> onChanged,
-      {bool optional = false}) {
+  /// Le 10 famiglie: tipi e le 3 abilità di ognuna. Toccandone una la scegli.
+  Widget _families() => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        const Text('Famiglia', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+        const SizedBox(height: 4),
+        Text('Decide le abilità del tuo Pokémon: 2 attive e 1 passiva', style: TextStyle(color: Pal.sub, fontSize: 12)),
+        const SizedBox(height: 8),
+        for (final f in kFamilies)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(14),
+              onTap: () => setState(() {
+                _family = f.key;
+                _primary = f.types.length == 1 ? f.types.first : (f.types.contains(_primary) ? _primary : null);
+              }),
+              child: Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: _family == f.key ? Pal.tint(lighten(typeColors(f.types.first).first, 0.85)) : Pal.card,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                      color: _family == f.key ? typeColors(f.types.first).first : Pal.line, width: _family == f.key ? 2.5 : 1),
+                ),
+                child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Icon(f.icon, color: typeColors(f.types.first).first, size: 28),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(f.name, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+                      Wrap(spacing: 6, children: [
+                        for (final t in f.types)
+                          Row(mainAxisSize: MainAxisSize.min, children: [TypeIcon(t, size: 16), const SizedBox(width: 3), Text(t, style: const TextStyle(fontSize: 12))]),
+                      ]),
+                      const SizedBox(height: 4),
+                      for (final k in f.abilities)
+                        Text('${abilityDef(k)!.active ? '⚡' : '◆'} ${abilityDef(k)!.name}: ${abilityDef(k)!.text}',
+                            style: TextStyle(fontSize: 11, color: Pal.sub, height: 1.3)),
+                    ]),
+                  ),
+                ]),
+              ),
+            ),
+          ),
+      ]);
+
+  /// Il tipo dentro la famiglia (se ce n'è più di uno).
+  Widget _typeDropdown() {
+    final f = familyDef(_family);
+    if (f == null || f.types.length < 2) return const SizedBox.shrink();
     return DropdownButtonFormField<String>(
-      value: value,
-      decoration: InputDecoration(labelText: label, border: const OutlineInputBorder()),
+      value: _primary,
+      decoration: const InputDecoration(labelText: 'Tipo', border: OutlineInputBorder()),
       items: [
-        if (optional)
-          const DropdownMenuItem(value: '', child: Text('Nessuno')),
-        for (final t in kTypes)
+        for (final t in f.types)
           DropdownMenuItem(
             value: t,
             child: Row(children: [TypeIcon(t, size: 22), const SizedBox(width: 8), Text(t)]),
           ),
       ],
-      onChanged: onChanged,
+      onChanged: (v) => setState(() => _primary = v),
     );
   }
 
@@ -163,11 +211,8 @@ class _CreateCharacterScreenState extends State<CreateCharacterScreen> {
               validator: (v) => (v == null || v.trim().isEmpty) ? 'Inserisci nome Pokémon' : null,
             ),
             const SizedBox(height: 14),
-            _typeDropdown('Tipo primario', _primary, (v) => setState(() => _primary = v)),
-            const SizedBox(height: 14),
-            _typeDropdown('Tipo secondario', _secondary ?? '',
-                (v) => setState(() => _secondary = (v == null || v.isEmpty) ? null : v),
-                optional: true),
+            _families(),
+            _typeDropdown(),
             const SizedBox(height: 20),
             for (final e in kStatLabels.entries) ...[
               TextFormField(

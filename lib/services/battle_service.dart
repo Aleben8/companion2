@@ -1056,7 +1056,9 @@ class BattleService {
             (_i(data['turn_number']) == 0 ? _i(atk['firstTurnDice']) : 0) + // Imboscata: primo turno
             (_has(atk, Ab.danzaDrago) ? kDragonDanceDice : 0) + // Danza del drago
             _i(atk['eventDice']) + // capopalestra nel suo elemento (evento nella sua zona)
-            (data['legendary'] == true && _has(atk, Ab.sangueAntico) ? kAncientBloodDice : 0), // Sangue antico
+            ((data['legendary'] == true || data['champion'] == true) && _has(atk, Ab.sangueAntico)
+                ? kAncientBloodDice
+                : 0), // Sangue antico: leggendario e Campione
         rnd: rnd,
       );
       final defAction = def['last_action'];

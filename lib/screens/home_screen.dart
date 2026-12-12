@@ -64,7 +64,6 @@ class _HomeScreenState extends State<HomeScreen> {
     final pk = s.pokemon ?? {};
     final name = (pk['PkmName'] ?? s.pokemonId ?? '').toString();
     final prim = (pk['PkmTypePrim'] ?? '').toString();
-    final sec = (pk['PkmTypeSec'] ?? '').toString();
     final level = (pk['PkmLv'] as num?)?.round() ?? 1;
     final color = s.color;
 
@@ -110,7 +109,7 @@ class _HomeScreenState extends State<HomeScreen> {
               builder: (context, open, _) => SliverPersistentHeader(
                 pinned: true,
                 delegate: _HeroHeader(
-                  hero: _Hero(color: color, name: name, prim: prim, sec: sec, level: level),
+                  hero: _Hero(color: color, name: name, prim: prim, level: level),
                   name: name,
                   color: color,
                   bg: Theme.of(context).scaffoldBackgroundColor,
@@ -303,9 +302,9 @@ class _HeroHeader extends SliverPersistentHeaderDelegate {
 /// Copertina con il Pokémon sul colore identificativo del giocatore.
 class _Hero extends StatelessWidget {
   final Color color;
-  final String name, prim, sec;
+  final String name, prim;
   final int level;
-  const _Hero({required this.color, required this.name, required this.prim, required this.sec, required this.level});
+  const _Hero({required this.color, required this.name, required this.prim, required this.level});
 
   Widget _typePill(String t) => Container(
         padding: const EdgeInsets.fromLTRB(6, 4, 12, 4),
@@ -368,7 +367,6 @@ class _Hero extends StatelessWidget {
               const SizedBox(height: 8),
               Wrap(spacing: 8, runSpacing: 6, alignment: WrapAlignment.center, children: [
                 if (prim.isNotEmpty) _typePill(prim),
-                if (sec.isNotEmpty) _typePill(sec),
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
                   decoration: BoxDecoration(color: Colors.black.withOpacity(0.22), borderRadius: BorderRadius.circular(20)),

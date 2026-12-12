@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../abilities.dart';
+import '../families.dart';
 import '../mode.dart';
 import '../services/ability_service.dart';
 import '../services/item_service.dart';
@@ -438,13 +439,37 @@ class _AbilitiesCardState extends State<AbilitiesCard> {
           labelOnTop: true,
           child: have.isEmpty
               ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  Text('Il tuo Pokémon non ha ancora abilità: a ogni palestra vinta in questa partita ne sblocchi una.',
+                  _familyLine(pk),
+                  Text('Il tuo Pokémon non ha ancora abilità: ne sblocchi una a ogni nuova abilità guadagnata in partita.',
                       style: TextStyle(color: Pal.sub, fontSize: 12)),
                   body,
                 ])
-              : body,
+              : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [_familyLine(pk), body]),
         );
       }));
+}
+
+/// Famiglia del Pokémon (e del compagno, se c'è): da lì vengono le abilità.
+Widget _familyLine(Map<String, dynamic> pk) {
+  final f = familyOfPokemon(pk);
+  if (f == null) return const SizedBox.shrink();
+  final comp = familyDef('${pk['companionFamily'] ?? ''}');
+  return Padding(
+    padding: const EdgeInsets.only(bottom: 6),
+    child: Wrap(spacing: 8, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
+      Row(mainAxisSize: MainAxisSize.min, children: [
+        Icon(f.icon, size: 16, color: typeColors(f.types.first).first),
+        const SizedBox(width: 4),
+        Text('Famiglia ${f.name}', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12)),
+      ]),
+      if (comp != null && comp.key != f.key)
+        Row(mainAxisSize: MainAxisSize.min, children: [
+          Image.asset('assets/images/icons/spilla_cristallo.png', width: 16, height: 16),
+          const SizedBox(width: 4),
+          Text('Compagno: ${comp.name}', style: TextStyle(fontSize: 12, color: Pal.sub)),
+        ]),
+    ]),
+  );
 }
 
 class _Cancel implements Exception {
