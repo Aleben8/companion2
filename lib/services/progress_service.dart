@@ -72,10 +72,15 @@ class ProgressService {
   static Future<String> chooseAbility(String uid) async {
     final ref = await AbilityService.pokemonRef(uid);
     if (ref == null) throw Exception('Nessun Pokémon');
-    final p = (await ref.get()).data();
-    if (pendingLevelUps(p) <= 0) throw Exception('Non hai livelli da scegliere');
-    if (kitComplete(p)) throw Exception('Hai già tutte le abilità: scegli una statistica');
-    await ref.set({'levelUpPending': FieldValue.increment(-1)}, SetOptions(merge: true));
+    // in transazione: un doppio tocco non consuma due livelli (né dà due abilità)
+    final err = await _db.runTransaction<String?>((tx) async {
+      final p = (await tx.get(ref)).data();
+      if (pendingLevelUps(p) <= 0) return 'Non hai livelli da scegliere';
+      if (kitComplete(p)) return 'Hai già tutte le abilità: scegli una statistica';
+      tx.set(ref, {'levelUpPending': pendingLevelUps(p) - 1}, SetOptions(merge: true));
+      return null;
+    });
+    if (err != null) throw Exception(err);
     return await AbilityService.onBadge(uid) ?? 'Hai già tutte le abilità';
   }
 

@@ -5,7 +5,9 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../constants.dart';
+import '../progress.dart';
 import '../mode.dart';
+import '../services/ability_service.dart';
 import '../services/battle_service.dart';
 import '../services/item_service.dart';
 import '../services/mode_service.dart';
@@ -65,7 +67,6 @@ class _HomeScreenState extends State<HomeScreen> {
     final pk = s.pokemon ?? {};
     final name = (pk['PkmName'] ?? s.pokemonId ?? '').toString();
     final prim = (pk['PkmTypePrim'] ?? '').toString();
-    final level = (pk['PkmLv'] as num?)?.round() ?? 1;
     final color = s.color;
 
     return Scaffold(
@@ -110,7 +111,7 @@ class _HomeScreenState extends State<HomeScreen> {
               builder: (context, open, _) => SliverPersistentHeader(
                 pinned: true,
                 delegate: _HeroHeader(
-                  hero: _Hero(color: color, name: name, prim: prim, level: level),
+                  hero: _Hero(color: color, name: name, prim: prim),
                   name: name,
                   color: color,
                   bg: Theme.of(context).scaffoldBackgroundColor,
@@ -304,8 +305,7 @@ class _HeroHeader extends SliverPersistentHeaderDelegate {
 class _Hero extends StatelessWidget {
   final Color color;
   final String name, prim;
-  final int level;
-  const _Hero({required this.color, required this.name, required this.prim, required this.level});
+  const _Hero({required this.color, required this.name, required this.prim});
 
   Widget _typePill(String t) => Container(
         padding: const EdgeInsets.fromLTRB(6, 4, 12, 4),
@@ -368,11 +368,15 @@ class _Hero extends StatelessWidget {
               const SizedBox(height: 8),
               Wrap(spacing: 8, runSpacing: 6, alignment: WrapAlignment.center, children: [
                 if (prim.isNotEmpty) _typePill(prim),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-                  decoration: BoxDecoration(color: Colors.black.withOpacity(0.22), borderRadius: BorderRadius.circular(20)),
-                  child: Text('Livello $level',
-                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 12)),
+                // livello della partita, dal vivo (gameLevel)
+                StreamBuilder<Map<String, dynamic>?>(
+                  stream: AbilityService.watchPokemon(context.read<Session>().userName!, context.read<Session>().pokemonId!),
+                  builder: (context, snap) => Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                    decoration: BoxDecoration(color: Colors.black.withOpacity(0.22), borderRadius: BorderRadius.circular(20)),
+                    child: Text('Livello ${levelOf(snap.data)}',
+                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 12)),
+                  ),
                 ),
                 const _HpPill(),
               ]),
@@ -584,35 +588,53 @@ class _StatsPanel extends StatelessWidget {
     );
   }
 
+  // Pokémon dal vivo: livello, PE e statistiche cambiano durante la partita (il pk della sessione è quello dell'accesso)
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => StreamBuilder<Map<String, dynamic>?>(
+        stream: AbilityService.watchPokemon(context.read<Session>().userName!, context.read<Session>().pokemonId!),
+        builder: (context, snap) => _build(context, snap.data ?? pk),
+      );
+
+  Widget _build(BuildContext context, Map<String, dynamic> live) {
     final c = [color, lighten(color, 0.4)];
     return Column(children: [
       // sotto PS ed energie: livello e PE della partita, le abilità e le mosse
-      ExperienceCard(pokemon: pk),
+      ExperienceCard(pokemon: live),
       AbilitiesCard(onBattle: onBattle),
       const CatchesRow(),
       const MyMoves(),
-      DropCard(
-        colors: c,
-        label: 'Statistiche',
-        labelOnTop: true,
-        child: Column(children: [
-          for (final e in kStatLabels.entries) ...[
-            Row(children: [
-              Text(e.value, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
-              const Spacer(),
-              GradientText('${(pk[e.key] as num?)?.round() ?? 0}',
-                  colors: kStatGradients[e.key]!, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+      // statistiche con i punti guadagnati salendo di livello (gameStatBonus)
+      Builder(
+        builder: (context) {
+          final bonus = statBonusOf(live);
+          return DropCard(
+            colors: c,
+            label: 'Statistiche',
+            labelOnTop: true,
+            child: Column(children: [
+              for (final e in kStatLabels.entries) ...[
+                Row(children: [
+                  Text(e.value, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+                  if ((bonus[e.key] ?? 0) > 0)
+                    Padding(
+                      padding: const EdgeInsets.only(left: 6),
+                      child: Text('+${bonus[e.key]} dai livelli',
+                          style: TextStyle(fontSize: 11, color: Pal.ok, fontWeight: FontWeight.w700)),
+                    ),
+                  const Spacer(),
+                  GradientText('${statWithBonus(live, e.key)}',
+                      colors: kStatGradients[e.key]!, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+                ]),
+                const SizedBox(height: 4),
+                _bar(statWithBonus(live, e.key), kStatGradients[e.key]!),
+                const SizedBox(height: 12),
+              ],
             ]),
-            const SizedBox(height: 4),
-            _bar((pk[e.key] as num?)?.round() ?? 0, kStatGradients[e.key]!),
-            const SizedBox(height: 12),
-          ],
-        ]),
+          );
+        },
       ),
-      _types('Debolezze', pk['Debolezze'], const [Pal.bad, Color(0xFFF3A0A0)]),
-      _types('Resistenze', pk['Resistenze'], const [Pal.ok, Color(0xFF9BDFA0)]),
+      _types('Debolezze', live['Debolezze'], const [Pal.bad, Color(0xFFF3A0A0)]),
+      _types('Resistenze', live['Resistenze'], const [Pal.ok, Color(0xFF9BDFA0)]),
       DropCard(colors: Pal.gold, label: 'Badge', labelOnTop: true, child: const BadgeRow()),
     ]);
   }
