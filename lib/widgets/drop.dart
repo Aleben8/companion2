@@ -269,7 +269,7 @@ class InfoChip extends StatelessWidget {
         decoration: BoxDecoration(color: color.withOpacity(0.12), borderRadius: BorderRadius.circular(12)),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           if (leading != null) ...[leading!, const SizedBox(width: 5)],
-          Text(text, style: TextStyle(color: color, fontSize: 12, fontWeight: FontWeight.w700)),
+          Flexible(child: Text(text, style: TextStyle(color: color, fontSize: 12, fontWeight: FontWeight.w700))),
         ]),
       );
 }

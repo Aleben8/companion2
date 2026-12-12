@@ -43,8 +43,15 @@ class CatchesRow extends StatelessWidget {
                 ? Text('Nessuna cattura in questa partita. Cattura un selvatico di un’altra famiglia per stringere un legame: '
                     'ti darà una terza carta tra le nuove abilità.',
                     style: TextStyle(color: Pal.sub, fontSize: 12))
-                : Wrap(spacing: 8, runSpacing: 8, children: [
-                    for (final c in list) _CatchChip(c: c, companion: c['id'] == bonded, onTap: () => _sheet(context, ref, pk, c)),
+                : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    Wrap(spacing: 8, runSpacing: 8, children: [
+                      for (final c in list) _CatchChip(c: c, companion: c['id'] == bonded, onTap: () => _sheet(context, ref, pk, c)),
+                    ]),
+                    if (bonded.isEmpty) ...[
+                      const SizedBox(height: 8),
+                      Text('Tocca una cattura per vedere le sue abilità e stringere un legame: potrai sbloccarne una.',
+                          style: TextStyle(color: Pal.sub, fontSize: 12)),
+                    ],
                   ]),
           );
         },
@@ -76,13 +83,23 @@ class CatchesRow extends StatelessWidget {
             Text([if (fam != null) 'Famiglia ${fam.name}', if (zone != null) 'catturato in $zone'].join(' · '),
                 style: TextStyle(color: Pal.sub, fontSize: 12)),
             const SizedBox(height: 12),
+            if (!isComp && !same && !locked) ...[
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(color: const Color(0xFF8FD3F4).withOpacity(0.18), borderRadius: BorderRadius.circular(12)),
+                child: Text('🔗 Stringi un legame con ${c['name']} per sbloccare una di queste abilità: '
+                    'alla prossima nuova abilità avrai una carta in più della sua famiglia.',
+                    style: const TextStyle(fontSize: 12, height: 1.3, fontWeight: FontWeight.w600)),
+              ),
+              const SizedBox(height: 12),
+            ],
             if (fam != null)
               for (final k in fam.abilities)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 10),
                   child: Opacity(
                     opacity: locked && pk['companionAbility'] != k && isComp ? 0.5 : 1,
-                    child: AbilityTile(abilityDef(k)!, dense: true),
+                    child: AbilityTile(abilityDef(k)!),
                   ),
                 ),
             const SizedBox(height: 4),

@@ -923,6 +923,7 @@ class BattleService {
                     name: wildName, type: data['wildType'] as String?, family: data['family'] as String?, zone: zone);
               }
               txt = 'Hai catturato $wildName! · $txt';
+              if (kTableMode) txt = '$txt · Stringi un legame con lui dalla scheda Catture per sbloccare una delle sue abilità';
               final vParty = data['party'] as String? ?? await PartyService.actualParty(result.winnerUid!);
               if (vParty != null) await VictoryService.check(vParty, result.winnerUid!);
             }
