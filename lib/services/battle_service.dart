@@ -408,6 +408,8 @@ class BattleService {
       '$npcKey.last_move_used': dec.move,
       '$npcKey.turn_ready': true,
     });
+    // contro un NPC il turno si risolve subito, senza aspettare che lo schermo se ne accorga
+    await processTurn(battleId);
   }
 
   /// Scelta del capopalestra: Difesa/Schiva con le probabilità del suo tipo
@@ -746,29 +748,50 @@ class BattleService {
 
   /// Il client che vede entrambi i giocatori pronti prova a risolvere il turno.
   /// Una transazione assicura che un solo client lo elabori.
-  static Future<void> processTurn(String battleId) async {
+  /// Un blocco "processing" più vecchio di così è rimasto appeso (chi lo aveva preso si è chiuso): si può riprendere.
+  static const Duration kStaleProcessing = Duration(seconds: 20);
+
+  /// Risolve il turno quando tutti e due sono pronti. Restituisce false se non c'è riuscito (chi chiama riprova):
+  /// prima la lotta poteva restare ferma per sempre se il primo tentativo falliva.
+  static Future<bool> processTurn(String battleId, {int attempt = 0}) async {
     final ref = battleRef(battleId);
     bool skip;
     try {
       skip = await _db.runTransaction<bool>((tx) async {
         final d = (await tx.get(ref)).data() ?? {};
-        if (d['status'] != 'in_progress' || d['processing'] == true) return true;
+        if (d['status'] != 'in_progress') return true;
+        if (d['processing'] == true) {
+          final at = d['processingAt'];
+          final stale = at is Timestamp && DateTime.now().difference(at.toDate()) > kStaleProcessing;
+          if (!stale) return true;
+        }
         final a = d['playerA'] as Map?;
         final b = d['playerB'] as Map?;
         final ready = a != null && a['turn_ready'] == true && b != null && b['turn_ready'] == true;
         if (!ready) return true;
-        tx.update(ref, {'processing': true});
+        tx.update(ref, {'processing': true, 'processingAt': Timestamp.now()});
         return false;
       });
     } catch (e) {
-      debugPrint('processBattleTurn: transaction lock fallita: $e');
-      return;
+      debugPrint('processBattleTurn: transaction lock fallita ($attempt): $e');
+      if (attempt >= 3) return false;
+      await Future<void>.delayed(Duration(milliseconds: 400 * (attempt + 1)));
+      return processTurn(battleId, attempt: attempt + 1);
     }
-    if (skip) return;
+    if (skip) return true;
 
-    final data = (await ref.get()).data()!;
-    final result = computeTurn(data);
-    await ref.update(result.updates);
+    final Map<String, dynamic> data;
+    final ({Map<String, dynamic> updates, String status, String? winnerUid}) result;
+    try {
+      data = (await ref.get()).data()!;
+      result = computeTurn(data);
+      await ref.update(result.updates);
+    } catch (e) {
+      // il turno non è stato scritto: si libera il blocco così si può riprovare
+      debugPrint('processBattleTurn: turno non risolto: $e');
+      await ref.update({'processing': false}).catchError((_) {});
+      return false;
+    }
     // fine del primo turno: le scommesse sulla lavagna della Gilda si chiudono
     if (_i(data['turn_number']) == 0) {
       final a = (data['playerA'] as Map?)?['uid'] as String?;
@@ -997,6 +1020,7 @@ class BattleService {
       await give(result.winnerUid, pe);
     }
     if (xp.isNotEmpty) await ref.update({'xpText': xp});
+    return true;
   }
 
   /// Funzione pura: dato lo stato della battaglia calcola gli aggiornamenti.

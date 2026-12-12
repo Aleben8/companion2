@@ -125,7 +125,15 @@ class _BattleTabState extends State<BattleTab> {
       final key = '${_battleId}_${d['turn_number']}';
       if (_processedKey == key) return;
       _processedKey = key;
-      WidgetsBinding.instance.addPostFrameCallback((_) => BattleService.processTurn(_battleId!));
+      final id = _battleId!;
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
+        final ok = await BattleService.processTurn(id);
+        // non è riuscito (o un altro client ci sta lavorando): fra poco si riprova, se il turno è ancora fermo
+        Future<void>.delayed(Duration(seconds: ok ? 6 : 2), () {
+          if (!mounted || _processedKey != key) return;
+          setState(() => _processedKey = null);
+        });
+      });
     }
   }
 
