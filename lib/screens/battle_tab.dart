@@ -25,6 +25,7 @@ import '../widgets/game_popups.dart';
 class BattleTab extends StatefulWidget {
   /// Se valorizzato (sfida a un capopalestra) apre direttamente quella battaglia.
   final String? initialBattleId;
+
   /// Lotta finita: si torna al Tavolo (dal vivo alla mappa).
   final VoidCallback? onExit;
   const BattleTab({super.key, this.initialBattleId, this.onExit});
@@ -50,6 +51,7 @@ class _BattleTabState extends State<BattleTab> {
   String? _selMove;
   bool _sending = false;
   bool _boost = false; // boost per la mossa scelta (una volta per lotta)
+  String _dodgeMove = 'stay'; // con la Schiva: away | closer | stay (pilot-2.md 1.4)
   // la sezione "Conferma" dell'azione scelta (una sola alla volta): dopo la scelta la si riporta in vista
   final _confirmKey = GlobalKey();
   int _turnSeen = -1;
@@ -152,7 +154,8 @@ class _BattleTabState extends State<BattleTab> {
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
           decoration: BoxDecoration(color: Pal.bg, borderRadius: BorderRadius.circular(14)),
-          child: SelectableText(id, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, letterSpacing: 0.5)),
+          child:
+              SelectableText(id, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, letterSpacing: 0.5)),
         ),
         TextButton.icon(
           onPressed: () {
@@ -220,6 +223,7 @@ class _BattleTabState extends State<BattleTab> {
         _selMove = move;
       }
       _boost = false;
+      _dodgeMove = 'stay';
     });
     // Scegliendo, le schede grandi dei combattenti si riducono a strisce (280 ms) e tutto quello che c'è sotto sale:
     // finita l'animazione si scorre dolcemente fino a rimettere in vista la scelta e il suo "Conferma".
@@ -244,7 +248,12 @@ class _BattleTabState extends State<BattleTab> {
             battleId: _battleId!, playerKey: myKey, uid: me, item: ItemId.values.byName(_selMove!));
       } else {
         await BattleService.chooseAction(
-            battleId: _battleId!, playerKey: myKey, action: _selAction!, moveName: _selMove, boost: _boost);
+            battleId: _battleId!,
+            playerKey: myKey,
+            action: _selAction!,
+            moveName: _selMove,
+            boost: _boost,
+            dodgeMove: _selAction == 'dodge' ? _dodgeMove : null);
       }
     } catch (e) {
       if (mounted) {
@@ -300,7 +309,9 @@ class _BattleTabState extends State<BattleTab> {
       _selMove = null;
       _sending = false;
       _boost = false;
+      _dodgeMove = 'stay';
     }
+    final distance = battleDistance(d);
 
     final mineReady = mine['turn_ready'] == true;
     final oppReady = opp['turn_ready'] == true;
@@ -311,9 +322,9 @@ class _BattleTabState extends State<BattleTab> {
     final isNpc = d['npc'] == true;
     final oppLabel = isNpc ? 'Capopalestra' : 'Avversario';
 
-    final moves = (mine['moveset_data'] as Map?)?.map(
-            (k, v) => MapEntry(k.toString(), Map<String, dynamic>.from(v as Map))) ??
-        <String, Map<String, dynamic>>{};
+    final moves =
+        (mine['moveset_data'] as Map?)?.map((k, v) => MapEntry(k.toString(), Map<String, dynamic>.from(v as Map))) ??
+            <String, Map<String, dynamic>>{};
 
     final myColors = typeColors(mine['type'] as String?);
     final oppColors = typeColors(opp['type'] as String?);
@@ -328,6 +339,7 @@ class _BattleTabState extends State<BattleTab> {
           oppReady: oppReady,
           oppLabel: oppLabel,
         ),
+        if (!over) _DistanceBar(distance: distance),
         if (d['wild'] != true) BoardLine(battleId: _battleId!, me: me), // "Sulla lavagna: 5 su di te, 2 contro"
         // mentre scegli l'azione i due combattenti si riducono a strisce (come la barra del Pokémon nella home);
         // a ogni nuovo turno tornano grandi per vedere com'è andata
@@ -369,36 +381,41 @@ class _BattleTabState extends State<BattleTab> {
               // Sezione che si apre sotto l'opzione selezionata: Conferma / stato dell'invio.
               // Boost: una volta per lotta, solo sulle mosse (costo doppio, danno doppio)
               final boostUsed = mine['used_boost'] == true;
-              Widget? footer(bool sel, List<Color> cs, {int? moveCost}) => sel
-                  ? _ChoiceFooter(
-                      key: _confirmKey,
-                      locked: locked,
-                      sending: _sending && !mineReady,
-                      resolving: resolving,
-                      oppReady: oppReady,
-                      oppLabel: oppLabel,
-                      colors: cs,
-                      onConfirm: () => _confirm(myKey, me),
-                      boost: moveCost == null
-                          ? null
-                          : (
-                              on: locked ? mine['boost'] == true : _boost,
-                              cost: moveCost * kBoostCostFactor,
-                              why: boostUsed
-                                  ? 'già usato in questa lotta'
-                                  : energy < moveCost * kBoostCostFactor
-                                      ? 'servono ${moveCost * kBoostCostFactor} energie, ne hai $energy'
-                                      : null,
-                              toggle: (v) => setState(() => _boost = v),
-                            ),
-                    )
-                  : null;
+              Widget? footer(bool sel, List<Color> cs,
+                      {int? moveCost, ({String value, ValueChanged<String>? set})? dodge}) =>
+                  sel
+                      ? _ChoiceFooter(
+                          dodge: dodge,
+                          key: _confirmKey,
+                          locked: locked,
+                          sending: _sending && !mineReady,
+                          resolving: resolving,
+                          oppReady: oppReady,
+                          oppLabel: oppLabel,
+                          colors: cs,
+                          onConfirm: () => _confirm(myKey, me),
+                          boost: moveCost == null
+                              ? null
+                              : (
+                                  on: locked ? mine['boost'] == true : _boost,
+                                  cost: moveCost * kBoostCostFactor,
+                                  why: boostUsed
+                                      ? 'già usato in questa lotta'
+                                      : energy < moveCost * kBoostCostFactor
+                                          ? 'servono ${moveCost * kBoostCostFactor} energie, ne hai $energy'
+                                          : null,
+                                  toggle: (v) => setState(() => _boost = v),
+                                ),
+                        )
+                      : null;
 
               return Column(children: [
                 const SectionTitle('Scegli la tua azione'),
                 Padding(
                   padding: EdgeInsets.only(left: 4, bottom: 2),
-                  child: Text("Tocca un'azione: sotto si apre il pulsante Conferma.",
+                  child: Text(
+                      "Tocca un'azione: sotto si apre il pulsante Conferma. "
+                      '${distance == kNear ? 'Da Vicino le mosse magiche hanno −$kDistancePenalty al dado.' : 'Da Lontano le mosse fisiche sono una carica: −$kDistancePenalty al dado, poi siete Vicini.'}',
                       style: TextStyle(color: Pal.sub, fontSize: 12)),
                 ),
                 for (final e in moves.entries)
@@ -433,12 +450,18 @@ class _BattleTabState extends State<BattleTab> {
                 ),
                 _ActionTile(
                   title: 'Schiva',
-                  subtitle: 'Evita i colpi non imbloccabili',
+                  subtitle: 'Evita i colpi non imbloccabili, +$kDodgeEnergy energia; se riesce scegli la distanza',
                   icon: Icons.speed,
                   colors: const [Color(0xFF757575), Color(0xFFBDBDBD)],
                   selected: isSel('dodge'),
                   dimmed: locked && !isSel('dodge'),
-                  expanded: footer(isSel('dodge'), const [Color(0xFF757575), Color(0xFFBDBDBD)]),
+                  expanded: footer(isSel('dodge'), const [
+                    Color(0xFF757575),
+                    Color(0xFFBDBDBD)
+                  ], dodge: (
+                    value: mineReady ? '${mine['dodge_move'] ?? 'stay'}' : _dodgeMove,
+                    set: locked ? null : (v) => setState(() => _dodgeMove = v),
+                  )),
                   onTap: locked ? null : () => _select('dodge'),
                 ),
                 // cattura: contro un selvatico con al massimo kCatchMaxHp PS, al posto della mossa
@@ -518,6 +541,26 @@ class _BattleTabState extends State<BattleTab> {
 // ======================================================================
 
 /// Testata del turno: numero, fase e chi ha già scelto.
+/// "Distanza: Vicino / Lontano" in cima all'arena (pilot-2.md 1.4). Icone provvisorie.
+class _DistanceBar extends StatelessWidget {
+  final String distance;
+  const _DistanceBar({required this.distance});
+
+  @override
+  Widget build(BuildContext context) {
+    final near = distance == kNear;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+        Icon(near ? Icons.compress : Icons.open_in_full, size: 18, color: near ? Pal.warn : Pal.sub),
+        const SizedBox(width: 6),
+        Text('Distanza: ${near ? 'Vicino' : 'Lontano'}',
+            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
+      ]),
+    );
+  }
+}
+
 class _TurnHeader extends StatelessWidget {
   final int turn;
   final bool over, resolving, mineReady, oppReady;
@@ -700,7 +743,9 @@ class BattleStripsHeader extends SliverPersistentHeaderDelegate {
             return Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
               child: CombatantStrip(
-                  player: opp, colors: typeColors(opp['type'] as String?), tag: d['npc'] == true ? 'Capopalestra' : 'Avversario'),
+                  player: opp,
+                  colors: typeColors(opp['type'] as String?),
+                  tag: d['npc'] == true ? 'Capopalestra' : 'Avversario'),
             );
           },
         ),
@@ -797,14 +842,21 @@ class CombatantStrip extends StatelessWidget {
             PokemonImage(name, size: 40),
             const SizedBox(width: 8),
             Expanded(
-              child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(tag.toUpperCase(),
-                    style: TextStyle(color: Colors.white.withOpacity(0.8), fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 1)),
-                Text(name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w800)),
-              ]),
+              child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(tag.toUpperCase(),
+                        style: TextStyle(
+                            color: Colors.white.withOpacity(0.8),
+                            fontSize: 10,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 1)),
+                    Text(name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w800)),
+                  ]),
             ),
             if (showEnergy)
               _pill([
@@ -822,7 +874,8 @@ class CombatantStrip extends StatelessWidget {
                 child: SizedBox(
                   width: 34,
                   height: 6,
-                  child: LinearProgressIndicator(value: frac.clamp(0.0, 1.0), color: hpColor, backgroundColor: Pal.line),
+                  child:
+                      LinearProgressIndicator(value: frac.clamp(0.0, 1.0), color: hpColor, backgroundColor: Pal.line),
                 ),
               ),
             ]),
@@ -835,7 +888,8 @@ class CombatantStrip extends StatelessWidget {
               ? Align(
                   alignment: Alignment.centerLeft,
                   child: Text('Nessun effetto attivo',
-                      style: TextStyle(color: Colors.white.withOpacity(0.75), fontSize: 11, fontWeight: FontWeight.w600)),
+                      style:
+                          TextStyle(color: Colors.white.withOpacity(0.75), fontSize: 11, fontWeight: FontWeight.w600)),
                 )
               : ListView(scrollDirection: Axis.horizontal, children: effects),
         ),
@@ -919,7 +973,8 @@ class MoveCard extends StatelessWidget {
             ]),
             if (effect != null) ...[
               const SizedBox(height: 6),
-              Text('Effetto: $effect · prob. ${(perc * 100).round()}%'
+              Text(
+                  'Effetto: $effect · prob. ${(perc * 100).round()}%'
                   '${move['targetStat'] != null ? ' · ${move['targetStat']}' : ''}',
                   style: TextStyle(fontSize: 12, color: Pal.sub)),
             ],
@@ -995,8 +1050,12 @@ class _ChoiceFooter extends StatelessWidget {
   final String oppLabel;
   final List<Color> colors;
   final VoidCallback onConfirm;
+
   /// Solo per le mosse: il boost (attivo?, costo in energie, perché non si può, interruttore).
   final ({bool on, int cost, String? why, ValueChanged<bool> toggle})? boost;
+
+  /// Solo per la Schiva: dove andare se riesce (Allontanati, Avvicinati, Resta).
+  final ({String value, ValueChanged<String>? set})? dodge;
   const _ChoiceFooter({
     super.key,
     required this.locked,
@@ -1007,6 +1066,7 @@ class _ChoiceFooter extends StatelessWidget {
     required this.colors,
     required this.onConfirm,
     this.boost,
+    this.dodge,
   });
 
   @override
@@ -1059,6 +1119,21 @@ class _ChoiceFooter extends StatelessWidget {
           Switch(value: b.on && b.why == null, onChanged: can ? b.toggle : null),
         ]),
         const SizedBox(height: 6),
+        body,
+      ]);
+    }
+    final dg = dodge;
+    if (dg != null && !resolving) {
+      body = Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+        Wrap(spacing: 8, runSpacing: 6, children: [
+          for (final o in const [('away', 'Allontanati'), ('closer', 'Avvicinati'), ('stay', 'Resta')])
+            ChoiceChip(
+              label: Text(o.$2),
+              selected: dg.value == o.$1,
+              onSelected: dg.set == null ? null : (_) => dg.set!(o.$1),
+            ),
+        ]),
+        const SizedBox(height: 8),
         body,
       ]);
     }
@@ -1119,7 +1194,10 @@ Future<void> showBattleResultPopup(BuildContext context, String battleId, String
         final data = snap.data?.data() ?? d;
         final opp = (data['playerA'] as Map?)?['uid'] == me ? data['playerB'] : data['playerA'];
         return Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-          Text(data['gymName'] != null ? 'Contro ${data['gymName']}' : 'Contro ${(opp as Map?)?['pokemon_name'] ?? 'l’avversario'}',
+          Text(
+              data['gymName'] != null
+                  ? 'Contro ${data['gymName']}'
+                  : 'Contro ${(opp as Map?)?['pokemon_name'] ?? 'l’avversario'}',
               style: TextStyle(color: Pal.sub)),
           if (data['badgeEarned'] != null) ...[
             const SizedBox(height: 8),
@@ -1215,7 +1293,10 @@ class _ResultCard extends StatelessWidget {
         ],
         const SizedBox(height: 14),
         DropButton(
-            label: kTableMode ? 'Torna al tavolo' : 'Torna alla mappa', icon: Icons.map_outlined, colors: colors, onTap: onNew),
+            label: kTableMode ? 'Torna al tavolo' : 'Torna alla mappa',
+            icon: Icons.map_outlined,
+            colors: colors,
+            onTap: onNew),
       ]),
     );
   }
@@ -1286,7 +1367,8 @@ class _BattleLobbyState extends State<BattleLobby> {
               hintText: 'es. Selfenid-k4b-1121',
               filled: true,
               fillColor: Pal.bg,
-              border: const OutlineInputBorder(borderSide: BorderSide.none, borderRadius: BorderRadius.all(Radius.circular(14))),
+              border: const OutlineInputBorder(
+                  borderSide: BorderSide.none, borderRadius: BorderRadius.all(Radius.circular(14))),
             ),
           ),
           const SizedBox(height: 12),
@@ -1332,7 +1414,6 @@ class MyMoves extends StatelessWidget {
   }
 }
 
-
 /// Cattura al tavolo: chi ha lanciato la Poké Ball tira il d20, un altro giocatore approva.
 class _CatchWait extends StatelessWidget {
   final Map<String, dynamic> pending;
@@ -1363,7 +1444,6 @@ class _CatchWait extends StatelessWidget {
   }
 }
 
-
 /// Quadrifoglio in lotta: il dado del tuo attacco è uscito sotto il [kCloverBelow]. Lo ritiri (e il Quadrifoglio si
 /// consuma) o tieni il tiro? Finché non rispondi il turno aspetta.
 class _CloverAsk extends StatefulWidget {
@@ -1381,7 +1461,8 @@ class _CloverAskState extends State<_CloverAsk> {
     if (_busy) return;
     setState(() => _busy = true);
     try {
-      await BattleService.answerClover(battleId: widget.battleId, playerKey: widget.playerKey, uid: widget.me, use: use);
+      await BattleService.answerClover(
+          battleId: widget.battleId, playerKey: widget.playerKey, uid: widget.me, use: use);
     } catch (e) {
       if (mounted) snack(context, '$e'.replaceFirst('Exception: ', ''), error: true);
     }
@@ -1396,14 +1477,17 @@ class _CloverAskState extends State<_CloverAsk> {
       label: '🍀 Quadrifoglio',
       labelOnTop: true,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text('Il dado del tuo attacco è ${widget.roll}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+        Text('Il dado del tuo attacco è ${widget.roll}',
+            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
         const SizedBox(height: 4),
         Text('È sotto il $kCloverBelow. Vuoi usare il Quadrifoglio per ritirarlo? Si consuma e vale il nuovo tiro.',
             style: TextStyle(color: Pal.sub, fontSize: 13)),
         const SizedBox(height: 10),
-        DropButton(label: 'Usa il Quadrifoglio', colors: def.colors, height: 44, onTap: _busy ? null : () => _answer(true)),
+        DropButton(
+            label: 'Usa il Quadrifoglio', colors: def.colors, height: 44, onTap: _busy ? null : () => _answer(true)),
         const SizedBox(height: 8),
-        DropButton(label: 'Tieni il tiro', colors: [Pal.sub, Pal.sub], height: 44, onTap: _busy ? null : () => _answer(false)),
+        DropButton(
+            label: 'Tieni il tiro', colors: [Pal.sub, Pal.sub], height: 44, onTap: _busy ? null : () => _answer(false)),
       ]),
     );
   }

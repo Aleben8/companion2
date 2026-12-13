@@ -1,6 +1,18 @@
 import 'package:flutter/material.dart';
 
 const int kBaseHp = 30; // PS massimi (vie-della-vittoria.md 7: da 40 a 30 per lotte più brevi)
+// Distanza in lotta (pilot-2.md 1.4): Vicino o Lontano
+const String kNear = 'near', kFar = 'far';
+const int kDistancePenalty = 2; // −2 al dado: magia da Vicino, carica fisica da Lontano
+const int kDodgeEnergy = 1; // la Schiva recupera 1 energia (la Difesa 3)
+
+/// Distanza di una lotta (le lotte nate prima del secondo pilot contano come Lontano).
+String battleDistance(Map<String, dynamic>? battle) => battle?['distance'] == kNear ? kNear : kFar;
+
+/// −2 al dado se la mossa non è adatta alla distanza ([action]: attack = fisica, attackSpec = magica).
+int distancePenalty(String action, String distance) =>
+    (action == 'attackSpec' && distance == kNear) || (action == 'attack' && distance == kFar) ? kDistancePenalty : 0;
+
 const int kBoostCostFactor = 2; // Boost: una volta per lotta paghi il doppio delle energie...
 const int kBoostDamageFactor = 2; // ...e il danno finale del colpo raddoppia
 const int kBaseEnergy = 15;

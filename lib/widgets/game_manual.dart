@@ -272,7 +272,15 @@ final List<(String, List<String>)> _sections = [
     [
       'Ogni turno scegli una mossa, Difesa o Schiva. Ogni attacco tira un d20: la statistica aiuta poco, conta di più come '
           'gestisci le energie.',
-      'Difesa: danno dimezzato e +3 energie. Schiva: eviti i colpi che non sono imbloccabili.',
+      'Difesa: danno dimezzato e +3 energie. Schiva: eviti i colpi che non sono imbloccabili e recuperi $kDodgeEnergy '
+          'energia.',
+      'Distanza: in cima all’arena c’è scritto Vicino o Lontano. Le mosse magiche funzionano sempre, ma da Vicino hanno '
+          '−$kDistancePenalty al dado. Le mosse fisiche da Vicino vanno normali; da Lontano sono una carica: '
+          '−$kDistancePenalty al dado, e poi siete Vicini (anche se manchi il colpo).',
+      'Con la Schiva scegli anche Allontanati, Avvicinati o Resta: se la Schiva riesce (cioè se non ti arriva addosso un '
+          'colpo imbloccabile) la distanza la decidi tu, anche contro una carica.',
+      'Si parte da Vicino nelle sfide nello stesso settore, nelle Imboscate e dopo un avvistamento; da Lontano con '
+          'capipalestra, selvatici, leggendario e Campione.',
       'Boost, una volta per lotta: scegliendo una mossa puoi pagare il doppio delle energie per raddoppiare il danno.',
       'PS ed energie restano tra una lotta e l’altra: si recuperano nei rifugi, stando fermi o con gli strumenti.',
       'Chi è in lotta non blocca la fase: se gli altri finiscono si va avanti, e finché la lotta continua gli altri fanno '
@@ -444,7 +452,11 @@ final List<(String, List<String>)> _liveSections = [
       'Contro un altro giocatore: uno crea la lotta dalla sezione Battaglia della tab Party e l’altro si unisce con il codice.',
       'Ogni turno scegli una mossa, Difesa o Schiva. Ogni attacco tira un d20: la statistica aiuta poco, conta di più come '
           'gestisci le energie.',
-      'Difesa: danno dimezzato e +3 energie. Schiva: eviti i colpi che non sono imbloccabili.',
+      'Difesa: danno dimezzato e +3 energie. Schiva: eviti i colpi che non sono imbloccabili e recuperi $kDodgeEnergy '
+          'energia.',
+      'Distanza (Vicino o Lontano, in cima all’arena): le mosse magiche da Vicino hanno −$kDistancePenalty al dado; le '
+          'fisiche da Lontano sono una carica (−$kDistancePenalty al dado, poi siete Vicini). Con la Schiva scegli '
+          'Allontanati, Avvicinati o Resta: se riesce, la distanza la decidi tu. Le lotte partono da Lontano.',
       'Boost, una volta per lotta: scegliendo una mossa puoi pagare il doppio delle energie per raddoppiare il danno.',
       'PS ed energie restano tra una lotta e l’altra: si recuperano con gli strumenti (Pozioni, Elisir) dalla Borsa.',
       'Sconfitta: il Pokémon è esausto per $kKoMinutes minuti (il Revitalizzante lo rimette in piedi subito).',

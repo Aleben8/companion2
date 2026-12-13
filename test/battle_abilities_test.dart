@@ -37,7 +37,7 @@ Map<String, dynamic> _fighter(String name, {String action = 'none', List<String>
     };
 
 Map<String, dynamic> _turn(Map<String, dynamic> a, Map<String, dynamic> b, int roll) =>
-    BattleService.computeTurn({'turn_number': 0, 'playerA': a, 'playerB': b}, rnd: _Fixed(roll)).updates;
+    BattleService.computeTurn({'turn_number': 0, 'distance': 'near', 'playerA': a, 'playerB': b}, rnd: _Fixed(roll)).updates;
 
 void main() {
   const hit = {'Dmg': 2, 'MoveType': 'Normale', 'MoveTypo': 'Fisico'};

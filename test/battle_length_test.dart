@@ -55,9 +55,10 @@ int _battle(Map<String, dynamic> a, Map<String, dynamic> b, Random rnd, {bool bo
   for (var t = 1; t <= 200; t++) {
     for (final k in ['playerA', 'playerB']) {
       final p = d[k] as Map<String, dynamic>;
-      final dec = BattleService.npcDecision(p, rnd: rnd);
+      final dec = BattleService.npcDecision(p, rnd: rnd, distance: battleDistance(d));
       p['last_action'] = dec.action;
       p['last_move_used'] = dec.move;
+      p['dodge_move'] = dec.dodgeMove;
       // boost: alla prima occasione in cui può permetterselo
       if (boost && dec.move != null && p['used_boost'] != true) {
         final dmg = ((p['moveset_data'] as Map)[dec.move] as Map)['Dmg'] as num;
@@ -100,9 +101,10 @@ Future<Map<String, double>> wildStats({int n = 800, int seed = 11}) async {
     for (var t = 1; t <= 200 && status == 'in_progress'; t++) {
       for (final k in ['playerA', 'playerB']) {
         final p = d[k] as Map<String, dynamic>;
-        final dec = BattleService.npcDecision(p, rnd: rnd);
+        final dec = BattleService.npcDecision(p, rnd: rnd, distance: battleDistance(d));
         p['last_action'] = dec.action;
         p['last_move_used'] = dec.move;
+        p['dodge_move'] = dec.dodgeMove;
       }
       final r = BattleService.computeTurn(d, rnd: rnd);
       _apply(d, r.updates);

@@ -359,6 +359,21 @@ nei testi sono **magiche** (`MoveTypo` resta `Speciale`). I capipalestra hanno s
   salvata in `startAbility`. `TableService.startGame` la rimette in `abilities` a ogni nuova partita; conta nel kit.
   I personaggi senza `startAbility` la scelgono al primo accesso in `RestatScreen` (insieme alle statistiche, se servono).
 
+## Distanza in lotta (pilot-2.md 1.4)
+
+- Campo `distance` (`near` | `far`) su `Battles/{id}`; `battleDistance()` (`constants.dart`) tratta le lotte vecchie
+  come Lontano. Partenza: `createForcedBattle` (stesso settore, Imboscata, priorità) Vicino; `createGymBattle`
+  (capipalestra, selvatici, leggendario, Campione) e `createBattle` (PvP dal vivo) Lontano.
+- `computeTurn`: `distancePenalty` dà −2 al dado alla magia da Vicino e alla fisica da Lontano; la fisica da Lontano
+  è una carica e porta a Vicino. La Schiva recupera `kDodgeEnergy` (1) energia e, se riesce (non c'è un colpo
+  imbloccabile che la batte; anche senza attacchi), applica `dodge_move` (`away` | `closer` | `stay`), che vince sulla
+  carica. Due Schive in conflitto: la distanza non cambia.
+- `npcDecision(..., distance:)` sceglie in carattere: più Forza che Magia → Schiva per avvicinarsi, più Magia →
+  per allontanarsi; le mosse con la penalità pesano la metà.
+- Interfaccia (`battle_tab.dart`): `_DistanceBar` in cima all'arena (icone provvisorie), scelte Allontanati /
+  Avvicinati / Resta sotto la Schiva prima del Conferma.
+- `test/distance_test.dart`: regole e simulazione tutto Magia contro tutto Forza (il mago vince circa il 35%).
+
 ## Punti esperienza e livelli
 
 Dopo il pilot del 10 dicembre (`esperienza-livelli.md`). Regole pure in `lib/progress.dart`, servizio in

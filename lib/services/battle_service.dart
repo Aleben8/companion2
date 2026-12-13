@@ -27,13 +27,10 @@ import 'shared_stream.dart';
 
 int _i(dynamic v, [int def = 0]) => v is num ? v.round() : def;
 
-List<String> _lowerList(dynamic v) => v is List
-    ? v.map((e) => e.toString().trim().toLowerCase()).toList()
-    : <String>[];
+List<String> _lowerList(dynamic v) => v is List ? v.map((e) => e.toString().trim().toLowerCase()).toList() : <String>[];
 
 Map<String, dynamic> _copy(dynamic m) => m is Map
-    ? m.map((k, v) => MapEntry(k.toString(),
-        v is Map ? _copy(v) : (v is List ? List<dynamic>.from(v) : v)))
+    ? m.map((k, v) => MapEntry(k.toString(), v is Map ? _copy(v) : (v is List ? List<dynamic>.from(v) : v)))
     : <String, dynamic>{};
 
 /// Risultato del tiro di un attacco.
@@ -46,31 +43,30 @@ class AttackRoll {
   final bool statusTriggered;
   final Map<String, dynamic>? status;
   final int rawDice; // tiro del dado prima di eventuali bonus (Caramella Rara)
-  AttackRoll(this.dice, this.category, this.bonus, this.elementalModifier,
-      this.unblockable, this.statusTriggered, this.status, this.rawDice);
+  AttackRoll(this.dice, this.category, this.bonus, this.elementalModifier, this.unblockable, this.statusTriggered,
+      this.status, this.rawDice);
 }
 
 class BattleService {
   static final _db = FirebaseFirestore.instance;
   static final _rnd = Random();
 
-  static DocumentReference<Map<String, dynamic>> battleRef(String id) =>
-      _db.collection('Battles').doc(id);
+  static DocumentReference<Map<String, dynamic>> battleRef(String id) => _db.collection('Battles').doc(id);
 
   static Stream<DocumentSnapshot<Map<String, dynamic>>> watch(String id) =>
       shared('battle:$id', () => battleRef(id).snapshots());
 
   // ---------------------------------------------------------------- dati
 
-  static Stream<Map<String, Map<String, dynamic>>> watchMoves(String uid, String pk) =>
-      shared('moves:$uid/$pk', () => _db.collection('Users').doc(uid).collection('Pokemon').doc(pk)
-          .collection('MoveSet').snapshots().map((s) => {
+  static Stream<Map<String, Map<String, dynamic>>> watchMoves(String uid, String pk) => shared(
+      'moves:$uid/$pk',
+      () =>
+          _db.collection('Users').doc(uid).collection('Pokemon').doc(pk).collection('MoveSet').snapshots().map((s) => {
                 for (final d in s.docs) d.id: d.data(),
               }));
 
   static Future<Map<String, Map<String, dynamic>>> loadMoves(String uid, String pk) async {
-    final s = await _db.collection('Users').doc(uid).collection('Pokemon').doc(pk)
-        .collection('MoveSet').get();
+    final s = await _db.collection('Users').doc(uid).collection('Pokemon').doc(pk).collection('MoveSet').get();
     return {for (final d in s.docs) d.id: d.data()};
   }
 
@@ -194,10 +190,9 @@ class BattleService {
     );
   }
 
-  static Map<String, dynamic> _combatant(String uid, String pk,
-      Map<String, dynamic> d, Map<String, Map<String, dynamic>> moves) {
-    List<String> list(dynamic v) =>
-        v is List && v.isNotEmpty ? v.map((e) => e.toString()).toList() : ['N/A'];
+  static Map<String, dynamic> _combatant(
+      String uid, String pk, Map<String, dynamic> d, Map<String, Map<String, dynamic>> moves) {
+    List<String> list(dynamic v) => v is List && v.isNotEmpty ? v.map((e) => e.toString()).toList() : ['N/A'];
     return {
       'uid': uid,
       'pokemon_doc_id': pk,
@@ -226,7 +221,8 @@ class BattleService {
   /// Abilità in lotta: salva sui combattenti i modificatori attivi ([modsA], [modsB]) e applica quelli di partenza
   /// (Statico e Aura del drago: l'avversario parte con −2 energie; Immunità, Pelle spessa e Lega tolgono lo status
   /// che non li colpisce). Restituisce le righe per il resoconto.
-  static List<String> applyStartMods(Map<String, dynamic> a, Map<String, dynamic>? b, List<String> modsA, List<String> modsB) {
+  static List<String> applyStartMods(
+      Map<String, dynamic> a, Map<String, dynamic>? b, List<String> modsA, List<String> modsB) {
     final log = <String>[];
     a['mods'] = modsA;
     if (b != null) b['mods'] = modsB;
@@ -301,6 +297,7 @@ class BattleService {
       'turn_number': 0,
       'playerA': _combatant(uid, pk, d, moves),
       'playerB': null,
+      'distance': kFar, // lotta dal vivo dalla tab Lotta: ci si vede arrivare
       'last_turn_log': 'In attesa del secondo giocatore...',
       ...await _zoneFields(uid),
     });
@@ -312,7 +309,9 @@ class BattleService {
     final party = await PartyService.actualParty(uid);
     if (party == null) return;
     if (await AbilityService.hasPersonal(party, Ab.ibernazione, uid)) {
-      throw Exception(me ? 'Sei in Ibernazione: per questo giro non puoi sfidare' : '$uid è in Ibernazione: non può essere sfidato');
+      throw Exception(me
+          ? 'Sei in Ibernazione: per questo giro non puoi sfidare'
+          : '$uid è in Ibernazione: non può essere sfidato');
     }
   }
 
@@ -338,6 +337,8 @@ class BattleService {
       'turn_number': 0,
       'forced': true,
       'party': party,
+      'distance': kNear, // stesso settore, Imboscata, priorità dopo un avvistamento
+
       'playerA': a,
       'playerB': b,
       'last_turn_log': ['$uid sfida $target: la lotta comincia subito! Scegli la tua mossa.', ...start].join('\n'),
@@ -390,6 +391,7 @@ class BattleService {
     String? moveName,
     String? itemKey,
     bool boost = false,
+    String? dodgeMove, // con la Schiva: away | closer | stay
   }) async {
     final ref = battleRef(battleId);
     // Quadrifoglio: chi ne ha uno tira subito il dado dell'attacco; sotto il 10 la app chiede se ritirarlo
@@ -404,6 +406,7 @@ class BattleService {
       '$playerKey.boost': boost && (action == 'attack' || action == 'attackSpec'),
       '$playerKey.last_item': action == 'item' ? itemKey : null,
       '$playerKey.last_action': action,
+      '$playerKey.dodge_move': action == 'dodge' ? (dodgeMove ?? 'stay') : FieldValue.delete(),
       '$playerKey.last_move_used': (action == 'attack' || action == 'attackSpec') ? moveName : null,
       '$playerKey.turn_ready': true,
     });
@@ -413,9 +416,10 @@ class BattleService {
     final npcKey = playerKey == 'playerA' ? 'playerB' : 'playerA';
     final npc = d[npcKey] as Map?;
     if (npc == null || npc['turn_ready'] == true) return;
-    final dec = npcDecision(Map<String, dynamic>.from(npc));
+    final dec = npcDecision(Map<String, dynamic>.from(npc), distance: battleDistance(d));
     await ref.update({
       '$npcKey.last_action': dec.action,
+      '$npcKey.dodge_move': dec.action == 'dodge' ? dec.dodgeMove : FieldValue.delete(),
       '$npcKey.last_move_used': dec.move,
       '$npcKey.turn_ready': true,
     });
@@ -424,7 +428,8 @@ class BattleService {
   }
 
   /// Risposta al Quadrifoglio ([use]: ritira il dado e lo consuma; altrimenti tieni il tiro). Poi il turno si risolve.
-  static Future<void> answerClover({required String battleId, required String playerKey, required String uid, required bool use}) async {
+  static Future<void> answerClover(
+      {required String battleId, required String playerKey, required String uid, required bool use}) async {
     final ref = battleRef(battleId);
     final p = (await ref.get()).data()?[playerKey] as Map?;
     final old = p?['cloverAsk'];
@@ -445,22 +450,33 @@ class BattleService {
   /// Scelta del capopalestra: Difesa/Schiva con le probabilità del suo tipo
   /// (es. Volante schiva spesso, Roccia si difende), altrimenti una mossa che
   /// può permettersi, con preferenza per quelle più forti quando ha energia.
-  static ({String action, String? move}) npcDecision(Map<String, dynamic> npc, {Random? rnd}) {
+  ///
+  /// Distanza (pilot-2.md 1.4): sceglie "in carattere". Chi ha più Forza che Magia carica e resta vicino (Schiva per
+  /// avvicinarsi), chi ha più Magia resta lontano (Schiva per allontanarsi); le mosse con la penalità della distanza
+  /// pesano la metà.
+  static ({String action, String? move, String dodgeMove}) npcDecision(Map<String, dynamic> npc,
+      {Random? rnd, String distance = kFar}) {
     final r = rnd ?? _rnd;
+    final atk = _i(npc['Atk']), spec = _i(npc['AtkSpec']);
+    final style = atk > spec ? 'closer' : (spec > atk ? 'away' : 'stay');
     final energy = _i(npc['current_energies']);
-    final moves = (npc['moveset_data'] as Map? ?? {}).entries
+    final moves = (npc['moveset_data'] as Map? ?? {})
+        .entries
         .map((e) => Map<String, dynamic>.from(e.value as Map))
         .where((m) => energyCostForDmg(_i(m['Dmg'], 1)) <= energy)
         .toList();
-    if (moves.isEmpty) return (action: 'defense', move: null); // recupera energie
+    if (moves.isEmpty) return (action: 'defense', move: null, dodgeMove: style); // recupera energie
     final ai = npc['ai'] as Map? ?? {};
     final pDef = (ai['defense'] as num?)?.toDouble() ?? 0.15;
     final pDodge = (ai['dodge'] as num?)?.toDouble() ?? 0.1;
     final roll = r.nextDouble();
-    if (roll < pDef) return (action: 'defense', move: null);
-    if (roll < pDef + pDodge) return (action: 'dodge', move: null);
-    // Mossa pesata sul danno (le più forti sono più probabili)
-    final weights = moves.map((m) => 1 + _i(m['Dmg'], 1)).toList();
+    if (roll < pDef) return (action: 'defense', move: null, dodgeMove: style);
+    if (roll < pDef + pDodge) return (action: 'dodge', move: null, dodgeMove: style);
+    // Mossa pesata sul danno (le più forti sono più probabili); con la penalità della distanza pesa la metà
+    String act(Map<String, dynamic> m) => m['MoveTypo'] == 'Speciale' ? 'attackSpec' : 'attack';
+    final weights = [
+      for (final m in moves) (2 * (1 + _i(m['Dmg'], 1))) ~/ (distancePenalty(act(m), distance) > 0 ? 2 : 1),
+    ];
     var pick = r.nextInt(weights.fold<int>(0, (a, b) => a + b));
     var chosen = moves.first;
     for (var i = 0; i < moves.length; i++) {
@@ -470,10 +486,7 @@ class BattleService {
         break;
       }
     }
-    return (
-      action: chosen['MoveTypo'] == 'Speciale' ? 'attackSpec' : 'attack',
-      move: chosen['MoveName'] as String,
-    );
+    return (action: act(chosen), move: chosen['MoveName'] as String, dodgeMove: style);
   }
 
   /// Sfida a un capopalestra: la battaglia parte subito, contro un combattente NPC.
@@ -513,13 +526,15 @@ class BattleService {
       'gymName': gym['name'],
       'gymType': gym['type'],
       'party': party,
+      'distance': kFar, // capipalestra, leggendari, Campione e selvatici: li vedi arrivare
       'playerA': me,
       'playerB': npc,
       'last_turn_log': [
         l['trainer'] != null
             ? 'Il capopalestra ${l['trainer']} ti sfida con ${l['pokemon']}! Scegli la tua mossa.'
             : '${l['pokemon']} ti sfida! Scegli la tua mossa.',
-        if (npcDice > 0) 'C’è un evento nella sua zona: il capopalestra è nel suo elemento (+$npcDice al dado per tutta la lotta).',
+        if (npcDice > 0)
+          'C’è un evento nella sua zona: il capopalestra è nel suo elemento (+$npcDice al dado per tutta la lotta).',
         ...start,
       ].join('\n'),
       ...await _zoneFields(uid),
@@ -562,7 +577,9 @@ class BattleService {
       final approver = await TableService.requestCatch(party,
           uid: uid, battleId: battleId, playerKey: playerKey, wild: '${opp?['pokemon_name'] ?? 'il selvatico'}');
       if (approver != null) {
-        await battleRef(battleId).update({'catchPending': {'by': uid, 'approver': approver}});
+        await battleRef(battleId).update({
+          'catchPending': {'by': uid, 'approver': approver}
+        });
         return;
       }
     }
@@ -641,15 +658,27 @@ class BattleService {
       inv['fune'] = inv['fune']! - 1;
       final until = ItemService.fleeUntil();
       final oppIsNpc = (opp['uid'] as String).startsWith('gym:');
-      tx.set(meRef, {'inventory': inv, if (!oppIsNpc) 'fleeBlocks': {opp['uid']: until}}, SetOptions(merge: true));
-      if (!oppIsNpc) tx.set(oppRef, {'fleeBlocks': {me['uid']: until}}, SetOptions(merge: true));
+      tx.set(
+          meRef,
+          {
+            'inventory': inv,
+            if (!oppIsNpc) 'fleeBlocks': {opp['uid']: until}
+          },
+          SetOptions(merge: true));
+      if (!oppIsNpc) {
+        tx.set(
+            oppRef,
+            {
+              'fleeBlocks': {me['uid']: until}
+            },
+            SetOptions(merge: true));
+      }
       tx.update(ref, {
         'status': 'fled',
         'fledBy': me['uid'],
         'fleeDirection': dir,
         'processing': FieldValue.delete(),
-        'last_turn_log':
-            '${me['pokemon_name']} usa la Fune di fuga! La battaglia termina: allontanatevi verso $dir.',
+        'last_turn_log': '${me['pokemon_name']} usa la Fune di fuga! La battaglia termina: allontanatevi verso $dir.',
       });
     });
     // anche fuggendo si resta con i PS che si avevano
@@ -752,7 +781,10 @@ class BattleService {
       for (final k in ['playerA', 'playerB'])
         if ((data[k] as Map?)?['uid'] is String) '${(data[k] as Map)['uid']}',
     ];
-    final real = [for (final u in uids) if (!u.startsWith('gym:')) u];
+    final real = [
+      for (final u in uids)
+        if (!u.startsWith('gym:')) u
+    ];
     if (real.isEmpty) return;
     final party = data['party'] as String? ?? await PartyService.actualParty(real.first);
     await TableService.setFighting(party, real, null);
@@ -766,14 +798,18 @@ class BattleService {
       final pos = (await ItemService.userRef(u).get()).data()?['pos'] as Map?;
       if (pos == null) continue;
       final other = real.firstWhere((x) => x != u, orElse: () => '');
-      await ItemService.addTrace(party, u, {
-        'kind': 'fight',
-        'zone': pos['zone'],
-        'sector': pos['sector'],
-        'strength': strength,
-        'minRounds': kFightTraceMinRounds,
-        if (other.isNotEmpty) 'vs': other,
-      }, force: true);
+      await ItemService.addTrace(
+          party,
+          u,
+          {
+            'kind': 'fight',
+            'zone': pos['zone'],
+            'sector': pos['sector'],
+            'strength': strength,
+            'minRounds': kFightTraceMinRounds,
+            if (other.isNotEmpty) 'vs': other,
+          },
+          force: true);
     }
   }
 
@@ -852,9 +888,7 @@ class BattleService {
     }
 
     // Sconfitta: il Pokémon perdente è esausto per qualche minuto (al tavolo: rifugio e una fase da fermo).
-    final loserKey = result.status == 'playerA_win'
-        ? 'playerB'
-        : (result.status == 'playerB_win' ? 'playerA' : null);
+    final loserKey = result.status == 'playerA_win' ? 'playerB' : (result.status == 'playerB_win' ? 'playerA' : null);
     if (loserKey != null) {
       final loser = data[loserKey] as Map?;
       final loserUid = loser?['uid'] as String?;
@@ -863,14 +897,23 @@ class BattleService {
         if (tenacity) {
           // Tenacia: niente recupero, riparte subito con metà PS
           await _db.collection('Users').doc(loserUid).collection('Pokemon').doc('${loser['pokemon_doc_id']}').set(
-              {'currentHp': _i(loser['max_hp'], kBaseHpFallback) ~/ 2, 'currentStatus': FieldValue.delete()}, SetOptions(merge: true));
-          await ref.update({'last_turn_log': '${result.updates['last_turn_log']}\nTenacia: ${loser['pokemon_name']} si rialza con metà PS!'});
+              {'currentHp': _i(loser['max_hp'], kBaseHpFallback) ~/ 2, 'currentStatus': FieldValue.delete()},
+              SetOptions(merge: true));
+          await ref.update({
+            'last_turn_log':
+                '${result.updates['last_turn_log']}\nTenacia: ${loser['pokemon_name']} si rialza con metà PS!'
+          });
         }
-        final party = kTableMode && !kTableTurns ? (data['party'] as String? ?? await PartyService.actualParty(loserUid)) : null;
+        final party =
+            kTableMode && !kTableTurns ? (data['party'] as String? ?? await PartyService.actualParty(loserUid)) : null;
         if (party != null) {
           // tavolo: sconfitta = rifugio della zona e una fase da fermo (Tenacia: niente fase da fermo)
-          await _db.collection('Users').doc(loserUid).collection('Pokemon').doc('${loser['pokemon_doc_id']}').set(
-              {'currentStatus': FieldValue.delete()}, SetOptions(merge: true));
+          await _db
+              .collection('Users')
+              .doc(loserUid)
+              .collection('Pokemon')
+              .doc('${loser['pokemon_doc_id']}')
+              .set({'currentStatus': FieldValue.delete()}, SetOptions(merge: true));
           final txt = await TableService.onDefeat(party, loserUid, tenacity: tenacity);
           await ref.update({'defeatText': txt, 'defeatFor': loserUid});
         } else if (!tenacity) {
@@ -891,8 +934,11 @@ class BattleService {
         final loserUid = loserKey == null ? null : (data[loserKey] as Map?)?['uid'] as String?;
         // Magnate: chi vince prende anche il 25% delle monete dell'avversario (per difetto, al massimo 5)
         if (loserUid != null && !loserUid.startsWith('gym:')) {
-          final taken = await ItemService.takeCoins(from: loserUid, to: result.winnerUid!,
-              amount: (ItemService.coinsOf((await ItemService.userRef(loserUid).get()).data()) * kPvpCoinShare).floor()
+          final taken = await ItemService.takeCoins(
+              from: loserUid,
+              to: result.winnerUid!,
+              amount: (ItemService.coinsOf((await ItemService.userRef(loserUid).get()).data()) * kPvpCoinShare)
+                  .floor()
                   .clamp(0, kPvpCoinMax));
           if (taken > 0) txt = '$txt · +$taken 🪙 prese a $loserUid';
         }
@@ -938,13 +984,16 @@ class BattleService {
             // Nido: dopo ogni lotta vinta con un selvatico (abbattuto o catturato) raccogli uno strumento al 50%
             final nest = (await AbilityService.passives(result.winnerUid!)).contains(Ab.nido);
             final nestTxt = nest && _rnd.nextDouble() < kNestDropChance
-                ? 'Nido: ${await ItemService.grant(result.winnerUid!, items: await ItemService.luckyDrops(result.winnerUid!, [ItemService.randomDrop(rnd: _rnd)], rnd: _rnd))}'
+                ? 'Nido: ${await ItemService.grant(result.winnerUid!, items: await ItemService.luckyDrops(result.winnerUid!, [
+                      ItemService.randomDrop(rnd: _rnd)
+                    ], rnd: _rnd))}'
                 : '';
             if (!captured) {
               // abbattuto: niente monete né strumenti (solo i PE, sotto; con Nido il 50% di uno strumento)
               txt = nestTxt;
             } else {
-              txt = [await ItemService.grant(result.winnerUid!, coins: kCoinsWild), if (nestTxt.isNotEmpty) nestTxt].join(' · ');
+              txt = [await ItemService.grant(result.winnerUid!, coins: kCoinsWild), if (nestTxt.isNotEmpty) nestTxt]
+                  .join(' · ');
             }
             if (captured) {
               // Maestro Pokémon: una cattura per zona
@@ -967,7 +1016,9 @@ class BattleService {
                     name: wildName, type: data['wildType'] as String?, family: data['family'] as String?, zone: zone);
               }
               txt = 'Hai catturato $wildName! · $txt';
-              if (kTableMode) txt = '$txt · Stringi un legame con lui dalla scheda Catture per sbloccare una delle sue abilità';
+              if (kTableMode) {
+                txt = '$txt · Stringi un legame con lui dalla scheda Catture per sbloccare una delle sue abilità';
+              }
               final vParty = data['party'] as String? ?? await PartyService.actualParty(result.winnerUid!);
               if (vParty != null) await VictoryService.check(vParty, result.winnerUid!);
             }
@@ -988,21 +1039,28 @@ class BattleService {
                 data['party'] as String, data['eventId'] as String, result.winnerUid!);
             if (txt != null) await ref.update({'rewardText': txt, 'rewardFor': result.winnerUid});
             // Cacciatore di leggende
-            await _db.collection('Users').doc(result.winnerUid!).set({'legendaryBeaten': true}, SetOptions(merge: true));
+            await _db
+                .collection('Users')
+                .doc(result.winnerUid!)
+                .set({'legendaryBeaten': true}, SetOptions(merge: true));
             final lParty = data['party'] as String? ?? await PartyService.actualParty(result.winnerUid!);
             if (lParty != null) await VictoryService.check(lParty, result.winnerUid!);
           }
         } else if (data['personalLegendary'] == true) {
           // il tuo leggendario: chi lo batte vince la partita (via della Cattura, non si cattura)
           if (!result.winnerUid!.startsWith('gym:')) {
-            await ref.update({'rewardText': 'Hai battuto il tuo leggendario: sei un Maestro Pokémon!', 'rewardFor': result.winnerUid});
+            await ref.update({
+              'rewardText': 'Hai battuto il tuo leggendario: sei un Maestro Pokémon!',
+              'rewardFor': result.winnerUid
+            });
             final vParty = data['party'] as String? ?? await PartyService.actualParty(result.winnerUid!);
             if (vParty != null) await VictoryService.endGame(vParty, winner: result.winnerUid, way: Way.cattura);
           }
         } else if (data['champion'] == true) {
           // il Campione alla Gilda: chi lo batte vince la partita (via delle Palestre)
           if (!result.winnerUid!.startsWith('gym:')) {
-            await ref.update({'rewardText': 'Hai battuto il Campione: sei il Campione!', 'rewardFor': result.winnerUid});
+            await ref
+                .update({'rewardText': 'Hai battuto il Campione: sei il Campione!', 'rewardFor': result.winnerUid});
             final vParty = data['party'] as String? ?? await PartyService.actualParty(result.winnerUid!);
             if (vParty != null) await VictoryService.endGame(vParty, winner: result.winnerUid, way: Way.palestre);
           }
@@ -1021,7 +1079,8 @@ class BattleService {
             parts.add(await ItemService.grant(result.winnerUid!,
                 coins: kCoinsGymWin,
                 // Fortuna vale per lo strumento a caso, mai per la MT
-                items: await ItemService.luckyDrops(result.winnerUid!, [ItemService.gymPrize(winner, rnd: _rnd)], rnd: _rnd)));
+                items: await ItemService.luckyDrops(result.winnerUid!, [ItemService.gymPrize(winner, rnd: _rnd)],
+                    rnd: _rnd)));
           }
           // Sangue antico: +2 monete a ogni vittoria su un capopalestra
           final winnerKey = (data['playerA'] as Map?)?['uid'] == result.winnerUid ? 'playerA' : 'playerB';
@@ -1053,6 +1112,7 @@ class BattleService {
       final t = await ProgressService.addXpWhole(uid, pe);
       if (t != null) xp[uid] = t;
     }
+
     if (result.status == 'draw') {
       for (final k in ['playerA', 'playerB']) {
         await give((data[k] as Map?)?['uid'] as String?, kXpDefeat);
@@ -1073,12 +1133,22 @@ class BattleService {
   }
 
   /// Funzione pura: dato lo stato della battaglia calcola gli aggiornamenti.
-  static ({Map<String, dynamic> updates, String? winnerUid, String status}) computeTurn(
-      Map<String, dynamic> data, {Random? rnd}) {
+  static ({Map<String, dynamic> updates, String? winnerUid, String status}) computeTurn(Map<String, dynamic> data,
+      {Random? rnd}) {
     final a = _copy(data['playerA']);
     final b = _copy(data['playerB']);
     final log = StringBuffer('Turno ${_i(data['turn_number']) + 1}:\n');
     final updates = <String, dynamic>{};
+
+    // distanza all'inizio del turno (pilot-2.md 1.4)
+    final dist = battleDistance(data);
+
+    // Schiva: recupera sempre 1 energia
+    for (final p in [a, b]) {
+      if (p['last_action'] == 'dodge') {
+        p['current_energies'] = min(_i(p['max_energies']), _i(p['current_energies']) + kDodgeEnergy);
+      }
+    }
 
     // Difesa: recupera 3 energie
     for (final p in [a, b]) {
@@ -1103,7 +1173,10 @@ class BattleService {
           final hit = table ? p['catch_ok'] == true : roll >= kCatchRoll;
           p.remove('catch_ok');
           final dice = table ? 'dado al tavolo' : 'dado $roll';
-          if (data['wild'] == true && _i(wildOpp['current_hp']) > 0 && _i(wildOpp['current_hp']) <= kCatchMaxHp && hit) {
+          if (data['wild'] == true &&
+              _i(wildOpp['current_hp']) > 0 &&
+              _i(wildOpp['current_hp']) <= kCatchMaxHp &&
+              hit) {
             p['captured'] = true;
             log.write('$name lancia una Poké Ball ($dice)... ${wildOpp['pokemon_name']} è catturato!\n');
           } else {
@@ -1131,8 +1204,9 @@ class BattleService {
       }
     }
 
-    final zoneBonus = (data['zoneBonus'] as Map?)?.map((k, v) => MapEntry(k.toString().toLowerCase(), (v as num).toInt())) ??
-        <String, int>{};
+    final zoneBonus =
+        (data['zoneBonus'] as Map?)?.map((k, v) => MapEntry(k.toString().toLowerCase(), (v as num).toInt())) ??
+            <String, int>{};
 
     // categoria dell'attacco più forte lanciato in tutta la lotta (per la traccia lasciata sulla mappa)
     var maxCat = _i(data['maxAtkCat']);
@@ -1157,6 +1231,14 @@ class BattleService {
       }
       atk['current_energies'] = energy - cost;
       if (boost) atk['used_boost'] = true;
+      // distanza: magia da Vicino −2; fisica da Lontano è una carica (−2, e porta la lotta a Vicino)
+      final distMalus = distancePenalty(action as String, dist);
+      if (action == 'attack' && dist == kFar) {
+        atk['_charged'] = true;
+        log.write('${atk['pokemon_name']} carica da lontano (−$distMalus al dado).\n');
+      } else if (distMalus > 0) {
+        log.write('${atk['pokemon_name']} usa la magia con l’avversario addosso (−$distMalus al dado).\n');
+      }
 
       final roll = rollAttack(
         altEffect: move?['AltEffect'] as String?,
@@ -1167,9 +1249,10 @@ class BattleService {
         dmg: dmg,
         targetWeak: _lowerList(def['debolezze']),
         moveType: (move?['MoveType'] ?? '').toString(),
-        action: action as String,
+        action: action,
         targetRes: _lowerList(def['resistenze']),
-        diceBonus: (atk['candy'] == true ? kCandyBonus : 0) +
+        diceBonus: -distMalus +
+            (atk['candy'] == true ? kCandyBonus : 0) +
             (_i(data['turn_number']) == 0 ? _i(atk['firstTurnDice']) : 0) + // Imboscata: primo turno
             (_has(atk, Ab.danzaDrago) ? kDragonDanceDice : 0) + // Danza del drago
             _i(atk['eventDice']) + // capopalestra nel suo elemento (evento nella sua zona)
@@ -1187,9 +1270,15 @@ class BattleService {
       final reflexes = defAction == 'dodge' && _has(def, Ab.riflessi) && def['used_riflessi'] != true;
       if (reflexes) def['used_riflessi'] = true;
       final dodged = defAction == 'dodge' && (!roll.unblockable || reflexes);
+      if (defAction == 'dodge' && !dodged) {
+        def['_dodgeFailed'] = true; // la Schiva non riesce: la distanza non la sceglie lui
+      }
       var category = roll.category, bonus = roll.bonus, elem = roll.elementalModifier;
       // Pugno di ferro: il primo attacco andato a segno conta almeno come Forte
-      if (category != 'Nullo' && !dodged && _has(atk, Ab.pugnoDiFerro) && atk['used_pugno'] != true &&
+      if (category != 'Nullo' &&
+          !dodged &&
+          _has(atk, Ab.pugnoDiFerro) &&
+          atk['used_pugno'] != true &&
           (category == 'Debole' || category == 'Medio')) {
         atk['used_pugno'] = true;
         category = 'Forte';
@@ -1204,7 +1293,8 @@ class BattleService {
       // tipo della mossa (solo i giocatori): +1 se è del tuo tipo, −1 se è un tipo a cui sei debole (minimo 1)
       final typeMod = '${atk['uid'] ?? ''}'.startsWith('gym:') || atk['uid'] == null
           ? 0
-          : moveTypeModifier('${atk['type'] ?? ''}', _lowerList(atk['debolezze']), moveType, second: '${atk['type2'] ?? ''}');
+          : moveTypeModifier('${atk['type'] ?? ''}', _lowerList(atk['debolezze']), moveType,
+              second: '${atk['type2'] ?? ''}');
       if (total > 0 && typeMod != 0) total = max(1, total + typeMod);
       final zb = zoneBonus[moveType] ?? 0;
       if (total > 0 && zb > 0) total += zb; // bonus di zona (evento attivo)
@@ -1250,18 +1340,21 @@ class BattleService {
           log.write('Rinforzo: ${def['pokemon_name']} dimezza il primo colpo a $half!\n');
         } else {
           def['current_hp'] = _i(def['current_hp']) - total;
-          log.write(roll.unblockable
-              ? 'È un attacco IMBLOCCABILE! Danno: $total.\n'
-              : 'Danno inflitto: $total.\n');
+          log.write(roll.unblockable ? 'È un attacco IMBLOCCABILE! Danno: $total.\n' : 'Danno inflitto: $total.\n');
         }
       }
 
       // come prima: chi sceglie Schiva evita sempre lo status (anche se l'attacco imbloccabile lo colpisce)
-      Map<String, dynamic>? status = roll.statusTriggered && defAction != 'dodge' && roll.status != null ? _copy(roll.status) : null;
+      Map<String, dynamic>? status =
+          roll.statusTriggered && defAction != 'dodge' && roll.status != null ? _copy(roll.status) : null;
       // Secrezione: il primo attacco a segno avvela sempre, qualunque sia la mossa
       if (landed && _has(atk, Ab.secrezione) && atk['used_secrezione'] != true) {
         atk['used_secrezione'] = true;
-        status = {'type': 'dot', 'damage_per_turn': (0.15 * exp(0.35 * dmg)).round().clamp(1, 10), 'remaining_turns': 2};
+        status = {
+          'type': 'dot',
+          'damage_per_turn': (0.15 * exp(0.35 * dmg)).round().clamp(1, 10),
+          'remaining_turns': 2
+        };
         log.write('Secrezione: ${atk['pokemon_name']} avvelena il bersaglio!\n');
       }
       // Sangue caldo: il tuo Danno nel tempo dura 1 turno in più
@@ -1293,6 +1386,27 @@ class BattleService {
     if (capturedBy == null) {
       attack(a, b);
       attack(b, a);
+    }
+
+    // nuova distanza: la carica porta a Vicino; una Schiva riuscita (anche senza attacchi da evitare) fa scegliere a chi
+    // la usa: Allontanati, Avvicinati o Resta. Se due Schive vogliono cose diverse, la distanza non cambia.
+    var newDist = (a['_charged'] == true || b['_charged'] == true) ? kNear : dist;
+    final wants = <String>{};
+    for (final p in [a, b]) {
+      if (capturedBy != null || p['last_action'] != 'dodge' || p['_dodgeFailed'] == true) continue;
+      final m = '${p['dodge_move'] ?? 'stay'}';
+      final w = m == 'away' ? kFar : (m == 'closer' ? kNear : dist);
+      wants.add(w);
+      if (m == 'away' && dist == kNear) log.write('${p['pokemon_name']} schiva e si allontana.\n');
+      if (m == 'closer' && dist == kFar) log.write('${p['pokemon_name']} schiva e si avvicina.\n');
+    }
+    if (wants.length == 1) {
+      newDist = wants.first;
+    } else if (wants.length > 1) {
+      newDist = dist;
+    }
+    if (newDist != dist) {
+      log.write(newDist == kNear ? 'La lotta è ora in mischia (Vicino).\n' : 'Ora sono lontani (Lontano).\n');
     }
 
     // Effetti di stato a fine turno
@@ -1365,16 +1479,25 @@ class BattleService {
       updates['$k.stato'] = p['stato'] ?? FieldValue.delete();
       if (p['amulet'] == false) updates['$k.amulet'] = false;
       // abilità "la prima volta" già usate in questa lotta
-      for (final f in const ['used_pugno', 'used_riflessi', 'used_secrezione', 'used_rinforzo', 'used_incanto', 'used_boost']) {
+      for (final f in const [
+        'used_pugno',
+        'used_riflessi',
+        'used_secrezione',
+        'used_rinforzo',
+        'used_incanto',
+        'used_boost'
+      ]) {
         if (p[f] == true) updates['$k.$f'] = true;
       }
       if (p['boost'] == true) updates['$k.boost'] = false; // il boost vale per un solo turno
+      if (p.containsKey('dodge_move')) updates['$k.dodge_move'] = FieldValue.delete();
       for (final f in const ['preDice', 'cloverAsk', 'cloverUsed']) {
         if (p.containsKey(f)) updates['$k.$f'] = FieldValue.delete();
       }
     }
     updates['turn_number'] = FieldValue.increment(1);
     updates['maxAtkCat'] = maxCat;
+    updates['distance'] = newDist;
     updates['last_turn_log'] = log.toString();
     updates['status'] = status;
     updates['winnerUid'] = winner;
