@@ -312,12 +312,18 @@ final List<(String, List<String>)> _sections = [
   (
     'Famiglie, abilità e compagno',
     [
-      'Ogni Pokémon ha un solo tipo, e il tipo sta in una delle 11 famiglie (Fiamma, Marea, Gelo, Natura, Terra, '
-          'Tempesta, Acciaio, Arcano, Spirito, Notte, Comune). Ogni famiglia ha le sue abilità, attive e passive.',
-      'Alla creazione vedi solo le passive della famiglia: le attive le scopri durante il gioco. Nuova abilità: scegli '
-          'tra 2 carte della tua famiglia. Il kit completo è 2 attive e 1 passiva.',
-      'Le mosse possono essere di qualsiasi tipo: del tipo del tuo Pokémon fanno +$kSameTypeMoveBonus danno, di un altro '
-          'tipo −$kOtherTypeMoveMalus, di un tipo a cui sei debole −$kWeakTypeMoveMalus (minimo 1). Vale anche per le MT.',
+      'Ogni tipo sta in una delle 11 famiglie (Fiamma, Marea, Gelo, Natura, Terra, Tempesta, Acciaio, Arcano, Spirito, '
+          'Notte, Comune). Ogni famiglia ha le sue abilità, attive e passive.',
+      'Il personaggio si crea in una schermata sola: famiglia e tipo, un secondo tipo facoltativo, statistiche, 2 mosse, '
+          'abilità iniziale e colore.',
+      'Tipo doppio: prendi debolezze e resistenze di entrambi i tipi (se uno è debole e l’altro resiste, si annullano) '
+          'e le abilità delle famiglie di entrambi.',
+      'Abilità iniziale: alla creazione scegli una tra 2 attive della tua famiglia. Ce l’hai subito e a ogni nuova '
+          'partita, e conta nel kit. Nuova abilità: scegli tra 2 carte delle tue famiglie. Il kit completo è 2 attive e '
+          '1 passiva.',
+      'Le mosse si creano solo dei tuoi tipi. Una Pergamena (MT) insegna una mossa di qualsiasi tipo: del tuo tipo fa '
+          '+$kSameTypeMoveBonus danno, di un altro tipo −$kOtherTypeMoveMalus, di un tipo a cui sei debole '
+          '−$kWeakTypeMoveMalus (minimo 1). Le mosse di altri tipi create prima restano, come Pergamene.',
       'Catturando un selvatico (Poké Ball) lo trovi nella scheda Catture della tab Statistiche. Con una cattura di '
           'un’altra famiglia puoi stringere un legame (non costa azioni): diventa il tuo compagno, segnato dal cristallo.',
       'Con un compagno, alla Nuova abilità compare una terza carta della sua famiglia. Se la prendi il legame diventa '
@@ -475,10 +481,13 @@ final List<(String, List<String>)> _liveSections = [
   (
     'Famiglie e abilità',
     [
-      'Ogni Pokémon ha un solo tipo, e il tipo sta in una delle 11 famiglie. Ogni famiglia ha le sue abilità, attive e '
-          'passive. Nuova abilità: scegli tra 2 carte della tua famiglia (kit completo: 2 attive e 1 passiva).',
-      'Le mosse possono essere di qualsiasi tipo: del tipo del tuo Pokémon fanno +$kSameTypeMoveBonus danno, di un altro '
-          'tipo −$kOtherTypeMoveMalus, di un tipo a cui sei debole −$kWeakTypeMoveMalus (minimo 1). Vale anche per le MT.',
+      'Ogni tipo sta in una delle 11 famiglie, ognuna con le sue abilità, attive e passive. Con il tipo doppio hai '
+          'debolezze, resistenze e abilità di entrambi i tipi.',
+      'Abilità iniziale: scelta alla creazione tra 2 attive della famiglia; ce l’hai a ogni nuova partita. Nuova '
+          'abilità: scegli tra 2 carte delle tue famiglie (kit completo: 2 attive e 1 passiva).',
+      'Le mosse si creano solo dei tuoi tipi; una Pergamena (MT) insegna una mossa di qualsiasi tipo: del tuo tipo fa '
+          '+$kSameTypeMoveBonus danno, di un altro tipo −$kOtherTypeMoveMalus, di un tipo a cui sei debole '
+          '−$kWeakTypeMoveMalus (minimo 1).',
       'Anima Zenit: vale una Nuova abilità. Si ottiene vincendo in PvP contro un giocatore di livello più alto '
           '($kAnimaPvpPct%). Si usa dalla borsa (1 minuto di attesa).',
       'Quadrifoglio: in lotta, se il dado del tuo attacco esce sotto il $kCloverBelow, la app ti chiede se usarlo per '

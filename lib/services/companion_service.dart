@@ -48,7 +48,7 @@ class CompanionService {
         if (c == null) throw Exception('Cattura non trovata');
         final fam = '${c['family'] ?? familyOfType('${c['type']}')?.key ?? ''}';
         if (fam.isEmpty) throw Exception('Famiglia sconosciuta');
-        if (fam == familyOfPokemon(p)?.key) throw Exception('È della tua stessa famiglia: non ti darebbe nulla di nuovo');
+        if (familiesOfPokemon(p).any((f) => f.key == fam)) throw Exception('È della tua stessa famiglia: non ti darebbe nulla di nuovo');
         tx.set(pokemon, {'companionCatchId': catchId, 'companionFamily': fam}, SetOptions(merge: true));
       });
 

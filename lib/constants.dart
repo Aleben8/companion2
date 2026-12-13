@@ -87,7 +87,7 @@ const Map<String, (String, String)> kStatUses = {
   'Atk': ('colpi delle mosse fisiche', 'posti nella Borsa = 8 + metà della Forza; metà Forza alle prove fisiche (Scalare)'),
   'AtkSpec': ('colpi delle mosse magiche', 'ricarica delle abilità: −1 giro con Magia 6 o più, −2 con 10 o più'),
   'Def': ('resiste alle mosse fisiche', 'PS massimi = 20 + Costituzione'),
-  'DefSpec': ('resiste alle mosse magiche', '5% a punto di evitare gli effetti degli altri su di te (Trappola, Gelata, Rovi, Borseggio, Spavento…)'),
+  'DefSpec': ('resiste alle mosse magiche', '5% a punto di evitare gli effetti degli altri su di te (Trappola, Rovi, Esca tossica, Borseggio, Spavento)'),
   'Vel': ('velocità in lotta', 'entrare in un settore senza farsi notare'),
   'Per': ('—', 'accorgersi di chi entra nel tuo settore e trovare cose entrando in un settore'),
 };

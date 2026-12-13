@@ -64,6 +64,16 @@ FamilyDef? familyOfType(String? type) {
 /// Famiglia del Pokémon (dal tipo, `PkmTypePrim`).
 FamilyDef? familyOfPokemon(Map<String, dynamic>? pokemon) => familyOfType('${pokemon?['PkmTypePrim'] ?? ''}');
 
+/// Le famiglie del Pokémon: quella del tipo principale e, con il tipo doppio, quella del secondo (una sola se coincidono).
+List<FamilyDef> familiesOfPokemon(Map<String, dynamic>? pokemon) {
+  final out = <FamilyDef>[];
+  for (final t in [pokemon?['PkmTypePrim'], pokemon?['PkmTypeSec']]) {
+    final f = familyOfType('${t ?? ''}');
+    if (f != null && !out.any((o) => o.key == f.key)) out.add(f);
+  }
+  return out;
+}
+
 /// Famiglia di un'abilità (null per quelle della prima versione che non stanno in nessuna famiglia).
 FamilyDef? familyOfAbility(String key) {
   for (final f in kFamilies) {

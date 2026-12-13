@@ -22,8 +22,12 @@ void main() {
     expect(kAbilities.map((a) => a.key).toSet().length, kAbilities.length);
   });
 
-  test('riserva: le abilità della famiglia, il tipo secondario non conta', () {
-    expect(abilityPool({'PkmTypePrim': 'Fuoco', 'PkmTypeSec': 'Volante'}).length, 3);
+  test('riserva: le abilità delle famiglie di entrambi i tipi', () {
+    final both = abilityPool({'PkmTypePrim': 'Fuoco', 'PkmTypeSec': 'Volante'});
+    final fire = abilityPool({'PkmTypePrim': 'Fuoco'});
+    final fly = abilityPool({'PkmTypePrim': 'Volante'});
+    expect(both.map((a) => a.key).toSet(), {...fire.map((a) => a.key), ...fly.map((a) => a.key)});
+    expect(abilityPool({'PkmTypePrim': 'Fuoco', 'PkmTypeSec': 'Fuoco'}).length, fire.length);
     expect(abilityPool({'PkmTypePrim': 'Coleottero'}).map((a) => a.key), contains(Ab.nido));
     expect(abilityPool({'PkmTypePrim': 'Coleottero'}).map((a) => a.key), familyDef(Fam.natura)!.abilities);
   });

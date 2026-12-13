@@ -12,11 +12,13 @@ import '../services/session.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/drop.dart';
+import '../widgets/move_editor.dart';
+import '../widgets/start_ability_picker.dart';
 import '../widgets/stats_editor.dart';
-import 'moves_screen.dart';
+import 'moves_screen.dart' show saveMoves;
 
-/// "Crea Giocatore e Pokémon": nome utente, nome Pokémon, tipi,
-/// 6 statistiche (2-15, 34 punti) e colore identificativo.
+/// "Crea Giocatore e Pokémon", tutto in una schermata (pilot-2.md 1.2): nome utente e Pokémon, famiglia e tipo (più un
+/// secondo tipo facoltativo), 6 statistiche (2-15, 34 punti), le 2 mosse, l'abilità iniziale e il colore.
 class CreateCharacterScreen extends StatefulWidget {
   const CreateCharacterScreen({super.key});
   @override
@@ -30,8 +32,23 @@ class _CreateCharacterScreenState extends State<CreateCharacterScreen> {
   final Map<String, int> _stats = StatsEditor.initial();
   String? _family; // famiglia di elementi (abilita.md)
   String? _primary; // il tipo, dentro la famiglia
+  String? _second; // secondo tipo, facoltativo (pilot-2.md 1.3)
+  String? _startAbility; // l'attiva iniziale (una delle 2 della famiglia)
+  final _moves = [MoveDraft(), MoveDraft()];
   Color _color = kDefaultColor;
   bool _saving = false;
+
+  List<String> get _types => [if (_primary != null) _primary!, if (_second != null && _second != _primary) _second!];
+
+  @override
+  void dispose() {
+    for (final m in _moves) {
+      m.dispose();
+    }
+    _user.dispose();
+    _name.dispose();
+    super.dispose();
+  }
 
   Future<void> _pickColor() async {
     var tmp = _color;
@@ -57,11 +74,12 @@ class _CreateCharacterScreenState extends State<CreateCharacterScreen> {
 
   Future<void> _save() async {
     if (!_form.currentState!.validate()) return;
-    if (_primary == null) {
-      snack(context, 'Scegli la famiglia e il tipo', error: true);
-      return;
-    }
-    final why = StatsEditor.problem(_stats);
+    String? why;
+    if (_primary == null) why = 'Scegli la famiglia e il tipo';
+    why ??= StatsEditor.problem(_stats);
+    why ??= _moves[0].problem('Mossa 1') ?? _moves[1].problem('Mossa 2');
+    if (why == null && _moves[0].name.text.trim() == _moves[1].name.text.trim()) why = 'Le due mosse devono avere nomi diversi';
+    if (why == null && _startAbility == null) why = 'Scegli l’abilità iniziale';
     if (why != null) {
       snack(context, why, error: true);
       return;
@@ -76,37 +94,34 @@ class _CreateCharacterScreenState extends State<CreateCharacterScreen> {
         if (mounted) snack(context, 'Utente già esistente!', error: true);
         return;
       }
-      // Resistenze e debolezze vengono dal tipo primario (collezione "Tipi").
-      var resist = <String>[];
-      var weak = <String>[];
-      final t = await db.collection('Tipi').doc(_primary).get();
-      if (t.exists) {
-        resist = List<String>.from(t.data()?['Resistenze'] ?? []);
-        weak = List<String>.from(t.data()?['Debolezze'] ?? []);
-      } else {
-        resist = [...?kTypeResist[_primary]];
-        weak = [...?kTypeWeak[_primary]];
-      }
+      // debolezze e resistenze dai tipi (con il tipo doppio si annullano a vicenda)
+      final wr = weakResistOf(_types);
+      final pref = userRef.collection('Pokemon').doc(pk);
+      final moves = [for (final m in _moves) await m.build()];
       await userRef.set({'UserName': user, 'inventory': ItemService.startingInventory()});
-      await userRef.collection('Pokemon').doc(pk).set({
+      await pref.set({
         'PkmName': pk,
         'PkmTypePrim': _primary,
+        if (_types.length > 1) 'PkmTypeSec': _types[1],
         for (final e in _stats.entries) e.key: e.value,
         'PokemonDocumentID': pk,
         'PkmExp': 0,
         'PkmInitialLife': kInitialLife,
         'PkmLife': kInitialLife,
         'PkmLv': 1,
-        'Resistenze': resist,
-        'Debolezze': weak,
+        'Resistenze': wr.resist,
+        'Debolezze': wr.weak,
         'Color': Session.colorToHex(_color),
+        // abilità iniziale: si riceve subito e a ogni nuova partita
+        'startAbility': _startAbility,
+        'abilities': [_startAbility],
       });
+      await saveMoves(pref, moves);
       if (!mounted) return;
       await context.read<Session>().enter(user, pk);
       if (!mounted) return;
-      snack(context, 'Base salvata! Configura le mosse.');
-      await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MovesScreen()));
-      if (mounted) Navigator.of(context).popUntil((r) => r.isFirst);
+      snack(context, 'Personaggio creato!');
+      Navigator.of(context).popUntil((r) => r.isFirst);
     } catch (e) {
       if (mounted) snack(context, 'Errore di salvataggio: $e', error: true);
     } finally {
@@ -126,6 +141,7 @@ class _CreateCharacterScreenState extends State<CreateCharacterScreen> {
             child: InkWell(
               borderRadius: BorderRadius.circular(14),
               onTap: () => setState(() {
+                if (_family != f.key) _startAbility = null;
                 _family = f.key;
                 _primary = f.types.length == 1 ? f.types.first : (f.types.contains(_primary) ? _primary : null);
               }),
@@ -199,6 +215,60 @@ class _CreateCharacterScreenState extends State<CreateCharacterScreen> {
     );
   }
 
+  /// Il secondo tipo, facoltativo: più varietà nelle mosse e le abilità di una seconda famiglia.
+  Widget _secondType() {
+    if (_primary == null) return const SizedBox.shrink();
+    final fam2 = familyOfType(_second);
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        DropdownButtonFormField<String?>(
+          value: _second,
+          decoration: const InputDecoration(labelText: 'Secondo tipo (facoltativo)', border: OutlineInputBorder()),
+          items: [
+            const DropdownMenuItem<String?>(value: null, child: Text('Nessuno')),
+            for (final t in kTypes)
+              if (t != _primary)
+                DropdownMenuItem<String?>(
+                  value: t,
+                  child: Row(children: [TypeIcon(t, size: 22), const SizedBox(width: 8), Text(t)]),
+                ),
+          ],
+          onChanged: (v) => setState(() => _second = v),
+        ),
+        Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: Text(
+            _second == null
+                ? 'Con due tipi puoi fare mosse di entrambi e le abilità arrivano da due famiglie.'
+                : [
+                    'Mosse di tipo ${_types.join(' o ')}.',
+                    if (fam2 != null && fam2.key != _family) 'Abilità anche dalla famiglia ${fam2.name}.',
+                  ].join(' '),
+            style: TextStyle(color: Pal.sub, fontSize: 12),
+          ),
+        ),
+        if (_second != null) ...[
+          const SizedBox(height: 4),
+          Builder(builder: (_) {
+            final wr = weakResistOf(_types);
+            return Text('Con i due tipi: debole a ${wr.weak.isEmpty ? '—' : wr.weak.join(', ')} · resiste a '
+                '${wr.resist.isEmpty ? '—' : wr.resist.join(', ')}',
+                style: const TextStyle(fontSize: 11));
+          }),
+        ],
+      ]),
+    );
+  }
+
+  Widget _section(String title, [String? sub]) => Padding(
+        padding: const EdgeInsets.only(top: 22, bottom: 6),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+          if (sub != null) Text(sub, style: TextStyle(color: Pal.sub, fontSize: 12)),
+        ]),
+      );
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -222,10 +292,13 @@ class _CreateCharacterScreenState extends State<CreateCharacterScreen> {
             const SizedBox(height: 14),
             _families(),
             _typeDropdown(),
-            const SizedBox(height: 20),
-            const Text('Statistiche', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
-            const SizedBox(height: 4),
+            _secondType(),
+            _section('Statistiche'),
             StatsEditor(stats: _stats, onChanged: () => setState(() {})),
+            _section('Mosse', 'Solo del tipo (o dei tipi) del tuo Pokémon. Per un altro tipo servirà una Pergamena.'),
+            for (var i = 0; i < 2; i++) MoveEditor(draft: _moves[i], title: 'Mossa ${i + 1}', types: _types),
+            _section('Abilità iniziale', 'Scegli una delle 2 attive della tua famiglia: la puoi usare da subito.'),
+            StartAbilityPicker(family: _family, value: _startAbility, onChanged: (k) => setState(() => _startAbility = k)),
             const SizedBox(height: 16),
             InkWell(
               onTap: _pickColor,
@@ -242,7 +315,7 @@ class _CreateCharacterScreenState extends State<CreateCharacterScreen> {
               onPressed: _saving ? null : _save,
               child: _saving
                   ? const SizedBox(height: 18, width: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                  : const Text('Salva e configura le mosse'),
+                  : const Text('Crea il personaggio'),
             ),
           ],
         ),

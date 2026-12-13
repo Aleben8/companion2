@@ -346,6 +346,19 @@ al primo accesso aprono `RestatScreen` e ridistribuiscono i 34 punti partendo da
 nei testi sono **magiche** (`MoveTypo` resta `Speciale`). I capipalestra hanno solo le 5 statistiche di lotta
 (`kBattleStats`). Gelata non è coperta dallo Scudo: è un costo di movimento calcolato prima di entrare.
 
+## Creazione, tipo doppio, mosse e abilità iniziale (pilot-2.md 1.2–2)
+
+- **Una schermata sola** (`create_character_screen.dart`): famiglia e tipo, secondo tipo facoltativo, `StatsEditor`,
+  2 mosse (`MoveEditor`, `lib/widgets/move_editor.dart`), abilità iniziale (`StartAbilityPicker`), colore.
+- **Tipo doppio**: torna `PkmTypeSec`. `weakResistOf(tipi)` (`type_chart.dart`) unisce debolezze e resistenze, che si
+  annullano a vicenda; `moveTypeModifier(..., second:)` in lotta (il combattente ha `type2`); `familiesOfPokemon` dà le
+  famiglie di entrambi i tipi per la riserva delle abilità (`abilityPool`) e per il compagno.
+- **Mosse**: si creano solo dei propri tipi (`moves_screen.dart`, `saveMoves`); la Pergamena (MT) permette qualsiasi tipo.
+  Le mosse di altri tipi create prima restano, come se fossero Pergamene.
+- **Abilità iniziale**: una delle prime 2 attive della famiglia del tipo principale (`StartAbilityPicker.options`),
+  salvata in `startAbility`. `TableService.startGame` la rimette in `abilities` a ogni nuova partita; conta nel kit.
+  I personaggi senza `startAbility` la scelgono al primo accesso in `RestatScreen` (insieme alle statistiche, se servono).
+
 ## Punti esperienza e livelli
 
 Dopo il pilot del 10 dicembre (`esperienza-livelli.md`). Regole pure in `lib/progress.dart`, servizio in

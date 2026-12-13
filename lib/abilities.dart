@@ -270,8 +270,10 @@ List<AbilityDef> abilitiesOfFamily(String? family) => [for (final k in familyDef
 
 /// Il tipo del Pokémon (uno solo: `PkmTypePrim`).
 List<String> pokemonTypes(Map<String, dynamic>? pokemon) {
-  final t = '${pokemon?['PkmTypePrim'] ?? ''}'.trim();
-  return t.isEmpty ? const [] : [t];
+  return [
+    for (final k in ['PkmTypePrim', 'PkmTypeSec'])
+      if ('${pokemon?[k] ?? ''}'.trim().isNotEmpty) '${pokemon![k]}'.trim(),
+  ];
 }
 
 /// Le abilità del compagno ancora prendibili: solo se c'è un legame e non ne è ancora stata presa una.
@@ -280,13 +282,14 @@ List<AbilityDef> companionPool(Map<String, dynamic>? pokemon) {
   if (fam is! String || fam.isEmpty) return const [];
   final taken = pokemon?['companionAbility'];
   if (taken is String && taken.isNotEmpty) return const [];
-  if (fam == familyOfPokemon(pokemon)?.key) return const [];
+  if (familiesOfPokemon(pokemon).any((f) => f.key == fam)) return const [];
   return abilitiesOfFamily(fam);
 }
 
 /// Riserva del Pokémon: le 3 abilità della sua famiglia, più quelle della famiglia del compagno (al massimo una).
 List<AbilityDef> abilityPool(Map<String, dynamic>? pokemon) =>
-    [...abilitiesOfFamily(familyOfPokemon(pokemon)?.key), ...companionPool(pokemon)];
+    // tipo doppio: la riserva comprende le abilità delle famiglie di entrambi i tipi
+    [for (final f in familiesOfPokemon(pokemon)) ...abilitiesOfFamily(f.key), ...companionPool(pokemon)];
 
 /// Chiavi sbloccate (documento del Pokémon).
 List<String> unlockedAbilities(Map<String, dynamic>? pokemon) =>
@@ -313,7 +316,8 @@ bool kitComplete(Map<String, dynamic>? pokemon) => unlockableAbilities(pokemon).
 
 /// L'abilità [key] viene dal compagno (non dalla famiglia del Pokémon)?
 bool isCompanionAbility(Map<String, dynamic>? pokemon, String key) =>
-    companionPool(pokemon).any((a) => a.key == key) && familyOfAbility(key)?.key != familyOfPokemon(pokemon)?.key;
+    companionPool(pokemon).any((a) => a.key == key) &&
+    !familiesOfPokemon(pokemon).any((f) => f.key == familyOfAbility(key)?.key);
 
 /// Cosa succede a una "Nuova abilità" (livello o Anima Zenit): [offer] = le carte da cui scegliere (2 della famiglia
 /// più, se c'è un compagno, una terza delle sue); [unlock] = sbloccata subito (una sola possibile).

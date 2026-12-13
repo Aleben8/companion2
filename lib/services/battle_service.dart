@@ -203,6 +203,7 @@ class BattleService {
       'pokemon_doc_id': pk,
       'pokemon_name': pk,
       'type': (d['PkmTypePrim'] ?? d['typePrim'] ?? '').toString(),
+      'type2': (d['PkmTypeSec'] ?? '').toString(), // tipo doppio (facoltativo)
       'resistenze': list(d['Resistenze']),
       'debolezze': list(d['Debolezze']),
       'current_hp': startHp(d),
@@ -1203,7 +1204,7 @@ class BattleService {
       // tipo della mossa (solo i giocatori): +1 se è del tuo tipo, −1 se è un tipo a cui sei debole (minimo 1)
       final typeMod = '${atk['uid'] ?? ''}'.startsWith('gym:') || atk['uid'] == null
           ? 0
-          : moveTypeModifier('${atk['type'] ?? ''}', _lowerList(atk['debolezze']), moveType);
+          : moveTypeModifier('${atk['type'] ?? ''}', _lowerList(atk['debolezze']), moveType, second: '${atk['type2'] ?? ''}');
       if (total > 0 && typeMod != 0) total = max(1, total + typeMod);
       final zb = zoneBonus[moveType] ?? 0;
       if (total > 0 && zb > 0) total += zb; // bonus di zona (evento attivo)

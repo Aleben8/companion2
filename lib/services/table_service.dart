@@ -282,7 +282,9 @@ class TableService {
       );
       final pk = await AbilityService.pokemonRef(uid);
       if (pk != null) {
-        batch.set(pk, AbilityService.resetFields(), SetOptions(merge: true));
+        // l'abilità iniziale (scelta alla creazione) si riceve a ogni nuova partita
+        final start = (await pk.get()).data()?['startAbility'];
+        batch.set(pk, {...AbilityService.resetFields(), if (start is String) 'abilities': [start]}, SetOptions(merge: true));
         // catture della partita precedente (il compagno riparte da zero)
         for (final c in (await CompanionService.catchesOf(pk).get()).docs) {
           batch.delete(c.reference);

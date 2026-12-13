@@ -49,10 +49,19 @@ const int kWeakTypeMoveMalus = 2; // mossa di un tipo a cui il tuo Pokémon è d
 
 /// Bonus (+) o malus (−) al danno (senza tipo della mossa o del Pokémon: 0) di una mossa di tipo [moveType] usata da un Pokémon di tipo [pokemonType] con le
 /// debolezze [weak]. Vale anche per le mosse create con la MT.
-int moveTypeModifier(String? pokemonType, List<String> weak, String? moveType) {
+int moveTypeModifier(String? pokemonType, List<String> weak, String? moveType, {String? second}) {
   final m = (moveType ?? '').trim().toLowerCase();
   if (m.isEmpty || (pokemonType ?? '').trim().isEmpty) return 0;
-  if ((pokemonType ?? '').trim().toLowerCase() == m) return kSameTypeMoveBonus;
+  if ((pokemonType ?? '').trim().toLowerCase() == m || (second ?? '').trim().toLowerCase() == m) return kSameTypeMoveBonus;
   if (weak.any((w) => w.trim().toLowerCase() == m)) return -kWeakTypeMoveMalus;
   return -kOtherTypeMoveMalus;
+}
+
+/// Debolezze e resistenze di un Pokémon con uno o due tipi: una debolezza di un tipo e una resistenza dell'altro allo
+/// stesso elemento si annullano.
+({List<String> weak, List<String> resist}) weakResistOf(List<String> types) {
+  final w = <String>{for (final t in types) ...?kTypeWeak[t]};
+  final r = <String>{for (final t in types) ...?kTypeResist[t]};
+  final both = w.intersection(r);
+  return (weak: [...w.difference(both)]..sort(), resist: [...r.difference(both)]..sort());
 }
