@@ -46,6 +46,7 @@ int _zonesIn(Map<String, dynamic>? st) {
 
 /// Vie in gioco (di base tutte).
 List<String> activeWays(Map<String, dynamic>? st) {
+  if (st?['titleMode'] == true) return const []; // al tavolo ci sono i titoli segreti (pilot-2.md)
   final w = st?['winWays'];
   if (w is List && w.isNotEmpty) return [for (final x in w) '$x'];
   return [for (final w in kWinWays) w.id];

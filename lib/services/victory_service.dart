@@ -7,6 +7,7 @@ import 'item_service.dart';
 import 'party_service.dart';
 import 'shared_stream.dart';
 import 'table_service.dart';
+import 'title_service.dart';
 
 /// Le vie della vittoria in partita (regole in lib/table/victory.dart): controlla l'avanzamento dopo ogni progresso,
 /// annuncia a tutti le sfide finali sbloccate e chiude la partita con la classifica.
@@ -33,6 +34,8 @@ class VictoryService {
   static Future<void> check(String party, String uid) async {
     final p = (await PartyService.party(party).get()).data();
     if (p?['gameOver'] != null) return;
+    // al tavolo: titoli segreti
+    if (TitleService.active((await TableService.stateRef(party).get()).data())) return TitleService.check(party, uid);
     final user = (await ItemService.userRef(uid).get()).data();
     final unlocked = (user?['finalUnlocked'] as Map?) ?? const {};
     for (final w in await progressFor(party, uid)) {
@@ -92,6 +95,7 @@ class VictoryService {
   /// merito contano le medaglie, poi le monete. Ognuno scopre chi era il suo Babbo Natale segreto.
   static Future<void> endGame(String party, {String? winner, String? way}) async {
     final st = (await TableService.stateRef(party).get()).data();
+    if (TitleService.active(st)) return TitleService.endGame(party, winner: winner);
     final all = [for (final d in (await ClueService.clues(party).get()).docs) d.data()];
     final players = (await PartyService.players(party).get()).docs;
     final rows = <Map<String, dynamic>>[];

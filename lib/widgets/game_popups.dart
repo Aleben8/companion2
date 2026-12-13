@@ -460,6 +460,7 @@ class _GamePopupsWatcherState extends State<GamePopupsWatcher> {
     final winner = go['winner'] as String?;
     final santa = (go['santas'] as Map?)?[_uid];
     final rows = [for (final r in (go['ranking'] as List? ?? const [])) Map<String, dynamic>.from(r as Map)];
+    if (go['titleMode'] == true) return _gameOverTitles(winner, santa, rows);
     return Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
       Text(
           winner == null
@@ -479,6 +480,31 @@ class _GamePopupsWatcherState extends State<GamePopupsWatcher> {
       ],
     ]);
   }
+
+  /// Fine partita con i titoli: classifica (titoli completati, avanzamento, livello) e tutti i titoli svelati.
+  Widget _gameOverTitles(String? winner, dynamic santa, List<Map<String, dynamic>> rows) =>
+      Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+        Text(
+            winner == null
+                ? 'Il Master ha chiuso la partita: vince chi ha completato più titoli.'
+                : winner == _uid
+                    ? 'Hai vinto: hai completato entrambi i tuoi titoli!'
+                    : 'Ha vinto $winner: ha completato entrambi i suoi titoli.',
+            style: const TextStyle(fontWeight: FontWeight.w800)),
+        const SizedBox(height: 10),
+        for (var i = 0; i < rows.length; i++) ...[
+          Text('${i + 1}. ${rows[i]['uid'] == _uid ? 'tu' : rows[i]['uid']} · ${rows[i]['done']}/2 titoli · '
+              'livello ${rows[i]['level']}',
+              style: const TextStyle(fontWeight: FontWeight.w700)),
+          for (final t in (rows[i]['titles'] as List? ?? const []))
+            Text('   ${(t as Map)['done'] == true ? '🏅' : '·'} ${t['name']}${t['done'] == true ? '' : ' (${t['label']})'}',
+                style: TextStyle(color: Pal.sub, fontSize: 12)),
+        ],
+        if (santa != null) ...[
+          const SizedBox(height: 12),
+          Text('🎅 Il tuo Babbo Natale segreto era $santa', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+        ],
+      ]);
 
   // ------------------------------------------------------------------ contenuti
 

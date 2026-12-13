@@ -21,7 +21,8 @@ class RaceCard extends StatelessWidget {
         stream: TableService.watchState(party),
         builder: (context, stSnap) {
           final st = stSnap.data;
-          if (st?['started'] != true) return const SizedBox.shrink();
+          // al tavolo ci sono i titoli segreti (scheda "I tuoi titoli" in cima alla Home)
+          if (st?['started'] != true || st?['titleMode'] == true) return const SizedBox.shrink();
           return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
             stream: PartyService.watchPlayers(party),
             builder: (context, pSnap) => StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(

@@ -24,6 +24,7 @@ import '../items.dart';
 import '../table/events.dart';
 import '../table/phases.dart';
 import '../table/sectors.dart';
+import '../table/titles.dart';
 import '../table/victory.dart';
 import '../gyms.dart';
 import '../table/zones.dart';
@@ -160,24 +161,12 @@ class _TableTabState extends State<TableTab> {
     // vie della vittoria: quali sono in gioco e quante medaglie / catture servono (proposta ricalcolata sui biomi)
     final ways = {for (final w in kWinWays) w.id};
     int? badges, catches; // null = la proposta
+    var days = kDefaultGameDays; // titoli: durata indicativa in giorni (la partita la chiude il Master)
     if (!mounted) return;
     final biomes = await showDialog<List<String>>(
       context: context,
       builder: (ctx) => StatefulBuilder(builder: (ctx, set) {
         final isolated = TableService.unreachableBiomes(sel, links);
-        final suggested = suggestedWinThreshold(sel.length);
-        Widget threshold(String label, int value, void Function(int) change) => Row(children: [
-              Expanded(child: Text(label)),
-              IconButton(
-                onPressed: value > 1 ? () => set(() => change(value - 1)) : null,
-                icon: const Icon(Icons.remove_circle_outline),
-              ),
-              Text('$value', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-              IconButton(
-                onPressed: value < 8 ? () => set(() => change(value + 1)) : null,
-                icon: const Icon(Icons.add_circle_outline),
-              ),
-            ]);
         return AlertDialog(
           title: Text(started ? 'Riavvia la partita' : 'Nuova partita'),
           content: SizedBox(
@@ -211,24 +200,27 @@ class _TableTabState extends State<TableTab> {
                 ),
               ],
               const SizedBox(height: 12),
-              const Text('Vie della vittoria in gioco', style: TextStyle(fontWeight: FontWeight.w800)),
-              for (final w in kWinWays)
-                CheckboxListTile(
-                  dense: true,
-                  contentPadding: EdgeInsets.zero,
-                  title: Text('${w.name} · ${w.title}'),
-                  value: ways.contains(w.id),
-                  onChanged: (v) => set(() => v == true ? ways.add(w.id) : ways.remove(w.id)),
+              const Text('Titoli segreti', style: TextStyle(fontWeight: FontWeight.w800)),
+              Text(
+                'Ognuno riceve 2 titoli segreti di gruppi diversi (Lotta, Esplorazione, Astuzia): vince chi li completa '
+                'per primo entrambi. Fino a 5 giocatori i titoli sono tutti diversi.',
+                style: TextStyle(fontSize: 12, color: Pal.sub),
+              ),
+              const SizedBox(height: 8),
+              const Text('Durata (giorni)', style: TextStyle(fontWeight: FontWeight.w800)),
+              Row(children: [
+                IconButton(
+                  onPressed: days > 1 ? () => set(() => days--) : null,
+                  icon: const Icon(Icons.remove_circle_outline),
                 ),
-              if (ways.contains(Way.palestre))
-                threshold('Medaglie per sfidare il Campione', badges ?? suggested, (v) => badges = v),
-              if (ways.contains(Way.cattura))
-                threshold('Catture (zone diverse) per il leggendario', catches ?? suggested, (v) => catches = v),
-              if (ways.contains(Way.palestre) || ways.contains(Way.cattura))
-                Text('Proposta: zone in gioco − 2, al massimo $kMaxWinThreshold (ora $suggested).',
-                    style: TextStyle(fontSize: 12, color: Pal.sub)),
-              if (ways.isEmpty)
-                const Text('Scegli almeno una via.', style: TextStyle(fontSize: 12, color: Pal.bad)),
+                Text('$days', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+                IconButton(onPressed: days < 14 ? () => set(() => days++) : null, icon: const Icon(Icons.add_circle_outline)),
+              ]),
+              Text(
+                'Indicativa: se nessuno completa i due titoli, la chiudi tu con "Fine partita". Vince chi ne ha completati '
+                'di più, poi chi è più avanti in quello che gli manca, poi il livello più alto.',
+                style: TextStyle(fontSize: 12, color: Pal.sub),
+              ),
               const SizedBox(height: 8),
               const Text('Zone in gioco', style: TextStyle(fontWeight: FontWeight.w800)),
               for (final z in kZones)
@@ -258,7 +250,7 @@ class _TableTabState extends State<TableTab> {
             TextButton(onPressed: () => set(() => sel = TableService.drawBiomes(players).toSet()), child: const Text('Riestrai')),
             TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Annulla')),
             FilledButton(
-                onPressed: ways.isEmpty ? null : () => Navigator.pop(ctx, sel.toList()), child: Text(started ? 'Riavvia' : 'Avvia')),
+                onPressed: () => Navigator.pop(ctx, sel.toList()), child: Text(started ? 'Riavvia' : 'Avvia')),
           ],
         );
       }),
@@ -272,7 +264,8 @@ class _TableTabState extends State<TableTab> {
             actionsPerPlayer: perPhase,
             winWays: [for (final w in kWinWays) if (ways.contains(w.id)) w.id],
             winBadges: badges ?? suggested,
-            winCatches: catches ?? suggested),
+            winCatches: catches ?? suggested,
+            gameDays: days),
         ok: 'Partita avviata!');
   }
 
@@ -665,6 +658,25 @@ class _TableTabState extends State<TableTab> {
         ),
         ),
         if (started && manual) ...[
+          // titoli: il leggendario deve comparire almeno 2 volte (Cacciatore di leggende)
+          if (st?['titleMode'] == true)
+            Builder(builder: (_) {
+              final legends = events.where((e) => e['legendary'] == true).length;
+              final days = (st?['gameDays'] as num?)?.toInt() ?? kDefaultGameDays;
+              final half = dayOf((st?['round'] as num?)?.toInt() ?? 1) * 2 > days;
+              if (legends >= kTitleLegendaries) return const SizedBox.shrink();
+              return Container(
+                margin: const EdgeInsets.only(bottom: 8),
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                    color: (half ? Pal.warn : Pal.line).withOpacity(half ? 0.2 : 0.5), borderRadius: BorderRadius.circular(10)),
+                child: Text(
+                  '${half ? '⚠️ Siete a metà partita: ' : ''}il leggendario è comparso $legends volte su $kTitleLegendaries. '
+                  'Deve comparire almeno $kTitleLegendaries volte (serve al Cacciatore di leggende).',
+                  style: const TextStyle(fontSize: 12),
+                ),
+              );
+            }),
           DropButton(
             label: 'Inserisci evento (carta pescata)',
             icon: Icons.add_circle_outline,

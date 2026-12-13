@@ -1,0 +1,158 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../mode.dart';
+import '../services/clue_service.dart';
+import '../services/item_service.dart';
+import '../services/party_service.dart';
+import '../services/session.dart';
+import '../services/table_service.dart';
+import '../services/title_service.dart';
+import '../services/victory_service.dart';
+import '../table/phases.dart';
+import '../table/titles.dart';
+import '../theme.dart';
+import 'drop.dart';
+
+/// "I tuoi titoli" (pilot-2.md, sezione 0): la scheda fissa in cima alla Home. I tuoi 2 titoli segreti con
+/// l'avanzamento; sotto, degli altri si vede solo quanti titoli hanno completato e quelli svelati (vincendo in PvP).
+/// Fa anche da controllo: quando un tuo titolo risulta completato lo registra (e la spilla risuona per tutti).
+class TitlesCard extends StatefulWidget {
+  const TitlesCard({super.key});
+  @override
+  State<TitlesCard> createState() => _TitlesCardState();
+}
+
+class _TitlesCardState extends State<TitlesCard> {
+  static const _colors = [Color(0xFFD08A00), Color(0xFFF2C14E)];
+  bool _open = false;
+  final Set<String> _asked = {}; // titoli per cui il controllo è già partito
+
+  @override
+  Widget build(BuildContext context) {
+    if (!kTableMode) return const SizedBox.shrink();
+    final me = context.read<Session>().userName!;
+    return StreamBuilder<String?>(
+      stream: ItemService.watchActualParty(me),
+      builder: (context, ps) {
+        final party = ps.data;
+        if (party == null) return const SizedBox.shrink();
+        return StreamBuilder<Map<String, dynamic>?>(
+          stream: TableService.watchState(party),
+          builder: (context, stSnap) {
+            final st = stSnap.data;
+            if (st?['started'] != true || !TitleService.active(st)) return const SizedBox.shrink();
+            return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+              stream: PartyService.watchPlayers(party),
+              builder: (context, pSnap) => StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+                stream: VictoryService.watchPartyUsers(party),
+                builder: (context, uSnap) => StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+                  stream: ClueService.watchClues(party),
+                  builder: (context, cSnap) => _card(party, me, st!, pSnap.data, uSnap.data, cSnap.data),
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Widget _card(String party, String me, Map<String, dynamic> st, QuerySnapshot<Map<String, dynamic>>? ps,
+      QuerySnapshot<Map<String, dynamic>>? us, QuerySnapshot<Map<String, dynamic>>? cs) {
+    final players = {for (final d in ps?.docs ?? const <QueryDocumentSnapshot<Map<String, dynamic>>>[]) d.id: d.data()};
+    final users = {for (final d in us?.docs ?? const <QueryDocumentSnapshot<Map<String, dynamic>>>[]) d.id: d.data()};
+    final clues = [for (final d in cs?.docs ?? const <QueryDocumentSnapshot<Map<String, dynamic>>>[]) d.data()];
+    final mine = players[me];
+    if (mine == null || TitleService.keysOf(mine).isEmpty) return const SizedBox.shrink();
+    final ctx = TitleService.contextOf(st, players.length);
+    final prog = TitleService.progressOf(mine, users[me], cluesInHand: ClueService.progress(clues, me), ctx: ctx);
+    final done = TitleService.keysOf(mine, 'titlesDone').toSet();
+    final revealed = TitleService.keysOf(mine, 'titlesRevealed').toSet();
+    // un titolo completato ma non ancora registrato: lo registra (una volta per titolo)
+    final pending = [for (final t in prog) if (t.done && !done.contains(t.def.key) && !_asked.contains(t.def.key)) t.def.key];
+    if (pending.isNotEmpty) {
+      _asked.addAll(pending);
+      WidgetsBinding.instance.addPostFrameCallback((_) => TitleService.check(party, me));
+    }
+    final days = (st['gameDays'] as num?)?.toInt();
+    final day = dayOf((st['round'] as num?)?.toInt() ?? 1);
+    final others = [for (final p in players.keys) if (p != me) p]..sort();
+    return DropCard(
+      colors: _colors,
+      label: 'I tuoi titoli · ${done.length}/2',
+      labelOnTop: true,
+      onTap: () => setState(() => _open = !_open),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        for (final t in prog) _row(t, done.contains(t.def.key), revealed.contains(t.def.key)),
+        Row(children: [
+          Expanded(
+            child: Text(
+              'Vince chi li completa per primo entrambi.${days == null ? '' : ' Giorno $day di $days.'}',
+              style: TextStyle(color: Pal.sub, fontSize: 11),
+            ),
+          ),
+          Icon(_open ? Icons.expand_less : Icons.expand_more, color: Pal.sub, size: 18),
+        ]),
+        if (_open) ...[
+          const SizedBox(height: 6),
+          Text('Gli altri', style: const TextStyle(fontWeight: FontWeight.w800)),
+          for (final o in others) _other(o, players[o]),
+          const SizedBox(height: 4),
+          Text('Quando qualcuno completa un titolo la spilla della Gilda risuona. Vincendo in PvP scopri un titolo '
+              'dell’avversario. A fine partita si svelano tutti.',
+              style: TextStyle(color: Pal.sub, fontSize: 11)),
+        ],
+      ]),
+    );
+  }
+
+  Widget _row(TitleProgress t, bool done, bool revealed) => Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(children: [
+            Icon(done ? Icons.emoji_events : Icons.flag_outlined, size: 18, color: done ? _colors.first : Pal.sub),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text(t.def.name, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+            ),
+            if (revealed)
+              Tooltip(
+                message: 'Un avversario lo ha scoperto',
+                child: Icon(Icons.visibility, size: 16, color: Pal.sub),
+              ),
+            const SizedBox(width: 4),
+            Text(done ? 'Completato' : t.label, style: TextStyle(color: Pal.sub, fontSize: 12, fontWeight: FontWeight.w700)),
+          ]),
+          Text(t.def.howTo, style: TextStyle(color: Pal.sub, fontSize: 11)),
+          const SizedBox(height: 4),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(6),
+            child: LinearProgressIndicator(
+              value: done ? 1 : t.ratio,
+              minHeight: 6,
+              backgroundColor: Pal.line,
+              valueColor: AlwaysStoppedAnimation(done ? const Color(0xFF3F9A5B) : _colors.first),
+            ),
+          ),
+        ]),
+      );
+
+  Widget _other(String uid, Map<String, dynamic>? p) {
+    final done = TitleService.keysOf(p, 'titlesDone').length;
+    final seen = [for (final k in TitleService.keysOf(p, 'titlesRevealed')) titleDef(k)?.name ?? k];
+    return Padding(
+      padding: const EdgeInsets.only(top: 4),
+      child: Row(children: [
+        Expanded(child: Text(uid, style: const TextStyle(fontWeight: FontWeight.w700))),
+        for (var i = 0; i < 2; i++)
+          Icon(i < done ? Icons.emoji_events : Icons.emoji_events_outlined, size: 16, color: i < done ? _colors.first : Pal.sub),
+        if (seen.isNotEmpty) ...[
+          const SizedBox(width: 6),
+          Flexible(child: Text(seen.join(', '), style: TextStyle(color: Pal.sub, fontSize: 11))),
+        ],
+      ]),
+    );
+  }
+}

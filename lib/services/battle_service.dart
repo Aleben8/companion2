@@ -18,6 +18,7 @@ import 'companion_service.dart';
 import 'gym_service.dart';
 import 'item_service.dart';
 import 'table_service.dart';
+import 'title_service.dart';
 import 'victory_service.dart';
 import 'party_service.dart';
 import 'progress_service.dart';
@@ -918,7 +919,12 @@ class BattleService {
           await _db.collection('Users').doc(result.winnerUid!).set({
             'pvpBeaten': FieldValue.arrayUnion([loserUid]),
           }, SetOptions(merge: true));
-          if (cParty != null) await VictoryService.check(cParty, result.winnerUid!);
+          if (cParty != null) {
+            // titoli: vincere in PvP svela un titolo dell'avversario
+            final seen = await TitleService.revealOnPvp(cParty, result.winnerUid!, loserUid);
+            if (seen != null) await ref.update({'rewardText': '$txt · Hai scoperto un titolo di $loserUid: $seen'});
+            await VictoryService.check(cParty, result.winnerUid!);
+          }
         }
       }
       if (data['npc'] == true) {
@@ -949,6 +955,12 @@ class BattleService {
               }
               // catture della partita: da qui si sceglie il compagno (solo al tavolo)
               if (kTableMode) {
+                // Domatore: le famiglie catturate
+                if (data['family'] is String) {
+                  await _db.collection('Users').doc(result.winnerUid!).set({
+                    'catchFamilies': FieldValue.arrayUnion([data['family']]),
+                  }, SetOptions(merge: true));
+                }
                 await CompanionService.record(result.winnerUid!,
                     name: wildName, type: data['wildType'] as String?, family: data['family'] as String?, zone: zone);
               }
@@ -973,6 +985,10 @@ class BattleService {
             final txt = await TableService.rewardLegendary(
                 data['party'] as String, data['eventId'] as String, result.winnerUid!);
             if (txt != null) await ref.update({'rewardText': txt, 'rewardFor': result.winnerUid});
+            // Cacciatore di leggende
+            await _db.collection('Users').doc(result.winnerUid!).set({'legendaryBeaten': true}, SetOptions(merge: true));
+            final lParty = data['party'] as String? ?? await PartyService.actualParty(result.winnerUid!);
+            if (lParty != null) await VictoryService.check(lParty, result.winnerUid!);
           }
         } else if (data['personalLegendary'] == true) {
           // il tuo leggendario: chi lo batte vince la partita (via della Cattura, non si cattura)

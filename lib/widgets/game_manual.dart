@@ -8,6 +8,7 @@ import '../mode.dart';
 import '../services/clue_service.dart';
 import '../table/phases.dart';
 import '../table/sectors.dart';
+import '../table/titles.dart';
 import '../table/victory.dart';
 import '../table/zones.dart';
 import '../theme.dart';
@@ -125,26 +126,30 @@ final List<(String, List<String>)> _sections = [
           'segreto. Chi nasconde i tuoi indizi resta segreto fino alla fine.',
       'I tuoi indizi hanno il simbolo del tuo Babbo Natale (▲1, ▲2, ▲3) e formano una catena: ognuno aiuta a trovare il '
           'successivo. Al tavolo ti dicono anche il tipo di settore del prossimo.',
-      'Avere in mano i tuoi 3 indizi è una delle cinque vie per vincere (vedi "Le vie della vittoria"). A fine partita '
-          'scopri chi era il tuo Babbo Natale.',
+      'Trovare i tuoi 3 indizi è il titolo Cacciatore di tesori (vedi "I titoli segreti"). A fine partita scopri chi '
+          'era il tuo Babbo Natale.',
       'Quanti indizi ha in mano ognuno è pubblico ("Marco · 2/3"): puoi rallentare chi è vicino a vincere.',
     ],
   ),
   (
-    'Le vie della vittoria',
+    'I titoli segreti: come si vince',
     [
-      'Si vince in uno di cinque modi (il Master sceglie quali sono in gioco). Puoi cambiare via durante la partita: vince '
-          'chi ne completa una per primo.',
-      'Cattura (Maestro Pokémon): catture in N zone diverse (Poké Ball sui selvatici indeboliti), poi batti il tuo '
-          'leggendario, che compare in un settore impervio che sai solo tu.',
-      'Tesoro (Cacciatore di tesori): avere in mano i tuoi 3 indizi.',
-      'Palestre (Campione): N medaglie della partita, poi batti il Campione alla Gilda (dopo una fase intera nell’Hub).',
-      'Monete (Magnate): compri il Titolo alla Gilda per $kTitlePrice monete. Chi ti batte in lotta ti prende il 25% delle '
-          'monete (al massimo $kPvpCoinMax), e il Borseggio può rubarne $kPickpocketCoins.',
-      'Lotta (Il più temuto): batti in lotta $kWinBeatenPlayers giocatori diversi (o tutti gli altri, se siete meno).',
-      'La scheda "Corsa al titolo" mostra a tutti come va ognuno; quando qualcuno sblocca una sfida finale arriva un '
-          'avviso. Se il Master chiude la partita senza vincitore conta la percentuale nella via più avanzata, poi le '
-          'medaglie, poi le monete.',
+      'A inizio partita ognuno riceve 2 titoli segreti di gruppi diversi. Vince chi li completa per primo entrambi. Li '
+          'vedi nella scheda "I tuoi titoli" in cima alla Home, con l’avanzamento.',
+      'Lotta: Campione ($kTitleBadges medaglie), Duellante (batti $kTitlePvp giocatori diversi), Cacciatore di leggende '
+          '(batti un leggendario: compare almeno $kTitleLegendaries volte a partita).',
+      'Esplorazione: Domatore (catture di $kTitleFamilies famiglie diverse, almeno una rara: Arcano, Acciaio, Notte o '
+          'Spirito), Cacciatore di tesori (i tuoi $kTitleClues indizi), Esploratore (tutte le regioni in gioco e i locali in '
+          'almeno $kTitleLocalsZones; conta anche se la prova fallisce).',
+      'Astuzia: Magnate ($kTitleCoins monete in tasca nello stesso momento), Scommettitore ($kTitleBetNet monete vinte con '
+          'le scommesse, al netto delle puntate perse), Fantasma (entra $kTitleStealth volte senza farti notare in un '
+          'settore con un altro giocatore; con il Passo felpato non conta), Sapiente (livello $kTitleLevel).',
+      'Nessuno riceve due titoli difficili insieme (Cacciatore di leggende e Fantasma). Fino a 5 giocatori i titoli sono '
+          'tutti diversi; da 6 in su un titolo può toccare a due giocatori, che diventano rivali.',
+      'Degli altri vedi solo quanti titoli hanno completato: quando qualcuno ne completa uno la spilla della Gilda '
+          'risuona per tutti. Vincendo in PvP scopri un titolo dell’avversario. A fine partita si svelano tutti.',
+      'La durata in giorni è indicativa: se nessuno completa i due titoli, il Master chiude la partita. Vince chi ne ha '
+          'completati di più, poi chi è più avanti in quello che gli manca, poi il livello più alto.',
     ],
   ),
   (

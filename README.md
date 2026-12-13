@@ -512,6 +512,31 @@ Dove `abilita.md` lasciava spazio a interpretazioni:
 - lo stato delle abilità si azzera con "Nuova partita" / "Avvia o Riavvia la partita" (anche dal vivo); "Rigenera
   capipalestra" nella schermata Palestre non lo tocca.
 
+## I titoli segreti (al tavolo)
+
+Dopo il secondo pilot (`pilot-2.md`, sezione 0) al tavolo le vie della vittoria sono sostituite dai **titoli segreti**
+(dal vivo restano le vie, sotto). Regole pure in `lib/table/titles.dart`, servizio in `lib/services/title_service.dart`,
+scheda "I tuoi titoli" in `lib/widgets/titles_card.dart` (in cima alla Home).
+
+- A "Nuova partita" (`TableService.startGame`, stato `titleMode: true`) ognuno riceve 2 titoli (`assignTitles`): di
+  gruppi diversi (Lotta, Esplorazione, Astuzia), al massimo uno difficile (Cacciatore di leggende, Fantasma); fino a 5
+  giocatori tutti diversi, da 6 in su ogni titolo al massimo a 2. Su `Party/{codice}/players/{uid}`: `titles`,
+  `titlesDone`, `titlesRevealed`. Il Master sceglie anche la durata in giorni (`gameDays`, indicativa: la partita la
+  chiude lui con "Fine partita").
+- Contatori su `Users/{uid}` (azzerati a ogni partita, `TitleService.resetUserFields`): `catchFamilies` (catture, al
+  tavolo), `legendaryBeaten`, `zonesVisited` (`moveTo`), `localsZones` (`requestLocals`, anche se la prova fallisce),
+  `betNet` (`ResonanceService.settle`: vincite meno puntata), `stealthWins` (`_checkSpotted` riuscito con altri nel
+  settore). Medaglie (`gameBadges`), `pvpBeaten`, monete, `gameLevel` e indizi in mano esistevano già.
+- `TitleService.check(party, uid)` (anche via `VictoryService.check`, e dalla scheda "I tuoi titoli" quando vede un titolo
+  completato): segna `titlesDone` in transazione, avvisa ("ha completato un titolo", senza dire quale) e scrive
+  `Party.titleEvent`, che fa lampeggiare la spilla della Gilda di tutti. Con entrambi completati la partita è vinta.
+- Vittoria in PvP: `TitleService.revealOnPvp` svela un titolo a caso dell'avversario.
+- Fine partita (`TitleService.endGame`): titoli completati, poi percentuale nel migliore dei titoli che mancano, poi
+  livello; si svelano tutti i titoli (popup di fine partita) e il Babbo Natale segreto.
+- Escono al tavolo (`activeWays` vuoto con `titleMode`): Corsa al titolo, Campione alla Gilda, leggendario personale,
+  Titolo da comprare. Le catture restano sempre possibili (servono al Domatore). Il leggendario degli eventi compare
+  `kTitleLegendaries` (2) volte; con gli eventi manuali la scheda del Master avvisa finché non è comparso 2 volte.
+
 ## Le vie della vittoria
 
 Dopo il primo pilot (`vie-della-vittoria.md`) si vince in uno di cinque modi; ognuno può cambiare via durante la partita e

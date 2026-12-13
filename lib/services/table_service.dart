@@ -13,6 +13,7 @@ import '../table/events.dart';
 import '../table/phases.dart';
 import '../table/sectors.dart';
 import '../table/type_chart.dart';
+import '../table/titles.dart';
 import '../table/victory.dart';
 import '../gyms.dart';
 import '../table/zones.dart';
@@ -26,6 +27,7 @@ import 'live_service.dart';
 import 'party_service.dart';
 import 'progress_service.dart';
 import 'shared_stream.dart';
+import 'title_service.dart';
 
 /// Esito di [TableService.routeTo].
 enum MoveRoute { direct, passage, ticket }
@@ -103,7 +105,13 @@ class TableService {
   /// [winWays]: vie della vittoria in gioco (null = tutte); [winBadges] / [winCatches]: medaglie e catture che servono
   /// (null = la proposta: zone in gioco − 2, al massimo 4; vedi lib/table/victory.dart).
   static Future<void> startGame(String party,
-      {bool manualEvents = false, List<String>? biomes, int? actionsPerPlayer, List<String>? winWays, int? winBadges, int? winCatches}) async {
+      {bool manualEvents = false,
+      List<String>? biomes,
+      int? actionsPerPlayer,
+      List<String>? winWays,
+      int? winBadges,
+      int? winCatches,
+      int? gameDays}) async {
     final live = !kTableMode;
     final players = await PartyService.players(party).get();
     if (players.docs.length < 2) throw Exception('Servono almeno 2 giocatori nel party');
@@ -160,8 +168,8 @@ class TableService {
         });
       }
     }
-    // il Campione alla Gilda (via delle Palestre; dal vivo nell'Hub): nuovo a ogni partita, tipo a caso
-    {
+    // il Campione alla Gilda (via delle Palestre, solo dal vivo: al tavolo ci sono i titoli): nuovo a ogni partita
+    if (live) {
       final types = kTypeProfiles.keys.toList();
       batch.set(championRef(party), {
         'name': 'Campione · La Gilda',
@@ -200,6 +208,10 @@ class TableService {
       'winWays': winWays ?? [for (final w in kWinWays) w.id],
       'winBadges': winBadges ?? suggestedWinThreshold(inPlay?.length ?? kZones.length),
       'winCatches': winCatches ?? suggestedWinThreshold(inPlay?.length ?? kZones.length),
+      // titoli segreti (pilot-2.md): al tavolo sostituiscono le vie della vittoria; la durata è indicativa
+      // (la partita la chiude il Master con "Fine partita")
+      'titleMode': !live,
+      'gameDays': live ? null : (gameDays ?? kDefaultGameDays),
       'lastUid': null,
       'order': order,
       'idx': 0,
@@ -213,6 +225,7 @@ class TableService {
       if (inPlay != null) 'biomes': inPlay,
       if (sectors != null) 'sectors': TableLayout.encode(sectors),
     });
+    if (!live) TitleService.assign(batch, party, order);
     for (final uid in order) {
       // Poké Ball: chi ne ha meno della dotazione iniziale arriva a kStartingPokeballs (chi non ha ancora un inventario
       // le riceve con la dotazione)
@@ -262,6 +275,8 @@ class TableService {
           'gameLevel': FieldValue.delete(), // livello della partita (copia di quello sul Pokémon)
           'forcedBattle': FieldValue.delete(),
           'ambush': FieldValue.delete(),
+          // contatori dei titoli
+          ...TitleService.resetUserFields(),
         },
         SetOptions(merge: true),
       );
@@ -275,7 +290,8 @@ class TableService {
       }
     }
     if (!manualEvents) {
-      for (final e in _schedule()) {
+      // con i titoli il leggendario compare almeno 2 volte (Cacciatore di leggende)
+      for (final e in _schedule(legendaries: live ? 1 : kTitleLegendaries)) {
         batch.set(eventsCol(party).doc(), e);
       }
     }
@@ -298,10 +314,10 @@ class TableService {
   }
 
   /// Sceglie a caso gli eventi e i giri in cui partono.
-  static List<Map<String, dynamic>> _schedule({int base = 1}) {
+  static List<Map<String, dynamic>> _schedule({int base = 1, int legendaries = 1}) {
     final pool = [...availableEvents]..shuffle(_rnd);
     final chosen = pool.take(kEventsPerGame).toList();
-    final defs = [...chosen, kLegendaryDef];
+    final defs = [...chosen, for (var i = 0; i < legendaries; i++) kLegendaryDef];
     final starts = [for (var i = 0; i < defs.length; i++) kFirstEventRound - 1 + base + i * kEventGap]..shuffle(_rnd);
     final out = <Map<String, dynamic>>[];
     final legendaryIn = legendaryZones();
@@ -625,12 +641,19 @@ class TableService {
     if (st == null || st['started'] != true) throw Exception('La partita non è iniziata');
     final round = _i(st['round'], 1);
     final batch = _db.batch();
+    var legendKept = 0; // leggendari già comparsi (o in corso) che restano
     for (final d in (await eventsCol(party).get()).docs) {
       final status = d.data()['status'];
-      if (status == 'scheduled' || (!manual && status == 'announced')) batch.delete(d.reference);
+      if (status == 'scheduled' || (!manual && status == 'announced')) {
+        batch.delete(d.reference);
+      } else if (d.data()['legendary'] == true) {
+        legendKept++;
+      }
     }
     if (!manual) {
-      for (final e in _schedule(base: round)) {
+      // con i titoli il leggendario deve comparire almeno kTitleLegendaries volte in tutta la partita
+      final legends = TitleService.active(st) ? max(0, kTitleLegendaries - legendKept) : 1;
+      for (final e in _schedule(base: round, legendaries: legends)) {
         batch.set(eventsCol(party).doc(), e);
       }
     }
@@ -1145,6 +1168,10 @@ class TableService {
     await _spend(party, uid, cost, setPos: {'zone': zone, 'sector': sector}, kind: zone == from ? ActKind.move : ActKind.zone);
     // PE dell'esplorazione: cambio di zona (già limitato a kZoneMovesPerDay al giorno)
     final zoneXp = zone != from ? await ProgressService.addXp(uid, kXpExploreQ) : null;
+    // Esploratore: le regioni in cui hai messo piede
+    if (zone != from) {
+      await ItemService.userRef(uid).set({'zonesVisited': FieldValue.arrayUnion([zone])}, SetOptions(merge: true));
+    }
     if (discount > 0) await ItemService.userRef(uid).set({'moveDiscount': FieldValue.delete()}, SetOptions(merge: true));
     if (needTicket) {
       await ItemService.consume(uid, ItemId.biglietto);
@@ -1159,7 +1186,8 @@ class TableService {
     // incontri selvatici: con la via della Cattura in gioco in quasi tutti i settori (kWildChanceBySector, mai nella
     // Gilda), altrimenti solo nei selvaggi come prima. Si tira subito: se esce un selvatico ha la precedenza su chi è
     // nel settore (che si nasconde gratis, "distrazione"); chi entra lo saprà a incontro finito.
-    final catching = activeWays((await stateRef(party).get()).data()).contains(Way.cattura);
+    final stNow = (await stateRef(party).get()).data();
+    final catching = TitleService.active(stNow) || activeWays(stNow).contains(Way.cattura);
     final wildChance = catching
         ? (TableLayout.isGuild(zone, sector) ? 0.0 : (kWildChanceBySector[type] ?? 0))
         : (type == SectorType.selvaggio ? kWildEncounterChance : 0.0);
@@ -1278,7 +1306,11 @@ class TableService {
     final total = roll + dexterityBonus(_i((await _stats(uid))?['Vel']));
     debugPrint('Furtività: $uid entra in $zone/$sector con ${others.join(', ')}: '
         'tiro $roll, totale $total contro CD $cd → ${total >= cd ? 'non notato' : 'NOTATO'}');
-    if (total >= cd) return false;
+    if (total >= cd) {
+      // Fantasma: un ingresso non notato in un settore con un altro giocatore (con la Piuma non si tira, non conta)
+      await ItemService.userRef(uid).set({'stealthWins': FieldValue.increment(1)}, SetOptions(merge: true));
+      return false;
+    }
     // chi ti ha notato ha la priorità: può reagire per primo (sfida, abilità, strumento...). Una volta per coppia
     // per fase: chi ti ha già avuto in questa fase ti nota, ma senza priorità.
     final st = (await stateRef(party).get()).data();
@@ -1577,6 +1609,8 @@ class TableService {
     await ProgressService.addXp(uid, kXpExploreQ, exploreKey: 'locals:${(me?['pos'] as Map?)?['zone']}');
     // chi fa domande si fa notare: traccia normale (forza 1)
     final pos = me!['pos'] as Map;
+    // Esploratore: parlare con i locali conta anche se la prova fallisce
+    await ItemService.userRef(uid).set({'localsZones': FieldValue.arrayUnion([pos['zone']])}, SetOptions(merge: true));
     await ItemService.addTrace(party, uid, {'kind': 'locals', 'zone': pos['zone'], 'sector': pos['sector'], 'strength': kTraceBaseStrength});
     await localsRequests(party).add({
       'uid': uid,

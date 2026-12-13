@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../services/battle_service.dart';
 import '../services/ability_service.dart';
 import '../services/item_service.dart';
+import '../services/party_service.dart';
 import '../services/resonance_service.dart';
 import '../services/session.dart';
 import '../table/bets.dart';
@@ -45,7 +46,8 @@ String resonanceResult(Map<String, dynamic> d) {
     '$w ha vinto contro $l',
     if (won.isNotEmpty) won.join(', '),
     if (_i(d['toFighter']) > 0) '$w +${d['toFighter']} 🪙 dal piatto',
-    if (stakes.isNotEmpty && won.isEmpty && _i(d['toFighter']) == 0) 'nessuno aveva puntato su $w: metà delle puntate rimborsata',
+    if (stakes.isNotEmpty && won.isEmpty && _i(d['toFighter']) == 0)
+      'nessuno aveva puntato su $w: metà delle puntate rimborsata',
   ];
   return parts.join(' · ');
 }
@@ -110,13 +112,15 @@ class _ResonanceCardState extends State<ResonanceCard> {
       if (settled)
         Text(resonanceResult(d), style: const TextStyle(fontWeight: FontWeight.w700))
       else if (fighter)
-        Text('Sulla lavagna: ${total(a?['uid'] == me ? 'A' : 'B')} su di te, ${total(a?['uid'] == me ? 'B' : 'A')} contro',
+        Text(
+            'Sulla lavagna: ${total(a?['uid'] == me ? 'A' : 'B')} su di te, ${total(a?['uid'] == me ? 'B' : 'A')} contro',
             style: const TextStyle(fontWeight: FontWeight.w700))
       else if (mine != null)
         Text('Hai puntato ${mine.amount} 🪙 su ${fighterName(mine.on == 'A' ? a : b)}',
             style: const TextStyle(fontWeight: FontWeight.w700))
       else if (!open)
-        DropButton(label: 'Scommesse chiuse', icon: Icons.lock_outline, colors: [Pal.line, Pal.line], height: 44, onTap: null)
+        DropButton(
+            label: 'Scommesse chiuse', icon: Icons.lock_outline, colors: [Pal.line, Pal.line], height: 44, onTap: null)
       else ...[
         Row(children: [
           const Text('Quante monete ', style: TextStyle(fontSize: 13)),
@@ -132,7 +136,9 @@ class _ResonanceCardState extends State<ResonanceCard> {
         ]),
         const SizedBox(height: 8),
         DropButton(
-          label: _side == null ? 'Tocca su chi scommetti' : 'Conferma: $_amount 🪙 su ${fighterName(_side == 'A' ? a : b)}',
+          label: _side == null
+              ? 'Tocca su chi scommetti'
+              : 'Conferma: $_amount 🪙 su ${fighterName(_side == 'A' ? a : b)}',
           icon: Icons.how_to_vote,
           colors: kResonanceColors,
           height: 46,
@@ -174,9 +180,13 @@ class _ResonanceCardState extends State<ResonanceCard> {
           border: Border.all(color: selected ? kResonanceGlow : Pal.line, width: selected ? 2.5 : 1),
         ),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(fighterName(f), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800)),
-          Text('${f?['pokemon'] ?? ''}${(f?['type'] ?? '') == '' ? '' : ' · ${f!['type']}'}${level == null ? '' : ' · Lv $level'}',
-              maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11, color: Pal.sub)),
+          Text(fighterName(f),
+              maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800)),
+          Text(
+              '${f?['pokemon'] ?? ''}${(f?['type'] ?? '') == '' ? '' : ' · ${f!['type']}'}${level == null ? '' : ' · Lv $level'}',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 11, color: Pal.sub)),
           const SizedBox(height: 4),
           ClipRRect(
             borderRadius: BorderRadius.circular(4),
@@ -279,7 +289,8 @@ class ResonanceStrip extends StatelessWidget {
             for (final d in live)
               DropCard(
                 colors: kResonanceColors,
-                label: 'Lotta in corso: ${fighterName(d.data()['a'] as Map?)} contro ${fighterName(d.data()['b'] as Map?)}',
+                label:
+                    'Lotta in corso: ${fighterName(d.data()['a'] as Map?)} contro ${fighterName(d.data()['b'] as Map?)}',
                 labelOnTop: true,
                 child: ResonanceCard(party: party, battleId: d.id),
               ),
@@ -301,8 +312,14 @@ Future<void> showGuildBoard(BuildContext context, String party) => showModalBott
           stream: ResonanceService.watch(party),
           builder: (context, snap) {
             final docs = snap.data?.docs ?? const <QueryDocumentSnapshot<Map<String, dynamic>>>[];
-            final live = [for (final d in docs) if (d.data()['settled'] != true) d];
-            final done = [for (final d in docs) if (d.data()['settled'] == true) d].take(5).toList();
+            final live = [
+              for (final d in docs)
+                if (d.data()['settled'] != true) d
+            ];
+            final done = [
+              for (final d in docs)
+                if (d.data()['settled'] == true) d
+            ].take(5).toList();
             return ListView(controller: scroll, padding: const EdgeInsets.fromLTRB(16, 0, 16, 24), children: [
               const Text('La lavagna della Gilda', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
               Text('Gustaf, il vecchio carovaniere, segna col gesso le lotte che fanno risuonare le spille',
@@ -362,29 +379,47 @@ class GuildPin extends StatelessWidget {
       builder: (context, ps) {
         final party = ps.data;
         if (party == null) return const SizedBox.shrink();
-        return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-          stream: ResonanceService.watch(party),
-          builder: (context, snap) {
-            final docs = snap.data?.docs ?? const <QueryDocumentSnapshot<Map<String, dynamic>>>[];
-            final live = [for (final d in docs) if (d.data()['settled'] != true) d.data()];
-            bool mineIn(Map d) => (d['a'] as Map?)?['uid'] == uid || (d['b'] as Map?)?['uid'] == uid;
-            final state = live.any(mineIn)
-                ? _PinState.fighting
-                : live.any((d) => d['open'] == true)
-                    ? _PinState.open
-                    : live.isNotEmpty
-                        ? _PinState.closed
-                        : _PinState.off;
-            // l'ultima lotta finita: un lampo quando cambia
-            final lastEnded = [for (final d in docs) if (d.data()['settled'] == true) d.id].firstOrNull;
-            return GestureDetector(
-              onTap: () => showGuildBoard(context, party),
-              child: Tooltip(
-                message: 'La spilla della Gilda',
-                child: _AnimatedPin(state: state, count: live.length, size: size, flashKey: lastEnded, color: color),
-              ),
-            );
-          },
+        return StreamBuilder<Map<String, dynamic>?>(
+          // titoli: quando qualcuno ne completa uno la spilla risuona (un lampo) per tutti
+          stream: PartyService.watchParty(party),
+          builder: (context, pSnap) => StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+            stream: ResonanceService.watch(party),
+            builder: (context, snap) {
+              final te = pSnap.data?['titleEvent'];
+              final titleKey = te is Map ? 'title:${te['uid']}:${te['count']}' : null;
+              final docs = snap.data?.docs ?? const <QueryDocumentSnapshot<Map<String, dynamic>>>[];
+              final live = [
+                for (final d in docs)
+                  if (d.data()['settled'] != true) d.data()
+              ];
+              bool mineIn(Map d) => (d['a'] as Map?)?['uid'] == uid || (d['b'] as Map?)?['uid'] == uid;
+              final state = live.any(mineIn)
+                  ? _PinState.fighting
+                  : live.any((d) => d['open'] == true)
+                      ? _PinState.open
+                      : live.isNotEmpty
+                          ? _PinState.closed
+                          : _PinState.off;
+              // l'ultima lotta finita: un lampo quando cambia
+              final lastEnded = [
+                for (final d in docs)
+                  if (d.data()['settled'] == true) d.id
+              ].firstOrNull;
+              final flash = [if (lastEnded != null) lastEnded, if (titleKey != null) titleKey].join('|');
+              return GestureDetector(
+                onTap: () => showGuildBoard(context, party),
+                child: Tooltip(
+                  message: 'La spilla della Gilda',
+                  child: _AnimatedPin(
+                      state: state,
+                      count: live.length,
+                      size: size,
+                      flashKey: flash.isEmpty ? null : flash,
+                      color: color),
+                ),
+              );
+            },
+          ),
         );
       },
     );
@@ -397,15 +432,15 @@ class _AnimatedPin extends StatefulWidget {
   final double size;
   final String? flashKey;
   final Color color; // colore della rosa dei venti (quello scelto dal giocatore)
-  const _AnimatedPin({required this.state, required this.count, required this.size, this.flashKey, this.color = _brass});
+  const _AnimatedPin(
+      {required this.state, required this.count, required this.size, this.flashKey, this.color = _brass});
   @override
   State<_AnimatedPin> createState() => _AnimatedPinState();
 }
 
 class _AnimatedPinState extends State<_AnimatedPin> with TickerProviderStateMixin {
   late final AnimationController _pulse = AnimationController(vsync: this);
-  late final AnimationController _flash =
-      AnimationController(vsync: this, duration: const Duration(milliseconds: 700));
+  late final AnimationController _flash = AnimationController(vsync: this, duration: const Duration(milliseconds: 700));
   String? _seenFlash;
   bool _first = true;
 
@@ -477,10 +512,14 @@ class _AnimatedPinState extends State<_AnimatedPin> with TickerProviderStateMixi
               height: s * 0.5,
               decoration: BoxDecoration(shape: BoxShape.circle, boxShadow: [
                 if (glow > 0)
-                  BoxShadow(color: kResonanceGlow.withOpacity(0.75 * glow), blurRadius: 4 + 12 * glow, spreadRadius: 1 + 4 * glow),
+                  BoxShadow(
+                      color: kResonanceGlow.withOpacity(0.75 * glow),
+                      blurRadius: 4 + 12 * glow,
+                      spreadRadius: 1 + 4 * glow),
               ]),
             ),
-            Image.asset('assets/images/icons/spilla.png', width: s, height: s, color: widget.color, colorBlendMode: BlendMode.srcIn),
+            Image.asset('assets/images/icons/spilla.png',
+                width: s, height: s, color: widget.color, colorBlendMode: BlendMode.srcIn),
             Image.asset('assets/images/icons/spilla_cristallo.png',
                 width: s * 0.62, height: s * 0.62, color: crystal, colorBlendMode: BlendMode.srcIn),
             if (widget.count > 1)

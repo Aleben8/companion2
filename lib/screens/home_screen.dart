@@ -22,6 +22,7 @@ import '../widgets/common.dart';
 import '../widgets/drop.dart';
 import '../widgets/game_popups.dart';
 import '../widgets/game_status.dart';
+import '../widgets/titles_card.dart';
 import 'battle_tab.dart';
 import 'gyms_screen.dart';
 import 'inventory_screen.dart';
@@ -156,6 +157,8 @@ class _HomeScreenState extends State<HomeScreen> {
                 if (_openBattleId != null && _tab != HomeTab.battle)
                   _BackToBattle(battleId: _openBattleId!, onTap: () => setState(() => _tab = HomeTab.battle)),
                 const PinnedPopups(),
+                // i titoli segreti della partita (al tavolo): sempre in cima
+                const TitlesCard(),
                 const SizedBox(height: 8),
                 switch (_tab) {
                   HomeTab.stats => _StatsPanel(pk: pk, color: color, onBattle: _openBattle),

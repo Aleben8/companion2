@@ -134,8 +134,16 @@ class ResonanceService {
         for (final uid in gains.keys) {
           users[uid] = _i((await tx.get(_db.collection('Users').doc(uid))).data()?['coins']);
         }
-        for (final e in gains.entries) {
-          if (e.value > 0) tx.set(_db.collection('Users').doc(e.key), {'coins': users[e.key]! + e.value}, SetOptions(merge: true));
+        // Scommettitore: guadagno netto di chi ha puntato (vincite meno puntata)
+        final net = <String, int>{
+          for (final e in stakesOf(d).entries) e.key: (o.pay[e.key] ?? 0) - e.value.amount,
+        };
+        for (final uid in {...gains.keys, ...net.keys}) {
+          final g = gains[uid] ?? 0;
+          tx.set(_db.collection('Users').doc(uid), {
+            if (g > 0) 'coins': users[uid]! + g,
+            if ((net[uid] ?? 0) != 0) 'betNet': FieldValue.increment(net[uid]!),
+          }, SetOptions(merge: true));
         }
         tx.update(ref, {
           'open': false,

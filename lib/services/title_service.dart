@@ -1,0 +1,160 @@
+import 'dart:math';
+
+import 'package:cloud_firestore/cloud_firestore.dart';
+
+import '../table/titles.dart';
+import '../table/zones.dart';
+import 'ability_service.dart';
+import 'clue_service.dart';
+import 'item_service.dart';
+import 'party_service.dart';
+import 'table_service.dart';
+
+/// I titoli segreti in partita (regole in lib/table/titles.dart, pilot-2.md sezione 0). Solo al tavolo: dal vivo
+/// restano le vie della vittoria.
+class TitleService {
+  static final _rnd = Random();
+
+  static DocumentReference<Map<String, dynamic>> playerRef(String party, String uid) => PartyService.players(party).doc(uid);
+
+  /// I titoli sono in gioco in questa partita (al tavolo, dalla partita avviata con i titoli).
+  static bool active(Map<String, dynamic>? st) => st?['titleMode'] == true;
+
+  static List<String> keysOf(Map<String, dynamic>? player, [String field = 'titles']) =>
+      [for (final k in (player?[field] as List? ?? const [])) '$k'];
+
+  /// Il contesto della partita per le soglie (regioni e capipalestra in gioco, giocatori).
+  static TitleContext contextOf(Map<String, dynamic>? st, int players) {
+    final zones = [for (final z in (st?['biomes'] as List? ?? const [])) '$z'];
+    return TitleContext(
+      zonesInPlay: zones,
+      gymsInPlay: zones.where((z) => kZoneGyms.containsKey(z)).length,
+      players: players,
+    );
+  }
+
+  /// Avanzamento dei titoli di un giocatore.
+  static List<TitleProgress> progressOf(Map<String, dynamic>? player, Map<String, dynamic>? user,
+          {required int cluesInHand, required TitleContext ctx}) =>
+      [for (final k in keysOf(player)) titleProgress(k, user, cluesInHand: cluesInHand, ctx: ctx)];
+
+  /// Campi di `Users/{uid}` da azzerare a ogni nuova partita.
+  static Map<String, dynamic> resetUserFields() => {
+        'legendaryBeaten': FieldValue.delete(),
+        'catchFamilies': FieldValue.delete(),
+        'zonesVisited': ['hub'], // tutti partono dalla Gilda
+        'localsZones': FieldValue.delete(),
+        'betNet': FieldValue.delete(),
+        'stealthWins': FieldValue.delete(),
+      };
+
+  /// Nuova partita: 2 titoli segreti a testa (nel batch di startGame).
+  static void assign(WriteBatch batch, String party, List<String> uids) {
+    final titles = assignTitles(uids, rnd: _rnd);
+    for (final e in titles.entries) {
+      batch.set(playerRef(party, e.key), {'titles': e.value, 'titlesDone': <String>[], 'titlesRevealed': <String>[]},
+          SetOptions(merge: true));
+    }
+  }
+
+  /// Dopo ogni progresso di [uid]: i titoli appena completati finiscono in `titlesDone`; la spilla della Gilda risuona
+  /// per tutti ("Marco ha completato un titolo", senza dire quale). Con entrambi completati la partita è vinta.
+  static Future<void> check(String party, String uid) async {
+    final p = (await PartyService.party(party).get()).data();
+    if (p?['gameOver'] != null) return;
+    final st = (await TableService.stateRef(party).get()).data();
+    if (!active(st)) return;
+    final pref = playerRef(party, uid);
+    final player = (await pref.get()).data();
+    final mine = keysOf(player);
+    if (mine.isEmpty) return;
+    final done = keysOf(player, 'titlesDone').toSet();
+    final user = (await ItemService.userRef(uid).get()).data();
+    final clues = [for (final d in (await ClueService.clues(party).get()).docs) d.data()];
+    final players = (await PartyService.players(party).get()).docs;
+    final ctx = contextOf(st, players.length);
+    final fresh = [
+      for (final k in mine)
+        if (!done.contains(k) && titleProgress(k, user, cluesInHand: ClueService.progress(clues, uid), ctx: ctx).done) k,
+    ];
+    if (fresh.isEmpty) return;
+    // in transazione: se due controlli partono insieme il titolo si annuncia una volta sola
+    final added = await FirebaseFirestore.instance.runTransaction<List<String>>((tx) async {
+      final cur = keysOf((await tx.get(pref)).data(), 'titlesDone').toSet();
+      final add = [for (final k in fresh) if (!cur.contains(k)) k];
+      if (add.isNotEmpty) tx.set(pref, {'titlesDone': FieldValue.arrayUnion(add)}, SetOptions(merge: true));
+      return add;
+    });
+    if (added.isEmpty) return;
+    final total = done.length + added.length;
+    for (final k in added) {
+      await AbilityService.notice(party, [uid], '🏅 Hai completato il titolo ${titleDef(k)?.name ?? k}! ($total/2)');
+    }
+    await AbilityService.notice(party, [for (final o in players) if (o.id != uid) o.id],
+        '🏅 $uid ha completato un titolo ($total/2)');
+    // la spilla della Gilda risuona per tutti
+    await PartyService.party(party).set({'titleEvent': {'uid': uid, 'count': total, 'at': FieldValue.serverTimestamp()}},
+        SetOptions(merge: true));
+    if (total >= mine.length) await endGame(party, winner: uid);
+  }
+
+  /// Vittoria in PvP: si svela un titolo dell'avversario (a caso tra quelli non ancora svelati). Restituisce il nome.
+  static Future<String?> revealOnPvp(String party, String winner, String loser) async {
+    final st = (await TableService.stateRef(party).get()).data();
+    if (!active(st)) return null;
+    final ref = playerRef(party, loser);
+    final p = (await ref.get()).data();
+    final hidden = [for (final k in keysOf(p)) if (!keysOf(p, 'titlesRevealed').contains(k)) k];
+    if (hidden.isEmpty) return null;
+    final k = hidden[_rnd.nextInt(hidden.length)];
+    await ref.set({'titlesRevealed': FieldValue.arrayUnion([k])}, SetOptions(merge: true));
+    final name = titleDef(k)?.name ?? k;
+    await AbilityService.notice(party, [winner], '🔎 Hai scoperto un titolo di $loser: $name');
+    await AbilityService.notice(party, [loser], '🔎 $winner ha scoperto il tuo titolo $name');
+    return name;
+  }
+
+  /// Fine partita con i titoli: per chi li completa entrambi ([winner]) o quando il Master preme "Fine partita".
+  /// Classifica: titoli completati, poi la percentuale nel titolo che manca (il migliore se mancano tutti e due), poi
+  /// il livello. Si svelano tutti i titoli e il Babbo Natale segreto.
+  static Future<void> endGame(String party, {String? winner}) async {
+    final st = (await TableService.stateRef(party).get()).data();
+    final all = [for (final d in (await ClueService.clues(party).get()).docs) d.data()];
+    final players = (await PartyService.players(party).get()).docs;
+    final ctx = contextOf(st, players.length);
+    final rows = <Map<String, dynamic>>[];
+    final santas = <String, String>{};
+    final titles = <String, List<String>>{};
+    for (final p in players) {
+      final u = (await ItemService.userRef(p.id).get()).data();
+      final prog = progressOf(p.data(), u, cluesInHand: ClueService.progress(all, p.id), ctx: ctx);
+      final done = keysOf(p.data(), 'titlesDone').toSet();
+      final missing = [for (final t in prog) if (!done.contains(t.def.key)) t];
+      rows.add({
+        'uid': p.id,
+        'done': done.length,
+        'percent': missing.isEmpty ? 100 : missing.map((t) => t.percent).reduce(max),
+        'level': (u?['gameLevel'] as num?)?.toInt() ?? 1,
+        'titles': [for (final t in prog) {'name': t.def.name, 'done': done.contains(t.def.key), 'label': t.label}],
+      });
+      titles[p.id] = keysOf(p.data());
+      final to = p.data()['santaFor'];
+      if (to is String) santas[to] = p.id;
+    }
+    rows.sort((a, b) {
+      if (winner != null && (a['uid'] == winner) != (b['uid'] == winner)) return a['uid'] == winner ? -1 : 1;
+      return compareTitleRows(a, b);
+    });
+    await PartyService.party(party).set({
+      'gameOver': {
+        'winner': winner,
+        'way': 'titoli',
+        'title': null,
+        'titleMode': true,
+        'ranking': rows,
+        'santas': santas,
+        'at': FieldValue.serverTimestamp(),
+      },
+    }, SetOptions(merge: true));
+  }
+}
