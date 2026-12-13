@@ -83,21 +83,18 @@ const int kRefugeEnergy = 2; // rifugio: energie recuperate a ogni nuova fase (o
 
 // ---- Furtività: entrare in un settore dove ci sono altri giocatori -------------------
 // Tiro d20 + destrezza contro CD = base + settore + percezione del più attento nel settore.
-// Per ora destrezza = Velocità × moltiplicatore, percezione = Difesa Speciale × moltiplicatore
-// (statistiche del Pokémon attivo); poi potranno diventare statistiche dedicate.
+// Destrezza (`Vel`) e Percezione (`Per`) del Pokémon attivo, con i livelli (pilot-2.md 1.1 e 8).
 const int kStealthBaseCd = 10;
-const double kDexterityMultiplier = 0.5; // destrezza = Velocità × 0.5
-const double kPerceptionMultiplier = 0.5; // percezione = Difesa Speciale × 0.5
 const int kEludeCost = 1; // se ti notano: 1 azione per eludere (oppure una Fune di fuga)
 /// Chi ti nota ha la priorità: la sua prossima azione (sfidarti, un'abilità, uno strumento...) ignora le regole di
 /// turno. Vale fino alla prossima azione di chi è stato notato (o fino alla fine della fase), una volta per coppia per fase.
 const int kPriorityChallengeCost = 1; // ingaggiare chi hai notato costa 1 azione (con la priorità)
 
-int dexterityBonus(int speed) => (speed * kDexterityMultiplier).floor();
-int perceptionBonus(int spDef) => (spDef * kPerceptionMultiplier).floor();
+int dexterityBonus(int dexterity) => dexterity;
+int perceptionBonus(int perception) => perception;
 
-/// CD per entrare senza farsi notare in un settore di tipo [t], dove il più attento ha [bestSpDef].
-int stealthCd(SectorType? t, int bestSpDef) => kStealthBaseCd + (t?.stealthCdModifier ?? 0) + perceptionBonus(bestSpDef);
+/// CD per entrare senza farsi notare in un settore di tipo [t], dove il più attento ha Percezione [bestPer].
+int stealthCd(SectorType? t, int bestPer) => kStealthBaseCd + (t?.stealthCdModifier ?? 0) + perceptionBonus(bestPer);
 
 // ---- Tracce ---------------------------------------------------------------------
 const int kTraceBaseStrength = 1; // forza di una traccia normale

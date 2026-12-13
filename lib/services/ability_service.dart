@@ -6,6 +6,7 @@ import '../abilities.dart';
 import '../constants.dart';
 import '../items.dart';
 import '../mode.dart';
+import '../progress.dart';
 import '../table/phases.dart';
 import '../table/zones.dart';
 import 'battle_service.dart';
@@ -68,6 +69,10 @@ class AbilityService {
     final ref = await pokemonRef(uid, user);
     return ref == null ? null : (await ref.get()).data();
   }
+
+  /// Scudo magico (pilot-2.md 1.1): [uid] evita un effetto di un altro giocatore con probabilità Scudo × 5%.
+  static Future<bool> shieldSaves(String uid, [Map<String, dynamic>? user]) async =>
+      _rnd.nextDouble() < shieldChanceOf(await pokemonOf(uid, user));
 
   /// Passive sbloccate da [uid].
   static Future<Set<String>> passives(String uid, [Map<String, dynamic>? user]) async => passivesOf(await pokemonOf(uid, user));
@@ -455,7 +460,11 @@ class AbilityService {
         await addEffect(party, kind: Ab.svanire, owner: uid, rounds: def.duration);
         return const AbilityResult('Svanisci per 2 giri: invisibile al Radar, nessuna traccia');
       case Ab.spavento:
-        await _scare(party, target!);
+        if (await shieldSaves(target!)) {
+          await notice(party, [target], '🛡️ Lo Scudo magico ti ha protetto dallo Spavento di $uid');
+          return AbilityResult('$target ha resistito allo Spavento (Scudo magico)');
+        }
+        await _scare(party, target);
         await notice(party, [target], '👻 $uid ti ha spaventato: perdi ${kTableMode ? '1 azione' : '$kLivePenaltyMinutes minuti'}');
         return AbilityResult('Hai spaventato $target');
       case Ab.borseggio:
@@ -497,7 +506,7 @@ class AbilityService {
     return _db.runTransaction<({int hp, int energy})>((tx) async {
       final p = (await tx.get(ref)).data() ?? {};
       final h = BattleService.startHp(p), e = BattleService.startEnergy(p);
-      final nh = min(kBaseHp, h + hp), ne = min(kBaseEnergy, e + energy);
+      final nh = min(maxHpOf(p), h + hp), ne = min(kBaseEnergy, e + energy);
       tx.set(ref, {
         'currentHp': nh,
         'currentEnergy': ne,
@@ -516,7 +525,8 @@ class AbilityService {
     final p = (await ref.get()).data();
     if (!passivesOf(p).contains(Ab.fotosintesi)) return;
     final hp = BattleService.startHp(p ?? const {});
-    if (hp < kBaseHp) await ref.set({'currentHp': min(kBaseHp, hp + kPhotosynthesisHp)}, SetOptions(merge: true));
+    final top = maxHpOf(p);
+    if (hp < top) await ref.set({'currentHp': min(top, hp + kPhotosynthesisHp)}, SetOptions(merge: true));
   }
 
   /// Spavento: il bersaglio perde 1 azione (dal vivo: 2 minuti di attesa).
@@ -539,13 +549,17 @@ class AbilityService {
     final near = await playersNear(party, uid)..shuffle(_rnd);
     if (near.isEmpty) return 'Non c’era nessuno da borseggiare: l’abilità è andata sprecata';
     final victim = near.first;
+    if (await shieldSaves(victim)) {
+      await notice(party, [victim], '🛡️ Scudo magico: qualcuno ha provato a borseggiarti, senza riuscirci');
+      return '$victim se n’è accorto: il borseggio non è riuscito (Scudo magico)';
+    }
     if (coins) {
       final n = await ItemService.takeCoins(from: victim, to: uid, amount: kPickpocketCoins);
       if (n == 0) return '$victim non aveva monete';
       await notice(party, [victim], '🫳 Qualcuno ti ha borseggiato: ti mancano $n 🪙');
       return 'Hai borseggiato $victim: +$n 🪙';
     }
-    final myLimit = bagLimitFor(await passives(uid), kBagLimit);
+    final myLimit = await ItemService.bagLimit(uid);
     final got = await _db.runTransaction<String?>((tx) async {
       final vRef = ItemService.userRef(victim), mRef = ItemService.userRef(uid);
       final vi = ItemService.readInventory((await tx.get(vRef)).data());
@@ -640,7 +654,9 @@ class AbilityService {
     final where = _place(zone, sector);
     if (effectsAt(fx, Ab.rovi, zone, sector: sector, notOwner: uid).isNotEmpty && !ItemService.isActive(user?['koUntil'])) {
       final ref = await pokemonRef(uid, user);
-      if (ref != null) {
+      if (ref != null && await shieldSaves(uid, user)) {
+        msgs.add('🛡️ Scudo magico: i Rovi non ti graffiano (ma lasci una traccia evidente).');
+      } else if (ref != null) {
         final hp = BattleService.startHp((await ref.get()).data() ?? const {});
         await ref.set({'currentHp': max(1, hp - kBrambleDamage)}, SetOptions(merge: true));
         msgs.add('Rovi! Il tuo Pokémon perde $kBrambleDamage PS e lasci una traccia evidente.');
@@ -656,6 +672,10 @@ class AbilityService {
         return true;
       });
       if (!hit) continue;
+      if (await shieldSaves(uid, user)) {
+        msgs.add('🛡️ Scudo magico: hai evitato un’Esca tossica.');
+        break;
+      }
       final pref = await pokemonRef(uid, user);
       await pref?.set({'currentStatus': BattleService.poisonStatus()}, SetOptions(merge: true));
       msgs.add('Esca tossica! Il tuo Pokémon è avvelenato.');

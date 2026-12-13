@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:provider/provider.dart';
 
+import '../progress.dart';
 import '../geo.dart';
 import '../abilities.dart';
 import '../mode.dart';
@@ -425,7 +426,7 @@ class _InventoryTabState extends State<InventoryTab> {
       builder: (context, pkSnap) => StreamBuilder<Map<String, dynamic>>(
       stream: ItemService.watchUserFields(_uid, const ['inventory', 'coins']),
       builder: (context, snap) {
-        final limit = bagLimitFor(passivesOf(pkSnap.data), kBagLimit);
+        final limit = bagLimitFor(passivesOf(pkSnap.data), bagBaseOf(pkSnap.data)); // 8 + metà della Forza
         if (!snap.hasData && snap.connectionState == ConnectionState.waiting) {
           return const Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator()));
         }

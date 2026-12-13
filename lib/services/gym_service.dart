@@ -40,7 +40,7 @@ class GymService {
   /// Distribuisce [total] punti sulle 5 statistiche (max [kStatMax] ciascuna),
   /// con probabilità proporzionali ai pesi del tipo.
   static Map<String, int> _randomStats(Map<String, int> weights, int total) {
-    final stats = {for (final k in kStatLabels.keys) k: 0};
+    final stats = {for (final k in kBattleStats) k: 0};
     for (var i = 0; i < total; i++) {
       final open = stats.keys.where((k) => stats[k]! < kStatMax).toList();
       if (open.isEmpty) break;

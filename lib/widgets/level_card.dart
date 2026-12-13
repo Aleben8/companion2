@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../constants.dart';
 import '../abilities.dart';
 import '../mode.dart';
 import '../progress.dart';
@@ -16,13 +17,7 @@ import 'drop.dart';
 const _levelColors = [Color(0xFF3E8ED0), Color(0xFF8CC7F0)];
 
 /// Nomi delle statistiche per la scelta del livello (con l'effetto fuori dalla lotta).
-const Map<String, String> _statNames = {
-  'Atk': 'Attacco',
-  'AtkSpec': 'Attacco Speciale',
-  'Def': 'Difesa',
-  'DefSpec': 'Difesa Speciale (anche percezione: chi entra nel tuo settore)',
-  'Vel': 'Velocità (anche destrezza: entrare senza farsi notare)',
-};
+Map<String, String> get _statNames => {for (final e in kStatLabels.entries) e.key: '${e.value} (${kStatUses[e.key]!.$2})'};
 
 /// "Sali di livello!": quando ci sono livelli da scegliere si apre il popup e, finché non scegli, la scheda resta in cima
 /// alla Home. Due scelte: +2 a una statistica (al massimo +4 sulla stessa) o una nuova abilità (finché il kit non è

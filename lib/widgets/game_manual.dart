@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../constants.dart';
 import '../abilities.dart';
 import '../gyms.dart';
 import '../items.dart';
@@ -237,9 +238,27 @@ final List<(String, List<String>)> _sections = [
     ],
   ),
   (
+    'Le statistiche',
+    [
+      'Sono 6, con $kStatPointsTotal punti da distribuire (da $kStatMin a $kStatMax ciascuna). Ognuna serve anche fuori '
+          'dalla lotta: azzerarne una ha un prezzo.',
+      'Forza: colpi delle mosse fisiche. Fuori: posti nella Borsa = 8 + metà della Forza; con Scalare metà della Forza '
+          'abbassa la CD.',
+      'Magia: colpi delle mosse magiche. Fuori: ricarica delle abilità −1 giro con Magia 6 o più, −2 con 10 o più '
+          '(minimo 1 giro).',
+      'Costituzione: resiste alle mosse fisiche. PS massimi = 20 + Costituzione.',
+      'Scudo magico: resiste alle mosse magiche. Fuori: 5% a punto di evitare gli effetti degli altri su di te '
+          '(Trappola, Rovi, Esca tossica, Borseggio, Spavento).',
+      'Destrezza: in lotta come la vecchia Velocità. Fuori: entrare in un settore senza farsi notare.',
+      'Percezione: accorgersi di chi entra nel tuo settore.',
+      'Salendo di livello puoi alzarle tutte, Percezione compresa.',
+    ],
+  ),
+  (
     'Farsi notare',
     [
-      'Quando entri in un settore dove c’è qualcuno, la app tira per te: se fallisci, chi è lì ti nota.',
+      'Quando entri in un settore dove c’è qualcuno, la app tira per te: d20 + la tua Destrezza contro 10 + il tipo di '
+          'settore + la Percezione del più attento. Se fallisci, chi è lì ti nota.',
       'Decidi tu per primo: eludere ($kEludeCost azione, resti dove sei), fuggire con la Fune in un altro settore, o '
           'restare allo scoperto.',
       'Se resti allo scoperto, chi ti ha notato ha la priorità: può sfidarti, usare un’abilità o uno strumento anche se ha '
@@ -327,7 +346,7 @@ final List<(String, List<String>)> _sections = [
     'Strumenti, monete ed emporio',
     [
       'Si parte con $kStartingCoins monete. Si guadagnano vincendo lotte, trovando e prendendo indizi.',
-      'L’emporio si apre solo in un settore cittadino. La borsa tiene al massimo $kBagLimit oggetti.',
+      'L’emporio si apre solo in un settore cittadino. La borsa tiene 8 oggetti più metà della tua Forza.',
       'All’emporio puoi dare in cambio uno strumento della borsa: vale metà del suo prezzo (per difetto), che si scala '
           'dal prezzo di quello che compri. Non si danno resti.',
       'Gli strumenti si scambiano con chi è nella tua stessa zona. Il crafting si fa solo nella Forgia della Gilda (Hub '

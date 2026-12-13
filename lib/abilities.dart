@@ -20,6 +20,7 @@ library;
 import 'dart:math';
 
 import 'families.dart';
+import 'progress.dart';
 
 // ---- Regole (modificale qui) --------------------------------------------------
 const int kMaxActives = 2; // attive nel kit completo
@@ -346,12 +347,16 @@ String? activeAbility(Map<String, dynamic>? pokemon, int round) {
   return k is String ? k : null;
 }
 
+/// Ricarica di un'attiva per questo Pokémon: con Magia 6 o più −1 giro, con 10 o più −2 (minimo 1 giro).
+int cooldownFor(Map<String, dynamic>? pokemon, AbilityDef def) =>
+    def.cooldown <= 0 ? 0 : max(1, def.cooldown - magicCooldownCut(pokemon));
+
 /// Giri che mancano perché l'attiva sia di nuovo pronta (0 = pronta).
 int cooldownLeft(Map<String, dynamic>? pokemon, String key, int round) {
   final used = usedRound(pokemon, key);
   final def = abilityDef(key);
   if (used == null || def == null) return 0;
-  final left = def.cooldown - (round - used);
+  final left = cooldownFor(pokemon, def) - (round - used);
   return left > 0 ? left : 0;
 }
 

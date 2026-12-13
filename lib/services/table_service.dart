@@ -863,7 +863,7 @@ class TableService {
     final pref = ItemService.userRef(uid).collection('Pokemon').doc(pk);
     final p = (await pref.get()).data() ?? {};
     final hp = BattleService.currentHp(p), en = BattleService.startEnergy(p);
-    final nh = min(kBaseHp, hp + kWaitHp * rest), ne = min(kBaseEnergy, en + kWaitEnergy * rest);
+    final nh = min(maxHpOf(p), hp + kWaitHp * rest), ne = min(kBaseEnergy, en + kWaitEnergy * rest);
     await pref.set({'currentHp': nh, 'currentEnergy': ne}, SetOptions(merge: true));
     return 'Hai concluso la tua fase: sei rimasto fermo ($rest ${rest == 1 ? 'azione' : 'azioni'}), +${nh - hp} PS, +${ne - en} energie';
   }
@@ -942,7 +942,7 @@ class TableService {
     final pref = ItemService.userRef(uid).collection('Pokemon').doc(pk);
     final p = (await pref.get()).data() ?? {};
     final hp = BattleService.currentHp(p), en = BattleService.startEnergy(p);
-    final nh = min(kBaseHp, hp + kWaitHp), ne = min(kBaseEnergy, en + kWaitEnergy);
+    final nh = min(maxHpOf(p), hp + kWaitHp), ne = min(kBaseEnergy, en + kWaitEnergy);
     await pref.set({'currentHp': nh, 'currentEnergy': ne}, SetOptions(merge: true));
     return 'Sei rimasto fermo: +${nh - hp} PS, +${ne - en} energie';
   }
@@ -1022,9 +1022,9 @@ class TableService {
     final p = (await pref.get()).data() ?? {};
     final hp = BattleService.currentHp(p);
     final en = BattleService.startEnergy(p);
-    if (hp >= kBaseHp && en >= kBaseEnergy) return;
+    if (hp >= maxHpOf(p) && en >= kBaseEnergy) return;
     await pref.set({
-      'currentHp': min(kBaseHp, hp + kRefugeHp),
+      'currentHp': min(maxHpOf(p), hp + kRefugeHp),
       'currentEnergy': min(kBaseEnergy, en + kRefugeEnergy),
     }, SetOptions(merge: true));
   }
@@ -1262,7 +1262,7 @@ class TableService {
     final pk = await activePokemon(uid);
     if (pk == null) return null;
     final p = (await ItemService.userRef(uid).collection('Pokemon').doc(pk).get()).data();
-    // destrezza (Vel) e percezione (DefSpec) contano anche i bonus dei livelli
+    // Destrezza (Vel) e Percezione (Per) contano anche i bonus dei livelli
     return p == null ? null : BattleService.withLevelStats(p);
   }
 
@@ -1286,8 +1286,8 @@ class TableService {
         '👣 Mentre eri alle prese con il selvatico hai notato il passaggio di un allenatore ($place). Ormai si è nascosto.');
   }
 
-  /// Chi entra in un settore dove ci sono altri giocatori tira d20 + destrezza (Velocità) contro la CD
-  /// del settore + la percezione (Difesa Speciale) del più attento. Se fallisce resta "notato"
+  /// Chi entra in un settore dove ci sono altri giocatori tira d20 + Destrezza contro la CD
+  /// del settore + la Percezione del più attento. Se fallisce resta "notato"
   /// (`Users/{uid}.spotted`) finché non elude (1 azione o una Fune di fuga) e chi è nel settore riceve
   /// subito l'avviso. Se riesce non succede niente (e non sa se c'era qualcuno).
   static Future<bool> _checkSpotted(String party, String uid, String zone, int sector) async {
@@ -1298,7 +1298,7 @@ class TableService {
       final pos = (await ItemService.userRef(p.id).get()).data()?['pos'];
       if (pos is! Map || pos['zone'] != zone || _i(pos['sector']) != sector) continue;
       others.add(p.id);
-      bestSpDef = max(bestSpDef, _i((await _stats(p.id))?['DefSpec']));
+      bestSpDef = max(bestSpDef, _i((await _stats(p.id))?['Per'])); // Percezione
     }
     if (others.isEmpty) return false;
     final cd = stealthCd(TableLayout.typeOf(zone, sector), bestSpDef);
@@ -1861,7 +1861,7 @@ class TableService {
       final pref = ItemService.userRef(uid).collection('Pokemon').doc(pk);
       final p = (await pref.get()).data() ?? {};
       final hp = BattleService.currentHp(p), en = BattleService.startEnergy(p);
-      final newHp = min(kBaseHp, hp + kRestHp), newEn = min(kBaseEnergy, en + kRestEnergy);
+      final newHp = min(maxHpOf(p), hp + kRestHp), newEn = min(kBaseEnergy, en + kRestEnergy);
       await pref.set({'currentHp': newHp, 'currentEnergy': newEn, 'currentStatus': FieldValue.delete()}, SetOptions(merge: true));
       return 'Hai riposato: +${newHp - hp} PS, +${newEn - en} energie, nessuno status alterato';
     }
@@ -1873,12 +1873,19 @@ class TableService {
       final total = _visibleTracesIn(all, zone, sector, uid).fold<int>(0, (a, t) => a + _i(t['strength'], kTraceBaseStrength));
       cd = followCd(total);
     }
+    // Scalare è una prova fisica: metà della Forza abbassa la CD (chi approva vede solo il numero da fare)
+    var strength = 0;
+    if (id == SectorAction.climb) {
+      strength = strengthCheckBonus(await AbilityService.pokemonOf(uid, me));
+      cd = max(1, cd - strength);
+    }
     await _spend(party, uid, kSectorActionCost, kind: id);
     final place = '${zoneSpec(zone).name}, settore $sector${type == null ? '' : ' (${type.label.toLowerCase()})'}';
     final approver = await _pickApprover(party, uid);
     await localsRequests(party).add(
         {'uid': uid, 'kind': id, 'cd': cd, 'place': place, 'approver': approver, 'at': FieldValue.serverTimestamp()});
-    return 'Tira il dado: ${approver ?? 'un altro giocatore'} ti dirà se hai fatto $cd o più';
+    return 'Tira il dado: ${approver ?? 'un altro giocatore'} ti dirà se hai fatto $cd o più'
+        '${strength > 0 ? ' (la tua Forza ha già abbassato la CD di $strength)' : ''}';
   }
 
   /// L'approvatore risponde a una prova di settore: se è riuscita la app applica l'effetto.
@@ -2216,6 +2223,12 @@ class TableService {
         }
         return true;
       });
+      // Scudo magico: la Trappola scatta ma non ti blocca
+      if (hit && await AbilityService.shieldSaves(uid)) {
+        if (kTableTurns) await ItemService.userRef(uid).set({'trappedSkip': FieldValue.increment(-1)}, SetOptions(merge: true));
+        await AbilityService.notice(party, [uid], '🛡️ Scudo magico: è scattata una Trappola, ma l’hai evitata');
+        return false;
+      }
       // fasi del giorno: perdi kTrapWaitActions azioni (contano come usate)
       if (hit && !kTableTurns) await loseActions(party, uid, kTrapWaitActions);
       if (hit) return true;

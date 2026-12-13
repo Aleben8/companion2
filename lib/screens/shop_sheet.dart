@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:provider/provider.dart';
 
+import '../progress.dart';
 import '../geo.dart';
 import '../gyms.dart';
 import '../abilities.dart';
@@ -145,7 +146,8 @@ class _ShopBodyState extends State<_ShopBody> {
             final user = snap.data;
             final inv = ItemService.readInventory(user);
             final coins = ItemService.coinsOf(user);
-            final full = ItemService.bagCount(inv) >= bagLimitFor(passives, kBagLimit);
+            final limit = bagLimitFor(passives, bagBaseOf(pkSnap.data));
+            final full = ItemService.bagCount(inv) >= limit;
             final waiting = !kTableMode && !widget.craftOnly && posSnap.connectionState != ConnectionState.done;
             final shop = _shop(user, posSnap.data);
             final showShop = !widget.craftOnly;
@@ -155,7 +157,7 @@ class _ShopBodyState extends State<_ShopBody> {
               Row(children: [
                 InfoChip('🪙 $coins', color: const Color(0xFFD08A00)),
                 const SizedBox(width: 8),
-                InfoChip('🎒 ${ItemService.bagCount(inv)}/$kBagLimit', color: full ? Pal.bad : Pal.accent),
+                InfoChip('🎒 ${ItemService.bagCount(inv)}/$limit', color: full ? Pal.bad : Pal.accent),
                 if (ItemService.bargainActive(user)) ...[
                   const SizedBox(width: 8),
                   const InfoChip('🤝 Sconto attivo', color: Pal.ok),

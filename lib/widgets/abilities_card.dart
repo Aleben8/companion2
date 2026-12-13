@@ -262,7 +262,7 @@ class _AbilitiesCardState extends State<AbilitiesCard> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(d.name),
-        content: Text('${d.text}\n\n$cost Ricarica: ${d.cooldown} giri.'),
+        content: Text('${d.text}\n\n$cost Ricarica: ${cooldownFor(context.read<Session>().pokemon, d)} giri.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Annulla')),
           FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Usa')),
@@ -392,7 +392,7 @@ class _AbilitiesCardState extends State<AbilitiesCard> {
                   if (!widget.compact)
                     Padding(
                       padding: const EdgeInsets.only(top: 3, left: 4),
-                      child: Text('${d.text} Ricarica ${d.cooldown} giri.', style: TextStyle(color: Pal.sub, fontSize: 12)),
+                      child: Text('${d.text} Ricarica ${cooldownFor(pk, d)} giri${cooldownFor(pk, d) < d.cooldown ? ' (Magia)' : ''}.', style: TextStyle(color: Pal.sub, fontSize: 12)),
                     ),
                 ]),
               );

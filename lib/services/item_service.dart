@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:geolocator/geolocator.dart';
 
+import '../progress.dart';
 import '../abilities.dart';
 import '../geo.dart';
 import '../items.dart';
@@ -459,7 +460,10 @@ class ItemService {
 
   /// Posti della borsa di [uid] (Lega: +2).
   static Future<int> bagLimit(String uid, [Map<String, dynamic>? user]) async =>
-      bagLimitFor(await AbilityService.passives(uid, user), kBagLimit);
+      _limitOf(await AbilityService.pokemonOf(uid, user));
+
+  /// Posti nella Borsa del Pokémon [pk]: 8 + metà della Forza, +2 con Lega.
+  static int _limitOf(Map<String, dynamic>? pk) => bagLimitFor(passivesOf(pk), bagBaseOf(pk));
 
   /// Fortuna: quando trovi o vinci uno strumento, 25% di prenderne due (mai per la MT).
   static Future<List<ItemId>> luckyDrops(String uid, List<ItemId> items, {Random? rnd}) async {
@@ -520,8 +524,9 @@ class ItemService {
   /// Acquisto all'emporio; con [tradeIn] dai in cambio uno strumento della borsa (vale metà del suo prezzo).
   static Future<void> buy(String uid, ItemId id, {ItemId? tradeIn}) async {
     final ref = userRef(uid);
-    final passives = await AbilityService.passives(uid);
-    final limit = bagLimitFor(passives, kBagLimit);
+    final pk = await AbilityService.pokemonOf(uid);
+    final passives = passivesOf(pk);
+    final limit = _limitOf(pk);
     await _db.runTransaction<void>((tx) async {
       final u = (await tx.get(ref)).data() ?? {};
       if (!kTableMode) LiveService.assertNotBusy(u);

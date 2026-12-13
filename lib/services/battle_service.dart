@@ -80,8 +80,8 @@ class BattleService {
   /// non hanno `currentHp` e partono sempre pieni.
   static int startHp(Map<String, dynamic> pokemon) {
     final hp = (pokemon['currentHp'] as num?)?.toInt();
-    if (hp == null || hp <= 0) return kBaseHp;
-    return min(hp, kBaseHp);
+    if (hp == null || hp <= 0) return maxHpOf(pokemon);
+    return min(hp, maxHpOf(pokemon));
   }
 
   /// Energie con cui il Pokémon entra in battaglia: quelle con cui è finito lo scontro precedente
@@ -116,7 +116,7 @@ class BattleService {
 
   /// PS attuali fuori dalla battaglia. Con [ko] (sconfitto e ancora in recupero) sono 0.
   static int currentHp(Map<String, dynamic>? pokemon, {bool ko = false}) =>
-      ko && ((pokemon?['currentHp'] as num?)?.toInt() ?? kBaseHp) <= 0 ? 0 : startHp(pokemon ?? const {});
+      ko && ((pokemon?['currentHp'] as num?)?.toInt() ?? 1) <= 0 ? 0 : startHp(pokemon ?? const {});
 
   /// Pozione / Super Pozione dalla Borsa: cura il Pokémon fuori dalla battaglia.
   /// Restituisce i PS recuperati.
@@ -134,11 +134,11 @@ class BattleService {
       final ko = ItemService.isActive(u['koUntil']);
       final hp = currentHp(p, ko: ko);
       if (ko && hp <= 0) throw Exception('Il tuo Pokémon è esausto: serve un Revitalizzante');
-      if (hp >= kBaseHp) throw Exception('Il tuo Pokémon ha già tutti i PS');
+      if (hp >= maxHpOf(p)) throw Exception('Il tuo Pokémon ha già tutti i PS');
       final inv = ItemService.readInventory(u);
       if ((inv[item.name] ?? 0) <= 0) throw Exception('Non hai più ${itemDef(item).name}');
       inv[item.name] = inv[item.name]! - 1;
-      final healed = min(heal, kBaseHp - hp);
+      final healed = min(heal, maxHpOf(p) - hp);
       tx.set(uref, {'inventory': inv}, SetOptions(merge: true));
       tx.set(pref, {'currentHp': hp + healed}, SetOptions(merge: true));
       return healed;
@@ -186,7 +186,7 @@ class BattleService {
     final stato = player!['stato'];
     await _db.collection('Users').doc(uid).collection('Pokemon').doc(pk).set(
       {
-        'currentHp': _i(player['current_hp']).clamp(0, _i(player['max_hp'], kBaseHp)),
+        'currentHp': _i(player['current_hp']).clamp(0, _i(player['max_hp'], kBaseHpFallback)),
         'currentEnergy': _i(player['current_energies'], kBaseEnergy).clamp(0, _i(player['max_energies'], kBaseEnergy)),
         'currentStatus': stato is Map ? stato : FieldValue.delete(),
       },
@@ -206,7 +206,7 @@ class BattleService {
       'resistenze': list(d['Resistenze']),
       'debolezze': list(d['Debolezze']),
       'current_hp': startHp(d),
-      'max_hp': kBaseHp,
+      'max_hp': maxHpOf(d), // 20 + Costituzione
       // energie e status restano tra uno scontro e l'altro (capipalestra e leggendari partono pieni)
       'current_energies': startEnergy(d),
       'max_energies': kBaseEnergy,
@@ -268,7 +268,8 @@ class BattleService {
 
   /// Le statistiche con i bonus guadagnati salendo di livello (`gameStatBonus`) già sommati.
   static Map<String, dynamic> withLevelStats(Map<String, dynamic> pokemon) =>
-      {...pokemon, for (final s in kLevelStats) s: statWithBonus(pokemon, s)};
+      // i bonus restano sommati una volta sola: gameStatBonus si svuota
+      {...pokemon, for (final s in kLevelStats) s: statWithBonus(pokemon, s), 'gameStatBonus': const <String, int>{}};
 
   // -------------------------------------------------- creazione / ingresso
 
@@ -861,7 +862,7 @@ class BattleService {
         if (tenacity) {
           // Tenacia: niente recupero, riparte subito con metà PS
           await _db.collection('Users').doc(loserUid).collection('Pokemon').doc('${loser['pokemon_doc_id']}').set(
-              {'currentHp': kBaseHp ~/ 2, 'currentStatus': FieldValue.delete()}, SetOptions(merge: true));
+              {'currentHp': _i(loser['max_hp'], kBaseHpFallback) ~/ 2, 'currentStatus': FieldValue.delete()}, SetOptions(merge: true));
           await ref.update({'last_turn_log': '${result.updates['last_turn_log']}\nTenacia: ${loser['pokemon_name']} si rialza con metà PS!'});
         }
         final party = kTableMode && !kTableTurns ? (data['party'] as String? ?? await PartyService.actualParty(loserUid)) : null;

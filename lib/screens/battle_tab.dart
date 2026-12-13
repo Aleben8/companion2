@@ -914,7 +914,7 @@ class MoveCard extends StatelessWidget {
             const SizedBox(height: 8),
             Wrap(spacing: 6, runSpacing: 6, children: [
               InfoChip('Danno $dmg', color: colors.first),
-              InfoChip(speciale ? 'Speciale' : 'Fisico', color: Pal.sub),
+              InfoChip(speciale ? 'Magica' : 'Fisica', color: Pal.sub),
               InfoChip('$cost', color: colors.first, leading: EnergyGlyph(height: 14, color: colors.first)),
             ]),
             if (effect != null) ...[

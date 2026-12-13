@@ -26,7 +26,7 @@ const int kXpExploreQ = 1; // Parla con i locali, Cerca tracce, cambio di zona
 /// Livello: +2 a una statistica, al massimo +4 sulla stessa per partita.
 const int kStatStep = 2;
 const int kStatMaxBonus = 4;
-const List<String> kLevelStats = ['Atk', 'AtkSpec', 'Def', 'DefSpec', 'Vel'];
+const List<String> kLevelStats = ['Atk', 'AtkSpec', 'Def', 'DefSpec', 'Vel', 'Per'];
 
 int _n(dynamic v, [int d = 0]) => v is num ? v.toInt() : d;
 
@@ -61,6 +61,32 @@ bool canRaiseStat(Map<String, dynamic>? pokemon, String stat) => (statBonusOf(po
 
 /// Statistica con il bonus dei livelli (per la lotta e, fuori dalla lotta, destrezza e percezione).
 int statWithBonus(Map<String, dynamic>? pokemon, String stat) => _n(pokemon?[stat]) + (statBonusOf(pokemon)[stat] ?? 0);
+
+// ---- effetti delle statistiche fuori dalla lotta (pilot-2.md 1.1) ------------------------
+const int kHpBase = 20; // PS massimi = 20 + Costituzione
+const int kBagBase = 8; // posti nella Borsa = 8 + metà della Forza
+const double kShieldPerPoint = 0.05; // Scudo magico × 5% di evitare gli effetti degli altri
+
+/// PS massimi: 20 + Costituzione (con i livelli). Senza statistiche (NPC, dati vecchi) i PS di sempre.
+int maxHpOf(Map<String, dynamic>? pokemon) =>
+    pokemon == null || pokemon['Def'] == null ? kBaseHpFallback : kHpBase + statWithBonus(pokemon, 'Def');
+const int kBaseHpFallback = 30;
+
+/// Posti nella Borsa: 8 + metà della Forza (Forza 8 → 12).
+int bagBaseOf(Map<String, dynamic>? pokemon) =>
+    pokemon == null || pokemon['Atk'] == null ? 12 : kBagBase + statWithBonus(pokemon, 'Atk') ~/ 2;
+
+/// Bonus alle prove fisiche (Scalare): metà della Forza.
+int strengthCheckBonus(Map<String, dynamic>? pokemon) => statWithBonus(pokemon, 'Atk') ~/ 2;
+
+/// Ricarica delle abilità: −1 giro con Magia 6 o più, −2 con 10 o più (minimo 1 giro).
+int magicCooldownCut(Map<String, dynamic>? pokemon) {
+  final m = statWithBonus(pokemon, 'AtkSpec');
+  return m >= 10 ? 2 : (m >= 6 ? 1 : 0);
+}
+
+/// Probabilità di evitare un effetto di un altro giocatore su di te (Trappola, Gelata, Rovi, Borseggio, Spavento...).
+double shieldChanceOf(Map<String, dynamic>? pokemon) => (statWithBonus(pokemon, 'DefSpec') * kShieldPerPoint).clamp(0, 1).toDouble();
 
 /// PE (interi) per chi vince contro un altro giocatore: 3 se non l'aveva mai battuto e non è di livello più basso,
 /// altrimenti 1; +1 se ha un livello più alto.

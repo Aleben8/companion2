@@ -12,10 +12,11 @@ import '../services/session.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/drop.dart';
+import '../widgets/stats_editor.dart';
 import 'moves_screen.dart';
 
 /// "Crea Giocatore e Pokémon": nome utente, nome Pokémon, tipi,
-/// 5 statistiche (0-15, totale max 30) e colore identificativo.
+/// 6 statistiche (2-15, 34 punti) e colore identificativo.
 class CreateCharacterScreen extends StatefulWidget {
   const CreateCharacterScreen({super.key});
   @override
@@ -26,13 +27,11 @@ class _CreateCharacterScreenState extends State<CreateCharacterScreen> {
   final _form = GlobalKey<FormState>();
   final _user = TextEditingController();
   final _name = TextEditingController();
-  final Map<String, int> _stats = {for (final k in kStatLabels.keys) k: 0};
+  final Map<String, int> _stats = StatsEditor.initial();
   String? _family; // famiglia di elementi (abilita.md)
   String? _primary; // il tipo, dentro la famiglia
   Color _color = kDefaultColor;
   bool _saving = false;
-
-  int get _total => _stats.values.fold(0, (s, v) => s + v);
 
   Future<void> _pickColor() async {
     var tmp = _color;
@@ -62,8 +61,9 @@ class _CreateCharacterScreenState extends State<CreateCharacterScreen> {
       snack(context, 'Scegli la famiglia e il tipo', error: true);
       return;
     }
-    if (_total > kStatPointsTotal) {
-      snack(context, 'Errore: Totale statistiche $_total/$kStatPointsTotal. Riduci i punti!', error: true);
+    final why = StatsEditor.problem(_stats);
+    if (why != null) {
+      snack(context, why, error: true);
       return;
     }
     setState(() => _saving = true);
@@ -201,7 +201,6 @@ class _CreateCharacterScreenState extends State<CreateCharacterScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final over = _total > kStatPointsTotal;
     return Scaffold(
       appBar: AppBar(title: const Text('Crea Giocatore e Pokémon')),
       body: Form(
@@ -225,36 +224,8 @@ class _CreateCharacterScreenState extends State<CreateCharacterScreen> {
             _typeDropdown(),
             const SizedBox(height: 20),
             const Text('Statistiche', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
-            for (final e in kStatLabels.entries)
-              Row(children: [
-                SizedBox(width: 120, child: Text(e.value, style: const TextStyle(fontSize: 13))),
-                Expanded(
-                  child: Slider(
-                    value: _stats[e.key]!.toDouble(),
-                    min: 0,
-                    max: kStatMax.toDouble(),
-                    divisions: kStatMax,
-                    label: '${_stats[e.key]}',
-                    // non si superano i punti totali: lo slider si ferma ai punti rimasti
-                    onChanged: (v) => setState(() {
-                      final free = kStatPointsTotal - (_total - _stats[e.key]!);
-                      _stats[e.key] = v.round().clamp(0, free);
-                    }),
-                  ),
-                ),
-                SizedBox(
-                  width: 28,
-                  child: Text('${_stats[e.key]}', textAlign: TextAlign.end, style: const TextStyle(fontWeight: FontWeight.w800)),
-                ),
-              ]),
-            Text(
-              'Punti usati: $_total / $kStatPointsTotal',
-              textAlign: TextAlign.center,
-              style: TextStyle(fontWeight: FontWeight.bold, color: over ? Colors.red : null),
-            ),
-            if (over)
-              Text('Hai superato il limite di $kStatPointsTotal punti!',
-                  textAlign: TextAlign.center, style: const TextStyle(color: Colors.red)),
+            const SizedBox(height: 4),
+            StatsEditor(stats: _stats, onChanged: () => setState(() {})),
             const SizedBox(height: 16),
             InkWell(
               onTap: _pickColor,

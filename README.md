@@ -326,6 +326,26 @@ posizione, tempo e azioni. Codice: `lib/services/live_service.dart`, regole in f
 - **Forgia (crafting)**: dal vivo solo dentro l'Hub centrale (non ci sono settori fissi per la Gilda).
 - **Nebbia**: il Radar non vede chi è (secondo il GPS) nella Giungla con la nebbia.
 
+## Statistiche (pilot-2.md 1.1)
+
+Sei statistiche, **34 punti** (da `kStatMin` 2 a `kStatMax` 15 ciascuna), con nomi da gioco di ruolo: cambiano solo i nomi
+mostrati (`kStatLabels`), i campi su Firestore restano. Ognuna serve anche fuori dalla lotta (`lib/progress.dart`):
+
+| Campo | Nome | In lotta | Fuori dalla lotta |
+|---|---|---|---|
+| `Atk` | Forza | mosse fisiche | Borsa = 8 + Forza/2 (`bagBaseOf`, +2 con Lega); Scalare: CD − Forza/2 (`strengthCheckBonus`) |
+| `AtkSpec` | Magia | mosse magiche | ricarica delle attive −1 giro con 6+, −2 con 10+, minimo 1 (`cooldownFor`) |
+| `Def` | Costituzione | resiste alle fisiche | PS massimi = 20 + Costituzione (`maxHpOf`; senza statistiche 30) |
+| `DefSpec` | Scudo magico | resiste alle magiche | ×5% di evitare Trappola, Rovi, Esca tossica, Borseggio, Spavento (`AbilityService.shieldSaves`) |
+| `Vel` | Destrezza | come la Velocità | furtività: d20 + Destrezza |
+| `Per` | Percezione | — | CD della furtività = 10 + settore + Percezione del più attento |
+
+Tutte contano anche i punti dei livelli (`kLevelStats` comprende `Per`). La creazione usa `StatsEditor`
+(`lib/widgets/stats_editor.dart`), che sotto ogni statistica dice a cosa serve. I personaggi creati prima (senza `Per`)
+al primo accesso aprono `RestatScreen` e ridistribuiscono i 34 punti partendo da quelli di prima. Le mosse "speciali"
+nei testi sono **magiche** (`MoveTypo` resta `Speciale`). I capipalestra hanno solo le 5 statistiche di lotta
+(`kBattleStats`). Gelata non è coperta dallo Scudo: è un costo di movimento calcolato prima di entrare.
+
 ## Punti esperienza e livelli
 
 Dopo il pilot del 10 dicembre (`esperienza-livelli.md`). Regole pure in `lib/progress.dart`, servizio in

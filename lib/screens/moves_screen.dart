@@ -113,10 +113,10 @@ class _MovesScreenState extends State<MovesScreen> {
     'Debuff': 'Riduce una statistica del bersaglio.',
   };
   static const _debuffStats = {
-    'Atk': 'Attacco',
-    'AtkSpec': 'Attacco Speciale',
-    'Def': 'Difesa',
-    'DefSpec': 'Difesa Speciale',
+    'Atk': 'Forza',
+    'AtkSpec': 'Magia',
+    'Def': 'Costituzione',
+    'DefSpec': 'Scudo magico',
   };
 
   Future<void> _save() async {
@@ -214,8 +214,8 @@ class _MovesScreenState extends State<MovesScreen> {
           const Text('Categoria'),
           SegmentedButton<String>(
             segments: const [
-              ButtonSegment(value: 'Fisico', label: Text('Fisico')),
-              ButtonSegment(value: 'Speciale', label: Text('Speciale')),
+              ButtonSegment(value: 'Fisico', label: Text('Fisica')),
+              ButtonSegment(value: 'Speciale', label: Text('Magica')),
             ],
             emptySelectionAllowed: true,
             selected: {if (m['MoveTypo'] != null) m['MoveTypo'] as String},

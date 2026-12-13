@@ -27,6 +27,7 @@ import 'battle_tab.dart';
 import 'gyms_screen.dart';
 import 'inventory_screen.dart';
 import 'party_tab.dart';
+import 'restat_screen.dart';
 import 'settings_screen.dart';
 import 'table_tab.dart';
 
@@ -47,6 +48,12 @@ class _HomeScreenState extends State<HomeScreen> {
   void initState() {
     super.initState();
     _modes = context.read<ModeService>()..bind(context.read<Session>().userName!);
+    // personaggi creati prima del secondo pilot: si ridistribuiscono le statistiche (c'è la Percezione)
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && RestatScreen.needed(context.read<Session>().pokemon)) {
+        Navigator.of(context).push(MaterialPageRoute(fullscreenDialog: true, builder: (_) => const RestatScreen()));
+      }
+    });
   }
 
   @override
@@ -421,7 +428,8 @@ class _HpPillState extends State<_HpPill> {
           if (!pSnap.hasData) return const SizedBox.shrink();
           final ko = ItemService.isActive(uSnap.data?['koUntil']);
           final hp = BattleService.currentHp(pSnap.data!.data(), ko: ko);
-          final frac = hp / kBaseHp;
+          final top = maxHpOf(pSnap.data!.data());
+          final frac = hp / top;
           final color = ko || frac <= 0.25 ? Pal.bad : (frac <= 0.5 ? Pal.warn : Pal.ok);
           return Container(
             padding: const EdgeInsets.fromLTRB(8, 5, 12, 5),
@@ -429,7 +437,7 @@ class _HpPillState extends State<_HpPill> {
             child: Row(mainAxisSize: MainAxisSize.min, children: [
               Icon(ko ? Icons.heart_broken : Icons.favorite, size: 16, color: color),
               const SizedBox(width: 6),
-              Text(ko ? 'Esausto' : 'PS $hp/$kBaseHp',
+              Text(ko ? 'Esausto' : 'PS $hp/$top',
                   style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12)),
               const SizedBox(width: 8),
               ClipRRect(

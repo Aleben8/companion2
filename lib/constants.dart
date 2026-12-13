@@ -5,7 +5,8 @@ const int kBoostCostFactor = 2; // Boost: una volta per lotta paghi il doppio de
 const int kBoostDamageFactor = 2; // ...e il danno finale del colpo raddoppia
 const int kBaseEnergy = 15;
 const int kStatMax = 15; // massimo per singola statistica
-const int kStatPointsTotal = 30; // punti totali distribuibili
+const int kStatPointsTotal = 34; // punti totali distribuibili (pilot-2.md 1.1: 6 statistiche)
+const int kStatMin = 2; // minimo per statistica: nessuna si può azzerare
 const int kInitialLife = 25;
 const Color kDefaultColor = Color(0xFF0277BD);
 
@@ -65,12 +66,28 @@ const Map<String, List<Color>> kStatGradients = {
   'Def': [Color(0xFF4FA3E8), Color(0xFF5BD6A0)],
   'DefSpec': [Color(0xFF7C5CE0), Color(0xFF4FA3E8)],
   'Vel': [Color(0xFFF2C14E), Color(0xFF5BD6A0)],
+  'Per': [Color(0xFF5BD6A0), Color(0xFF3E8ED0)],
 };
 
+/// Nomi delle statistiche (pilot-2.md 1.1). I campi su Firestore restano Atk, AtkSpec, Def, DefSpec, Vel; Per è nuovo.
 const Map<String, String> kStatLabels = {
-  'Atk': 'Attacco',
-  'AtkSpec': 'Attacco Spec.',
-  'Def': 'Difesa',
-  'DefSpec': 'Difesa Spec.',
-  'Vel': 'Velocità',
+  'Atk': 'Forza',
+  'AtkSpec': 'Magia',
+  'Def': 'Costituzione',
+  'DefSpec': 'Scudo magico',
+  'Vel': 'Destrezza',
+  'Per': 'Percezione',
+};
+
+/// Le statistiche che contano in lotta (i capipalestra hanno solo queste).
+const List<String> kBattleStats = ['Atk', 'AtkSpec', 'Def', 'DefSpec', 'Vel'];
+
+/// A cosa serve ogni statistica: in lotta e fuori dalla lotta.
+const Map<String, (String, String)> kStatUses = {
+  'Atk': ('colpi delle mosse fisiche', 'posti nella Borsa = 8 + metà della Forza; metà Forza alle prove fisiche (Scalare)'),
+  'AtkSpec': ('colpi delle mosse magiche', 'ricarica delle abilità: −1 giro con Magia 6 o più, −2 con 10 o più'),
+  'Def': ('resiste alle mosse fisiche', 'PS massimi = 20 + Costituzione'),
+  'DefSpec': ('resiste alle mosse magiche', '5% a punto di evitare gli effetti degli altri su di te (Trappola, Gelata, Rovi, Borseggio, Spavento…)'),
+  'Vel': ('velocità in lotta', 'entrare in un settore senza farsi notare'),
+  'Per': ('—', 'accorgersi di chi entra nel tuo settore e trovare cose entrando in un settore'),
 };

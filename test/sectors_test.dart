@@ -70,11 +70,11 @@ void main() {
     expect(TableService.moveCost(events, 'hub', 'canyon', sector: 4), 1 + kImperviousExtraCost);
   });
 
-  test('furtività: CD = base + settore + percezione (Difesa Speciale × 0.5)', () {
+  test('furtività: CD = base + settore + Percezione; tiro + Destrezza', () {
     expect(stealthCd(SectorType.cittadino, 0), kStealthBaseCd - 2);
-    expect(stealthCd(SectorType.rifugio, 10), kStealthBaseCd + 2 + 5);
-    expect(stealthCd(SectorType.passaggio, 15), kStealthBaseCd + 1 + 7);
-    expect(dexterityBonus(15), 7); // Velocità × 0.5
+    expect(stealthCd(SectorType.rifugio, 10), kStealthBaseCd + 2 + 10);
+    expect(stealthCd(SectorType.passaggio, 15), kStealthBaseCd + 1 + 15);
+    expect(dexterityBonus(15), 15);
     expect(dexterityBonus(0), 0);
   });
 
