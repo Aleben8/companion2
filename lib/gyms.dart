@@ -20,7 +20,7 @@ const int kGymStatPoints = 30;
 const int kChampionStatPoints = 36; // il Campione alla Gilda (via delle Palestre)
 const String kChampionTrainer = 'Rosso'; // nome del Campione (si può cambiare qui)
 const int kWildStatPoints = 20; // selvatici più deboli (vie della vittoria 2): 20 punti statistica...
-const int kWildHp = 15; // ...e 15 PS
+const int kWildHp = 20; // ...e 20 PS (pilot-2.md 3.3: la CD della cattura è uguale ai PS)
 const int kGymEventDice = 2; // durante un evento nella sua zona il capopalestra è nel suo elemento: +2 al dado
 
 class GymSpec {

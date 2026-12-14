@@ -51,9 +51,11 @@ class AbilityService {
         'abilityUsedRound': FieldValue.delete(),
         'abilityActiveUntil': FieldValue.delete(),
         'abilityActiveKey': FieldValue.delete(),
-        'companionCatchId': FieldValue.delete(), // compagno e sua abilità (le catture si cancellano a parte)
+        'companionCatchId': FieldValue.delete(), // vecchio compagno (uscito con pilot-2.md 2)
         'companionFamily': FieldValue.delete(),
         'companionAbility': FieldValue.delete(),
+        'catchAbilities': FieldValue.delete(), // abilità delle catture (le catture si cancellano a parte)
+        'pendingCatchAbility': FieldValue.delete(),
         ...ProgressService.resetFields(), // PE, livello e statistiche aggiunte: si riparte da zero
       };
 
@@ -167,15 +169,52 @@ class AbilityService {
         return 'Nuova abilità: scegline una';
       }
       if (r.unlock.isNotEmpty) {
-        final comp = [for (final k in r.unlock) if (isCompanionAbility(p, k)) k];
         tx.set(ref, {
           'abilities': FieldValue.arrayUnion(r.unlock),
           'abilityNotice': FieldValue.arrayUnion(r.unlock),
-          if (comp.isNotEmpty) 'companionAbility': comp.first,
         }, SetOptions(merge: true));
         return 'Hai sbloccato: ${r.unlock.map((k) => abilityDef(k)!.name).join(' e ')}';
       }
       return null;
+    });
+  }
+
+  /// Cattura (pilot-2.md 2): un'attiva a caso della famiglia del catturato, tra quelle che non hai. Se hai già
+  /// [kMaxCatchAbilities] abilità delle catture, resta in sospeso (`pendingCatchAbility`) finché non scegli quale lasciare.
+  /// Restituisce l'abilità ottenuta (null = le avevi già tutte).
+  static Future<String?> grantCatchAbility(String uid, String? family) async {
+    final ref = await pokemonRef(uid);
+    if (ref == null) return null;
+    return _db.runTransaction<String?>((tx) async {
+      final p = (await tx.get(ref)).data() ?? {};
+      final key = catchAbilityFor(p, family, rnd: _rnd);
+      if (key == null) return null;
+      final have = catchAbilitiesOf(p);
+      if (have.length < kMaxCatchAbilities) {
+        tx.set(ref, {'catchAbilities': [...have, key]}, SetOptions(merge: true));
+      } else {
+        tx.set(ref, {'pendingCatchAbility': key}, SetOptions(merge: true));
+      }
+      return key;
+    });
+  }
+
+  /// Alla terza abilità delle catture: [drop] è quella da lasciare (anche la nuova, per tenerti le tue).
+  static Future<void> resolveCatchAbility(String uid, String drop) async {
+    final ref = await pokemonRef(uid);
+    if (ref == null) return;
+    await _db.runTransaction<void>((tx) async {
+      final p = (await tx.get(ref)).data() ?? {};
+      final pending = p['pendingCatchAbility'];
+      if (pending is! String) return;
+      final keep = [...catchAbilitiesOf(p), pending].where((k) => k != drop).take(kMaxCatchAbilities).toList();
+      tx.set(ref, {
+        'catchAbilities': keep,
+        'pendingCatchAbility': FieldValue.delete(),
+        // l'abilità del vecchio compagno ora sta tra le catture
+        'companionAbility': FieldValue.delete(),
+        if (p['companionAbility'] is String) 'abilities': FieldValue.arrayRemove([p['companionAbility']]),
+      }, SetOptions(merge: true));
     });
   }
 
@@ -189,14 +228,11 @@ class AbilityService {
       if (!offer.contains(key)) return false;
       final after = {
         ...p,
-        'abilities': [...unlockedAbilities(p), key],
-        if (isCompanionAbility(p, key)) 'companionAbility': key,
+        'abilities': [...kitAbilities(p), key],
       };
       final update = <String, dynamic>{
         'abilities': FieldValue.arrayUnion([key]),
         'abilityOffer': FieldValue.delete(),
-        // l'abilità del compagno: il legame diventa definitivo
-        if (isCompanionAbility(p, key)) 'companionAbility': key,
       };
       // badge vinti mentre la scelta era in sospeso
       final next = _i(p['abilityOfferNext']);
@@ -207,9 +243,6 @@ class AbilityService {
         if (r.unlock.isNotEmpty) {
           update['abilities'] = FieldValue.arrayUnion([key, ...r.unlock]);
           update['abilityNotice'] = FieldValue.arrayUnion(r.unlock);
-          for (final k in r.unlock) {
-            if (isCompanionAbility(after, k)) update['companionAbility'] = k;
-          }
         }
       }
       tx.set(ref, update, SetOptions(merge: true));

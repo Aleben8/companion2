@@ -464,16 +464,16 @@ class _BattleTabState extends State<BattleTab> {
                   )),
                   onTap: locked ? null : () => _select('dodge'),
                 ),
-                // cattura: contro un selvatico con al massimo kCatchMaxHp PS, al posto della mossa
+                // cattura: contro un selvatico, in qualsiasi momento; la CD sono i suoi PS attuali
                 if (d['wild'] == true &&
                     (inv[ItemId.pokeball.name] ?? 0) > 0 &&
-                    ((opp['current_hp'] as num?)?.round() ?? 99) <= kCatchMaxHp)
+                    ((opp['current_hp'] as num?)?.round() ?? 0) > 0)
                   Builder(builder: (_) {
                     final def = itemDef(ItemId.pokeball);
                     final sel = isSel('item', ItemId.pokeball.name);
                     return _ActionTile(
-                      title: 'Lancia Prisma  ×${inv[ItemId.pokeball.name]}',
-                      subtitle: 'Cattura con d20 ≥ $kCatchRoll; se fallisce la palla è persa e il selvatico agisce',
+                      title: 'Lancia il Prisma: serve ${catchCd(opp)}  ×${inv[ItemId.pokeball.name]}',
+                      subtitle: 'Cattura con d20 ≥ ${catchCd(opp)} (i suoi PS); se fallisce il Prisma è perso e il selvatico agisce',
                       icon: def.icon,
                       colors: def.colors,
                       selected: sel,
@@ -1434,7 +1434,7 @@ class _CatchWait extends StatelessWidget {
         const SizedBox(height: 4),
         Text(
             mine
-                ? 'Serve $kCatchRoll o più. ${who ?? 'Un altro giocatore'} guarda il tiro e approva la cattura.'
+                ? 'Serve ${pending['cd'] ?? 'quanto i suoi PS'} o più. ${who ?? 'Un altro giocatore'} guarda il tiro e approva la cattura.'
                 : 'In attesa che ${who ?? 'un altro giocatore'} approvi il tiro.',
             style: TextStyle(color: Pal.sub, fontSize: 13)),
         const SizedBox(height: 10),

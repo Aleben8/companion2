@@ -285,7 +285,7 @@ class TableService {
         // l'abilità iniziale (scelta alla creazione) si riceve a ogni nuova partita
         final start = (await pk.get()).data()?['startAbility'];
         batch.set(pk, {...AbilityService.resetFields(), if (start is String) 'abilities': [start]}, SetOptions(merge: true));
-        // catture della partita precedente (il compagno riparte da zero)
+        // catture della partita precedente (e le loro abilità) ripartono da zero
         for (final c in (await CompanionService.catchesOf(pk).get()).docs) {
           batch.delete(c.reference);
         }
@@ -1623,16 +1623,20 @@ class TableService {
     });
   }
 
-  /// Cattura al tavolo: il giocatore tira il d20 e un altro giocatore (a rotazione) approva se ha fatto [kCatchRoll] o
-  /// più. Restituisce chi approva (null se non c'è nessun altro giocatore: allora il dado lo tira la app).
+  /// Cattura al tavolo: il giocatore tira il d20 e un altro giocatore (a rotazione) approva se ha fatto [cd] (i PS
+  /// attuali del selvatico) o più. Restituisce chi approva (null se non c'è nessun altro giocatore: allora il dado lo tira la app).
   static Future<String?> requestCatch(String party,
-      {required String uid, required String battleId, required String playerKey, required String wild}) async {
+      {required String uid,
+      required String battleId,
+      required String playerKey,
+      required String wild,
+      required int cd}) async {
     final approver = await _pickApprover(party, uid);
     if (approver == null) return null;
     await localsRequests(party).add({
       'uid': uid,
       'kind': 'capture',
-      'cd': kCatchRoll,
+      'cd': cd,
       'battleId': battleId,
       'playerKey': playerKey,
       'place': wild,

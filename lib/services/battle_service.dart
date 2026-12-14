@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 
 import '../abilities.dart';
 import '../constants.dart';
+import '../families.dart';
 import '../items.dart';
 import '../mode.dart';
 import '../progress.dart';
@@ -562,23 +563,27 @@ class BattleService {
     await chooseAction(battleId: battleId, playerKey: playerKey, action: 'item', itemKey: item.name);
   }
 
-  /// Lancia un Prisma contro il selvatico (solo selvatici, e solo con al massimo [kCatchMaxHp] PS): la palla si
-  /// consuma subito; la cattura (d20 ≥ [kCatchRoll]) si risolve con il turno, al posto della mossa.
+  /// Lancia un Prisma contro il selvatico (solo selvatici, in qualsiasi momento): si consuma subito; la cattura
+  /// (d20 ≥ PS attuali del selvatico, [catchCd]) si risolve con il turno, al posto della mossa.
   static Future<void> throwBall({required String battleId, required String playerKey, required String uid}) async {
     final d = (await battleRef(battleId).get()).data();
     final opp = d?[playerKey == 'playerA' ? 'playerB' : 'playerA'] as Map?;
     if (d == null || d['wild'] != true) throw Exception('Si cattura solo un Pokémon selvatico');
-    if (_i(opp?['current_hp']) > kCatchMaxHp) throw Exception('Prima indeboliscilo: deve avere $kCatchMaxHp PS o meno');
+    if (_i(opp?['current_hp']) <= 0) throw Exception('Il selvatico è a terra: non si cattura più');
     if (d['catchPending'] is Map) throw Exception('C’è già una cattura in attesa di approvazione');
     final party = d['party'] as String?;
     await ItemService.consume(uid, ItemId.pokeball);
     if (kTableMode && party != null) {
       // al tavolo il giocatore tira il d20 e un altro giocatore approva (come le prove dei locali)
       final approver = await TableService.requestCatch(party,
-          uid: uid, battleId: battleId, playerKey: playerKey, wild: '${opp?['pokemon_name'] ?? 'il selvatico'}');
+          uid: uid,
+          battleId: battleId,
+          playerKey: playerKey,
+          wild: '${opp?['pokemon_name'] ?? 'il selvatico'}',
+          cd: catchCd(opp));
       if (approver != null) {
         await battleRef(battleId).update({
-          'catchPending': {'by': uid, 'approver': approver}
+          'catchPending': {'by': uid, 'approver': approver, 'cd': catchCd(opp)}
         });
         return;
       }
@@ -1004,7 +1009,7 @@ class BattleService {
                   'catches': {zone: wildName},
                 }, SetOptions(merge: true));
               }
-              // catture della partita: da qui si sceglie il compagno (solo al tavolo)
+              // catture della partita (solo al tavolo)
               if (kTableMode) {
                 // Domatore: le famiglie catturate
                 if (data['family'] is String) {
@@ -1012,13 +1017,23 @@ class BattleService {
                     'catchFamilies': FieldValue.arrayUnion([data['family']]),
                   }, SetOptions(merge: true));
                 }
-                await CompanionService.record(result.winnerUid!,
-                    name: wildName, type: data['wildType'] as String?, family: data['family'] as String?, zone: zone);
               }
-              txt = 'Hai catturato $wildName! · $txt';
+              // abilità dalla cattura (pilot-2.md 2): un'attiva a caso della sua famiglia
+              final fam = data['family'] as String? ?? familyOfType(data['wildType'] as String?)?.key;
+              final got = kTableMode ? await AbilityService.grantCatchAbility(result.winnerUid!, fam) : null;
               if (kTableMode) {
-                txt = '$txt · Stringi un legame con lui dalla scheda Catture per sbloccare una delle sue abilità';
+                await CompanionService.record(result.winnerUid!,
+                    name: wildName,
+                    type: data['wildType'] as String?,
+                    family: data['family'] as String?,
+                    zone: zone,
+                    ability: got);
               }
+              final gotDef = got == null ? null : abilityDef(got);
+              txt = gotDef == null
+                  ? 'Hai catturato $wildName! · $txt'
+                  : 'Hai catturato $wildName! Hai ottenuto ${gotDef.name}: ${gotDef.text} '
+                      'La trovi tra le abilità nella tab Tavolo. · $txt';
               final vParty = data['party'] as String? ?? await PartyService.actualParty(result.winnerUid!);
               if (vParty != null) await VictoryService.check(vParty, result.winnerUid!);
             }
@@ -1165,17 +1180,16 @@ class BattleService {
       final name = p['pokemon_name'];
       switch (p['last_item']) {
         case 'pokeball':
-          // cattura: solo selvatici con al massimo kCatchMaxHp PS, d20 ≥ kCatchRoll
+          // cattura: solo selvatici, d20 ≥ PS attuali del selvatico (catchCd)
           final wildOpp = identical(p, a) ? b : a;
           // al tavolo il dado l'ha tirato il giocatore e un altro l'ha approvato (catch_ok); dal vivo lo tira la app
           final table = p['catch_ok'] is bool;
           final roll = table ? 0 : (rnd ?? _rnd).nextInt(20) + 1;
-          final hit = table ? p['catch_ok'] == true : roll >= kCatchRoll;
+          final hit = table ? p['catch_ok'] == true : roll >= catchCd(wildOpp);
           p.remove('catch_ok');
-          final dice = table ? 'dado al tavolo' : 'dado $roll';
+          final dice = table ? 'dado al tavolo, serviva ${catchCd(wildOpp)}' : 'dado $roll, serviva ${catchCd(wildOpp)}';
           if (data['wild'] == true &&
               _i(wildOpp['current_hp']) > 0 &&
-              _i(wildOpp['current_hp']) <= kCatchMaxHp &&
               hit) {
             p['captured'] = true;
             log.write('$name lancia un Prisma ($dice)... ${wildOpp['pokemon_name']} è catturato!\n');

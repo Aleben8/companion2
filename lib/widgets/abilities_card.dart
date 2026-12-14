@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -113,7 +114,6 @@ class _AbilityOfferCardState extends State<AbilityOfferCard> {
     if (!mounted) return;
     final offer = [for (final k in offerKeys) if (abilityDef(k) != null) abilityDef(k)!];
     final notice = [for (final k in noticeKeys) if (abilityDef(k) != null) abilityDef(k)!];
-    final pk = context.read<Session>().pokemon;
     _open = true;
     await showDialog<void>(
       context: context,
@@ -128,9 +128,8 @@ class _AbilityOfferCardState extends State<AbilityOfferCard> {
               Container(
                 margin: const EdgeInsets.only(top: 10),
                 padding: const EdgeInsets.all(10),
-                decoration: _offerBox(d, _fromCompanion(pk, d)),
+                decoration: _offerBox(d),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  if (_fromCompanion(pk, d)) _companionTag(pk),
                   AbilityTile(d),
                   if (offer.isNotEmpty) ...[
                     const SizedBox(height: 8),
@@ -212,9 +211,8 @@ class _AbilityOfferCardState extends State<AbilityOfferCard> {
               Container(
                 margin: const EdgeInsets.only(top: 10),
                 padding: const EdgeInsets.all(10),
-                decoration: _offerBox(d, _fromCompanion(pk, d)),
+                decoration: _offerBox(d),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  if (_fromCompanion(pk, d)) _companionTag(pk),
                   AbilityTile(d),
                   const SizedBox(height: 8),
                   DropButton(
@@ -348,6 +346,136 @@ class _AbilitiesCardState extends State<AbilitiesCard> {
         ]),
       );
 
+  /// Segna l'abilità come vista: smette di brillare.
+  void _seen(Map<String, dynamic> pk, String key) {
+    final seen = pk['abilitySeen'];
+    if (seen is List && seen.contains(key)) return;
+    context.read<Session>().pokemonRef.set({
+      'abilitySeen': FieldValue.arrayUnion([key])
+    }, SetOptions(merge: true));
+  }
+
+  void _explain(AbilityDef d, Map<String, dynamic> pk) {
+    _seen(pk, d.key);
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(d.name),
+        content: Text('${d.text}\n\nRicarica ${cooldownFor(pk, d)} giri. ${catchAbilitiesOf(pk).contains(d.key) ? 'Viene da una cattura.' : ''}'),
+        actions: [FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('Ok'))],
+      ),
+    );
+  }
+
+  /// "Pronta", "Tra 2 giri" o il motivo per cui ora non si può.
+  static String _status(String? block, bool running) {
+    if (running) return 'In corso';
+    if (block == null) return 'Pronta';
+    final m = RegExp(r'Pronta tra (\d+) gir').firstMatch(block);
+    if (m != null) return 'Tra ${m.group(1)} ${m.group(1) == '1' ? 'giro' : 'giri'}';
+    return block;
+  }
+
+  /// Barra delle abilità (pilot-2.md 2): un bottone grande per ogni attiva con icona, nome e stato; tenendo premuto si
+  /// legge cosa fa; la prima volta che è pronta brilla finché non la usi o la apri. Sopra, la scelta in sospeso
+  /// quando una cattura porta la terza abilità.
+  Widget _bar(Map<String, dynamic> pk, String? party, Map<String, dynamic>? st, Map<String, dynamic>? user,
+      List<AbilityDef> actives, List<AbilityDef> passives) {
+    final me = context.read<Session>().userName!;
+    final started = st?['started'] == true;
+    final round = _i(st?['round']);
+    final seen = {for (final k in (pk['abilitySeen'] as List? ?? const [])) '$k'};
+    final catches = catchAbilitiesOf(pk);
+    final pending = pk['pendingCatchAbility'] is String ? abilityDef(pk['pendingCatchAbility'] as String) : null;
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (pending != null) _pendingChoice(pk, pending),
+        const Text('Le tue abilità', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+        const SizedBox(height: 6),
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          for (final d in actives)
+            Builder(builder: (_) {
+              final block = !started || party == null
+                  ? 'La partita non è ancora iniziata'
+                  : abilityBlock(pk, d.key, round) ?? AbilityService.abilityActBlock(st, user, me, d);
+              final running = activeAbility(pk, round) == d.key;
+              final ready = block == null;
+              return _AbilityButton(
+                def: d,
+                status: _status(block, running),
+                ready: ready,
+                glow: ready && !seen.contains(d.key),
+                fromCatch: catches.contains(d.key),
+                busy: _busy,
+                onTap: ready
+                    ? () {
+                        _seen(pk, d.key);
+                        _use(d, party!, st);
+                      }
+                    : () => _explain(d, pk),
+                onLongPress: () => _explain(d, pk),
+              );
+            }),
+        ]),
+        if (passives.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          Wrap(spacing: 6, runSpacing: 6, children: [
+            for (final d in passives)
+              GestureDetector(
+                onTap: () => _explain(d, pk),
+                child: InfoChip('${d.name} (passiva)', color: typeColors(d.type).first),
+              ),
+          ]),
+        ],
+      ]),
+    );
+  }
+
+  /// Terza abilità dalle catture: quale lasciare (anche la nuova, per tenere le tue).
+  Widget _pendingChoice(Map<String, dynamic> pk, AbilityDef pending) {
+    final uid = context.read<Session>().userName!;
+    final options = [for (final k in catchAbilitiesOf(pk)) abilityDef(k)!, pending];
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Pal.tint(const Color(0xFFEAF6FD)),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFF84A9F5), width: 2),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text('Nuova abilità dalla cattura: ${pending.name}', style: const TextStyle(fontWeight: FontWeight.w800)),
+        const SizedBox(height: 4),
+        Text('Le abilità delle catture sono al massimo $kMaxCatchAbilities: scegli quale lasciare.',
+            style: TextStyle(color: Pal.sub, fontSize: 12)),
+        for (final d in options)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Row(children: [
+              Expanded(child: AbilityTile(d, dense: true)),
+              const SizedBox(width: 8),
+              OutlinedButton(
+                onPressed: _busy
+                    ? null
+                    : () async {
+                        setState(() => _busy = true);
+                        try {
+                          await AbilityService.resolveCatchAbility(uid, d.key);
+                          if (mounted) snack(context, 'Hai lasciato ${d.name}');
+                        } catch (e) {
+                          if (mounted) snack(context, _err(e), error: true);
+                        }
+                        if (mounted) setState(() => _busy = false);
+                      },
+                child: Text(d.key == pending.key ? 'Non prenderla' : 'Lascia'),
+              ),
+            ]),
+          ),
+      ]),
+    );
+  }
+
   @override
   Widget build(BuildContext context) => StreamBuilder<Map<String, dynamic>>(
       // regole del tavolo per agire (mai due volte di fila, fermo...) e attese dal vivo
@@ -361,8 +489,8 @@ class _AbilitiesCardState extends State<AbilitiesCard> {
         final have = [for (final k in unlockedAbilities(pk)) abilityDef(k)!];
         final actives = have.where((d) => d.active).toList();
         final passives = have.where((d) => !d.active).toList();
-        // la versione compatta (Tavolo) non c'è finché il Pokémon non ha abilità
-        if (widget.compact && have.isEmpty) return const SizedBox.shrink();
+        // la barra (Tavolo) non c'è finché il Pokémon non ha abilità (né una scelta in sospeso)
+        if (widget.compact && have.isEmpty && pk['pendingCatchAbility'] == null) return const SizedBox.shrink();
         final complete = kitComplete(pk);
         final body = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           for (final d in actives)
@@ -390,7 +518,7 @@ class _AbilitiesCardState extends State<AbilitiesCard> {
               );
             }),
           if (!widget.compact) ...[
-            for (var i = actives.length; i < kMaxActives; i++)
+            for (var i = actives.where((d) => !catchAbilitiesOf(pk).contains(d.key)).length; i < kMaxActives; i++)
               if (!complete) _slot('Attiva: si sblocca con il prossimo badge'),
             for (final d in passives)
               Container(
@@ -412,13 +540,7 @@ class _AbilitiesCardState extends State<AbilitiesCard> {
               ),
         ]);
         if (widget.compact) {
-          return Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              const Text('Abilità', style: TextStyle(fontWeight: FontWeight.w800)),
-              body,
-            ]),
-          );
+          return _bar(pk, party, st, uSnap.data, actives, passives);
         }
         return DropCard(
           colors: typeColors(pokemonTypes(pk).firstOrNull),
@@ -436,56 +558,122 @@ class _AbilitiesCardState extends State<AbilitiesCard> {
       }));
 }
 
-/// La carta viene dal compagno (terza carta della "Nuova abilità")?
-bool _fromCompanion(Map<String, dynamic>? pk, AbilityDef d) {
-  final f = familyOfAbility(d.key)?.key;
-  return f != null && f == pk?['companionFamily'] && f != familyOfPokemon(pk)?.key;
-}
-
-/// Bordo della carta: quella del compagno ha il bordo doppio azzurro, come il cristallo.
-BoxDecoration _offerBox(AbilityDef d, bool companion) => BoxDecoration(
-      color: companion ? Pal.tint(const Color(0xFFEAF6FD)) : Pal.card,
+/// Bordo della carta.
+BoxDecoration _offerBox(AbilityDef d) => BoxDecoration(
+      color: Pal.card,
       borderRadius: BorderRadius.circular(14),
-      border: Border.all(color: companion ? const Color(0xFF84A9F5) : typeColors(d.type).first, width: companion ? 3 : 1.5),
+      border: Border.all(color: typeColors(d.type).first, width: 1.5),
     );
 
-/// "Dal tuo compagno": cristallo e nome della cattura.
-Widget _companionTag(Map<String, dynamic>? pk) {
-  final fam = familyDef('${pk?['companionFamily'] ?? ''}');
-  return Padding(
-    padding: const EdgeInsets.only(bottom: 6),
-    child: Row(children: [
-      Image.asset('assets/images/icons/spilla_cristallo.png', width: 22, height: 22),
-      const SizedBox(width: 6),
-      Expanded(
-        child: Text('Dal tuo compagno${fam != null ? ' · famiglia ${fam.name}' : ''}',
-            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Color(0xFF5A7FD6))),
-      ),
-    ]),
-  );
-}
-
-/// Famiglia del Pokémon (e del compagno, se c'è): da lì vengono le abilità.
+/// Famiglie del Pokémon (tipo doppio: due): da lì vengono le abilità.
 Widget _familyLine(Map<String, dynamic> pk) {
-  final f = familyOfPokemon(pk);
-  if (f == null) return const SizedBox.shrink();
-  final comp = familyDef('${pk['companionFamily'] ?? ''}');
+  final fams = familiesOfPokemon(pk);
+  if (fams.isEmpty) return const SizedBox.shrink();
   return Padding(
     padding: const EdgeInsets.only(bottom: 6),
     child: Wrap(spacing: 8, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
-      Row(mainAxisSize: MainAxisSize.min, children: [
-        Icon(f.icon, size: 16, color: typeColors(f.types.first).first),
-        const SizedBox(width: 4),
-        Text('Famiglia ${f.name}', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12)),
-      ]),
-      if (comp != null && comp.key != f.key)
+      for (final f in fams)
         Row(mainAxisSize: MainAxisSize.min, children: [
-          Image.asset('assets/images/icons/spilla_cristallo.png', width: 16, height: 16),
+          Icon(f.icon, size: 16, color: typeColors(f.types.first).first),
           const SizedBox(width: 4),
-          Text('Compagno: ${comp.name}', style: TextStyle(fontSize: 12, color: Pal.sub)),
+          Text('Famiglia ${f.name}', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12)),
         ]),
     ]),
   );
+}
+
+/// Bottone grande della barra: icona del tipo, nome, stato; brilla quando è pronta e non l'hai ancora vista.
+class _AbilityButton extends StatefulWidget {
+  final AbilityDef def;
+  final String status;
+  final bool ready, glow, fromCatch, busy;
+  final VoidCallback onTap, onLongPress;
+  const _AbilityButton({
+    required this.def,
+    required this.status,
+    required this.ready,
+    required this.glow,
+    required this.fromCatch,
+    required this.busy,
+    required this.onTap,
+    required this.onLongPress,
+  });
+  @override
+  State<_AbilityButton> createState() => _AbilityButtonState();
+}
+
+class _AbilityButtonState extends State<_AbilityButton> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 900));
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.glow) _c.repeat(reverse: true);
+  }
+
+  @override
+  void didUpdateWidget(covariant _AbilityButton old) {
+    super.didUpdateWidget(old);
+    if (widget.glow && !_c.isAnimating) _c.repeat(reverse: true);
+    if (!widget.glow && _c.isAnimating) _c.stop();
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final col = typeColors(widget.def.type);
+    return AnimatedBuilder(
+      animation: _c,
+      builder: (context, child) => Container(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(16),
+          boxShadow: widget.glow
+              ? [BoxShadow(color: col.first.withOpacity(0.25 + 0.45 * _c.value), blurRadius: 6 + 12 * _c.value, spreadRadius: 1)]
+              : const [],
+        ),
+        child: child,
+      ),
+      child: Material(
+        color: widget.ready ? col.first : Pal.card,
+        borderRadius: BorderRadius.circular(16),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: widget.busy ? null : widget.onTap,
+          onLongPress: widget.onLongPress,
+          child: Container(
+            width: 150,
+            padding: const EdgeInsets.fromLTRB(10, 10, 10, 10),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: col.first, width: 2),
+            ),
+            child: Row(children: [
+              TypeIcon(widget.def.type, size: 30),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(widget.def.name,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                          fontWeight: FontWeight.w800, fontSize: 13, color: widget.ready ? Colors.white : Pal.ink)),
+                  Text(widget.fromCatch ? '${widget.status} · cattura' : widget.status,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 11, color: widget.ready ? Colors.white : Pal.sub, fontWeight: FontWeight.w700)),
+                ]),
+              ),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class _Cancel implements Exception {

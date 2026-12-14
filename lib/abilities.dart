@@ -25,7 +25,7 @@ import 'progress.dart';
 // ---- Regole (modificale qui) --------------------------------------------------
 const int kMaxActives = 2; // attive nel kit completo
 const int kMaxPassives = 1; // passive nel kit completo
-const int kAbilityChoices = 2; // abilità estratte a ogni "Nuova abilità" (più la carta del compagno)
+const int kAbilityChoices = 2; // abilità estratte a ogni "Nuova abilità"
 const int kAbilityActionCost = 1; // al tavolo un'attiva costa 1 azione
 const int kLiveAbilityWaitMinutes = 1; // dal vivo: attesa breve dopo un'attiva
 const int kNextBattleRounds = 2; // "nella prossima lotta entro 2 giri"
@@ -273,26 +273,46 @@ List<String> pokemonTypes(Map<String, dynamic>? pokemon) {
   ];
 }
 
-/// Le abilità del compagno ancora prendibili: solo se c'è un legame e non ne è ancora stata presa una.
-List<AbilityDef> companionPool(Map<String, dynamic>? pokemon) {
-  final fam = pokemon?['companionFamily'];
-  if (fam is! String || fam.isEmpty) return const [];
-  final taken = pokemon?['companionAbility'];
-  if (taken is String && taken.isNotEmpty) return const [];
-  if (familiesOfPokemon(pokemon).any((f) => f.key == fam)) return const [];
-  return abilitiesOfFamily(fam);
+/// Riserva del Pokémon: le abilità delle famiglie dei suoi tipi (tipo doppio: entrambe).
+List<AbilityDef> abilityPool(Map<String, dynamic>? pokemon) =>
+    [for (final f in familiesOfPokemon(pokemon)) ...abilitiesOfFamily(f.key)];
+
+/// Abilità delle catture tenute al massimo (pilot-2.md 2): non contano nel kit.
+const int kMaxCatchAbilities = 2;
+
+/// Abilità del kit (campo `abilities`: iniziale, livelli, Anima Zenit). Quella presa con il vecchio compagno
+/// (`companionAbility`) conta come abilità di una cattura.
+List<String> kitAbilities(Map<String, dynamic>? pokemon) {
+  final comp = '${pokemon?['companionAbility'] ?? ''}';
+  return [
+    for (final k in (pokemon?['abilities'] as List? ?? const []))
+      if (abilityDef(currentAbilityKey('$k')) != null && '$k' != comp) currentAbilityKey('$k'),
+  ];
 }
 
-/// Riserva del Pokémon: le 3 abilità della sua famiglia, più quelle della famiglia del compagno (al massimo una).
-List<AbilityDef> abilityPool(Map<String, dynamic>? pokemon) =>
-    // tipo doppio: la riserva comprende le abilità delle famiglie di entrambi i tipi
-    [for (final f in familiesOfPokemon(pokemon)) ...abilitiesOfFamily(f.key), ...companionPool(pokemon)];
+/// Abilità delle catture (campo `catchAbilities`, più quella del vecchio compagno), al massimo [kMaxCatchAbilities].
+List<String> catchAbilitiesOf(Map<String, dynamic>? pokemon) {
+  final out = <String>[];
+  for (final k in [...(pokemon?['catchAbilities'] as List? ?? const []), pokemon?['companionAbility']]) {
+    if (k == null || abilityDef(currentAbilityKey('$k')) == null) continue;
+    final key = currentAbilityKey('$k');
+    if (!out.contains(key)) out.add(key);
+  }
+  return out.take(kMaxCatchAbilities).toList();
+}
 
-/// Chiavi sbloccate (documento del Pokémon).
-List<String> unlockedAbilities(Map<String, dynamic>? pokemon) => [
-      for (final k in (pokemon?['abilities'] as List? ?? const []))
-        if (abilityDef(currentAbilityKey('$k')) != null) currentAbilityKey('$k'),
-    ];
+/// Tutte le abilità che il Pokémon può usare: kit più catture.
+List<String> unlockedAbilities(Map<String, dynamic>? pokemon) =>
+    {...kitAbilities(pokemon), ...catchAbilitiesOf(pokemon)}.toList();
+
+/// Abilità che si ottiene catturando un Pokémon della famiglia [family]: un'attiva a caso tra quelle che non hai
+/// (null = le hai già tutte).
+String? catchAbilityFor(Map<String, dynamic>? pokemon, String? family, {Random? rnd}) {
+  final have = unlockedAbilities(pokemon);
+  final can = [for (final a in abilitiesOfFamily(family)) if (a.active && !have.contains(a.key)) a.key];
+  if (can.isEmpty) return null;
+  return can[(rnd ?? Random()).nextInt(can.length)];
+}
 
 /// Forgia è uscita con il crafting (pilot-2.md 4.2): chi l'aveva ha Rinforzo.
 String currentAbilityKey(String key) => key == Ab.forgia ? Ab.rinforzo : key;
@@ -310,28 +330,20 @@ bool _fits(AbilityDef a, List<String> have) {
 
 /// Abilità che si possono ancora sbloccare rispettando il kit massimo (anche quelle del compagno).
 List<AbilityDef> unlockableAbilities(Map<String, dynamic>? pokemon) {
-  final have = unlockedAbilities(pokemon);
-  return [for (final a in abilityPool(pokemon)) if (!have.contains(a.key) && _fits(a, have)) a];
+  final kit = kitAbilities(pokemon), all = unlockedAbilities(pokemon);
+  return [for (final a in abilityPool(pokemon)) if (!all.contains(a.key) && _fits(a, kit)) a];
 }
 
 bool kitComplete(Map<String, dynamic>? pokemon) => unlockableAbilities(pokemon).isEmpty;
 
-/// L'abilità [key] viene dal compagno (non dalla famiglia del Pokémon)?
-bool isCompanionAbility(Map<String, dynamic>? pokemon, String key) =>
-    companionPool(pokemon).any((a) => a.key == key) &&
-    !familiesOfPokemon(pokemon).any((f) => f.key == familyOfAbility(key)?.key);
-
-/// Cosa succede a una "Nuova abilità" (livello o Anima Zenit): [offer] = le carte da cui scegliere (2 della famiglia
-/// più, se c'è un compagno, una terza delle sue); [unlock] = sbloccata subito (una sola possibile).
+/// Cosa succede a una "Nuova abilità" (livello o Anima Zenit): [offer] = le carte da cui scegliere (2 delle tue
+/// famiglie); [unlock] = sbloccata subito (una sola possibile).
 ({List<String> offer, List<String> unlock}) badgeReward(Map<String, dynamic>? pokemon, {Random? rnd}) {
   final r = rnd ?? Random();
   final can = unlockableAbilities(pokemon);
   if (can.isEmpty) return (offer: const [], unlock: const []);
   if (can.length == 1) return (offer: const [], unlock: [can.first.key]);
-  final comp = {for (final a in companionPool(pokemon)) a.key};
-  final own = [for (final a in can) if (!comp.contains(a.key)) a.key]..shuffle(r);
-  final theirs = [for (final a in can) if (comp.contains(a.key)) a.key]..shuffle(r);
-  final offer = [...own.take(kAbilityChoices), if (theirs.isNotEmpty) theirs.first];
+  final offer = ([for (final a in can) a.key]..shuffle(r)).take(kAbilityChoices).toList();
   return offer.length == 1 ? (offer: const [], unlock: offer) : (offer: offer, unlock: const []);
 }
 

@@ -1,8 +1,10 @@
 import 'dart:math';
 
 import 'package:companion2/abilities.dart';
+import 'package:companion2/items.dart';
 import 'package:companion2/constants.dart';
 import 'package:companion2/families.dart';
+import 'package:companion2/gyms.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -45,30 +47,38 @@ void main() {
     expect(badgeReward(pk).unlock, isEmpty);
   });
 
-  test('compagno: terza carta della sua famiglia, al massimo una, kit 2+1', () {
-    final pk = <String, dynamic>{'PkmTypePrim': 'Drago', 'companionFamily': Fam.fiamma, 'abilities': <String>[]};
-    final r = badgeReward(pk, rnd: Random(3));
-    expect(r.offer.length, 3);
-    final comp = r.offer.last;
-    expect(familyDef(Fam.fiamma)!.abilities, contains(comp));
-    // Arcano ne ha molte: le carte della famiglia restano 2
-    expect(r.offer.where((k) => familyOfAbility(k)?.key == Fam.arcano).length, 2);
-    expect(isCompanionAbility(pk, comp), isTrue);
-    expect(isCompanionAbility(pk, r.offer.first), isFalse);
-    pk['abilities'] = [comp];
-    pk['companionAbility'] = comp;
-    expect(companionPool(pk), isEmpty);
-    for (var i = 0; i < 3 && !kitComplete(pk); i++) {
+  test('catture: un\'attiva della famiglia, fuori dal kit, al massimo 2; il vecchio compagno conta come cattura', () {
+    final pk = <String, dynamic>{'PkmTypePrim': 'Drago', 'abilities': <String>[]};
+    final got = catchAbilityFor(pk, Fam.fiamma, rnd: Random(3))!;
+    expect(abilityDef(got)!.active, isTrue);
+    expect(familyDef(Fam.fiamma)!.abilities, contains(got));
+    pk['catchAbilities'] = [got];
+    expect(hasAbility(pk, got), isTrue);
+    expect(kitAbilities(pk), isEmpty);
+    // le catture non tolgono posto al kit: si completa comunque con 2 attive e 1 passiva delle proprie famiglie
+    for (var i = 0; i < 5 && !kitComplete(pk); i++) {
       final r = badgeReward(pk, rnd: Random(i));
-      expect(r.offer.where((k) => familyOfAbility(k)?.key == Fam.fiamma), isEmpty);
-      final got = r.offer.isNotEmpty ? r.offer.first : r.unlock.first;
-      pk['abilities'] = [...pk['abilities'] as List, got];
+      final k = r.offer.isNotEmpty ? r.offer.first : r.unlock.first;
+      pk['abilities'] = [...pk['abilities'] as List, k];
     }
-    final have = unlockedAbilities(pk).map((k) => abilityDef(k)!).toList();
-    expect(have.where((a) => a.active).length, kMaxActives);
-    expect(have.where((a) => !a.active).length, kMaxPassives);
-    // compagno della stessa famiglia: niente terza carta
-    expect(companionPool({'PkmTypePrim': 'Psico', 'companionFamily': Fam.spirito}), isEmpty);
+    final kit = kitAbilities(pk).map((k) => abilityDef(k)!).toList();
+    expect(kit.where((a) => a.active).length, kMaxActives);
+    expect(kit.where((a) => !a.active).length, kMaxPassives);
+    // tutte le attive della famiglia già prese: nessuna abilità
+    final fireActives = [for (final a in abilitiesOfFamily(Fam.fiamma)) if (a.active) a.key];
+    expect(catchAbilityFor({'catchAbilities': fireActives}, Fam.fiamma), isNull);
+    // vecchio compagno: la sua abilità è una delle catture, non del kit
+    final old = {'PkmTypePrim': 'Drago', 'abilities': [Ab.ardore, Ab.benedizione], 'companionAbility': Ab.ardore};
+    expect(catchAbilitiesOf(old), [Ab.ardore]);
+    expect(kitAbilities(old), [Ab.benedizione]);
+    expect(catchAbilitiesOf({'catchAbilities': [Ab.ardore, Ab.fiammata, Ab.pioggia]}).length, kMaxCatchAbilities);
+  });
+
+  test('cattura: la CD è uguale ai PS del selvatico', () {
+    expect(catchCd({'current_hp': 20}), 20);
+    expect(catchCd({'current_hp': 12}), 12);
+    expect(catchCd({'current_hp': 3}), 3);
+    expect(kWildHp, 20);
   });
 
   test('selvatici: famiglia dalla tabella della zona, tipo della famiglia', () {

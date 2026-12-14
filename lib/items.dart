@@ -155,8 +155,9 @@ const Map<ItemId, int> kStartingInventory = {
 };
 
 const int kStartingPokeballs = 3; // Prisma nella dotazione iniziale (e a ogni nuova partita chi ne ha meno arriva a 3)
-const int kCatchMaxHp = 4; // si lancia il Prisma quando il selvatico ha al massimo 4 PS...
-const int kCatchRoll = 15; // ...e la cattura riesce con d20 ≥ 15
+/// Cattura (pilot-2.md 3.3): la difficoltà è uguale ai PS attuali del selvatico (a vita piena 20, a 3 PS serve 3).
+/// Il Prisma si lancia in qualsiasi momento della lotta; un selvatico a 0 PS non si cattura più.
+int catchCd(Map? wild) => ((wild?['current_hp'] as num?)?.toInt() ?? 20).clamp(1, 20);
 
 /// Assortimento base di ogni emporio locale (più la protezione del suo bioma).
 const List<ItemId> kBasicStock = [ItemId.pozione, ItemId.repellente, ItemId.antidoto, ItemId.elisir, ItemId.sensore, ItemId.pokeball];
@@ -340,8 +341,9 @@ const List<ItemDef> kItems = [
   ItemDef(
     ItemId.pokeball,
     'Prisma',
-    'Cattura un Pokémon selvatico indebolito: quando ha $kCatchMaxHp PS o meno, in lotta compare "Lancia Prisma" '
-        '(al tavolo tiri il d20 e un altro giocatore approva se hai fatto $kCatchRoll o più; se fallisce il Prisma è perso). Una cattura per zona conta per la via della Cattura.',
+    'Cattura un Pokémon selvatico, in qualsiasi momento della lotta: serve un d20 pari o superiore ai suoi PS '
+        '(a vita piena 20, a 3 PS basta 3). Al tavolo tiri il d20 e un altro giocatore approva. Se fallisce il Prisma è '
+        'perso e il selvatico agisce. Catturandolo ottieni subito un’abilità della sua famiglia.',
     'Si lancia in lotta contro un selvatico. Il leggendario non si cattura.',
     [Color(0xFFE05A4F), Color(0xFFF2A49C)],
     category: ItemCategory.battaglia,
@@ -543,7 +545,7 @@ const List<ItemDef> kItems = [
     ItemId.anima,
     'Anima Zenit',
     'Un frammento di cristallo che ha assorbito lo spirito di un Pokémon. Vale come una "Nuova abilità": scegli tra '
-        'le carte della tua famiglia (e del compagno, se c\'è). Si trova di rado cercando o scavando nei settori impervi '
+        'le carte delle tue famiglie. Si trova di rado cercando o scavando nei settori impervi '
         '($kAnimaSearchPct%) e vincendo in PvP contro un giocatore di livello più alto ($kAnimaPvpPct%). Non si compra e '
         'non si scambia (massimo 1 in borsa).',
     'Si usa dalla borsa, fuori dalla lotta: costa 1 azione. Inutile con il kit completo.',

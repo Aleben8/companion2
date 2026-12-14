@@ -1,9 +1,9 @@
 /// Famiglie di elementi (abilita.md, seconda versione del 12 dicembre).
 ///
 /// I 18 tipi restano (aspetto, mosse, debolezze e resistenze in lotta) ma sono raggruppati in 10 famiglie.
-/// Ogni Pokémon ha un solo tipo; la sua famiglia viene dal tipo (`PkmTypePrim`). Ogni famiglia ha 2 attive e
-/// 1 passiva. Un **compagno** (un Pokémon catturato con cui si stringe un legame) aggiunge alla riserva le 3
-/// abilità della sua famiglia, ma se ne può prendere al massimo una.
+/// Le famiglie vengono dai tipi del Pokémon (`PkmTypePrim` e, con il tipo doppio, `PkmTypeSec`). Ogni famiglia ha
+/// 2 attive e 1 passiva (più le abilità della prima versione dei suoi tipi). Le catture danno un'attiva della
+/// famiglia del catturato (pilot-2.md 2).
 library;
 
 import 'dart:math';

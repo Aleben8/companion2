@@ -593,6 +593,8 @@ class _TableTabState extends State<TableTab> {
                     if (table) _localsRequests(),
                     if (table) ...[
                       _positionCard(pos, st: st, events: events, me: me, user: uSnap.data),
+                      // barra delle abilità, sempre visibile sotto "La tua posizione" (pilot-2.md 2)
+                      if (pos != null) AbilitiesCard(compact: true, onBattle: widget.onBattle),
                     ] else ...[
                       _positionCard(pos, st: st, user: uSnap.data),
                       ..._eventCards(events, st!, pos, me),
@@ -756,8 +758,8 @@ class _TableTabState extends State<TableTab> {
         Text('Un ${wild['name']} selvatico!', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
         Text('${z.name}, settore ${wild['sector']}', style: TextStyle(color: Pal.sub, fontSize: 12)),
         const SizedBox(height: 6),
-        Text('Ha $kWildHp PS. Se lo abbatti prendi $kXpWild PE (niente monete). Se lo indebolisci fino a $kCatchMaxHp PS o meno puoi lanciare un Prisma e '
-            'catturarlo (d20 ≥ $kCatchRoll): +$kCoinsWild 🪙 e una cattura per questa zona. '
+        Text('Ha $kWildHp PS. Se lo abbatti prendi $kXpWild PE (niente monete). In lotta puoi lanciare un Prisma quando vuoi: '
+            'serve un d20 pari ai suoi PS (più lo indebolisci, più è facile). Catturandolo: +$kCoinsWild 🪙 e un’abilità della sua famiglia. '
             'Fuggire costa $kWildFleeCost azione.', style: const TextStyle(fontSize: 12)),
         const SizedBox(height: 10),
         Row(children: [
@@ -1376,7 +1378,6 @@ class _TableTabState extends State<TableTab> {
           _champion(pos, st, user),
           _title(pos, st, user),
           _myLegendary(user),
-          AbilitiesCard(compact: true, onBattle: widget.onBattle),
         ] else if (!kTableMode) ...[
           const SizedBox(height: 10),
           DropButton(

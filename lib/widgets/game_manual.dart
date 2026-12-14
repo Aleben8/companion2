@@ -207,8 +207,8 @@ final List<(String, List<String>)> _sections = [
           '${((kWildChanceBySector[SectorType.selvaggio] ?? 0) * 100).round()}%, impervio '
           '${((kWildChanceBySector[SectorType.impervio] ?? 0) * 100).round()}%, passaggio '
           '${((kWildChanceBySector[SectorType.passaggio] ?? 0) * 100).round()}% (mai nei rifugi e nella Gilda).',
-      'I selvatici hanno $kWildHp PS: portali a $kCatchMaxHp PS o meno e lancia un Prisma: tiri il d20 al tavolo e un altro '
-          'giocatore approva se hai fatto $kCatchRoll o più. '
+      'I selvatici hanno $kWildHp PS. Il Prisma si lancia quando vuoi durante la lotta: la difficoltà è uguale ai PS del '
+          'selvatico (a vita piena 20, a 3 PS basta 3). Tiri il d20 al tavolo e un altro giocatore approva. '
           'Se li abbatti prendi solo i punti esperienza.',
       'Impervio: entrare costa di più, le tracce si vedono meglio, cercando trovi strumenti più spesso. Qui compare il '
           'leggendario.',
@@ -318,7 +318,7 @@ final List<(String, List<String>)> _sections = [
     ],
   ),
   (
-    'Famiglie, abilità e compagno',
+    'Famiglie, abilità e catture',
     [
       'Ogni tipo sta in una delle 11 famiglie (Fiamma, Marea, Gelo, Natura, Terra, Tempesta, Acciaio, Arcano, Spirito, '
           'Notte, Comune). Ogni famiglia ha le sue abilità, attive e passive.',
@@ -332,10 +332,12 @@ final List<(String, List<String>)> _sections = [
       'Le mosse si creano solo dei tuoi tipi. Una Pergamena insegna una mossa di qualsiasi tipo: del tuo tipo fa '
           '+$kSameTypeMoveBonus danno, di un altro tipo −$kOtherTypeMoveMalus, di un tipo a cui sei debole '
           '−$kWeakTypeMoveMalus (minimo 1). Le mosse di altri tipi create prima restano, come Pergamene.',
-      'Catturando un selvatico (Prisma) lo trovi nella scheda Catture della tab Statistiche. Con una cattura di '
-          'un’altra famiglia puoi stringere un legame (non costa azioni): diventa il tuo compagno, segnato dal cristallo.',
-      'Con un compagno, alla Nuova abilità compare una terza carta della sua famiglia. Se la prendi il legame diventa '
-          'definitivo; puoi prenderne al massimo una. Catture e compagno si azzerano a ogni nuova partita.',
+      'Catturando un selvatico (Prisma) ottieni subito un’attiva a caso della sua famiglia, tra quelle che non hai. Le '
+          'abilità delle catture non contano nel kit, ma ne tieni al massimo $kMaxCatchAbilities: alla terza la app ti '
+          'chiede quale lasciare. Le catture sono nella scheda Catture della tab Statistiche e si azzerano a ogni nuova '
+          'partita.',
+      'Le attive sono nella barra delle abilità della tab Tavolo, sotto "La tua posizione": "Pronta" o "Tra 2 giri". '
+          'Tieni premuto un bottone per leggere cosa fa. Vale sempre: un’attiva per giro, ricarica, 1 azione.',
       'Anima Zenit: vale una Nuova abilità. Si trova di rado cercando o scavando nei settori impervi ($kAnimaSearchPct%) '
           'e vincendo in PvP contro un giocatore di livello più alto ($kAnimaPvpPct%). Si usa dalla borsa (1 azione).',
       'Quadrifoglio: ritiri un dado dopo un fallimento. In lotta, se il dado del tuo attacco esce sotto il $kCloverBelow, '

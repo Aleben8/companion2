@@ -394,6 +394,24 @@ nei testi sono **magiche** (`MoveTypo` resta `Speciale`). I capipalestra hanno s
 - Immagini: gli sprite vecchi di Repellente, Fune, Caramella, Calmanella, Radar e Revitalizzante non si usano più
   (`ItemDef.hasArt`): icona provvisoria sul colore dello strumento finché non arrivano quelle nuove.
 
+## Cattura e abilità dalle catture (pilot-2.md 2 e 3.3)
+
+- **Cattura con CD = PS**: i selvatici hanno `kWildHp` 20 PS; la CD è `catchCd(selvatico)` = i PS attuali (a vita piena
+  20, a 3 PS basta 3). Il Prisma si lancia in qualsiasi momento della lotta ("Lancia il Prisma: serve 12"); se fallisce
+  è perso e il selvatico agisce; a 0 PS non si cattura più. Al tavolo la richiesta all'approvatore porta la CD
+  (`requestCatch(cd:)`, `catchPending.cd`). Spariscono `kCatchMaxHp` e `kCatchRoll`.
+- **Abilità dalle catture**: `AbilityService.grantCatchAbility` dà un'attiva a caso della famiglia del catturato tra
+  quelle che non hai (`catchAbilityFor`; nessuna se le hai tutte), salvata in `catchAbilities` (massimo
+  `kMaxCatchAbilities` 2, non contano nel kit: `kitAbilities` vs `unlockedAbilities`). Alla terza resta in
+  `pendingCatchAbility` e la barra chiede quale lasciare (`resolveCatchAbility`, anche la nuova). La cattura in
+  `gameCatches` ricorda l'abilità ottenuta (`ability`). Si azzerano a ogni nuova partita.
+- **Esce il compagno**: niente legame né terza carta (`companionPool`, `isCompanionAbility`, bond/unbond tolti). Chi
+  aveva preso un'abilità dal compagno la tiene come abilità di una cattura (`companionAbility` letto da
+  `catchAbilitiesOf`, escluso da `kitAbilities`).
+- **Barra delle abilità** (tab Tavolo, sotto "La tua posizione"; `AbilitiesCard(compact: true)`): un bottone grande per
+  ogni attiva con icona, nome e stato ("Pronta", "Tra 2 giri", "In corso" o il motivo); tenendo premuto si legge cosa
+  fa; brilla quando è pronta finché non la usi o la apri (`abilitySeen` sul Pokémon). Le passive come etichette.
+
 ## Punti esperienza e livelli
 
 Dopo il pilot del 10 dicembre (`esperienza-livelli.md`). Regole pure in `lib/progress.dart`, servizio in
