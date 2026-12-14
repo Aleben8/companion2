@@ -274,6 +274,7 @@ class TableService {
           'myLegendary': FieldValue.delete(),
           'gameLevel': FieldValue.delete(), // livello della partita (copia di quello sul Pokémon)
           'forcedBattle': FieldValue.delete(),
+          'duelRequest': FieldValue.delete(),
           'ambush': FieldValue.delete(),
           // contatori dei titoli
           ...TitleService.resetUserFields(),
@@ -580,6 +581,7 @@ class TableService {
     final before = TableClock.round;
     TableClock.round = round;
     await advanceEvents(party, round);
+    await _guildRollCall(party, round);
     // Fotosintesi: +2 PS a ogni nuovo giro (anche dal vivo)
     final passed = (before > 0 && round > before) ? round - before : 1;
     for (final p in (await PartyService.players(party).get()).docs) {
@@ -793,6 +795,96 @@ class TableService {
     }
   }
 
+  // ------------------------------------------------------ sfida nella regione (pilot-2.md 6.2)
+
+  /// [uid] sfida [target] se è nella sua stessa regione: costa [kRegionChallengeCost] azione anche se non lo trova (chi
+  /// ha il Cristallo di fumo attivo non si trova). Non nei rifugi. [target] può accettare (la lotta parte da Lontano)
+  /// o evitarla perdendo [kDuelDeclineCost] azione. Restituisce il messaggio per chi sfida.
+  static Future<String> challengeInRegion(String party, String uid, String target) async {
+    if (target == uid) throw Exception('Non puoi sfidare te stesso');
+    final st = (await stateRef(party).get()).data();
+    final me = (await ItemService.userRef(uid).get()).data();
+    if (me?['wildEncounter'] is Map || me?['spotted'] is Map) throw Exception('Prima risolvi quello che ti è successo');
+    final why = actBlock(state: st, user: me, uid: uid, kind: ActKind.challenge);
+    if (why != null) throw Exception(why);
+    await ItemService.assertCanFight(uid);
+    await assertNotInRefuge(uid);
+    if (await AbilityService.hasPersonal(party, Ab.ibernazione, uid)) throw Exception('Sei in Ibernazione: non puoi sfidare');
+    final pos = me?['pos'] as Map?;
+    if (pos == null) throw Exception('Non sei ancora sulla mappa');
+    await _spend(party, uid, kRegionChallengeCost, kind: ActKind.challenge);
+    final region = zoneSpec('${pos['zone']}').name;
+    final t = (await ItemService.userRef(target).get()).data();
+    final tpos = t?['pos'] as Map?;
+    if (ItemService.isActive(t?['repellentUntil']) || tpos?['zone'] != pos['zone']) {
+      return 'Hai cercato $target in $region, ma non l’hai trovato.';
+    }
+    if ((st?['fighting'] as Map?)?[target] != null) return '$target è in $region, ma sta già lottando.';
+    if (t?['duelRequest'] is Map) return '$target è in $region, ma ha già una sfida in sospeso.';
+    try {
+      await AbilityService.assertCanChallenge(party, uid, target);
+    } catch (e) {
+      return '$target è in $region, ma ora non può lottare: ${'$e'.replaceFirst('Exception: ', '')}';
+    }
+    await ItemService.userRef(target).set({
+      'duelRequest': {'from': uid, 'zone': pos['zone'], 'round': _i(st?['round'])}
+    }, SetOptions(merge: true));
+    await AbilityService.notice(party, [target], '⚔️ $uid è nella tua regione e ti sfida: accetta o evitala');
+    return 'Hai trovato $target in $region: la sfida è inviata, aspetta la sua risposta.';
+  }
+
+  /// Risposta alla sfida nella regione. [accept]: la lotta parte subito, da Lontano (restituisce l'id della lotta);
+  /// altrimenti chi è sfidato perde [kDuelDeclineCost] azione.
+  static Future<String?> answerDuel(String party, String uid, {required bool accept}) async {
+    final ref = ItemService.userRef(uid);
+    final r = (await ref.get()).data()?['duelRequest'];
+    if (r is! Map) throw Exception('La sfida non c’è più');
+    await ref.set({'duelRequest': FieldValue.delete()}, SetOptions(merge: true));
+    final from = '${r['from']}';
+    if (!accept) {
+      await loseActions(party, uid, kDuelDeclineCost);
+      await AbilityService.notice(party, [from], '$uid ha evitato la tua sfida: perde $kDuelDeclineCost azione');
+      return null;
+    }
+    final fpos = (await ItemService.userRef(from).get()).data()?['pos'] as Map?;
+    final mpos = (await ref.get()).data()?['pos'] as Map?;
+    if (fpos?['zone'] != mpos?['zone']) throw Exception('$from non è più nella tua regione');
+    await AbilityService.assertCanChallenge(party, from, uid);
+    final id = await BattleService.createForcedBattle(party: party, uid: from, target: uid, distance: kFar);
+    await ItemService.userRef(from).set({'forcedBattle': {'id': id, 'by': uid, 'accepted': true}}, SetOptions(merge: true));
+    await AbilityService.notice(party, [from], '⚔️ $uid ha accettato la tua sfida: la lotta è iniziata');
+    return id;
+  }
+
+  // ------------------------------------------------------- Appello della Gilda (pilot-2.md 5)
+
+  /// Una volta al giorno, in una fase a caso, le spille mostrano a tutti la regione di ogni giocatore (non il settore);
+  /// chi ha il Cristallo di fumo attivo risulta "Nascosto". Il piano del giorno sta in `appelloPlan` ({day, round}),
+  /// l'ultimo appello in `appello` ({round, regions}) sullo stato del tavolo; la spilla lampeggia con `appelloEvent`.
+  static Future<void> _guildRollCall(String party, int round) async {
+    final st = (await stateRef(party).get()).data();
+    if (st == null || st['started'] != true) return;
+    final day = dayOf(round);
+    var plan = st['appelloPlan'] as Map?;
+    if (plan == null || _i(plan['day']) != day) {
+      final last = day * kPhaseNames.length; // ultima fase del giorno
+      final pick = round + _rnd.nextInt(max(1, last - round + 1));
+      plan = {'day': day, 'round': pick};
+      await stateRef(party).set({'appelloPlan': plan}, SetOptions(merge: true));
+    }
+    if (_i(plan['round']) != round) return;
+    final regions = <String, String>{};
+    for (final p in (await PartyService.players(party).get()).docs) {
+      final u = (await ItemService.userRef(p.id).get()).data();
+      final z = (u?['pos'] as Map?)?['zone'];
+      regions[p.id] = ItemService.isActive(u?['repellentUntil'])
+          ? 'Nascosto'
+          : (z == null ? 'Non ancora sulla mappa' : zoneSpec('$z').name);
+    }
+    await stateRef(party).set({'appello': {'round': round, 'regions': regions}}, SetOptions(merge: true));
+    await PartyService.party(party).set({'appelloEvent': {'round': round}}, SetOptions(merge: true));
+  }
+
   /// Cambio di fase del giorno: eventi (annunci, inizi, fine) e riposo nei rifugi.
   static Future<void> _newPhase(String party, int round) async {
     TableClock.round = round;
@@ -905,7 +997,7 @@ class TableService {
   /// Sconfitta al tavolo (contro chiunque): vai subito nel rifugio della zona (o in quello dell'Hub), senza pagare
   /// azioni né lasciare tracce, e resti fermo per una fase: perdi le azioni che ti restano, o se non ne hai quelle
   /// della fase dopo. Con Tenacia vai al rifugio ma senza la fase da fermo.
-  static Future<String> onDefeat(String party, String uid, {bool tenacity = false}) async {
+  static Future<String> onDefeat(String party, String uid, {bool tenacity = false, bool pvp = false}) async {
     await loadLayout(party);
     final uref = ItemService.userRef(uid);
     final me = (await uref.get()).data();
@@ -929,6 +1021,7 @@ class TableService {
     }, SetOptions(merge: true));
     if (!tenacity) await loseActions(party, uid, left > 0 ? left : actionsPerPlayer(s));
     final where = to.sector == null ? '' : ' nel rifugio (${zoneSpec(to.zone).name}, settore ${to.sector})';
+    if (pvp) return 'Sei tornato$where con metà PS: contro un giocatore non resti fermo';
     return tenacity ? 'Sei tornato$where: Tenacia, riparti subito' : 'Sei tornato$where: resti fermo per una fase';
   }
 

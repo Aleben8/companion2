@@ -382,6 +382,14 @@ class _GamePopupsWatcherState extends State<GamePopupsWatcher> {
       _later(() => showGamePopup(context,
           key: 'forced:${fb['id']}', title: 'Sei stato sfidato!', colors: typeColors('Lotta'), content: _forced(fb)));
     }
+    final dr = u?['duelRequest'];
+    if (kTableMode && dr is Map) {
+      _later(() => showGamePopup(context,
+          key: 'duel:${dr['from']}:${dr['round']}',
+          title: '${dr['from']} ti sfida!',
+          colors: typeColors('Lotta'),
+          content: _duel(party, dr)));
+    }
     final am = u?['ambush'];
     if (am is Map) {
       _later(() => showGamePopup(context,
@@ -391,7 +399,26 @@ class _GamePopupsWatcherState extends State<GamePopupsWatcher> {
 
   void _onState(Map<String, dynamic>? st) {
     if (!kTableMode || kTableTurns || st?['started'] != true) return;
-    final r = _i(st!['round']);
+    // Appello della Gilda (pilot-2.md 5): la regione di ogni giocatore
+    final ap = st!['appello'];
+    if (ap is Map && _i(ap['round']) == _i(st['round'])) {
+      final regions = Map<String, dynamic>.from(ap['regions'] as Map? ?? const {});
+      _later(() => showGamePopup(context,
+          key: 'appello:${ap['round']}',
+          title: 'Appello della Gilda',
+          colors: kResonanceColors,
+          content: (context, close) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                const Text('Le spille risuonano: la Gilda fa l’appello dei suoi membri. Ecco in che regione è ognuno.'),
+                const SizedBox(height: 8),
+                for (final e in regions.entries)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text('${e.key == _uid ? 'Tu' : e.key}: ${e.value}',
+                        style: const TextStyle(fontWeight: FontWeight.w700)),
+                  ),
+              ])));
+    }
+    final r = _i(st['round']);
     final prev = _lastRound;
     _lastRound = r;
     if (prev == null || r <= prev) return;
@@ -549,9 +576,33 @@ class _GamePopupsWatcherState extends State<GamePopupsWatcher> {
         },
       );
 
-  /// Qualcuno ti ha sfidato (Sfida, Imboscata, priorità): la lotta è già cominciata.
+  /// Sfida nella stessa regione (pilot-2.md 6.2): accetta (si parte da Lontano) o evitala perdendo 1 azione.
+  PopupContent _duel(String party, Map dr) => (context, close) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text('${dr['from']} è nella tua regione (${zoneSpec('${dr['zone']}').name}) e ti sfida. Se accetti la lotta parte '
+            'subito, da Lontano. Se la eviti perdi $kDuelDeclineCost azione.'),
+        _PopupButton(
+          label: 'Accetta',
+          icon: Icons.sports_mma,
+          colors: typeColors('Lotta'),
+          close: close,
+          action: () async {
+            final id = await TableService.answerDuel(party, _uid, accept: true);
+            if (id != null) widget.onBattle(id);
+          },
+        ),
+        _PopupButton(
+          label: 'Evita (perdi $kDuelDeclineCost azione)',
+          colors: Pal.neutral,
+          close: close,
+          action: () async => TableService.answerDuel(party, _uid, accept: false),
+        ),
+      ]);
+
+  /// Qualcuno ti ha sfidato (Sfida, Imboscata, priorità) o ha accettato la tua sfida: la lotta è già cominciata.
   PopupContent _forced(Map fb) => (context, close) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text('${fb['by']} ti ha sfidato: la lotta è già iniziata e non puoi rifiutare.'),
+        Text(fb['accepted'] == true
+            ? '${fb['by']} ha accettato la tua sfida: la lotta è iniziata.'
+            : '${fb['by']} ti ha sfidato: la lotta è già iniziata e non puoi rifiutare.'),
         _PopupButton(
           label: 'Vai alla lotta',
           icon: Icons.sports_mma,

@@ -323,6 +323,7 @@ class BattleService {
     required String uid,
     required String target,
     int firstTurnDice = 0,
+    String distance = kNear, // sfida dalla stessa regione: Lontano
   }) async {
     final pkA = await TableService.activePokemon(uid);
     final pkB = await TableService.activePokemon(target);
@@ -338,7 +339,7 @@ class BattleService {
       'turn_number': 0,
       'forced': true,
       'party': party,
-      'distance': kNear, // stesso settore, Imboscata, priorità dopo un avvistamento
+      'distance': distance, // Vicino: stesso settore, Imboscata, priorità; Lontano: sfida nella regione
 
       'playerA': a,
       'playerB': b,
@@ -898,15 +899,17 @@ class BattleService {
       final loser = data[loserKey] as Map?;
       final loserUid = loser?['uid'] as String?;
       if (loserUid != null && !loserUid.startsWith('gym:')) {
-        final tenacity = _has(loser!, Ab.tenacia);
+        // pilot-2.md 6.4: al tavolo perdere contro un giocatore non manda in fase da fermo, solo al rifugio con metà PS
+        final pvpLight = kTableMode && data['npc'] != true;
+        final tenacity = _has(loser!, Ab.tenacia) || pvpLight;
         if (tenacity) {
           // Tenacia: niente recupero, riparte subito con metà PS
           await _db.collection('Users').doc(loserUid).collection('Pokemon').doc('${loser['pokemon_doc_id']}').set(
               {'currentHp': _i(loser['max_hp'], kBaseHpFallback) ~/ 2, 'currentStatus': FieldValue.delete()},
               SetOptions(merge: true));
           await ref.update({
-            'last_turn_log':
-                '${result.updates['last_turn_log']}\nTenacia: ${loser['pokemon_name']} si rialza con metà PS!'
+            'last_turn_log': '${result.updates['last_turn_log']}\n'
+                '${pvpLight ? '${loser['pokemon_name']} torna al rifugio con metà PS' : 'Tenacia: ${loser['pokemon_name']} si rialza con metà PS!'}'
           });
         }
         final party =
@@ -919,7 +922,7 @@ class BattleService {
               .collection('Pokemon')
               .doc('${loser['pokemon_doc_id']}')
               .set({'currentStatus': FieldValue.delete()}, SetOptions(merge: true));
-          final txt = await TableService.onDefeat(party, loserUid, tenacity: tenacity);
+          final txt = await TableService.onDefeat(party, loserUid, tenacity: tenacity, pvp: pvpLight);
           await ref.update({'defeatText': txt, 'defeatFor': loserUid});
         } else if (!tenacity) {
           await ItemService.setKo(loserUid);

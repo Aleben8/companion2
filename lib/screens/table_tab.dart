@@ -383,6 +383,38 @@ class _TableTabState extends State<TableTab> {
       );
 
   /// Incontro selvatico (settore selvaggio): affrontarlo o fuggire.
+  /// Sfida nella regione: scegli chi (non sai se c'è: l'azione si paga comunque), lui accetta o la evita.
+  Future<void> _challengeInRegion(String me) async {
+    final players = [for (final d in (await PartyService.players(_party!).get()).docs) if (d.id != me) d.id];
+    if (!mounted) return;
+    if (players.isEmpty) {
+      snack(context, 'Non ci sono altri giocatori');
+      return;
+    }
+    final target = await showDialog<String>(
+      context: context,
+      builder: (ctx) => SimpleDialog(
+        title: const Text('Chi sfidi?'),
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+            child: Text(
+                'Costa $kRegionChallengeCost azione, anche se non è nella tua regione (o è nascosto dal Cristallo di fumo). '
+                'Se lo trovi può accettare (si parte da Lontano) o evitarla perdendo $kDuelDeclineCost azione.',
+                style: TextStyle(color: Pal.sub, fontSize: 12)),
+          ),
+          for (final p in players) SimpleDialogOption(onPressed: () => Navigator.pop(ctx, p), child: Text(p)),
+          SimpleDialogOption(onPressed: () => Navigator.pop(ctx), child: Text('Annulla', style: TextStyle(color: Pal.sub))),
+        ],
+      ),
+    );
+    if (target == null || !mounted) return;
+    await _run(() async {
+      final msg = await TableService.challengeInRegion(_party!, me, target);
+      if (mounted) snack(context, msg);
+    });
+  }
+
   Future<void> _wild(bool fight) => _run(() async {
         if (fight) {
           final id = await TableService.fightWild(party: _party!, uid: _s.userName!, pk: _s.pokemonId!);
@@ -1364,6 +1396,18 @@ class _TableTabState extends State<TableTab> {
                 ),
               );
             }),
+          // sfida nella stessa regione (pilot-2.md 6.2)
+          if (st['started'] == true)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: DropButton(
+                label: 'Sfida un giocatore della regione',
+                icon: Icons.sports_mma,
+                colors: typeColors('Lotta'),
+                height: 42,
+                onTap: () => _challengeInRegion(me),
+              ),
+            ),
           // le tue tracce qui e nel resto della zona, sempre in vista
           MyTracesHere(party: _party!, me: me, pos: pos!, round: _i(st['round'])),
           // eventi della tua zona (con le loro azioni)

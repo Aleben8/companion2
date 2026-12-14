@@ -88,6 +88,8 @@ const int kStealthBaseCd = 10;
 const int kEludeCost = 1; // se ti notano: 1 azione per eludere (oppure un Cristallo di fumo)
 /// Chi ti nota ha la priorità: la sua prossima azione (sfidarti, un'abilità, uno strumento...) ignora le regole di
 /// turno. Vale fino alla prossima azione di chi è stato notato (o fino alla fine della fase), una volta per coppia per fase.
+const int kRegionChallengeCost = 1; // sfidare un giocatore nella tua regione (pilot-2.md 6.2)
+const int kDuelDeclineCost = 1; // chi è sfidato può evitarla perdendo 1 azione
 const int kPriorityChallengeCost = 1; // ingaggiare chi hai notato costa 1 azione (con la priorità)
 
 int dexterityBonus(int dexterity) => dexterity;

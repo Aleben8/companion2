@@ -423,6 +423,19 @@ nei testi sono **magiche** (`MoveTypo` resta `Speciale`). I capipalestra hanno s
 - Capopalestra: resta la fase intera nella regione, presentata come "prenotazione" della sfida.
 - Dal vivo i costi restano come prima. La mappa vera (3.2) aspetta l'immagine della mappa del mondo.
 
+## Interazione tra giocatori (pilot-2.md 5 e 6)
+
+- **Sfida nella regione** (`TableService.challengeInRegion`, bottone in "La tua posizione"): costa
+  `kRegionChallengeCost` (1) azione anche se il bersaglio non è nella regione o ha il Cristallo di fumo attivo
+  (stesso messaggio: "non l'hai trovato"), così la posizione non si scopre gratis. Niente rifugi né Ibernazione.
+  Il bersaglio riceve `Users.duelRequest` (popup): **Accetta** → `answerDuel` crea la lotta obbligata con
+  `distance: far` e avvisa lo sfidante con `forcedBattle.accepted`; **Evita** → perde `kDuelDeclineCost` (1) azione.
+- **Sconfitta più leggera in PvP** (solo tavolo): al rifugio con metà PS, senza fase da fermo (`onDefeat(pvp: true)`,
+  come Tenacia). Contro NPC resta tutto come prima.
+- **Appello della Gilda** (`_guildRollCall` in `_newPhase`): una fase a caso al giorno (`appelloPlan` sullo stato del
+  tavolo) scrive `appello` = regione di ogni giocatore ("Nascosto" con il Cristallo di fumo attivo); popup a tutti e la
+  spilla lampeggia (`Party.appelloEvent`).
+
 ## Punti esperienza e livelli
 
 Dopo il pilot del 10 dicembre (`esperienza-livelli.md`). Regole pure in `lib/progress.dart`, servizio in

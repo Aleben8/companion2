@@ -287,13 +287,20 @@ final List<(String, List<String>)> _sections = [
       'PS ed energie restano tra una lotta e l’altra: si recuperano nei rifugi, stando fermi o con gli strumenti.',
       'Chi è in lotta non blocca la fase: se gli altri finiscono si va avanti, e finché la lotta continua gli altri fanno '
           'al massimo 1 azione.',
-      'Sconfitta: vai subito nel rifugio della zona e resti fermo per una fase (puoi usare Borsa e scambi). Poi '
-          'riparti con PS pieni.',
+      'Sconfitta contro capipalestra, selvatici o leggendario: vai subito nel rifugio della zona e resti fermo per una '
+          'fase (puoi usare Borsa e scambi). Poi riparti con PS pieni.',
+      'Sconfitta contro un altro giocatore: vai al rifugio con metà PS, ma non resti fermo.',
+      'Sfida nella regione: da "La tua posizione" puoi sfidare un giocatore che è nella tua stessa regione (non serve '
+          'lo stesso settore). Costa $kRegionChallengeCost azione anche se non lo trovi (chi ha il Cristallo di fumo attivo '
+          'non si trova; nei rifugi non si combatte). Lui può accettare, e la lotta parte da Lontano, o evitarla perdendo '
+          '$kDuelDeclineCost azione.',
     ],
   ),
   (
     'Risonanza e scommesse',
     [
+      'Appello della Gilda: una volta al giorno, in una fase a caso, le spille di tutti risuonano da sole e mostrano in che '
+          'regione è ogni giocatore (non il settore). Chi ha il Cristallo di fumo attivo risulta "Nascosto".',
       'Quando comincia una lotta importante (tra giocatori, con un capopalestra, un leggendario o il Campione; mai con i '
           'selvatici) le spille della Gilda di tutti risuonano: chi non combatte vede chi lotta, con Pokémon, livello e PS, '
           'ma non dove (per capipalestra, Campione e leggendario dell’evento si sa).',

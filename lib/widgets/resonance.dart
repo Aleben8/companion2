@@ -387,6 +387,8 @@ class GuildPin extends StatelessWidget {
             builder: (context, snap) {
               final te = pSnap.data?['titleEvent'];
               final titleKey = te is Map ? 'title:${te['uid']}:${te['count']}' : null;
+              final ap = pSnap.data?['appelloEvent'];
+              final appelloKey = ap is Map ? 'appello:${ap['round']}' : null;
               final docs = snap.data?.docs ?? const <QueryDocumentSnapshot<Map<String, dynamic>>>[];
               final live = [
                 for (final d in docs)
@@ -405,7 +407,11 @@ class GuildPin extends StatelessWidget {
                 for (final d in docs)
                   if (d.data()['settled'] == true) d.id
               ].firstOrNull;
-              final flash = [if (lastEnded != null) lastEnded, if (titleKey != null) titleKey].join('|');
+              final flash = [
+                if (lastEnded != null) lastEnded,
+                if (titleKey != null) titleKey,
+                if (appelloKey != null) appelloKey,
+              ].join('|');
               return GestureDetector(
                 onTap: () => showGuildBoard(context, party),
                 child: Tooltip(
