@@ -79,8 +79,8 @@ class _TableMapState extends State<TableMap> {
     if (widget.wildPending) return 'Prima risolvi quello che ti è successo entrando (scheda qui sopra).';
     if (widget.actionsLeft <= 0) return 'Hai finito le azioni: termina il turno.';
     if (!kTableTurns) {
-      return 'Colorate le zone dove puoi andare adesso. Al massimo $kZoneMovesPerDay cambi di zona al giorno, '
-          'distanziati (se cambi zona la sera, la mattina dopo no).';
+      return 'Colorate le regioni dove puoi andare adesso: cambiare regione costa sempre $kRegionMoveCost azioni. Si arriva '
+          'nel settore di passaggio o in un settore normale (nell’impervio si entra poi dall’interno).';
     }
     return 'Colorate le zone dove puoi andare adesso. Tocca una zona per scegliere il settore d’arrivo. '
         'I settori della tua zona sono nella scheda qui sopra.';
@@ -236,12 +236,19 @@ class _TableMapState extends State<TableMap> {
     final colors = typeColors(z.type);
     int cost(int s) => TableService.moveCost(_active, _from, z.id, mob: widget.mob, sector: s);
     bool selectable(int s) =>
-        !travel && !blocked.contains(s) && !(z.id == _from && s == _fromSector) && cost(s) <= widget.actionsLeft;
+        !travel &&
+        !blocked.contains(s) &&
+        !(z.id == _from && s == _fromSector) &&
+        TableService.arrivalBlock(_from, z.id, s) == null &&
+        cost(s) <= widget.actionsLeft;
 
     String? problem;
     if (!widget.myTurn) problem = 'Non è il tuo turno';
     if (problem == null && sector == null) problem = 'Scegli il settore di arrivo';
-    if (problem == null && cost(sector!) > widget.actionsLeft) problem = 'Azioni insufficienti';
+    if (problem == null && !travel) problem = TableService.arrivalBlock(_from, z.id, sector!);
+    if (problem == null && cost(sector!) > widget.actionsLeft) {
+      problem = 'Ti servono ${cost(sector)} azioni, ne hai ${widget.actionsLeft}';
+    }
 
     return DropCard(
       colors: colors,

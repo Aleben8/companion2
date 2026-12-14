@@ -412,6 +412,17 @@ nei testi sono **magiche** (`MoveTypo` resta `Speciale`). I capipalestra hanno s
   ogni attiva con icona, nome e stato ("Pronta", "Tra 2 giri", "In corso" o il motivo); tenendo premuto si legge cosa
   fa; brilla quando è pronta finché non la usi o la apri (`abilitySeen` sul Pokémon). Le passive come etichette.
 
+## Movimento: cambiare regione costa 2 azioni (pilot-2.md 3.1)
+
+- Al tavolo `TableService.moveCost` restituisce sempre `kRegionMoveCost` (2) per un cambio di regione (a piedi, treno,
+  traghetto, Biglietto): i costi extra non si sommano all'arrivo. Dentro la regione: 1 + eventi della regione (bufera,
+  eruzione: `moveExtra`), + impervio, + Fiammata (regione) e Gelata (settore), salvo protezioni e Passo sicuro.
+- A piedi si arriva nel settore di passaggio o in un settore normale: non nell'impervio (`arrivalBlock`), che si
+  raggiunge poi dall'interno. Treno, traghetto e Biglietto arrivano sempre nel passaggio.
+- Spariscono `kZoneMovesPerDay` e `kZoneMoveGap`: nessun limite di cambi al giorno.
+- Capopalestra: resta la fase intera nella regione, presentata come "prenotazione" della sfida.
+- Dal vivo i costi restano come prima. La mappa vera (3.2) aspetta l'immagine della mappa del mondo.
+
 ## Punti esperienza e livelli
 
 Dopo il pilot del 10 dicembre (`esperienza-livelli.md`). Regole pure in `lib/progress.dart`, servizio in

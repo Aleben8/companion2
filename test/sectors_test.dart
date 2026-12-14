@@ -1,6 +1,7 @@
 import 'package:companion2/services/table_service.dart';
 import 'package:companion2/table/sectors.dart';
 import 'package:companion2/table/zones.dart';
+import 'package:companion2/table/phases.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -64,10 +65,15 @@ void main() {
     expect(TableService.unreachableBiomes({'hub', 'canyon', 'vulcano'}, links), ['vulcano']);
   });
 
-  test('impervio: +1 azione per entrare nel settore', () {
+  test('cambiare regione costa sempre 2; l\'impervio si paga dentro la regione, non all\'arrivo', () {
     const events = <Map<String, dynamic>>[];
-    expect(TableService.moveCost(events, 'hub', 'canyon', sector: 1), 1);
-    expect(TableService.moveCost(events, 'hub', 'canyon', sector: 4), 1 + kImperviousExtraCost);
+    expect(TableService.moveCost(events, 'hub', 'canyon', sector: 1), kRegionMoveCost);
+    expect(TableService.moveCost(events, 'hub', 'canyon', sector: 4), kRegionMoveCost);
+    expect(TableService.arrivalBlock('hub', 'canyon', 4), isNotNull); // impervio: non ci si arriva da fuori
+    expect(TableService.arrivalBlock('hub', 'canyon', 1), isNull);
+    expect(TableService.moveCost(events, 'canyon', 'canyon', sector: 1), 1);
+    expect(TableService.moveCost(events, 'canyon', 'canyon', sector: 4), 1 + kImperviousExtraCost);
+    expect(TableService.arrivalBlock('canyon', 'canyon', 4), isNull);
   });
 
   test('furtività: CD = base + settore + Percezione; tiro + Destrezza', () {

@@ -864,9 +864,6 @@ class _TableTabState extends State<TableTab> {
     final general = actBlock(state: st, user: user, uid: me, kind: '_');
     final waitBlock = actBlock(state: st, user: user, uid: me, kind: ActKind.wait);
     final last = user?['lastKind'] as String?;
-    final moves = [for (final m in (user?['zoneMoves'] as List? ?? const [])) _i(m)];
-    final today = moves.where((m) => dayOf(m) == dayOf(round)).length;
-    final zoneBlock = actBlock(state: st, user: user, uid: me, kind: ActKind.zone);
     final lastUid = st['lastUid'] as String?;
     return DropCard(
       colors: const [Color(0xFF5B6B8C), Color(0xFF9AA8C7)],
@@ -929,11 +926,8 @@ class _TableTabState extends State<TableTab> {
           const Text('⌛ Cristallo del tempo: la prossima azione è libera', style: TextStyle(fontSize: 12)),
         if (general == null && last != null && user?['freeAction'] != true)
           Text('Ora non puoi ${ActKind.label(last)}: l’hai appena fatto', style: TextStyle(color: Pal.sub, fontSize: 12)),
-        Text(
-          'Cambi di zona oggi: $today/$kZoneMovesPerDay'
-          '${zoneBlock != null && general == null && today < kZoneMovesPerDay ? ' · $zoneBlock' : ''}',
-          style: TextStyle(color: Pal.sub, fontSize: 12),
-        ),
+        Text('Cambiare regione costa $kRegionMoveCost azioni; spostarsi tra settori della regione $kMoveActionCost.',
+            style: TextStyle(color: Pal.sub, fontSize: 12)),
         if (lastUid != null)
           Text('Ultimo ad agire: ${lastUid == me ? 'tu' : lastUid}', style: TextStyle(color: Pal.sub, fontSize: 12)),
         const SizedBox(height: 10),

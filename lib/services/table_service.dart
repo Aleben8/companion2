@@ -1052,6 +1052,21 @@ class TableService {
   /// [mob]: protezioni (strumento di bioma e passive), Passo sicuro ed effetti delle abilità (Fiammata, Gelata).
   static int moveCost(List<Map<String, dynamic>> events, String? fromZone, String zone,
       {Mobility mob = Mobility.none, int? sector}) {
+    if (kTableMode) {
+      // pilot-2.md 3.1: cambiare regione costa sempre 2; dentro la regione 1 più i costi extra della regione
+      if (fromZone != null && fromZone != zone) return kRegionMoveCost;
+      var c = kMoveActionCost;
+      if (!mob.shielded(zone)) {
+        for (final e in events) {
+          if (e['zone'] == zone && e['status'] == 'active') c += eventDef(e['defId'] as String).moveExtra;
+        }
+      }
+      if (sector != null && !mob.sureFooted && TableLayout.typeOf(zone, sector) == SectorType.impervio) {
+        c += kImperviousExtraCost;
+      }
+      // Fiammata (sulla regione) e Gelata (sul settore): ora si pagano negli spostamenti dentro la regione
+      return c + mob.abilityExtra('', zone, sector);
+    }
     var cost = kMoveActionCost;
     if (fromZone != zone && !mob.shielded(zone)) {
       for (final e in events) {
@@ -1066,6 +1081,15 @@ class TableService {
 
   /// Dove arrivano Biglietto, treno e traghetto: il settore di passaggio della zona.
   static int? arrivalSector(String zone) => TableLayout.firstOf(zone, SectorType.passaggio);
+
+  /// A piedi in un'altra regione si arriva nel settore di passaggio o in un settore normale a scelta: non nel settore
+  /// impervio, che si raggiunge poi dall'interno pagando il suo costo extra (pilot-2.md 3.1). Null = si può.
+  static String? arrivalBlock(String? fromZone, String zone, int sector) {
+    if (!kTableMode || fromZone == null || fromZone == zone) return null;
+    return TableLayout.typeOf(zone, sector) == SectorType.impervio
+        ? 'Nel settore impervio si entra dall’interno della regione'
+        : null;
+  }
 
   /// Pulsanti della mappa: le zone dove il giocatore di turno può andare adesso (colorate; le altre
   /// in grigio). A piedi: zone collegate (o la propria, se c'è un altro settore libero) con azioni
@@ -1095,6 +1119,7 @@ class TableService {
     bool ok(int s) =>
         !blocked.contains(s) &&
         !(from == to && s == fromSector) &&
+        arrivalBlock(from, to, s) == null &&
         moveCost(events, from, to, mob: mob, sector: s) <= actionsLeft;
     if (route == MoveRoute.direct) {
       for (var s = 1; s <= TableLayout.count(to); s++) {
@@ -1157,6 +1182,8 @@ class TableService {
       throw Exception('Il settore $sector di ${spec.name} è bloccato');
     }
     if (cur?['zone'] == zone && _i(cur?['sector']) == sector) throw Exception('Sei già in questo settore');
+    final arrive = travel ? null : arrivalBlock(from, zone, sector);
+    if (arrive != null) throw Exception(arrive);
     var cost = moveCost(events, from, zone, mob: mob, sector: sector);
     final discount = _i(me?['moveDiscount']); // Scalare riuscito: il prossimo spostamento costa meno
     if (discount > 0) cost = max(0, cost - discount);
@@ -1168,7 +1195,7 @@ class TableService {
       needTicket = true;
     }
     await _spend(party, uid, cost, setPos: {'zone': zone, 'sector': sector}, kind: zone == from ? ActKind.move : ActKind.zone);
-    // PE dell'esplorazione: cambio di zona (già limitato a kZoneMovesPerDay al giorno)
+    // PE dell'esplorazione: cambio di zona
     final zoneXp = zone != from ? await ProgressService.addXp(uid, kXpExploreQ) : null;
     // Esploratore: le regioni in cui hai messo piede
     if (zone != from) {
@@ -1672,7 +1699,8 @@ class TableService {
     if (user?['wildEncounter'] is Map || user?['spotted'] is Map) return 'Prima risolvi quello che ti è successo';
     final since = _i(user?['zoneSince']);
     if (round <= since) {
-      return 'Resta in ${zoneSpec(zone).name} per una fase intera: potrai sfidarlo ${whenLabel(since + 1, round)}';
+      return 'Hai prenotato la sfida: resta in ${zoneSpec(zone).name} per una fase intera, potrai sfidarlo '
+          '${whenLabel(since + 1, round)}';
     }
     return null;
   }

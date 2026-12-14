@@ -39,15 +39,10 @@ void main() {
     expect(actBlock(state: st(last: 'ash'), user: {}, uid: 'ash', kind: ActKind.forced), isNull);
   });
 
-  test('cambi di zona: 2 al giorno, con una fase in mezzo', () {
-    // cambiato zona la sera (fase 3): la notte (4) e la mattina dopo (5) no, il pomeriggio (6) sì
-    final u = {'zoneMoves': [3]};
-    expect(actBlock(state: st(round: 4, last: 'x'), user: u, uid: 'ash', kind: ActKind.zone), isNotNull);
-    expect(actBlock(state: st(round: 5, last: 'x'), user: u, uid: 'ash', kind: ActKind.zone), isNotNull);
-    expect(actBlock(state: st(round: 6, last: 'x'), user: u, uid: 'ash', kind: ActKind.zone), isNull);
-    // già 2 oggi (mattina e sera del giorno 1): stanotte no
-    expect(actBlock(state: st(round: 4, last: 'x'), user: {'zoneMoves': [1, 3]}, uid: 'ash', kind: ActKind.zone),
-        contains('2 volte oggi'));
+  test('cambi di regione: nessun limite al giorno', () {
+    final u = {'zoneMoves': [1, 3]};
+    expect(actBlock(state: st(round: 4, last: 'x'), user: u, uid: 'ash', kind: ActKind.zone), isNull);
+    expect(actBlock(state: st(round: 3, last: 'x'), user: u, uid: 'ash', kind: ActKind.zone), isNull);
   });
 
   test('Trappola: fermo finché il gruppo non fa altre azioni', () {

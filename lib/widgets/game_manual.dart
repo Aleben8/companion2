@@ -171,9 +171,11 @@ final List<(String, List<String>)> _sections = [
       'Mai due volte di fila: dopo una tua azione deve agire qualcun altro (se qualcuno ha ancora azioni).',
       'Mai due azioni uguali di fila (per esempio "cerca" dopo "cerca"). Spostarsi tra i settori della stessa zona e '
           'stare fermo sono liberi.',
-      'Cambi di zona: al massimo $kZoneMovesPerDay al giorno, e distanziati: se cambi zona la sera, la notte e la mattina '
-          'dopo no, dal pomeriggio sì.',
-      'Uno spostamento costa $kMoveActionCost azione; entrare in un settore impervio +$kImperviousExtraCost.',
+      'Cambiare regione costa sempre $kRegionMoveCost azioni (a piedi, treno, traghetto o Biglietto), senza limiti al '
+          'giorno: con 2 azioni per fase occupa la fase intera. Si arriva nel settore di passaggio o in un settore normale.',
+      'Dentro la regione uno spostamento costa $kMoveActionCost azione; i costi extra si pagano qui: settore impervio '
+          '+$kImperviousExtraCost, e +1 a ogni spostamento finché nella regione c’è una bufera, un’eruzione, una Fiammata '
+          'o (nel settore) una Gelata.',
       'Il Cristallo del tempo ti fa agire subito una volta, anche di fila.',
     ],
   ),
@@ -349,8 +351,8 @@ final List<(String, List<String>)> _sections = [
   (
     'Capipalestra, badge e abilità',
     [
-      'In ogni zona c’è un capopalestra del tipo della zona. Lo sfidi dal suo settore, dopo essere rimasto nella zona per '
-          'una fase intera.',
+      'In ogni zona c’è un capopalestra del tipo della zona. Lo sfidi dal suo settore: arrivando nella regione prenoti la '
+          'sfida, e resti lì una fase intera prima di poterlo affrontare.',
       'La prima vittoria dà $kCoinsGymWin monete, la medaglia e la Pergamena (cambia una mossa).',
       'Durante un evento nella sua zona il capopalestra è nel suo elemento (+$kGymEventDice al dado); con la bufera la '
           'palestra è chiusa, e anche se il suo settore è bloccato da frana o marea. La protezione di bioma annulla tutto '

@@ -13,8 +13,7 @@
 ///  1. mai due volte di fila: dopo una tua azione deve agire qualcun altro (se qualcuno ha ancora azioni);
 ///  2. mai due azioni uguali di fila (es. "cerca" dopo "cerca"); gli spostamenti tra settori della
 ///     stessa zona e lo stare fermo sono liberi (si pagano solo le azioni);
-///  3. cambi di zona: al massimo [kZoneMovesPerDay] al giorno e distanziati di [kZoneMoveGap] fasi
-///     (se cambi zona la sera, la mattina dopo no: dal pomeriggio sì);
+///  3. cambiare regione costa sempre [kRegionMoveCost] azioni, senza limiti al giorno (pilot-2.md 3.1);
 ///  4. chi è stato sconfitto resta fermo nel rifugio per una fase; chi è in lotta non agisce fuori dalla lotta.
 /// Le reazioni obbligate (eludere, fuggire dal selvatico) si fanno sempre: senza azioni, si perdono nella fase dopo.
 library;
@@ -24,10 +23,10 @@ const bool kTableTurns = false;
 
 const List<String> kPhaseNames = ['Mattina', 'Pomeriggio', 'Sera', 'Notte'];
 const List<String> kPhaseIcons = ['🌅', '☀️', '🌇', '🌙'];
-const int kZoneMovesPerDay = 2;
-/// Fasi tra un cambio di zona e il successivo: 3 = se cambi zona la sera, la notte e la mattina dopo
-/// no, dal pomeriggio sì.
-const int kZoneMoveGap = 3;
+/// Cambiare regione costa sempre 2 azioni (pilot-2.md 3.1): a piedi, in treno, in traghetto o con il Biglietto. I costi
+/// extra (settore impervio, bufera, eruzione, Fiammata, Gelata) non si sommano all'arrivo: si pagano spostandosi
+/// dentro la regione. Nessun limite di cambi al giorno.
+const int kRegionMoveCost = 2;
 const int kTrapWaitActions = 2; // Trappola: perdi 2 azioni (quelle che restano in questa fase, poi della prossima)
 const int kMaxLostPerPhase = 2; // azioni perse al massimo per fase (da qualsiasi fonte): le altre si scartano
 const int kMinPhaseActions = 2;
@@ -263,19 +262,6 @@ String? actBlock({
   // dentro la zona ci si sposta (e si sta fermi) quante volte si vuole: la regola vale per il resto
   if (!free && kind != ActKind.move && kind != ActKind.wait && user?['lastKind'] == kind) {
     return 'Non puoi ${ActKind.label(kind)} due volte di fila';
-  }
-  if (kind == ActKind.zone) {
-    final moves = [for (final m in (user?['zoneMoves'] as List? ?? const [])) _n(m)];
-    final today = moves.where((m) => dayOf(m) == dayOf(round)).length;
-    if (today >= kZoneMovesPerDay) return 'Hai già cambiato zona $kZoneMovesPerDay volte oggi';
-    if (moves.isNotEmpty) {
-      final last = moves.reduce((a, b) => a > b ? a : b);
-      if (round - last < kZoneMoveGap) {
-        return last == round
-            ? 'Hai già cambiato zona in questa fase'
-            : 'Hai cambiato zona da poco: potrai di nuovo ${whenLabel(last + kZoneMoveGap, round)}';
-      }
-    }
   }
   return null;
 }
