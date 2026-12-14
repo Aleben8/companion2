@@ -33,4 +33,11 @@ void main() {
     expect(familyDef(Fam.acciaio)!.abilities, [Ab.sonda, Ab.rinforzo, Ab.lega]);
     expect(unlockedAbilities({'abilities': [Ab.forgia]}), [Ab.rinforzo]);
   });
+
+  test('strumenti lasciati: la chiave salvata torna allo strumento; Percezione 5 = 10%', () {
+    expect(itemIdOf('lente'), ItemId.lente);
+    expect(itemIdOf('non-esiste'), isNull);
+    expect(5 * kPassiveFindPerPoint, closeTo(0.10, 1e-9));
+    expect(kDroppedFindChance, 0.5);
+  });
 }

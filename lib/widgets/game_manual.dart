@@ -236,6 +236,11 @@ final List<(String, List<String>)> _sections = [
           'solo tu.',
       'Parla con i locali (1 azione): tiri il dado al tavolo; se superi la CD ti raccontano chi è passato, gli eventi in '
           'arrivo e se hanno visto il simbolo dei tuoi indizi in zona.',
+      'Lasciare uno strumento: dalla Borsa (scheda dello strumento) lo lasci nel settore dove sei, senza spendere azioni. '
+          'Chi ci cerca o scava lo trova al 50% (prima del tiro normale), o lo nota entrando con la Percezione. Tu lo '
+          'riprendi dalla Borsa quando sei lì. Sparisce a "Nuova partita".',
+      'Capopalestra: dopo averlo battuto ti dice quanti dei tuoi indizi sono nascosti nella sua regione, e te lo ripete '
+          'gratis ogni volta che entri nel suo settore.',
       'Le prove (locali e azioni di settore) le approva un altro giocatore a rotazione: vede solo "Marco: serve 12 o più?".',
     ],
   ),
@@ -252,7 +257,9 @@ final List<(String, List<String>)> _sections = [
       'Scudo magico: resiste alle mosse magiche. Fuori: 5% a punto di evitare gli effetti degli altri su di te '
           '(Trappola, Rovi, Esca tossica, Borseggio, Spavento).',
       'Destrezza: in lotta come la vecchia Velocità. Fuori: entrare in un settore senza farsi notare.',
-      'Percezione: accorgersi di chi entra nel tuo settore.',
+      'Percezione: accorgersi di chi entra nel tuo settore. E, entrando in un settore, notare qualcosa senza spendere '
+          'azioni: Percezione × 2% di trovare uno strumento (prima quelli lasciati da altri), la metà di trovare un tuo '
+          'indizio nascosto lì. La Lente di ricerca dà +$kLensPerception Percezione per $kLensRounds giri.',
       'Salendo di livello puoi alzarle tutte, Percezione compresa.',
     ],
   ),

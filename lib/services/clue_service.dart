@@ -310,23 +310,7 @@ class ClueService {
         continue;
       }
       // è tuo: lo prendi (è pubblico come numero: "Marco · 2/3")
-      final ok = await _db.runTransaction<bool>((tx) async {
-        final cur = (await tx.get(d.reference)).data();
-        if (cur == null || cur['status'] != 'hidden') return false;
-        tx.update(d.reference, {
-          'status': 'found',
-          'foundBy': uid,
-          'holder': uid,
-          'declared': true,
-          'foundAt': FieldValue.serverTimestamp(),
-        });
-        return true;
-      });
-      if (ok) {
-        found.add({...c, 'id': d.id});
-        await ItemService.grant(uid, coins: kCoinsDeclare);
-        await _inHand(party, uid, d.id);
-      }
+      if (await _claimOwn(party, uid, d.reference)) found.add({...c, 'id': d.id});
     }
 
     // Nessun indizio: con una piccola probabilità trovi invece uno strumento.
@@ -337,6 +321,10 @@ class ClueService {
     if (found.isEmpty && foreign.isEmpty && kTableMode && sectorType == SectorType.impervio) {
       item = await ItemService.tryAnima(uid, kAnimaSearchChance, rnd: _rnd);
     }
+    // strumenti lasciati da altri in questo settore: 50%, prima del tiro normale (pilot-2.md 4.1)
+    if (item == null && found.isEmpty && foreign.isEmpty && kTableMode) {
+      item = await takeDropped(party, uid, '${myPos!['zone']}', (myPos['sector'] as num).toInt(), kDroppedFindChance);
+    }
     // Quadrifoglio: si trova solo cercando indizi e tracce
     if (item == null && found.isEmpty && foreign.isEmpty) item = await ItemService.tryClover(uid, rnd: _rnd);
     if (item == null && found.isEmpty && foreign.isEmpty && _rnd.nextDouble() < itemChance) {
@@ -345,6 +333,117 @@ class ClueService {
       item = txt;
     }
     return SearchResult(found, item, foreign: foreign);
+  }
+
+  /// Prende un tuo indizio nascosto (trovato cercando o con la Percezione): passa in mano tua con le monete.
+  static Future<bool> _claimOwn(String party, String uid, DocumentReference<Map<String, dynamic>> ref) async {
+    final ok = await _db.runTransaction<bool>((tx) async {
+      final cur = (await tx.get(ref)).data();
+      if (cur == null || cur['status'] != 'hidden') return false;
+      tx.update(ref, {
+        'status': 'found',
+        'foundBy': uid,
+        'holder': uid,
+        'declared': true,
+        'foundAt': FieldValue.serverTimestamp(),
+      });
+      return true;
+    });
+    if (ok) {
+      await ItemService.grant(uid, coins: kCoinsDeclare);
+      await _inHand(party, uid, ref.id);
+    }
+    return ok;
+  }
+
+  // ------------------------------------------------ strumenti lasciati nei settori (pilot-2.md 4.1)
+
+  static CollectionReference<Map<String, dynamic>> dropped(String party) =>
+      PartyService.party(party).collection('dropped');
+
+  /// Lascia 1 [id] dalla Borsa nel tuo settore (solo al tavolo, non costa azioni).
+  static Future<void> dropItem(String party, String uid, ItemId id) async {
+    if (!kTableMode) throw Exception('Gli strumenti si lasciano solo al tavolo');
+    final me = (await ItemService.userRef(uid).get()).data();
+    final pos = me?['pos'] as Map?;
+    if (pos == null) throw Exception('Non sei ancora sulla mappa');
+    await ItemService.consume(uid, id);
+    await dropped(party).add({
+      'owner': uid,
+      'item': id.name,
+      'zone': pos['zone'],
+      'sector': pos['sector'],
+      'at': FieldValue.serverTimestamp(),
+    });
+  }
+
+  /// Gli strumenti lasciati in [zone]/[sector].
+  static Future<List<QueryDocumentSnapshot<Map<String, dynamic>>>> droppedIn(String party, String zone, int sector) async =>
+      [
+        for (final d in (await dropped(party).where('zone', isEqualTo: zone).get()).docs)
+          if ((d.data()['sector'] as num?)?.toInt() == sector) d
+      ];
+
+  /// Con probabilità [chance] trovi uno degli strumenti lasciati da altri qui (a caso): passa nella tua Borsa.
+  static Future<String?> takeDropped(String party, String uid, String zone, int sector, double chance) async {
+    final here = [for (final d in await droppedIn(party, zone, sector)) if (d.data()['owner'] != uid) d];
+    if (here.isEmpty || _rnd.nextDouble() >= chance) return null;
+    final d = here[_rnd.nextInt(here.length)];
+    final id = itemIdOf('${d.data()['item']}');
+    if (id == null) return null;
+    final gone = await _db.runTransaction<bool>((tx) async {
+      if (!(await tx.get(d.reference)).exists) return false;
+      tx.delete(d.reference);
+      return true;
+    });
+    if (!gone) return null;
+    return '${await ItemService.grant(uid, items: [id])} (lasciato da qualcuno)';
+  }
+
+  /// Chi ha lasciato uno strumento lo riprende (gratis, se è nello stesso settore).
+  static Future<String> retakeDropped(String party, String uid, String dropId) async {
+    final ref = dropped(party).doc(dropId);
+    final d = (await ref.get()).data();
+    if (d == null) throw Exception('Lo strumento non è più qui: qualcuno l’ha trovato');
+    if (d['owner'] != uid) throw Exception('Non l’hai lasciato tu');
+    final pos = (await ItemService.userRef(uid).get()).data()?['pos'] as Map?;
+    if (pos?['zone'] != d['zone'] || pos?['sector'] != d['sector']) throw Exception('Non sei nel settore dove l’hai lasciato');
+    final id = itemIdOf('${d['item']}');
+    if (id == null) throw Exception('Strumento sconosciuto');
+    await ref.delete();
+    return ItemService.grant(uid, items: [id]);
+  }
+
+  /// I tuoi indizi ancora nascosti in [zone] (il capopalestra che fa da sensore, pilot-2.md 7).
+  static Future<int> myHiddenIn(String party, String uid, String zone) async => (await clues(party)
+          .where('targetUid', isEqualTo: uid)
+          .where('status', isEqualTo: 'hidden')
+          .get())
+      .docs
+      .where((d) => (d.data()['place'] as Map?)?['zone'] == zone)
+      .length;
+
+  /// Ricerca passiva entrando in un settore (pilot-2.md 8): con probabilità Percezione × 2% trovi uno strumento
+  /// (prima quelli lasciati da altri, poi uno a caso); con metà di quella probabilità un tuo indizio nascosto qui.
+  static Future<List<String>> passiveFind(String party, String uid, String zone, int sector, int perception) async {
+    final chance = perception * kPassiveFindPerPoint;
+    if (chance <= 0) return const [];
+    final msgs = <String>[];
+    if ((await PartyService.party(party).get()).data()?['cluePhase'] == 'playing' && _rnd.nextDouble() < chance / 2) {
+      final mine = [
+        for (final d in (await clues(party).where('targetUid', isEqualTo: uid).where('status', isEqualTo: 'hidden').get()).docs)
+          if ((d.data()['place'] as Map?)?['zone'] == zone && (d.data()['place'] as Map?)?['sector'] == sector) d
+      ];
+      if (mine.isNotEmpty && await _claimOwn(party, uid, mine.first.reference)) {
+        msgs.add('👁️ Percezione: entrando hai notato un tuo indizio (${mine.first.data()['number']}) e l’hai preso!');
+      }
+    }
+    if (_rnd.nextDouble() < chance) {
+      final item = await takeDropped(party, uid, zone, sector, 1) ??
+          await ItemService.grant(uid, items: [ItemService.randomDrop(rnd: _rnd)]);
+      msgs.add('👁️ Percezione: entrando hai notato qualcosa a terra: $item');
+    }
+    return msgs;
   }
 
   /// Chi tiene in mano un indizio (dopo averlo trovato, preso, scambiato o vinto in PvP).

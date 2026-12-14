@@ -181,7 +181,7 @@ class TableService {
     for (final d in (await trapsCol(party).get()).docs) {
       batch.delete(d.reference);
     }
-    for (final name in ['alarms', 'traces', 'trades', 'localsRequests', 'sectorEffects', 'bets']) {
+    for (final name in ['alarms', 'traces', 'trades', 'localsRequests', 'sectorEffects', 'bets', 'dropped']) {
       for (final d in (await PartyService.party(party).collection(name).get()).docs) {
         batch.delete(d.reference);
       }
@@ -262,6 +262,7 @@ class TableService {
           'trappedUntil': FieldValue.delete(),
           'fleeBlocks': FieldValue.delete(),
           'stealthUntil': FieldValue.delete(),
+          'lensUntil': FieldValue.delete(),
           'shield': FieldValue.delete(),
           'coins': kStartingCoins,
           // abilità: badge della partita (lo storico `badges` resta) e stato delle abilità del Pokémon
@@ -1373,6 +1374,13 @@ class TableService {
       // il selvatico non è uscito (trappola, Rovi...): la furtività si tira come sempre
       msgs.add('Qualcuno nel settore ti ha notato! Per eluderlo usa $kEludeCost azione oppure un Cristallo di fumo.');
     }
+    // Percezione: entrando puoi notare qualcosa senza spendere azioni (pilot-2.md 8)
+    msgs.addAll(await ClueService.passiveFind(party, uid, zone, sector, await perception(uid, me)));
+    // il capopalestra già battuto in questa partita ti dice di nuovo, gratis, quanti tuoi indizi ci sono nella regione
+    if (TableLayout.gymSector(zone) == sector &&
+        ((me?['gameBadges'] as List?) ?? const []).contains('zona-$zone')) {
+      msgs.add(await gymSensorText(party, uid, zone));
+    }
     if (zoneXp != null) msgs.add('Nuova zona: $zoneXp');
     return msgs.isEmpty ? null : msgs.join('\n');
   }
@@ -1386,6 +1394,12 @@ class TableService {
     final p = (await ItemService.userRef(uid).collection('Pokemon').doc(pk).get()).data();
     // Destrezza (Vel) e Percezione (Per) contano anche i bonus dei livelli
     return p == null ? null : BattleService.withLevelStats(p);
+  }
+
+  /// Percezione di [uid]: quella del Pokémon attivo (con i livelli) + la Lente di ricerca se attiva.
+  static Future<int> perception(String uid, [Map<String, dynamic>? user]) async {
+    user ??= (await ItemService.userRef(uid).get()).data();
+    return _i((await _stats(uid))?['Per']) + (ItemService.isActive(user?['lensUntil']) ? kLensPerception : 0);
   }
 
   /// Gli altri giocatori nel settore [zone]/[sector].
@@ -1420,7 +1434,7 @@ class TableService {
       final pos = (await ItemService.userRef(p.id).get()).data()?['pos'];
       if (pos is! Map || pos['zone'] != zone || _i(pos['sector']) != sector) continue;
       others.add(p.id);
-      bestSpDef = max(bestSpDef, _i((await _stats(p.id))?['Per'])); // Percezione
+      bestSpDef = max(bestSpDef, await perception(p.id)); // Percezione (con la Lente)
     }
     if (others.isEmpty) return false;
     final cd = stealthCd(TableLayout.typeOf(zone, sector), bestSpDef);
@@ -1796,6 +1810,18 @@ class TableService {
           '${whenLabel(since + 1, round)}';
     }
     return null;
+  }
+
+  /// Il capopalestra fa da sensore (pilot-2.md 7): quanti dei tuoi indizi sono nascosti nella sua regione.
+  static Future<String> gymSensorText(String party, String uid, String zone) async {
+    final n = await ClueService.myHiddenIn(party, uid, zone);
+    final name = zoneSpec(zone).name;
+    final what = n == 0
+        ? 'in $name non c’è nessun tuo indizio.'
+        : n == 1
+            ? 'in $name c’è 1 tuo indizio nascosto.'
+            : 'in $name ci sono $n tuoi indizi nascosti.';
+    return '🏅 Il capopalestra: $what';
   }
 
   /// Sfida il capopalestra della tua zona: battaglia contro un NPC (vittoria: monete e medaglia).

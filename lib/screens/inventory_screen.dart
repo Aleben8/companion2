@@ -10,11 +10,13 @@ import '../mode.dart';
 import '../items.dart';
 import '../services/ability_service.dart';
 import '../services/battle_service.dart';
+import '../services/clue_service.dart';
 import '../services/item_service.dart';
 import '../services/location_service.dart';
 import '../services/party_service.dart';
 import '../services/session.dart';
 import '../services/table_service.dart';
+import '../table/zones.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/drop.dart';
@@ -77,6 +79,65 @@ class _InventoryTabState extends State<InventoryTab> {
         ),
       );
 
+  /// Lascia uno strumento nel settore: chi cerca qui (o lo nota entrando) lo può trovare; tu lo puoi riprendere.
+  Future<void> _drop(ItemDef item) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Lasciare ${item.name}?'),
+        content: const Text('Resta in questo settore (non costa azioni). Chi ci cerca, scava o lo nota entrando lo può '
+            'trovare; tu lo puoi riprendere finché nessuno l’ha preso. Sparisce a "Nuova partita".'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Annulla')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Lascialo')),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    try {
+      await ClueService.dropItem(await _party(), _uid, item.id);
+      if (mounted) snack(context, '${item.name} lasciato qui');
+    } catch (e) {
+      if (mounted) snack(context, '$e'.replaceFirst('Exception: ', ''));
+    }
+  }
+
+  /// Gli strumenti che hai lasciato nei settori, con "Riprendi" (solo se sei lì).
+  Widget _myDropped() => FutureBuilder<String?>(
+        future: PartyService.actualParty(_uid),
+        builder: (context, party) => party.data == null
+            ? const SizedBox.shrink()
+            : StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+                stream: ClueService.dropped(party.data!).where('owner', isEqualTo: _uid).snapshots(),
+                builder: (context, snap) {
+                  final docs = snap.data?.docs ?? const [];
+                  if (docs.isEmpty) return const SizedBox.shrink();
+                  return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    const SectionTitle('Lasciati nei settori'),
+                    for (final d in docs)
+                      if (itemIdOf('${d.data()['item']}') case final ItemId id)
+                        ListTile(
+                          dense: true,
+                          leading: ItemImage(itemDef(id), size: 32),
+                          title: Text(itemDef(id).name),
+                          subtitle: Text(TableLayout.title('${d.data()['zone']}', (d.data()['sector'] as num).toInt())),
+                          trailing: TextButton(
+                            onPressed: () async {
+                              try {
+                                final txt = await ClueService.retakeDropped(party.data!, _uid, d.id);
+                                if (context.mounted) snack(context, 'Hai ripreso: $txt');
+                              } catch (e) {
+                                if (context.mounted) snack(context, '$e'.replaceFirst('Exception: ', ''));
+                              }
+                            },
+                            child: const Text('Riprendi'),
+                          ),
+                        ),
+                  ]);
+                },
+              ),
+      );
+
   Future<void> _use(ItemDef item) async {
     if (_busy) return;
     setState(() => _busy = true);
@@ -124,6 +185,7 @@ class _InventoryTabState extends State<InventoryTab> {
           await _info(
               'Lente di ricerca',
               [
+                if (kTableMode) 'Per 2 giri hai +$kLensPerception Percezione: noti di più entrando nei settori.',
                 if (rep.searched.isNotEmpty) '— Già battuto —',
                 ...rep.searched,
                 if (rep.moves.isNotEmpty) '— Tracce di passaggio —',
@@ -464,6 +526,16 @@ class _InventoryTabState extends State<InventoryTab> {
                         _use(item);
                       },
               ),
+              // pilot-2.md 4.1: lasciarlo nel settore (regalo o esca), non costa azioni
+              if (kTableMode && qty > 0)
+                TextButton.icon(
+                  icon: const Icon(Icons.place_outlined),
+                  label: const Text('Lascialo in questo settore'),
+                  onPressed: () {
+                    Navigator.pop(ctx);
+                    _drop(item);
+                  },
+                ),
             ]),
           ),
         ),
@@ -522,6 +594,7 @@ class _InventoryTabState extends State<InventoryTab> {
             ]),
             const SizedBox(height: 8),
             _incomingTrades(),
+            if (kTableMode) _myDropped(),
             if (visible.isEmpty)
               Padding(
                 padding: EdgeInsets.all(24),

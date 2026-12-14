@@ -10,6 +10,7 @@ import '../progress.dart';
 import '../table/phases.dart';
 import '../table/zones.dart';
 import 'battle_service.dart';
+import 'clue_service.dart';
 import 'item_service.dart';
 import 'progress_service.dart';
 import 'live_service.dart';
@@ -447,6 +448,11 @@ class AbilityService {
         if (kTableMode && zone != null && here != null && TableLayout.typeOf(zone, here) == SectorType.impervio) {
           final anima = await ItemService.tryAnima(uid, kAnimaSearchChance, rnd: _rnd);
           if (anima != null) return AbilityResult('Scavando hai trovato: $anima');
+        }
+        // strumenti lasciati da altri nel settore: 50% prima del tiro normale (pilot-2.md 4.1)
+        if (kTableMode && zone != null && here != null) {
+          final left = await ClueService.takeDropped(party, uid, zone, here, kDroppedFindChance);
+          if (left != null) return AbilityResult('Scavando hai trovato: $left');
         }
         if (_rnd.nextDouble() >= kDigChance) return const AbilityResult('Hai scavato, ma non hai trovato niente');
         final txt = await ItemService.grant(uid, items: await ItemService.luckyDrops(uid, [ItemService.randomDrop(rnd: _rnd)]));

@@ -436,6 +436,23 @@ nei testi sono **magiche** (`MoveTypo` resta `Speciale`). I capipalestra hanno s
   tavolo) scrive `appello` = regione di ogni giocatore ("Nascosto" con il Cristallo di fumo attivo); popup a tutti e la
   spilla lampeggia (`Party.appelloEvent`).
 
+## Percezione, strumenti lasciati, capopalestra sensore (pilot-2.md 4.1, 7, 8)
+
+- **Strumenti lasciati** (`Party/{code}/dropped`: owner, item, zone, sector): `ClueService.dropItem` dalla scheda
+  dello strumento in Borsa (gratis, solo tavolo), `retakeDropped` dalla lista "Lasciati nei settori" (solo chi l'ha
+  lasciato e solo se è nel settore). Cerca e Scavo li trovano al `kDroppedFindChance` (50%) prima del tiro normale
+  (`takeDropped`, uno a caso tra quelli degli altri). La collezione si svuota a `startGame`.
+- **Ricerca passiva** (`ClueService.passiveFind`, chiamata in fondo a `moveTo`): probabilità = Percezione ×
+  `kPassiveFindPerPoint` (2%) di trovare uno strumento (prima un lasciato, altrimenti `randomDrop`, senza Fortuna);
+  la metà di prendere un proprio indizio nascosto nel settore (solo con gli indizi in gioco).
+  `TableService.perception` = Percezione del Pokémon attivo con i livelli + `kLensPerception` se `lensUntil` è attivo;
+  la usa anche la furtività.
+- **Lente di ricerca**: oltre alle tracce, al tavolo scrive `lensUntil` = +3 Percezione per `kLensRounds` (2) giri.
+- **Capopalestra sensore** (`TableService.gymSensorText`): alla vittoria su un capopalestra di zona (`gymId` `zona-X`)
+  il testo del premio dice quanti indizi *tuoi* (`targetUid`) sono ancora nascosti nella regione; lo ripete gratis in
+  `moveTo` quando entri nel settore della palestra con la medaglia della partita (`gameBadges`). Gli strumenti
+  lasciati non vengono contati (scelta dell'utente).
+
 ## Punti esperienza e livelli
 
 Dopo il pilot del 10 dicembre (`esperienza-livelli.md`). Regole pure in `lib/progress.dart`, servizio in

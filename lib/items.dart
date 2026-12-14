@@ -131,6 +131,13 @@ const int kSuperPotionHeal = 15; // Pozione di cura maggiore
 const int kGloveDamage = 2; // Cristallo del vigore
 const double kSensorRadiusMeters = 50; // Cristallo cercatore dal vivo
 const double kLensRadiusMeters = 50; // Lente di ricerca dal vivo
+// pilot-2.md 8: la Lente di ricerca dà anche +3 Percezione per 2 giri (al tavolo)
+const int kLensPerception = 3;
+const int kLensRounds = 2;
+// pilot-2.md 8: entrando in un settore trovi qualcosa con probabilità Percezione × 2% (i tuoi indizi a metà)
+const double kPassiveFindPerPoint = 0.02;
+// pilot-2.md 4.1: uno strumento lasciato in un settore si trova al 50% con Cerca (prima del tiro normale)
+const double kDroppedFindChance = 0.5;
 const int kLensMinutes = 20; // quanto vecchie possono essere le tracce (dal vivo)
 const int kStealthMinutes = 5; // Piuma del silenzio dal vivo
 const int kStealthRounds = 1; // Piuma del silenzio al tavolo (fino a fine giro)
@@ -261,7 +268,7 @@ const List<ItemDef> kItems = [
     ItemId.lente,
     'Lente di ricerca',
     'Analizza le tracce lasciate nei settori: mostra quali zone sono già state battute di recente e '
-        'dove si stanno dirigendo i giocatori passati dal tuo settore.',
+        'dove si stanno dirigendo i giocatori passati dal tuo settore. E per 2 giri hai +3 Percezione.',
     'Si usa dalla borsa.',
     [Color(0xFF8E6BD8), Color(0xFFC4A8F0)],
     liveDescription: 'Analizza le tracce lasciate qui intorno: mostra chi ha cercato indizi nelle vicinanze di recente.',
@@ -578,3 +585,6 @@ const int kAnimaSearchPct = 5;
 const int kAnimaPvpPct = 25;
 
 ItemDef itemDef(ItemId id) => kItems.firstWhere((i) => i.id == id);
+
+/// L'[ItemId] con chiave [key] (null se non esiste).
+ItemId? itemIdOf(String key) => ItemId.values.asNameMap()[key];

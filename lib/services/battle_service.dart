@@ -1100,6 +1100,12 @@ class BattleService {
                 items: await ItemService.luckyDrops(result.winnerUid!, [ItemService.gymPrize(winner, rnd: _rnd)],
                     rnd: _rnd)));
           }
+          // il capopalestra fa da sensore: quanti tuoi indizi sono nascosti nella sua regione (pilot-2.md 7)
+          final gymId = '${data['gymId']}';
+          final gParty = data['party'] as String? ?? await PartyService.actualParty(result.winnerUid!);
+          if (kTableMode && gymId.startsWith('zona-') && gParty != null) {
+            parts.add(await TableService.gymSensorText(gParty, result.winnerUid!, gymId.substring(5)));
+          }
           // Sangue antico: +2 monete a ogni vittoria su un capopalestra
           final winnerKey = (data['playerA'] as Map?)?['uid'] == result.winnerUid ? 'playerA' : 'playerB';
           if (_has(data[winnerKey] as Map? ?? const {}, Ab.sangueAntico)) {

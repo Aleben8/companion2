@@ -736,7 +736,11 @@ class ItemService {
           latitude: (loc['lat'] as num).toDouble(), longitude: (loc['lng'] as num).toDouble(), timestamp: DateTime.now(),
           accuracy: 0, altitude: 0, altitudeAccuracy: 0, heading: 0, headingAccuracy: 0, speed: 0, speedAccuracy: 0);
     }
-    if (consume) await _consume(uid, ItemId.lente);
+    // al tavolo la Lente dà anche +3 Percezione per 2 giri (pilot-2.md 8)
+    if (consume) {
+      await _consume(uid, ItemId.lente,
+          effect: (_) => kTableMode ? {'lensUntil': until(minutes: 0, rounds: kLensRounds)} : const {});
+    }
     final all = (await _tracesCol(party).get()).docs.map((d) => d.data()).toList();
     // le tracce vecchie (Babbo Natale) le vede solo il destinatario, qui sotto
     final docs = all.where((t) => t['old'] != true && t['uid'] != uid).toList();
