@@ -133,9 +133,9 @@ const List<AbilityDef> kAbilities = [
       'Per 2 giri nel tuo settore: chi entra perde 2 PS (mai sotto 1) e lascia una traccia evidente (forza 3).',
       cooldown: 8, duration: 2),
   AbilityDef.passive(Ab.fotosintesi, 'Erba', 'Fotosintesi',
-      'A ogni nuovo giro +2 PS ovunque (si somma al rifugio); la nebbia della Giungla non acceca il tuo Radar.'),
+      'A ogni nuovo giro +2 PS ovunque (si somma al rifugio); la nebbia della Giungla non acceca il tuo Cristallo risonatore.'),
   // ---- Elettro
-  AbilityDef(Ab.impulso, 'Elettro', 'Impulso', 'Come un Radar, ma solo sulla tua zona e senza consumare strumenti.',
+  AbilityDef(Ab.impulso, 'Elettro', 'Impulso', 'Come un Cristallo risonatore, ma solo sulla tua zona e senza consumare strumenti.',
       cooldown: 4),
   AbilityDef(Ab.riflessi, 'Elettro', 'Riflessi',
       'Nella prossima lotta entro 2 giri la tua prima Schiva riesce anche contro un attacco imbloccabile.',
@@ -144,7 +144,7 @@ const List<AbilityDef> kAbilities = [
       'Gli effetti dell’evento Colline non ti toccano; chi lotta contro di te parte con −2 energie.'),
   // ---- Ghiaccio
   AbilityDef(Ab.gelata, 'Ghiaccio', 'Gelata',
-      'Per 2 giri il tuo settore è ghiacciato: chi ci entra paga +1 azione e tu ricevi un avviso segreto (come l’Allarme).',
+      'Per 2 giri il tuo settore è ghiacciato: chi ci entra paga +1 azione e tu ricevi un avviso segreto (come la Campanella).',
       cooldown: 8, duration: 2),
   AbilityDef(Ab.ibernazione, 'Ghiaccio', 'Ibernazione',
       'Per 1 giro nessuno può sfidarti (né tu puoi sfidare) e recuperi $kHibernateHp PS, come in un rifugio.',
@@ -156,7 +156,7 @@ const List<AbilityDef> kAbilities = [
       'Nella prossima lotta entro 2 giri il primo attacco andato a segno conta almeno come Forte.',
       cooldown: 2, nextBattle: true),
   AbilityDef(Ab.sfida, 'Lotta', 'Sfida',
-      'Un giocatore nel tuo settore deve lottare subito con te (non può rifiutare; non vale nei rifugi né contro chi ha il Repellente).',
+      'Un giocatore nel tuo settore deve lottare subito con te (non può rifiutare; non vale nei rifugi né contro chi ha il Cristallo di fumo).',
       cooldown: 2),
   AbilityDef.passive(Ab.tenacia, 'Lotta', 'Tenacia', 'Dopo una sconfitta vai comunque al rifugio, ma non resti fermo: riparti subito con metà PS.'),
   // ---- Veleno
@@ -185,17 +185,17 @@ const List<AbilityDef> kAbilities = [
   AbilityDef.passive(Ab.correnti, 'Volante', 'Correnti ascensionali',
       'Gli effetti dell’evento Colline non ti toccano; il primo ingresso in una zona a ogni giro non lascia traccia.'),
   // ---- Psico
-  AbilityDef(Ab.preveggenza, 'Psico', 'Preveggenza', 'Come un Radar meteo (eventi dei prossimi 2 giri), senza consumarlo.',
+  AbilityDef(Ab.preveggenza, 'Psico', 'Preveggenza', 'Come un Cristallo del cielo (eventi dei prossimi 2 giri), senza consumarlo.',
       cooldown: 2),
   AbilityDef(Ab.depistaggio, 'Psico', 'Depistaggio',
-      'Per 2 giri chi ti trova con Radar o Calmanella vede una zona a caso (dal vivo: distanza e direzione false).',
+      'Per 2 giri chi ti trova con Cristallo risonatore o Cristallo del richiamo vede una zona a caso (dal vivo: distanza e direzione false).',
       cooldown: 4, duration: 2),
-  AbilityDef.passive(Ab.menteLucida, 'Psico', 'Mente lucida', 'Ricevi un avviso segreto quando qualcuno usa un Radar e ti vede.'),
+  AbilityDef.passive(Ab.menteLucida, 'Psico', 'Mente lucida', 'Ricevi un avviso segreto quando qualcuno usa un Cristallo risonatore e ti vede.'),
   // ---- Coleottero
-  AbilityDef(Ab.fiuto, 'Coleottero', 'Fiuto', 'Leggi tutte le tracce del tuo settore come con la Lente, senza averla.',
+  AbilityDef(Ab.fiuto, 'Coleottero', 'Fiuto', 'Leggi tutte le tracce del tuo settore come con la Lente di ricerca, senza averla.',
       cooldown: 2),
   AbilityDef(Ab.sciame, 'Coleottero', 'Sciame',
-      'Per 1 giro nessuno nella tua zona (tranne te) può usare Radar, Lente o Sensore.',
+      'Per 1 giro nessuno nella tua zona (tranne te) può usare Cristallo risonatore, Lente di ricerca o Cristallo cercatore.',
       cooldown: 8, duration: 1),
   AbilityDef.passive(Ab.nido, 'Coleottero', 'Nido',
       'Dagli incontri selvatici fuggi senza costo; vincendo, la probabilità di uno strumento sale al 50%.'),
@@ -203,18 +203,18 @@ const List<AbilityDef> kAbilities = [
   AbilityDef(Ab.barricata, 'Roccia', 'Barricata',
       'Per 1 giro il tuo settore è bloccato per gli altri (come la frana); non nel settore di un capopalestra o del leggendario.',
       cooldown: 4, duration: 1),
-  AbilityDef(Ab.rinforzo, 'Roccia', 'Rinforzo',
+  AbilityDef(Ab.rinforzo, 'Acciaio', 'Rinforzo',
       'Nella prossima lotta entro 2 giri il primo colpo che subisci è dimezzato, senza dover usare Difesa.',
       cooldown: 8, nextBattle: true),
   AbilityDef.passive(Ab.corazza, 'Roccia', 'Corazza',
       'La frana del Canyon non ti blocca; in lotta Difesa ti dà +2 energie in più.'),
   // ---- Spettro
-  AbilityDef(Ab.svanire, 'Spettro', 'Svanire', 'Per 2 giri sei invisibile al Radar e non lasci tracce.',
+  AbilityDef(Ab.svanire, 'Spettro', 'Svanire', 'Per 2 giri sei invisibile al Cristallo risonatore e non lasci tracce.',
       cooldown: 2, duration: 2),
   AbilityDef(Ab.spavento, 'Spettro', 'Spavento',
       'Un giocatore nel tuo settore perde 1 azione (dal vivo: 2 minuti di attesa).',
       cooldown: 8),
-  AbilityDef.passive(Ab.attraversamuri, 'Spettro', 'Attraversamuri', 'Trappole e Allarmi non scattano su di te.'),
+  AbilityDef.passive(Ab.attraversamuri, 'Spettro', 'Attraversamuri', 'Trappole e Campanelle non scattano su di te.'),
   // ---- Drago
   AbilityDef(Ab.auraDrago, 'Drago', 'Aura del drago',
       'Nella prossima lotta contro un altro giocatore entro 2 giri l’avversario parte con −2 energie '
@@ -231,16 +231,13 @@ const List<AbilityDef> kAbilities = [
       cooldown: 4),
   AbilityDef(Ab.imboscata, 'Buio', 'Imboscata',
       'Per 2 giri, se qualcuno entra nel tuo settore puoi sfidarlo subito (avviso a te, non può rifiutare) con +2 al dado '
-          'nel primo turno. Non vale nei rifugi né contro chi ha il Repellente.',
+          'nel primo turno. Non vale nei rifugi né contro chi ha il Cristallo di fumo.',
       cooldown: 4, duration: 2),
   AbilityDef.passive(Ab.ombra, 'Buio', 'Ombra',
-      'Il Radar e la Calmanella degli altri mostrano solo la tua zona, non il settore né la distanza precisa.'),
+      'Il Cristallo risonatore e il Cristallo del richiamo degli altri mostrano solo la tua zona, non il settore né la distanza precisa.'),
   // ---- Acciaio
-  AbilityDef(Ab.forgia, 'Acciaio', 'Forgia',
-      'Fai una ricetta di crafting con un solo ingrediente invece di due, anche lontano dalla Gilda.',
-      cooldown: 2),
   AbilityDef(Ab.sonda, 'Acciaio', 'Sonda',
-      'Disattivi nel tuo settore Trappole, Allarmi ed effetti di settore degli altri (Gelata, Rovi, Barricata…) e scopri di '
+      'Disattivi nel tuo settore Trappole, Campanelle ed effetti di settore degli altri (Gelata, Rovi, Barricata…) e scopri di '
           'chi erano.',
       cooldown: 8),
   AbilityDef.passive(Ab.lega, 'Acciaio', 'Lega', 'La borsa contiene 2 oggetti in più (14); il Debuff non ti colpisce.'),
@@ -252,7 +249,7 @@ const List<AbilityDef> kAbilities = [
       'Nella prossima lotta entro 2 giri il primo status alterato che ricevi torna all’avversario.',
       cooldown: 4, nextBattle: true),
   AbilityDef.passive(Ab.fortuna, 'Folletto', 'Fortuna',
-      'Quando trovi o vinci uno strumento, 25% di prenderne due (non vale per la MT).'),
+      'Quando trovi o vinci uno strumento, 25% di prenderne due (non vale per la Pergamena).'),
 ];
 
 AbilityDef? abilityDef(String key) {
@@ -292,8 +289,13 @@ List<AbilityDef> abilityPool(Map<String, dynamic>? pokemon) =>
     [for (final f in familiesOfPokemon(pokemon)) ...abilitiesOfFamily(f.key), ...companionPool(pokemon)];
 
 /// Chiavi sbloccate (documento del Pokémon).
-List<String> unlockedAbilities(Map<String, dynamic>? pokemon) =>
-    [for (final k in (pokemon?['abilities'] as List? ?? const [])) if (abilityDef('$k') != null) '$k'];
+List<String> unlockedAbilities(Map<String, dynamic>? pokemon) => [
+      for (final k in (pokemon?['abilities'] as List? ?? const []))
+        if (abilityDef(currentAbilityKey('$k')) != null) currentAbilityKey('$k'),
+    ];
+
+/// Forgia è uscita con il crafting (pilot-2.md 4.2): chi l'aveva ha Rinforzo.
+String currentAbilityKey(String key) => key == Ab.forgia ? Ab.rinforzo : key;
 
 bool hasAbility(Map<String, dynamic>? pokemon, String key) => unlockedAbilities(pokemon).contains(key);
 
@@ -406,7 +408,7 @@ const Map<String, String> kPassiveImmuneZone = {
   Ab.statico: 'colline',
   Ab.correnti: 'colline',
   Ab.corazza: 'canyon',
-  Ab.fotosintesi: 'giungla', // la nebbia non acceca il tuo Radar
+  Ab.fotosintesi: 'giungla', // la nebbia non acceca il tuo Cristallo risonatore
 };
 
 Set<String> immuneZones(Set<String> passives) => {for (final p in passives) if (kPassiveImmuneZone[p] != null) kPassiveImmuneZone[p]!};

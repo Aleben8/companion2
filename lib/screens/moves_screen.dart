@@ -16,11 +16,11 @@ import '../widgets/move_editor.dart';
 ///   AltEffect (Rallentamento|Danno|Debuff), targetStat, AltDmg, AltStatusPerc,
 ///   altStatus / altStatusName (letti dal tipo in "Tipi").
 ///
-/// Con [replaceWithTm] è la modalità "sostituisci una mossa" della Pergamena (la vecchia MT): scegli quale delle 2 mosse
-/// sovrascrivere e la ricrei con le stesse regole; la MT si consuma solo al salvataggio.
+/// Con [replaceWithTm] è la modalità "sostituisci una mossa" della Pergamena (la vecchia Pergamena): scegli quale delle 2 mosse
+/// sovrascrivere e la ricrei con le stesse regole; la Pergamena si consuma solo al salvataggio.
 class MovesScreen extends StatefulWidget {
   final bool replaceWithTm;
-  final String? party; // serve alla MT (costo dell'azione al tavolo)
+  final String? party; // serve alla Pergamena (costo dell'azione al tavolo)
   const MovesScreen({super.key, this.replaceWithTm = false, this.party});
   @override
   State<MovesScreen> createState() => _MovesScreenState();

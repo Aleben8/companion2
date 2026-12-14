@@ -18,7 +18,7 @@ import 'party_service.dart';
 import 'shared_stream.dart';
 import 'table_service.dart';
 
-/// Un altro party individuato dal Radar (distanza/direzione con il GPS, [place] al tavolo).
+/// Un altro party individuato dal Cristallo risonatore (distanza/direzione con il GPS, [place] al tavolo).
 class RadarContact {
   final String name;
   final double distance;
@@ -79,6 +79,10 @@ class ItemService {
     raw.forEach((k, v) {
       if (v is num) inv[k.toString()] = v.toInt();
     });
+    // pilot-2.md 4.4: Repellente e Fune di fuga sono un solo strumento, il Cristallo di fumo (chiave `repellente`).
+    // Le Funi delle borse vecchie diventano Cristalli di fumo (alla prossima scrittura della borsa).
+    final ropes = inv.remove(ItemId.fune.name) ?? 0;
+    if (ropes > 0) inv[ItemId.repellente.name] = (inv[ItemId.repellente.name] ?? 0) + ropes;
     return inv;
   }
 
@@ -154,7 +158,7 @@ class ItemService {
     final u = (await userRef(uid).get()).data();
     if ((readInventory(u)[ItemId.anima.name] ?? 0) <= 0) throw Exception('Non hai un’Anima Zenit');
     if (u?['wildEncounter'] is Map) throw Exception('Prima affronta o sfuggi al Pokémon selvatico');
-    if (u?['spotted'] is Map) throw Exception('Ti hanno notato: prima elùdili (azione o Fune di fuga)');
+    if (u?['spotted'] is Map) throw Exception('Ti hanno notato: prima elùdili (azione o Cristallo di fumo)');
     if (kitComplete(await AbilityService.pokemonOf(uid, u))) throw Exception('Kit completo');
     final st = (await TableService.stateRef(party).get()).data();
     if (kTableMode) {
@@ -180,18 +184,18 @@ class ItemService {
   static Future<void> assertCanFight(String uid, {String? opponentUid}) async {
     final me = (await userRef(uid).get()).data() ?? {};
     if (isActive(me['koUntil'])) {
-      throw Exception('Il tuo Pokémon è esausto: aspetta il recupero o usa un Revitalizzante');
+      throw Exception('Il tuo Pokémon è esausto: aspetta il recupero o usa un Fiore della rinascita');
     }
     if (isActive(me['trappedUntil']) || ((me['trappedSkip'] as num?) ?? 0) > 0 || isWaiting(me)) {
       throw Exception('Sei bloccato in una Trappola');
     }
     if (isActive(me['repellentUntil'])) {
-      throw Exception('Il Repellente è attivo: non puoi essere ingaggiato in scontri');
+      throw Exception('Il Cristallo di fumo è attivo: non puoi essere ingaggiato in scontri');
     }
     if (opponentUid == null) return;
     final opp = (await userRef(opponentUid).get()).data() ?? {};
     if (isActive(opp['repellentUntil'])) {
-      throw Exception("L'avversario è protetto da un Repellente");
+      throw Exception("L'avversario è protetto da un Cristallo di fumo");
     }
     if (isActive(opp['koUntil']) || isActive(opp['trappedUntil']) || ((opp['trappedSkip'] as num?) ?? 0) > 0 || isWaiting(opp)) {
       throw Exception("L'avversario non è disponibile");
@@ -213,11 +217,11 @@ class ItemService {
   // -------------------------------------------------------------- oggetti
 
   static Future<void> useRepellent(String uid) => _consume(uid, ItemId.repellente, effect: (u) {
-        if (isActive(u['repellentUntil'])) throw Exception('Il Repellente è già attivo');
+        if (isActive(u['repellentUntil'])) throw Exception('Il Cristallo di fumo è già attivo');
         return {'repellentUntil': until(minutes: kRepellentMinutes, rounds: kRepellentRounds)};
       });
 
-  /// Revitalizzante: il Pokémon sconfitto si rialza subito. Al tavolo annulla la fase da fermo dopo la sconfitta e
+  /// Fiore della rinascita: il Pokémon sconfitto si rialza subito. Al tavolo annulla la fase da fermo dopo la sconfitta e
   /// non finisci nel rifugio: torni nel settore dove hai lottato (`defeatFrom`) e hai di nuovo le tue azioni.
   static Future<void> useRevive(String uid) async {
     await _consume(uid, ItemId.revitalizzante, effect: (u) {
@@ -238,8 +242,8 @@ class ItemService {
     }
   }
 
-  /// Fune di fuga contro la Trappola: annulla il blocco.
-  /// Al tavolo con le fasi del giorno la Trappola ti fa perdere azioni: la Fune te le restituisce.
+  /// Cristallo di fumo contro la Trappola: annulla il blocco.
+  /// Al tavolo con le fasi del giorno la Trappola ti fa perdere azioni: il Cristallo di fumo te le restituisce.
   static Future<void> useRopeOnTrap(String uid) async {
     if (kTableMode && !kTableTurns) {
       final party = await PartyService.actualParty(uid);
@@ -247,15 +251,15 @@ class ItemService {
       final st = (await TableService.stateRef(party).get()).data();
       final u = (await userRef(uid).get()).data();
       if (lostActions(st, uid) + lostNextActions(st, uid) <= 0 && !isWaiting(u)) throw Exception('Non sei in una trappola');
-      if ((readInventory(u)['fune'] ?? 0) <= 0) throw Exception('Non hai Funi di fuga');
-      await _consume(uid, ItemId.fune, effect: (_) => {'waitUntilAction': FieldValue.delete()});
+      if ((readInventory(u)['repellente'] ?? 0) <= 0) throw Exception('Non hai Cristalli di fumo');
+      await _consume(uid, ItemId.repellente, effect: (_) => {'waitUntilAction': FieldValue.delete()});
       await TableService.recoverLostActions(party, uid);
       return;
     }
     return _useRopeOnTrapOld(uid);
   }
 
-  static Future<void> _useRopeOnTrapOld(String uid) => _consume(uid, ItemId.fune, effect: (u) {
+  static Future<void> _useRopeOnTrapOld(String uid) => _consume(uid, ItemId.repellente, effect: (u) {
         if (kTableMode) {
           if (((u['trappedSkip'] as num?) ?? 0) <= 0) throw Exception('Non sei in una trappola');
           return {'trappedSkip': 0};
@@ -267,7 +271,7 @@ class ItemService {
   static Future<Map?> _pos(String uid) async =>
       (await userRef(uid).get()).data()?['pos'] as Map?;
 
-  /// Calmanella: rivela la tua posizione agli altri del party.
+  /// Cristallo del richiamo: rivela la tua posizione agli altri del party.
   /// Depistaggio: gli altri vedono una zona a caso (dal vivo un punto falso); Ombra: solo la zona.
   static Future<void> useBell(String uid, String party, Position? pos) async {
     Map<String, dynamic> payload;
@@ -295,12 +299,12 @@ class ItemService {
     });
   }
 
-  /// Radar: posizione degli altri party (esclusi quelli con Repellente o nascosti da un evento).
+  /// Cristallo risonatore: posizione degli altri party (esclusi quelli con Cristallo di fumo o nascosti da un evento).
   static Future<List<RadarContact>> useRadar(String uid, String party, Position? pos) =>
       radarScan(uid, party, pos);
 
-  /// Radar (e Impulso: [zoneOnly], senza consumare strumenti).
-  /// Non vede: Repellente, Passo felpato, Svanire, nebbia (salvo Bussola/Fotosintesi). Depistaggio: zona a caso
+  /// Cristallo risonatore (e Impulso: [zoneOnly], senza consumare strumenti).
+  /// Non vede: Cristallo di fumo, Piuma del silenzio, Svanire, nebbia (salvo Bussola/Fotosintesi). Depistaggio: zona a caso
   /// (dal vivo distanza e direzione false); Ombra: solo la zona; Mente lucida: chi è visto riceve un avviso.
   static Future<List<RadarContact>> radarScan(String uid, String party, Position? pos,
       {bool zoneOnly = false, bool consume = true}) async {
@@ -358,7 +362,7 @@ class ItemService {
       if (their.contains(Ab.menteLucida)) seen.add(p.id);
     }
     // Mente lucida: avviso segreto a chi è stato visto
-    if (seen.isNotEmpty) await AbilityService.notice(party, seen, '🧠 Mente lucida: $uid ti ha visto con il Radar');
+    if (seen.isNotEmpty) await AbilityService.notice(party, seen, '🧠 Mente lucida: $uid ti ha visto con il Cristallo risonatore');
     out.sort((a, b) => a.distance.compareTo(b.distance));
     return out;
   }
@@ -378,12 +382,12 @@ class ItemService {
     return (lat + d * cos(a) / 111320, lng + d * sin(a) / (111320 * cos(lat * pi / 180)));
   }
 
-  /// Sciame: nella zona dello sciame nessun altro può usare Radar, Lente o Sensore (né Impulso e Fiuto).
+  /// Sciame: nella zona dello sciame nessun altro può usare Cristallo risonatore, Lente di ricerca o Cristallo cercatore (né Impulso e Fiuto).
   static Future<void> assertNoSwarm(String party, String uid, [Map<String, dynamic>? me]) async {
     final zone = ((me ?? (await userRef(uid).get()).data())?['pos'] as Map?)?['zone'];
     if (zone == null) return;
     if (effectsAt(await AbilityService.activeEffects(party), Ab.sciame, '$zone', notOwner: uid).isNotEmpty) {
-      throw Exception('Uno sciame ronza nella tua zona: niente Radar, Lente o Sensore per questo giro');
+      throw Exception('Uno sciame ronza nella tua zona: niente Cristallo risonatore, Lente di ricerca o Cristallo cercatore per questo giro');
     }
   }
 
@@ -415,7 +419,7 @@ class ItemService {
       final t = (await tx.get(ref)).data();
       final me = (await tx.get(userRef(uid))).data();
       if (t == null || t['active'] != true || t['ownerUid'] == uid) return false;
-      if (isActive(me?['stealthUntil'])) return false; // Passo felpato
+      if (isActive(me?['stealthUntil'])) return false; // Piuma del silenzio
       tx.update(ref, {'active': false, 'triggeredBy': uid});
       tx.set(userRef(uid), {'trappedUntil': _in(kTrapPenaltyMinutes)}, SetOptions(merge: true));
       return true;
@@ -435,7 +439,7 @@ class ItemService {
   static bool addItem(Map<String, int> inv, String key, [int n = 1, int limit = kBagLimit]) {
     if (bagCount(inv) + n > limit) return false;
     final max = kItems.where((i) => i.key == key).firstOrNull?.maxInBag;
-    if (max != null && (inv[key] ?? 0) + n > max) return false; // es. MT: al massimo 1
+    if (max != null && (inv[key] ?? 0) + n > max) return false; // es. Pergamena: al massimo 1
     inv[key] = (inv[key] ?? 0) + n;
     return true;
   }
@@ -465,7 +469,7 @@ class ItemService {
   /// Posti nella Borsa del Pokémon [pk]: 8 + metà della Forza, +2 con Lega.
   static int _limitOf(Map<String, dynamic>? pk) => bagLimitFor(passivesOf(pk), bagBaseOf(pk));
 
-  /// Fortuna: quando trovi o vinci uno strumento, 25% di prenderne due (mai per la MT).
+  /// Fortuna: quando trovi o vinci uno strumento, 25% di prenderne due (mai per la Pergamena).
   static Future<List<ItemId>> luckyDrops(String uid, List<ItemId> items, {Random? rnd}) async {
     if (items.isEmpty || !(await AbilityService.passives(uid)).contains(Ab.fortuna)) return items;
     final r = rnd ?? Random();
@@ -474,7 +478,7 @@ class ItemService {
     ];
   }
 
-  /// Premio della prima vittoria su un capopalestra: la MT se non ne hai già una, altrimenti uno strumento a caso.
+  /// Premio della prima vittoria su un capopalestra: la Pergamena se non ne hai già una, altrimenti uno strumento a caso.
   static ItemId gymPrize(Map<String, dynamic>? user, {Random? rnd}) =>
       (readInventory(user)[ItemId.mt.name] ?? 0) <= 0 ? ItemId.mt : randomDrop(rnd: rnd);
 
@@ -564,43 +568,6 @@ class ItemService {
       tx.set(userRef(from), {'coins': coinsOf(f) - n}, SetOptions(merge: true));
       tx.set(userRef(to), {'coins': coinsOf(t) + n}, SetOptions(merge: true));
       return n;
-    });
-  }
-
-  /// Dove si fa crafting: solo nella Forgia della Gilda (al tavolo il suo settore dell'Hub, dal vivo tutto l'Hub
-  /// centrale). Null = qui puoi.
-  static String? forgeBlock(Map<String, dynamic>? user) {
-    final pos = user?['pos'] as Map?;
-    if (kTableMode) {
-      final g = TableLayout.guildSector();
-      if (pos?['zone'] == kGuildZone && (pos?['sector'] as num?)?.toInt() == g) return null;
-      return 'La Forgia è nella Gilda (Hub centrale, settore $g)';
-    }
-    return pos?['zone'] == kGuildZone ? null : 'La Forgia è nell’Hub centrale';
-  }
-
-  /// Crafting: consuma gli ingredienti e crea il risultato (solo nella Forgia, vedi [forgeBlock]).
-  static Future<void> craft(String uid, Recipe r) => _craft(uid, r.inputs, r.output);
-
-  /// Forgia: la ricetta [r] fatta con 1 solo ingrediente ([pay]).
-  static Future<void> craftWith(String uid, Recipe r, ItemId pay, {bool anywhere = false}) =>
-      _craft(uid, {pay: 1}, r.output, anywhere: anywhere);
-
-  static Future<void> _craft(String uid, Map<ItemId, int> inputs, ItemId output, {bool anywhere = false}) async {
-    final ref = userRef(uid);
-    final limit = await bagLimit(uid);
-    // fuori dalla transazione: sul web gli errori lanciati lì dentro arrivano illeggibili
-    final where = anywhere ? null : forgeBlock((await ref.get()).data());
-    if (where != null) throw Exception(where);
-    return _db.runTransaction<void>((tx) async {
-      final u = (await tx.get(ref)).data() ?? {};
-      final inv = readInventory(u);
-      inputs.forEach((id, n) {
-        if ((inv[id.name] ?? 0) < n) throw Exception('Ti servono ${n}x ${itemDef(id).name}');
-        inv[id.name] = inv[id.name]! - n;
-      });
-      if (!addItem(inv, output.name, 1, limit)) throw Exception('Borsa piena ($limit oggetti)');
-      tx.set(ref, {'inventory': inv}, SetOptions(merge: true));
     });
   }
 
@@ -740,7 +707,7 @@ class ItemService {
   static CollectionReference<Map<String, dynamic>> _tracesCol(String party) =>
       PartyService.party(party).collection('traces');
 
-  /// Registra una traccia (movimento o ricerca) leggibile con la Lente. Il Passo felpato non ne lascia.
+  /// Registra una traccia (movimento o ricerca) leggibile con la Lente di ricerca. La Piuma del silenzio non ne lascia.
   /// Svanire: niente tracce per 2 giri. [force]: la traccia resta comunque (Rovi).
   static Future<void> addTrace(String party, String uid, Map<String, dynamic> data, {bool force = false}) async {
     final u = (await userRef(uid).get()).data();
@@ -754,7 +721,7 @@ class ItemService {
     });
   }
 
-  /// Lente: zone/settori già battuti e direzioni prese dagli altri.
+  /// Lente di ricerca: zone/settori già battuti e direzioni prese dagli altri.
   /// Fiuto: [consume] false e solo il tuo settore ([sectorOnly]). Dal vivo senza posizione GPS usa l'ultima nota.
   static Future<LensReport> useLens(String uid, String party, Position? pos, {bool consume = true, bool sectorOnly = false}) async {
     Map? me;
@@ -833,21 +800,21 @@ class ItemService {
     return LensReport(searched, moves);
   }
 
-  /// Sensore: quanti indizi nascosti (non tuoi) ci sono qui.
-  /// Sensore: usi per partita = zone in gioco − 3, almeno 1 (5 zone: 2, 6 zone: 3, 8 zone: 5). Dal vivo le zone sono tutte.
+  /// Cristallo cercatore: quanti indizi nascosti (non tuoi) ci sono qui.
+  /// Cristallo cercatore: usi per partita = zone in gioco − 3, almeno 1 (5 zone: 2, 6 zone: 3, 8 zone: 5). Dal vivo le zone sono tutte.
   static int sensorMaxUses() {
     final zones = kTableMode ? TableLayout.zonesInPlay.length : kZones.length;
     return max(1, zones - 3);
   }
 
-  /// Usi del Sensore che restano a chi ha questi dati ([user]) in questa partita.
+  /// Usi del Cristallo cercatore che restano a chi ha questi dati ([user]) in questa partita.
   static int sensorUsesLeft(Map<String, dynamic>? user) => max(0, sensorMaxUses() - ((user?['sensorUses'] as num?)?.toInt() ?? 0));
 
   static Future<int> useSensor(String uid, String party, Position? pos) async {
     await assertNoSwarm(party, uid);
     if (kTableMode) await TableService.loadLayout(party);
     if (sensorUsesLeft((await userRef(uid).get()).data()) <= 0) {
-      throw Exception('Hai già usato il Sensore ${sensorMaxUses()} volte in questa partita');
+      throw Exception('Hai già usato il Cristallo cercatore ${sensorMaxUses()} volte in questa partita');
     }
     Map? me;
     if (kTableMode) {
@@ -872,7 +839,7 @@ class ItemService {
     return n;
   }
 
-  /// Allarme: come la Trappola, ma non blocca: avvisa solo chi l'ha piazzato.
+  /// Campanella: come la Trappola, ma non blocca: avvisa solo chi l'ha piazzato.
   static Future<void> placeAlarm(String uid, String party, Position? pos) async {
     Map<String, dynamic> where;
     if (kTableMode) {
@@ -892,7 +859,7 @@ class ItemService {
     });
   }
 
-  /// Un giocatore passa su un Allarme altrui: scatta una volta e avvisa il proprietario.
+  /// Un giocatore passa su una Campanella altrui: scatta una volta e avvisa il proprietario.
   static Future<bool> triggerAlarm(String party, String alarmId, String intruder) async {
     if ((await AbilityService.passives(intruder)).contains(Ab.attraversamuri)) return false; // Attraversamuri
     final ref = PartyService.party(party).collection('alarms').doc(alarmId);
@@ -901,7 +868,7 @@ class ItemService {
       final a = (await tx.get(ref)).data();
       final me = (await tx.get(userRef(intruder))).data();
       if (a == null || a['active'] != true || a['ownerUid'] == intruder) return;
-      if (isActive(me?['stealthUntil'])) return; // Passo felpato
+      if (isActive(me?['stealthUntil'])) return; // Piuma del silenzio
       tx.update(ref, {'active': false, 'triggeredBy': intruder});
       fired = a;
     });
@@ -919,13 +886,13 @@ class ItemService {
     return true;
   }
 
-  /// Radar meteo: eventi di zona in arrivo nei prossimi [kWeatherLookahead] giri.
+  /// Cristallo del cielo: eventi di zona in arrivo nei prossimi [kWeatherLookahead] giri.
   static Future<List<String>> useWeather(String uid, String party) async {
     await _consume(uid, ItemId.meteo);
     return weatherRows(party);
   }
 
-  /// Eventi previsti nei prossimi [kWeatherLookahead] giri (Radar meteo, Preveggenza).
+  /// Eventi previsti nei prossimi [kWeatherLookahead] giri (Cristallo del cielo, Preveggenza).
   static Future<List<String>> weatherRows(String party) async {
     final snap = await TableService.eventsCol(party).get();
     final round = TableClock.round;
@@ -961,11 +928,11 @@ class ItemService {
       });
 
   static Future<void> useStealth(String uid) => _consume(uid, ItemId.passoFelpato, effect: (u) {
-        if (isActive(u['stealthUntil'])) throw Exception('Passo felpato già attivo');
+        if (isActive(u['stealthUntil'])) throw Exception('Piuma del silenzio già attiva');
         return {'stealthUntil': until(minutes: kStealthMinutes, rounds: kStealthRounds)};
       });
 
-  /// Clessidra: al tavolo altre azioni subito (solo nel tuo turno), dal vivo azzera le attese.
+  /// Cristallo del tempo: al tavolo altre azioni subito (solo nel tuo turno), dal vivo azzera le attese.
   static Future<void> useHourglass(String uid, String party) async {
     if (!kTableMode) {
       final u = (await userRef(uid).get()).data();
@@ -986,16 +953,16 @@ class ItemService {
   }
 
   // ====================================================================
-  //  MT: sovrascrive una mossa
+  //  Pergamena: sovrascrive una mossa
   // ====================================================================
 
-  /// Si può usare la MT adesso? (Si controlla prima di aprire la schermata delle mosse.)
+  /// Si può usare la Pergamena adesso? (Si controlla prima di aprire la schermata delle mosse.)
   /// Al tavolo costa 1 azione (regole di actBlock), dal vivo un'attesa breve.
   static Future<void> assertCanUseTm(String uid, String party) async {
     final u = (await userRef(uid).get()).data();
-    if ((readInventory(u)[ItemId.mt.name] ?? 0) <= 0) throw Exception('Non hai una MT');
+    if ((readInventory(u)[ItemId.mt.name] ?? 0) <= 0) throw Exception('Non hai una Pergamena');
     if (u?['wildEncounter'] is Map) throw Exception('Prima affronta o sfuggi al Pokémon selvatico');
-    if (u?['spotted'] is Map) throw Exception('Ti hanno notato: prima elùdili (azione o Fune di fuga)');
+    if (u?['spotted'] is Map) throw Exception('Ti hanno notato: prima elùdili (azione o Cristallo di fumo)');
     if (kTableMode) {
       final st = (await TableService.stateRef(party).get()).data();
       if (st?['started'] == true && !kTableTurns) {
@@ -1007,7 +974,7 @@ class ItemService {
     }
   }
 
-  /// MT: paga l'azione (o l'attesa), poi in una sola transazione consuma la MT e sostituisce la mossa
+  /// Pergamena: paga l'azione (o l'attesa), poi in una sola transazione consuma la Pergamena e sostituisce la mossa
   /// [oldMove] con [newMove] (documento di MoveSet con chiave = MoveName).
   static Future<void> replaceMoveWithTm({
     required String uid,
@@ -1029,7 +996,7 @@ class ItemService {
     await _db.runTransaction<void>((tx) async {
       final u = (await tx.get(userRef(uid))).data() ?? {};
       final inv = readInventory(u);
-      if ((inv[ItemId.mt.name] ?? 0) <= 0) throw Exception('Non hai più la MT');
+      if ((inv[ItemId.mt.name] ?? 0) <= 0) throw Exception('Non hai più la Pergamena');
       inv[ItemId.mt.name] = inv[ItemId.mt.name]! - 1;
       tx.set(userRef(uid), {'inventory': inv}, SetOptions(merge: true));
       if (oldMove != name) tx.delete(moves.doc(oldMove));
@@ -1051,7 +1018,7 @@ class ItemService {
   }
 }
 
-/// Risultato della Lente.
+/// Risultato della Lente di ricerca.
 class LensReport {
   final List<String> searched; // zone/settori già battuti
   final List<String> moves; // direzioni degli altri giocatori

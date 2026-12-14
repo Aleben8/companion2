@@ -63,11 +63,11 @@ Entrambe le modalità usano lo stesso progetto Firebase (`lib/firebase_options.d
   3. **cambi di zona**: al massimo 2 al giorno e distanziati: se cambi zona la sera, la notte e la mattina dopo no, dal
      pomeriggio sì (`kZoneMovesPerDay`, `kZoneMoveGap`);
   4. le azioni costano quello che costano (settore impervio, eventi): servono abbastanza azioni rimaste nella fase.
-  La **Clessidra** ti fa agire subito una volta, anche di fila.
+  La **Cristallo del tempo** ti fa agire subito una volta, anche di fila.
 - **Azioni perse.** Trappola 2, eruzione 1, Spavento 1, sconfitta (le azioni che ti restano), eludere o fuggire dal
   selvatico senza azioni (1): contano come usate. Prima si perdono quelle rimaste nella fase, poi quelle della fase dopo, e
-  **al massimo `kMaxLostPerPhase` (2) per fase**: quelle in più si scartano, non passano oltre. La Fune di fuga contro la
-  Trappola (e il Revitalizzante dopo una sconfitta) te le restituisce. Stato: `lost` (questa fase) e `lostNext` (la prossima).
+  **al massimo `kMaxLostPerPhase` (2) per fase**: quelle in più si scartano, non passano oltre. Il Cristallo di fumo contro la
+  Trappola (e il Fiore della rinascita dopo una sconfitta) te le restituisce. Stato: `lost` (questa fase) e `lostNext` (la prossima).
 - **"Stai fermo" e "Ho concluso".** Stare fermo è un'azione: recuperi `kWaitHp` (3) PS e `kWaitEnergy` (2) energie. Entrambi i bottoni chiedono conferma.
   **Ho concluso** (sempre nella scheda della fase) chiude la tua fase: le azioni che ti restano diventano "stare fermo", con il
   recupero per ognuna. Chi ha usato tutte le azioni ha finito da solo; chi ne ha **perse** (è fermo: sconfitta, Trappola…)
@@ -81,11 +81,11 @@ Entrambe le modalità usano lo stesso progetto Firebase (`lib/firebase_options.d
   le lotte rimaste segnate per un'app chiusa a metà si tolgono da sole) e `fightCarry`.
 - **Sconfitta (contro chiunque).** Vai subito nel **rifugio della zona** (se la zona non ne ha uno, in quello dell'Hub),
   senza pagare azioni né lasciare tracce, e **resti fermo per una fase**: perdi le azioni che ti restano, o se non ne hai
-  quelle della fase dopo (con il limite di 2). Da fermo puoi usare la Borsa (strumenti che non costano azioni) e scambiare
-  (la Forgia è solo nella Gilda); non puoi muoverti, cercare, usare attive né lottare. Poi riparti con PS pieni e senza status.
-  **Tenacia**: vai al rifugio ma senza la fase da fermo, con metà PS. **Revitalizzante**: annulla la fase da fermo e il rifugio:
+  quelle della fase dopo (con il limite di 2). Da fermo puoi usare la Borsa (strumenti che non costano azioni) e scambiare;
+  non puoi muoverti, cercare, usare attive né lottare. Poi riparti con PS pieni e senza status.
+  **Tenacia**: vai al rifugio ma senza la fase da fermo, con metà PS. **Fiore della rinascita**: annulla la fase da fermo e il rifugio:
   torni nel settore dove hai lottato (`Users/{uid}.defeatFrom`, scritto da `onDefeat`). Si può usare subito dal popup
-  della sconfitta ("Usa Revitalizzante"). `TableService.onDefeat`, `Users/{uid}.koUntil` = ultima fase da fermo.
+  della sconfitta ("Usa Fiore della rinascita"). `TableService.onDefeat`, `Users/{uid}.koUntil` = ultima fase da fermo.
 - La scheda in cima alla tab Tavolo dice giorno, fase, le tue azioni (in rosso quelle perse, e quelle che perderai nella
   prossima), chi deve ancora finire, chi è in lotta e se puoi agire (e perché no).
   Stato: `state.actionsPerPlayer`, `used`, `lost`, `lostNext`, `done`, `fighting`, `fightCarry`, `priorityPairs`
@@ -98,15 +98,15 @@ Entrambe le modalità usano lo stesso progetto Firebase (`lib/firebase_options.d
   (puoi agire, hai le azioni e, per Biglietto/treno/traghetto, sei nel settore di passaggio), **grigie** e non
   selezionabili le altre. Sul pulsante: "Tu", il costo in azioni oppure "Biglietto" / "Treno/traghetto", e un'icona per gli
   eventi in corso. Codice: `lib/screens/table_map.dart`, regola in `TableService.canReach`.
-- **Minuti -> giri.** Repellente 2 giri, divieto di riaffrontarsi dopo una fuga 2 giri, Trappola = 2 azioni perse (con i
+- **Minuti -> giri.** Cristallo di fumo 2 giri, divieto di riaffrontarsi dopo una fuga 2 giri, Trappola = 2 azioni perse (con i
   turni: si salta il turno successivo), sconfitta = rifugio e una fase da fermo (vedi sopra; con i turni: recupero 1 giro)
   (valori in `lib/items.dart`).
-- **Strumenti.** Radar mostra zona e settore degli altri, Calmanella rivela la tua zona, Trappola si piazza nel tuo settore e scatta
-  quando qualcuno ci entra, Fune di fuga la annulla.
+- **Strumenti.** Cristallo risonatore mostra zona e settore degli altri, Cristallo del richiamo rivela la tua zona, Trappola si piazza nel tuo settore e scatta
+  quando qualcuno ci entra, Cristallo di fumo la annulla.
 - **Eventi di zona** (`lib/table/events.dart`). All'avvio ne vengono estratti 5 più un leggendario e sono pianificati dal giro 3, uno ogni
   2 giri, in ordine casuale. Ogni evento è **annunciato un giro prima**, poi è **in corso** per qualche giro e infine termina. La app dice
   cosa mettere sul tabellone. Effetti: Vulcano (entrata +1 azione, Fuoco +1 danno, chi è lì perde 1 azione), Canyon (2 settori bloccati),
-  Giungla (nebbia: invisibili al Radar), Regione innevata (entrata +1 azione), Isola (2 settori sommersi), Colline (Elettro +2, Volante +1),
+  Giungla (nebbia: invisibili al Cristallo risonatore), Regione innevata (entrata +1 azione), Isola (2 settori sommersi), Colline (Elettro +2, Volante +1),
   Hub e Campi (una volta sola si prende uno strumento a caso). **Il leggendario** compare in un **settore impervio** di una zona
   in gioco (che ne abbia uno) con un Pokémon più forte dei capi: per sfidarlo bisogna essere in quel settore; il primo che lo
   batte vince 2 strumenti.
@@ -117,7 +117,7 @@ Entrambe le modalità usano lo stesso progetto Firebase (`lib/firebase_options.d
 
 Nel riquadro Master della tab Tavolo c'è l'interruttore **Eventi di zona manuali** (si sceglie prima dell'avvio e si può cambiare durante la partita).
 - **Automatici**: la app pianifica e fa partire gli eventi (come prima). Passando ad automatico a partita in corso, i nuovi eventi vengono pianificati dal giro corrente.
-- **Manuali**: la app non pianifica nulla. Dopo aver pescato la carta, il Master tocca *Inserisci evento*, sceglie l'evento (e la zona per il leggendario) e decide se **annunciarlo** (poi lo fa partire con *Attiva*) o **attivarlo subito**. *Termina* chiude un evento in corso, *Annulla* ritira uno annunciato. Effetti e durata in giri restano quelli di `lib/table/events.dart`; il Radar meteo in manuale vede solo gli eventi già annunciati con una data.
+- **Manuali**: la app non pianifica nulla. Dopo aver pescato la carta, il Master tocca *Inserisci evento*, sceglie l'evento (e la zona per il leggendario) e decide se **annunciarlo** (poi lo fa partire con *Attiva*) o **attivarlo subito**. *Termina* chiude un evento in corso, *Annulla* ritira uno annunciato. Effetti e durata in giri restano quelli di `lib/table/events.dart`; il Cristallo del cielo in manuale vede solo gli eventi già annunciati con una data.
 
 ### Collegamenti tra zone e viaggi speciali
 
@@ -156,12 +156,12 @@ Distribuzione di partenza (30 settori):
 | **Cittadino** | Qui c'è l'emporio (l'Emporio si apre solo in un settore cittadino). Nessun incontro selvatico. Locali: CD −2. Tracce: forza −1 (minimo 1). |
 | **Selvaggio** | Entrando, 25% di incontrare un Pokémon selvatico del tipo della zona (60% con la via della Cattura: vedi "Le vie della vittoria"). Si sceglie: affrontarlo (abbatterlo dà solo 1 PE; catturarlo dà `kCoinsWild` monete e 1 PE; con Nido, dopo ogni lotta vinta con un selvatico, il 50% di uno strumento) o fuggire (1 azione; se non ne hai, la perdi nella fase dopo). Finché non scegli non puoi muoverti né cercare. |
 | **Impervio** | Entrare nel settore costa +1 azione. Tracce: forza +1. *Cerca* trova uno strumento al 30% invece del 15%. Qui compare il leggendario. Locali: CD +2. |
-| **Rifugio** | A ogni nuova fase del giorno chi è qui recupera 4 PS e 2 energie. Nessuno può sfidarlo a battaglia (né lui può combattere contro altri giocatori da qui); il Radar lo vede comunque. Locali: CD −1. |
+| **Rifugio** | A ogni nuova fase del giorno chi è qui recupera 4 PS e 2 energie. Nessuno può sfidarlo a battaglia (né lui può combattere contro altri giocatori da qui); il Cristallo risonatore lo vede comunque. Locali: CD −1. |
 | **Passaggio** | Da qui partono e qui arrivano Biglietto, treno e traghetto. Tracce: forza +1. |
 
 
 **La Gilda.** Uno dei settori dell'Hub è **La Gilda**: tutti i giocatori partono da qui. È il rifornimento principale del
-gioco (il **Mercato centrale**, con tutti gli strumenti) e c'è la **Forgia**, l'unico posto dove si fa crafting. È il primo
+gioco (il **Mercato centrale**, con tutti gli strumenti). È il primo
 settore cittadino dell'Hub che non è del capopalestra (con la disposizione di partenza il **settore 2**: il settore 1 resta la
 Piazza centrale del capopalestra); nei testi si chiama "La Gilda". `kGuildZone`, `TableLayout.guildSector` in
 `lib/table/zones.dart`.
@@ -221,8 +221,8 @@ Costanti e testi in `lib/table/sectors.dart` (`SectorAction`, `kMinDc`, `followC
 
 Alla fine di ogni battaglia (o fuggendo) il Pokémon si porta dietro **PS**, **energie** e l'eventuale **status alterato**
 con i turni rimasti (`currentHp`, `currentEnergy`, `currentStatus` sul documento del Pokémon). Dopo una sconfitta, finita la
-fase da fermo (al tavolo) o il recupero (dal vivo), riparte pieno e senza status. In Home, accanto ai PS, ci sono le energie (⚡) e lo status. Pozione e Super Pozione
-(PS), **Elisir** (energie) e **Antidoto** (status) si usano anche dalla Borsa; il rifugio ricarica PS ed energie a ogni fase;
+fase da fermo (al tavolo) o il recupero (dal vivo), riparte pieno e senza status. In Home, accanto ai PS, ci sono le energie (⚡) e lo status. Pozione di cura e Pozione di cura maggiore
+(PS), **Cristallo dell’energia** (energie) e **Fiore purificante** (status) si usano anche dalla Borsa; il rifugio ricarica PS ed energie a ogni fase;
 Riposare fa di più. Capipalestra, selvatici e leggendari partono sempre pieni.
 
 ### Furtività: entrare in un settore dove c'è qualcuno
@@ -244,35 +244,35 @@ l'avviso "Hai notato X entrare nel tuo settore" e a te si apre il popup **"Ti ha
 Tavolo): non puoi muoverti né cercare finché non decidi. **Decidi tu per primo**:
 - **Eludi** (1 azione; se non ne hai, la perdi nella fase dopo): resti nel settore ma ti nascondi, e chi ti ha
   notato perde l'occasione;
-- **Fune di fuga**: scappi in un altro settore libero della zona, a scelta (nessuno vede dove);
+- **Cristallo di fumo**: scappi in un altro settore libero della zona, a scelta (nessuno vede dove);
 - **Resta allo scoperto**: chi ti ha notato ottiene la **priorità** e gli si apre il popup "Hai notato X!": può sfidarti
   (lotta obbligata, 1 azione), usare un'abilità o uno strumento, anche se ha appena agito, oppure lasciar stare. La priorità
   vale **fino alla prossima azione di chi è stato notato** (o fino alla fine della fase) e **una volta per coppia per fase**:
   se in questa fase hai già avuto la priorità su di lui e lo noti di nuovo, lo vedi entrare ma senza priorità (e lui non deve
   decidere nulla). `Users/{uid}.priority` (`target`, `round`, `targetUsed`), `state.priorityPairs`, regola in
-  `priorityActive`. Con il Passo felpato attivo nessuno ti nota. Solo al tavolo. Costanti in `lib/table/sectors.dart` (`kStealthBaseCd`, `kDexterityMultiplier`,
+  `priorityActive`. Con la Piuma del silenzio attivo nessuno ti nota. Solo al tavolo. Costanti in `lib/table/sectors.dart` (`kStealthBaseCd`, `kDexterityMultiplier`,
 `kPerceptionMultiplier`, `kEludeCost`), codice in `TableService._checkSpotted` / `elude`.
 
 ### Tracce e informazioni dai locali
 
-- **Forza delle tracce.** Ogni spostamento e ogni ricerca lascia una traccia di forza 1–3: base 1, **+1 con la spunta "Lascia una traccia ben visibile"** (nel pannello di spostamento), più il modificatore del settore. La Lente vede una traccia per *forza × 2* giri e ne dice la forza (debole, chiara, evidente). Costanti in `lib/table/sectors.dart` (`traceRounds`, `traceVisible`).
+- **Forza delle tracce.** Ogni spostamento e ogni ricerca lascia una traccia di forza 1–3: base 1, **+1 con la spunta "Lascia una traccia ben visibile"** (nel pannello di spostamento), più il modificatore del settore. La Lente di ricerca vede una traccia per *forza × 2* giri e ne dice la forza (debole, chiara, evidente). Costanti in `lib/table/sectors.dart` (`traceRounds`, `traceVisible`).
 - **Altre azioni che lasciano tracce** (al tavolo):
-  - **Lotta** (`kind: 'fight'`, in `BattleService._fightOver`): ogni giocatore che ha lottato lascia una traccia nel suo settore, forte quanto **l'attacco più forte lanciato** nella lotta (Nullo/Debole = debole, Medio = chiara, Forte e Forte e Imbloccabile = evidente; `fightTraceStrength`, il massimo è salvato nella lotta in `maxAtkCat`) e visibile **almeno un giorno** (`kFightTraceMinRounds` = 4 fasi, campo `minRounds`). Si lascia anche con il Passo felpato o Svanire e anche fuggendo. Cerca tracce: "⚔️ X ha lottato qui (contro Y)"; contro selvatici e palestre solo chi ha lottato. Pioggia e Cancellare le tracce la riportano a forza 1 senza il minimo di un giorno.
+  - **Lotta** (`kind: 'fight'`, in `BattleService._fightOver`): ogni giocatore che ha lottato lascia una traccia nel suo settore, forte quanto **l'attacco più forte lanciato** nella lotta (Nullo/Debole = debole, Medio = chiara, Forte e Forte e Imbloccabile = evidente; `fightTraceStrength`, il massimo è salvato nella lotta in `maxAtkCat`) e visibile **almeno un giorno** (`kFightTraceMinRounds` = 4 fasi, campo `minRounds`). Si lascia anche con la Piuma del silenzio o Svanire e anche fuggendo. Cerca tracce: "⚔️ X ha lottato qui (contro Y)"; contro selvatici e palestre solo chi ha lottato. Pioggia e Cancellare le tracce la riportano a forza 1 senza il minimo di un giorno.
   - **Emporio** (`kind: 'shop'`, in `ItemService.buy`): traccia di forza 1, senza dire cosa è stato comprato ("🛒 X ha comprato qualcosa qui").
   - **Parla con i locali** (`kind: 'locals'`, in `TableService.requestLocals`): traccia di forza 1 ("💬 X ha parlato con i locali qui").
   - **Striscia della posizione** in alto (`PositionStrip`, sotto quella degli eventi, solo al tavolo e a partita iniziata): zona, settore (Gilda / punto del capopalestra / tipo) e le tracce che stai lasciando, qui (forza) e nel resto della zona (in quanti settori).
   - **Riquadro "Le tue tracce"** nella scheda "La tua posizione" (`MyTracesHere`): la tua traccia nel settore in cui sei (forza, cosa l'ha lasciata, per quante fasi si vede) e la più forte nel resto della zona.
   - **Impatto in tracce delle azioni** (`TraceImpact`): nella scheda Esplorazione sotto ogni azione (Cerca indizi: forza del settore; Parla con i locali: debole; Cerca tracce e azioni di settore: nessuna) e all'emporio ("comprare lascia una traccia debole").
   - **Le tue tracce si vedono** anche nella lista dei settori di "Movimento" (`HereSectors`): in alto la traccia più forte che hai ancora in questa zona (tre orme: debole verde, chiara arancio, evidente rossa; `TraceMeter`) e in quanti settori; in ogni settore la tua traccia più forte, cosa l'ha lasciata (👣 🔍 ⚔️ 🛒 💬) e per quante fasi si vede ancora; scegliendo dove andare, l'anteprima della traccia che lascerai entrando (cambia con "Lascia una traccia ben visibile").
-  - Emporio e locali seguono le regole normali (Passo felpato e Svanire non le lasciano). Tutte e tre contano per la CD di *Seguire le tracce* e compaiono ai locali.
+  - Emporio e locali seguono le regole normali (Piuma del silenzio e Svanire non le lasciano). Tutte e tre contano per la CD di *Seguire le tracce* e compaiono ai locali.
 - **Tracce vecchie (indizi).** Quando il Babbo Natale nasconde un indizio lascia nel settore una **traccia vecchia**, il segno del
   suo passaggio prima dell'inizio della partita. **La vede solo il destinatario** dell'indizio: per tutti gli altri non esiste.
-  *Cerca tracce*: "Traccia vecchia di ▲: qualcuno è passato di qui prima che iniziasse tutto". *Lente* e *Fiuto*: in più se
+  *Cerca tracce*: "Traccia vecchia di ▲: qualcuno è passato di qui prima che iniziasse tutto". *Lente di ricerca* e *Fiuto*: in più se
   l'indizio è ancora in questo settore o se "la traccia vecchia di ▲ prosegue: qualcuno ha portato via qualcosa" (non dove).
   *Seguire le tracce* e i locali la contano come una traccia di forza 1. **Non si cancella** (Pioggia, Cancellare le tracce,
-  Svanire, Passo felpato, il passare dei giri) e sparisce solo quando il destinatario ha in mano quell'indizio. Se l'indizio
+  Svanire, Piuma del silenzio, il passare dei giri) e sparisce solo quando il destinatario ha in mano quell'indizio. Se l'indizio
   viene spostato resta nel settore di partenza (nel nuovo resta la traccia normale di chi l'ha spostato); se un altro lo prende,
-  resta e la Lente dice che l'indizio non c'è più. Dati: `Party/{codice}/traces` con `old: true`, `clueId`, `to`, `symbol`,
+  resta e la Lente di ricerca dice che l'indizio non c'è più. Dati: `Party/{codice}/traces` con `old: true`, `clueId`, `to`, `symbol`,
   zona e settore; si creano alla chiusura del piazzamento e si cancellano a ogni nuova partita.
 - **Parla con i locali** (Esplorazione, 1 azione, in **qualsiasi** settore). La CD dipende dal settore (`kLocalsBaseCd` più
   cittadino −2, rifugio −1, selvaggio 0, impervio +2, passaggio 0); il tiro si fa al tavolo e l'approvatore di turno risponde
@@ -304,7 +304,7 @@ Tutti gli eventi di zona ora durano 2 giri.
 
 ## Il tavolo dal vivo
 
-Tutto quello che c'è al tavolo (zone, settori, eventi di zona, empori di zona, protezioni di bioma, Radar meteo,
+Tutto quello che c'è al tavolo (zone, settori, eventi di zona, empori di zona, protezioni di bioma, Cristallo del cielo,
 Chiave, leggendario, fascia eventi in cima alla home) funziona anche dal vivo. Cambia solo come si traducono
 posizione, tempo e azioni. Codice: `lib/services/live_service.dart`, regole in fondo a `lib/mode.dart`.
 
@@ -320,11 +320,10 @@ posizione, tempo e azioni. Codice: `lib/services/live_service.dart`, regole in f
   - *Cerca indizi*: una volta ogni `kLiveSearchCooldownMinutes` (2) minuti; non si cerca in un settore bloccato.
   - *Entrare* in una zona con bufera/eruzione: `kLiveEnterWaitMinutes` (1) minuto di attesa per ogni azione extra.
   - *Azioni perse* (eruzione con te nella zona): `kLivePenaltyMinutes` (2) minuti per azione.
-  - Durante un'attesa non si cerca, non si compra e non si prendono gli strumenti degli eventi. La **Clessidra** le azzera.
+  - Durante un'attesa non si cerca, non si compra e non si prendono gli strumenti degli eventi. La **Cristallo del tempo** le azzera.
 - **Collegamenti tra zone, Biglietto, Treno e Traghetto non esistono dal vivo** (ci si sposta a piedi).
 - **Emporio**: dentro una zona è quello della zona (Hub = mercato centrale), fuori dalle zone resta quello delle palestre.
-- **Forgia (crafting)**: dal vivo solo dentro l'Hub centrale (non ci sono settori fissi per la Gilda).
-- **Nebbia**: il Radar non vede chi è (secondo il GPS) nella Giungla con la nebbia.
+- **Nebbia**: il Cristallo risonatore non vede chi è (secondo il GPS) nella Giungla con la nebbia.
 
 ## Statistiche (pilot-2.md 1.1)
 
@@ -353,7 +352,7 @@ nei testi sono **magiche** (`MoveTypo` resta `Speciale`). I capipalestra hanno s
 - **Tipo doppio**: torna `PkmTypeSec`. `weakResistOf(tipi)` (`type_chart.dart`) unisce debolezze e resistenze, che si
   annullano a vicenda; `moveTypeModifier(..., second:)` in lotta (il combattente ha `type2`); `familiesOfPokemon` dà le
   famiglie di entrambi i tipi per la riserva delle abilità (`abilityPool`) e per il compagno.
-- **Mosse**: si creano solo dei propri tipi (`moves_screen.dart`, `saveMoves`); la Pergamena (MT) permette qualsiasi tipo.
+- **Mosse**: si creano solo dei propri tipi (`moves_screen.dart`, `saveMoves`); la Pergamena (Pergamena) permette qualsiasi tipo.
   Le mosse di altri tipi create prima restano, come se fossero Pergamene.
 - **Abilità iniziale**: una delle prime 2 attive della famiglia del tipo principale (`StartAbilityPicker.options`),
   salvata in `startAbility`. `TableService.startGame` la rimette in `abilities` a ogni nuova partita; conta nel kit.
@@ -373,6 +372,27 @@ nei testi sono **magiche** (`MoveTypo` resta `Speciale`). I capipalestra hanno s
 - Interfaccia (`battle_tab.dart`): `_DistanceBar` in cima all'arena (icone provvisorie), scelte Allontanati /
   Avvicinati / Resta sotto la Schiva prima del Conferma.
 - `test/distance_test.dart`: regole e simulazione tutto Magia contro tutto Forza (il mago vince circa il 35%).
+
+## Strumenti dopo il secondo pilot (pilot-2.md 4)
+
+- **Nuovi nomi** (cambiano i nomi mostrati, non le chiavi `ItemId`, così le borse restano valide): Guanto → Cristallo del
+  vigore, Caramella Rara → Cristallo del potere, Revitalizzante → Fiore della rinascita, Pozione → Pozione di cura, Super
+  Pozione → Pozione di cura maggiore, Radar → Cristallo risonatore, Elisir → Cristallo dell’energia, Antidoto → Fiore
+  purificante, Amuleto → Cristallo di guardia, Allarme → Campanella, Calmanella → Cristallo del richiamo, Lente → Lente di
+  ricerca, Sensore → Cristallo cercatore, Radar meteo → Cristallo del cielo, Passo felpato → Piuma del silenzio, Clessidra
+  → Cristallo del tempo, Poké Ball → **Prisma**, MT → Pergamena. Ogni cristallo ha un colore diverso.
+- **Cristallo di fumo** (chiave `repellente`): Repellente e Fune di fuga in uno. Fuori dalla lotta nasconde per 2 giri e
+  nessuno ti sfida; in lotta, in una Trappola o quando ti notano fai fuggire. `ItemService.readInventory` somma le vecchie
+  `fune` nel Cristallo di fumo (la chiave `fune` resta, non si compra, non si trova, non si scambia). Dotazione: 2.
+- **Riga "quando usarlo"** (`ItemDef.when`) sotto il nome di ogni strumento nella Borsa e nella sua scheda.
+- **Via il crafting**: niente ricette, niente Forgia (`kRecipes`, `ItemService.craft/forgeBlock` tolti). Pozione di cura
+  maggiore, Cristallo del vigore e Fiore della rinascita si comprano al Mercato centrale della Gilda.
+- **Rinforzo** prende il posto dell'abilità Forgia nella famiglia Acciaio; chi aveva Forgia ha Rinforzo
+  (`currentAbilityKey`).
+- **Emporio**: bottone grande in "La tua posizione" quando sei in un settore con l'emporio, altrimenti "Emporio più
+  vicino" (per ora rimanda alla mappa; con la mappa nuova del passo 6 la aprirà su quel settore).
+- Immagini: gli sprite vecchi di Repellente, Fune, Caramella, Calmanella, Radar e Revitalizzante non si usano più
+  (`ItemDef.hasArt`): icona provvisoria sul colore dello strumento finché non arrivano quelle nuove.
 
 ## Punti esperienza e livelli
 
@@ -424,7 +444,7 @@ Da `risonanza-scommesse.md` (10 dicembre), al tavolo e dal vivo. Regole pure in 
     (`favoriteSide`, fissato all'inizio); se vince, chi ha puntato su di lui prende metà del guadagno (per difetto);
   - nessuno sul vincitore: se è un giocatore prende tutto il piatto; se ha vinto un capopalestra, il Campione o un
     leggendario ognuno riprende **metà** della puntata, per eccesso (decisione del 12 dicembre);
-  - senza vincitore (Fune di fuga, pareggio): tutti rimborsati.
+  - senza vincitore (Cristallo di fumo, pareggio): tutti rimborsati.
 - **Dove si vede**: scheda "Lotta in corso" in cima alla tab Tavolo (`ResonanceStrip`, non per chi combatte); riga
   "Sulla lavagna: 5 su di te, 2 contro" nella schermata di lotta (`BoardLine`); la **spilla della Gilda** (`GuildPin`)
   nella barra in alto, a sinistra, accanto al riquadro della fase del giorno (`PhaseIcon`), visibile da ogni tab: spenta, pulsa veloce (scommesse aperte, 1 s), lenta
@@ -455,7 +475,7 @@ stesso contatore (`state.round`) degli eventi di zona. Definizioni e regole in `
 - **Creazione**: per ogni famiglia si vedono solo le passive (le attive si scoprono in gioco) e debolezze e resistenze
   dei suoi tipi (`kTypeWeak`/`kTypeResist`); le statistiche si danno con uno slider 0–`kStatMax` per statistica (totale
   `kStatPointsTotal`).
-- **Tipo delle mosse** (`moveTypeModifier`, `lib/table/type_chart.dart`): qualsiasi tipo, anche con la MT. In lotta, solo
+- **Tipo delle mosse** (`moveTypeModifier`, `lib/table/type_chart.dart`): qualsiasi tipo, anche con la Pergamena. In lotta, solo
   per i giocatori, +`kSameTypeMoveBonus` (1) al danno se la mossa è del tipo del Pokémon, −`kOtherTypeMoveMalus` (1) se è di
   un altro tipo, −`kWeakTypeMoveMalus` (2) se è di un tipo a cui il Pokémon è debole (`Debolezze`); minimo 1.
 - **Selvatici per famiglia**: `pickWild(zone)` estrae la famiglia da `kWildFamilyOdds` e poi un tipo della famiglia
@@ -496,16 +516,16 @@ stesso contatore (`state.round`) degli eventi di zona. Definizioni e regole in `
 
 ### Abilità fuori dalla lotta (dove agiscono)
 
-Gli effetti sono raggruppati per punto del codice. Chi usa l'abilità ne è sempre escluso; tutte rispettano rifugi e Repellente.
+Gli effetti sono raggruppati per punto del codice. Chi usa l'abilità ne è sempre escluso; tutte rispettano rifugi e Cristallo di fumo.
 Al tavolo "+1 azione" si paga nello spostamento, dal vivo diventa `kLiveEnterWaitMinutes` minuti di attesa (`updateLivePos`).
 
 | Dove | Abilità |
 |---|---|
-| **Spostamenti e ingressi** (`moveCost`, `blockedSectors`, `canReach`, `moveTo`, `updateLivePos`; regole in `Mobility`, `lib/abilities.dart`; cosa succede entrando in `AbilityService.onEnter`) | **Fiammata** (zona rovente: +1 azione entrando, non con la Tuta ignifuga), **Gelata** (+1 azione nel settore e avviso segreto al proprietario), **Barricata** e **Sismo** (settore bloccato per 1 giro; dal vivo lì non si cerca), **Rovi** (−2 PS, minimo 1, e traccia evidente), **Esca tossica** (il primo che entra è avvelenato: `currentStatus`), **Passo sicuro** (niente costo extra degli impervi), **Nuotatore** (settori sommersi), **Corazza** (frana e Sismo). Le passive **Sangue caldo** (Vulcano), **Nuotatore** (Isola), **Pelle spessa** (Neve), **Statico** e **Correnti ascensionali** (Colline), **Corazza** (Canyon) e **Fotosintesi** (nebbia della Giungla) valgono come una protezione di bioma permanente (`kPassiveImmuneZone`): costo di ingresso, settori bloccati, azioni perse, bonus di tipo, nebbia per il tuo Radar. |
-| **Radar, Calmanella, Lente, Sensore** (`ItemService.radarScan`, `useBell`, `useLens`, `useSensor`, `weatherRows`) | **Impulso** (Radar sulla tua zona, senza strumento), **Svanire** (invisibile al Radar), **Depistaggio** (chi ti trova vede una zona a caso; dal vivo un punto falso a 100–400 m), **Sciame** (nella zona nessun altro usa Radar, Lente, Sensore, Impulso, Fiuto), **Ombra** (gli altri vedono solo la tua zona), **Mente lucida** (avviso segreto quando un Radar ti vede), **Fiuto** (Lente sul tuo settore, senza strumento), **Preveggenza** (Radar meteo senza strumento), **Ricognizione** (eventi e numero di giocatori per zona, senza nomi), **Vedetta** (avviso con il nome quando qualcuno entra nella tua zona). |
-| **Tracce** (`ItemService.addTrace`, `moveTo`) | **Pioggia** (tracce della zona a forza 1 e per 1 giro niente bonus Fuoco degli eventi; dal vivo le tracce di ricerca ora hanno anche la zona), **Svanire** (nessuna traccia), **Correnti ascensionali** (il primo ingresso in una zona a ogni giro non lascia traccia: `Users/{uid}.updraftRound`), **Rovi** (traccia di forza 3, anche con il Passo felpato). |
-| **Ricerca, strumenti, emporio, monete** | **Racimolare** (+3 monete), **Scavo** (50% di uno strumento, non è un "Cerca"), **Distrazione** (per 1 giro nel tuo settore gli altri non cercano indizi), **Forgia** (una ricetta con 1 solo ingrediente; per Pozione + Elisir scegli quale dare), **Fortuna** (25% di un secondo strumento uguale: Cerca, Scavo, indizio dichiarato, PvP, selvatici, eventi, leggendario, palestre; mai la MT; `ItemService.luckyDrops`), **Cliente abituale** (−1 moneta a ogni acquisto, si somma a Contrattare, minimo 1: `priceFor`), **Lega** (borsa da 14: `ItemService.bagLimit`), **Borseggio** (uno strumento a caso, MT esclusa, oppure 3 monete, a scelta, da un giocatore a caso nel tuo settore), **Benedizione** (+8 PS e niente status a te e a chi è nel tuo settore), **Idratazione**, **Sintesi**, **Fotosintesi** (+2 PS a ogni nuovo giro, tavolo e dal vivo). |
-| **Trappole e Allarmi** | **Attraversamuri** (non scattano su di te, tavolo e dal vivo), **Sonda** (disattiva nel tuo settore Trappole, Allarmi, Gelata ed Esca tossica degli altri e dice di chi erano; dal vivo usa il settore GPS di ogni trappola). |
+| **Spostamenti e ingressi** (`moveCost`, `blockedSectors`, `canReach`, `moveTo`, `updateLivePos`; regole in `Mobility`, `lib/abilities.dart`; cosa succede entrando in `AbilityService.onEnter`) | **Fiammata** (zona rovente: +1 azione entrando, non con la Tuta ignifuga), **Gelata** (+1 azione nel settore e avviso segreto al proprietario), **Barricata** e **Sismo** (settore bloccato per 1 giro; dal vivo lì non si cerca), **Rovi** (−2 PS, minimo 1, e traccia evidente), **Esca tossica** (il primo che entra è avvelenato: `currentStatus`), **Passo sicuro** (niente costo extra degli impervi), **Nuotatore** (settori sommersi), **Corazza** (frana e Sismo). Le passive **Sangue caldo** (Vulcano), **Nuotatore** (Isola), **Pelle spessa** (Neve), **Statico** e **Correnti ascensionali** (Colline), **Corazza** (Canyon) e **Fotosintesi** (nebbia della Giungla) valgono come una protezione di bioma permanente (`kPassiveImmuneZone`): costo di ingresso, settori bloccati, azioni perse, bonus di tipo, nebbia per il tuo Cristallo risonatore. |
+| **Cristallo risonatore, Cristallo del richiamo, Lente di ricerca, Cristallo cercatore** (`ItemService.radarScan`, `useBell`, `useLens`, `useSensor`, `weatherRows`) | **Impulso** (Cristallo risonatore sulla tua zona, senza strumento), **Svanire** (invisibile al Cristallo risonatore), **Depistaggio** (chi ti trova vede una zona a caso; dal vivo un punto falso a 100–400 m), **Sciame** (nella zona nessun altro usa Cristallo risonatore, Lente di ricerca, Cristallo cercatore, Impulso, Fiuto), **Ombra** (gli altri vedono solo la tua zona), **Mente lucida** (avviso segreto quando un Cristallo risonatore ti vede), **Fiuto** (Lente di ricerca sul tuo settore, senza strumento), **Preveggenza** (Cristallo del cielo senza strumento), **Ricognizione** (eventi e numero di giocatori per zona, senza nomi), **Vedetta** (avviso con il nome quando qualcuno entra nella tua zona). |
+| **Tracce** (`ItemService.addTrace`, `moveTo`) | **Pioggia** (tracce della zona a forza 1 e per 1 giro niente bonus Fuoco degli eventi; dal vivo le tracce di ricerca ora hanno anche la zona), **Svanire** (nessuna traccia), **Correnti ascensionali** (il primo ingresso in una zona a ogni giro non lascia traccia: `Users/{uid}.updraftRound`), **Rovi** (traccia di forza 3, anche con la Piuma del silenzio). |
+| **Ricerca, strumenti, emporio, monete** | **Racimolare** (+3 monete), **Scavo** (50% di uno strumento, non è un "Cerca"), **Distrazione** (per 1 giro nel tuo settore gli altri non cercano indizi), **Fortuna** (25% di un secondo strumento uguale: Cerca, Scavo, indizio dichiarato, PvP, selvatici, eventi, leggendario, palestre; mai la Pergamena; `ItemService.luckyDrops`), **Cliente abituale** (−1 moneta a ogni acquisto, si somma a Contrattare, minimo 1: `priceFor`), **Lega** (borsa da 14: `ItemService.bagLimit`), **Borseggio** (uno strumento a caso, Pergamena esclusa, oppure 3 monete, a scelta, da un giocatore a caso nel tuo settore), **Benedizione** (+8 PS e niente status a te e a chi è nel tuo settore), **Idratazione**, **Sintesi**, **Fotosintesi** (+2 PS a ogni nuovo giro, tavolo e dal vivo). |
+| **Trappole e Campanelle** | **Attraversamuri** (non scattano su di te, tavolo e dal vivo), **Sonda** (disattiva nel tuo settore Trappole, Campanelle, Gelata ed Esca tossica degli altri e dice di chi erano; dal vivo usa il settore GPS di ogni trappola). |
 | **Sfide tra giocatori** | **Sfida** (lotta obbligata con un giocatore del tuo settore: `BattleService.createForcedBattle`, al bersaglio si apre il popup "Sei stato sfidato!"), **Imboscata** (chi entra nel tuo settore fa aprire il popup **Imboscata** con il bottone *Sfida*: non costa azioni, +2 al dado nel primo turno; `Users/{uid}.ambush`), **Ibernazione** (per 1 giro nessuna lotta tra giocatori per te, +5 PS), **Spavento** (il bersaglio perde 1 azione; dal vivo 2 minuti). |
 | **Selvatici** | **Nido** (fuga gratis, 50% di strumento vincendo). |
 
@@ -547,15 +567,15 @@ Gli effetti "la prima volta" segnano sul combattente `used_pugno`, `used_rifless
 Dove `abilita.md` lasciava spazio a interpretazioni:
 - chi usa un'abilità di settore o di zona non ne subisce gli effetti (Gelata, Fiammata, Barricata, Sismo, Rovi, Esca, Distrazione, Sciame);
 - **Corazza** passa anche il **Sismo** ("bloccato come per la frana"); la **Chiave** non sblocca Barricata e Sismo;
-- **Sciame** blocca anche **Impulso** e **Fiuto** (sono un Radar e una Lente senza strumento);
+- **Sciame** blocca anche **Impulso** e **Fiuto** (sono un Cristallo risonatore e una Lente di ricerca senza strumento);
 - **Distrazione** blocca solo "Cerca indizi": lo **Scavo** non è un "Cerca" e resta permesso;
-- **Rovi** lascia la traccia evidente anche a chi ha il Passo felpato e non porta mai sotto 1 PS;
+- **Rovi** lascia la traccia evidente anche a chi ha la Piuma del silenzio e non porta mai sotto 1 PS;
 - **Esca tossica** non scatta su chi ha **Immunità** (resta per il prossimo);
 - **Spavento** al tavolo fa perdere 1 azione al bersaglio (conta nel limite di 2 azioni perse per fase; con i turni: un'azione in meno al prossimo);
 - **Rinforzo** dimezza il primo colpo anche se è imbloccabile; la **Schiva** continua a evitare sempre lo status, come prima;
 - **Tenacia** dopo la sconfitta toglie anche lo status alterato;
 - nessuna attiva ha il flag "di reazione": la reazione gratuita è il bottone *Sfida* dell'**Imboscata**;
-- la **MT** resta legata al primo badge "storico" di quella palestra (`badges`, come lo strumento di oggi), lo sblocco delle
+- la **Pergamena** resta legata al primo badge "storico" di quella palestra (`badges`, come lo strumento di oggi), lo sblocco delle
   abilità ai badge della partita (`gameBadges`);
 - lo stato delle abilità si azzera con "Nuova partita" / "Avvia o Riavvia la partita" (anche dal vivo); "Rigenera
   capipalestra" nella schermata Palestre non lo tocca.
@@ -621,8 +641,8 @@ Dopo il primo pilot (`vie-della-vittoria.md`) si vince in uno di cinque modi; og
     passaggio **10%**, rifugio e Gilda mai (`kWildChanceBySector`); senza la via resta il 25% dei soli selvaggi.
   - **Selvatici più deboli** (sempre): **15 PS** (`kWildHp`), **20 punti statistica** (`kWildStatPoints`), **2 mosse leggere**
     (Dmg 1–3), tipo della zona. **Abbattuto dà solo 1 PE** (niente monete; con Nido, dopo ogni lotta vinta con un selvatico, anche una cattura, il 50% di uno strumento).
-  - **Poké Ball** (2 monete, in tutti gli empori, 3 nella dotazione iniziale; a ogni nuova partita chi ne ha meno arriva a 3):
-    quando il selvatico ha **4 PS o meno** in lotta compare **"Lancia Poké Ball"** al posto della mossa; riesce con
+  - **Prisma** (2 monete, in tutti gli empori, 3 nella dotazione iniziale; a ogni nuova partita chi ne ha meno arriva a 3):
+    quando il selvatico ha **4 PS o meno** in lotta compare **"Lancia Prisma"** al posto della mossa; riesce con
     **d20 ≥ 15** (`kCatchMaxHp`, `kCatchRoll`). Il d20 lo tira il giocatore al tavolo: la richiesta (`localsRequests`,
     `kind: 'capture'`, `TableService.requestCatch`) va a un altro giocatore a rotazione come le prove dei locali; intanto
     la lotta mostra "Tira il d20 al tavolo" (`battle.catchPending`). La risposta (`answerCheck` → `BattleService.resolveCatch`)
@@ -683,7 +703,7 @@ sta nella sezione dei movimenti: tab **Tavolo > Mappa** (tavolo) oppure tab **Ma
 
 **Segreto.** Nessuna schermata collega un simbolo a un giocatore: vedi il tuo simbolo e quello dei tuoi indizi da trovare; gli
 indizi presi compaiono come "chi l'ha preso · ▲2", non chi l'ha nascosto. Il Babbo Natale vede i suoi indizi (testo, dove,
-per chi, se sono nascosti, spostati, trovati o presi). Capipalestra e badge non danno informazioni sugli indizi; il Sensore
+per chi, se sono nascosti, spostati, trovati o presi). Capipalestra e badge non danno informazioni sugli indizi; il Cristallo cercatore
 dice quanti indizi ci sono nel settore. Nessun premio in monete per il Babbo Natale.
 
 Limite: i dati stanno nel database e la app li nasconde, ma un giocatore esperto potrebbe leggerli dalla console.
@@ -715,7 +735,7 @@ lib/
     session.dart                  utente + Pokémon attivo
     party_service.dart            party, numeri, indizi, ricompensa
     battle_service.dart           creazione/ingresso battaglia + motore dei turni
-    item_service.dart             inventario, effetti, trappole, Radar, Calmanella
+    item_service.dart             inventario, effetti, trappole, Cristallo risonatore, Cristallo del richiamo
     location_service.dart         posizione GPS
     gym_service.dart              generazione capipalestra, avvio, calibrazione, badge
   screens/
@@ -731,7 +751,7 @@ lib/
   widgets/common.dart             icone tipo, immagini Pokémon, snackbar
   widgets/drop.dart               componenti grafici a goccia (DropCard, DropButton, HpBar...)
   theme.dart                      palette e tema chiaro
-  widgets/game_status.dart        effetti attivi, osservatore trappole/Calmanella
+  widgets/game_status.dart        effetti attivi, osservatore trappole/Cristallo del richiamo
   items.dart                      definizione e regole degli strumenti
   gyms.dart                       palestre, profili dei tipi, parametri
   widgets/badge_row.dart          badge delle palestre
@@ -766,7 +786,7 @@ assets/images/...                 sprite e icone originali
 - PS: massimo **30** (`kBaseHp`; erano 40, ridotti dopo il pilot per lotte più brevi: vale anche per capipalestra,
   leggendari e selvatici). **I PS restano tra uno scontro e l'altro** (`currentHp` sul documento del Pokémon): si entra in
   battaglia con i PS con cui si è finito lo scontro precedente (anche dopo una fuga). Dopo una sconfitta il Pokémon è
-  esausto a 0 PS e, finita la fase da fermo al tavolo o il recupero dal vivo (o con un Revitalizzante), riparte pieno. Pozione e Super Pozione curano anche
+  esausto a 0 PS e, finita la fase da fermo al tavolo o il recupero dal vivo (o con un Fiore della rinascita), riparte pieno. Pozione di cura e Pozione di cura maggiore curano anche
   fuori dalla battaglia, dalla Borsa. La home mostra i PS attuali. Capipalestra e leggendari partono sempre pieni.
 - Partenza: 15 energie. Tiro d20 per ogni attacco; la statistica (Atk o AtkSpec) × 0,3
   abbassa le soglie: 1 = Nullo, poi Debole (+0), Medio (+2), Forte (+3), Forte e Imbloccabile (+3, ignora difesa/schivata).
@@ -774,7 +794,7 @@ assets/images/...                 sprite e icone originali
 - Costo energia per Dmg 1..7: 1, 2, 4, 7, 9, 10, 11. Difesa: danno dimezzato e +3 energie. Schiva: evita i colpi non imbloccabili.
 - **Boost** (al posto della terza mossa proposta in `vie-della-vittoria.md` 7): **una volta per lotta**, scegliendo una mossa
   puoi attivare l'interruttore "Boost": paghi il **doppio delle energie** (`kBoostCostFactor`) e il **danno finale** del colpo
-  (dopo categoria, tipo, bonus di zona, Ardore, Guanto) **raddoppia** (`kBoostDamageFactor`); la Difesa avversaria poi lo
+  (dopo categoria, tipo, bonus di zona, Ardore, Cristallo del vigore) **raddoppia** (`kBoostDamageFactor`); la Difesa avversaria poi lo
   dimezza come sempre, un colpo Nullo o schivato spreca il boost. Se al momento del colpo non hai più energie per il boost,
   parte il colpo normale. Per ora solo i giocatori (capipalestra, leggendari e selvatici no). Campi `boost` / `used_boost` del
   combattente; regola in `BattleService.computeTurn`.
@@ -799,7 +819,7 @@ Per cambiare lo stile dell'intera app basta toccare questi due file.
 (`DropCard(labelOnTop: true)`); nelle altre schermate resta verticale a sinistra (`labelOnTop: false`, il valore predefinito).
 
 **Battaglia: come si capisce chi ha cliccato.** Ogni turno ha tre fasi sempre visibili:
-1. *Scegli*: tocchi un'azione (mossa, Difesa, Schiva, Pozione). La scheda si evidenzia (bordo spesso, alone, spunta) e **sotto di
+1. *Scegli*: tocchi un'azione (mossa, Difesa, Schiva, Pozione di cura). La scheda si evidenzia (bordo spesso, alone, spunta) e **sotto di
    essa si apre una piccola sezione con il pulsante "Conferma"**. Un secondo tocco sulla scheda la deseleziona. Non succede nulla
    finché non premi Conferma.
 2. *Attesa*: dopo la conferma le altre opzioni si sbiadiscono, la tua resta evidenziata e la sezione sotto mostra "Scelta inviata"
@@ -811,14 +831,14 @@ Le mosse senza energia sono sbiadite con il motivo scritto.
 rimpiccioliscono e l'avversario diventa una **striscia fissata in alto** (resta visibile scorrendo: `BattleStripsHeader`,
 `CombatantStrip` in `screens/battle_tab.dart`) con PS e l'effetto attivo (icona `assets/images/icons/buff.png` /
 `debuff.png`). Il tuo Pokémon non ha una striscia: la barra in alto della Home diventa più spessa (`BattleSelfBar`) e mostra
-PS, le tue energie e sotto il buff/debuff attivo. A fine lotta si apre il popup di **vittoria** o **sconfitta**. Caramella Rara e Fune di fuga restano a uso immediato.
+PS, le tue energie e sotto il buff/debuff attivo. A fine lotta si apre il popup di **vittoria** o **sconfitta**. Cristallo del potere e Cristallo di fumo restano a uso immediato.
 La selezione non sposta le schede: il bordo ha spessore fisso e l'evidenziazione è un anello esterno (ombra), che non occupa spazio.
 
 **Energia.** Ogni punto di energia è il glifo angolare `assets/images/energy_full.png` (pieno) o `energy_empty.png` (vuoto),
 tinto del colore del tipo. Per cambiarlo basta sostituire quei due PNG (sfondo trasparente, forma nera); il widget è `EnergyPips` in `widgets/drop.dart`.
 
 **Popup di gioco.** Gli eventi che chiedono una scelta o vanno notati si aprono come popup (`widgets/game_popups.dart`,
-`GamePopupsWatcher`): "Ti hanno notato!" (Eludi / Fune di fuga / Resta allo scoperto), "Hai notato X!" (la priorità:
+`GamePopupsWatcher`): "Ti hanno notato!" (Eludi / Cristallo di fumo / Resta allo scoperto), "Hai notato X!" (la priorità:
 sfida, abilità, strumenti, lascia stare), "Sei stato sfidato!", Imboscata, cambio di fase del giorno (con gli eventi della
 fase), vittoria o sconfitta, nuova abilità. Ogni popup ha **📌 Fissa sullo schermo**: resta come scheda in cima alla Home finché non la
 togli (solo per questa sessione); "Chiudi" lo chiude e non si riapre. Al cambio di fase la scheda della fase precedente si
@@ -834,20 +854,20 @@ Tutte le durate e i valori sono costanti in `lib/items.dart`.
 
 | Strumento | Dove si usa | Effetto nella app |
 |---|---|---|
-| Repellente | zaino | per 10 min sei nascosto al Radar e non puoi creare/unirti a scontri né essere sfidato |
-| Caramella Rara | battaglia, prima del 1º turno | +4 al dado del giocatore per tutto lo scontro (un 1 naturale resta "Nullo") |
-| Fune di fuga | battaglia / quando sei in trappola | in battaglia: scontro chiuso subito, direzione casuale, le due squadre non possono riaffrontarsi per 10 min. In trappola: annulla il blocco |
-| Trappola | zaino | piazzata nella tua posizione GPS; il primo altro giocatore entro 30 m viene bloccato 5 min (salvo Fune di fuga) |
-| Pozione | battaglia | cura 8 PS al posto della mossa di quel turno (cura prima dei danni) |
-| Calmanella | zaino | avvisa tutti i giocatori del party con distanza e direzione |
-| Revitalizzante | zaino o popup della sconfitta | dopo una sconfitta: al tavolo annulla la fase da fermo e il rifugio (torni dove hai lottato), dal vivo i 5 min di recupero |
-| Radar | zaino | elenca gli altri giocatori con distanza, direzione e "aggiornato X fa" (esclusi quelli con Repellente) |
-| MT | borsa, fuori dalla lotta | sovrascrive una delle 2 mosse con una nuova (qualsiasi tipo, stesse regole della creazione); costa 1 azione al tavolo, dal vivo 1 minuto di attesa; si consuma solo al salvataggio. Solo come premio della prima vittoria su un capopalestra, massimo 1 in borsa, non si compra né si scambia |
+| Cristallo di fumo | zaino | per 10 min sei nascosto al Cristallo risonatore e non puoi creare/unirti a scontri né essere sfidato |
+| Cristallo del potere | battaglia, prima del 1º turno | +4 al dado del giocatore per tutto lo scontro (un 1 naturale resta "Nullo") |
+| Cristallo di fumo | battaglia / quando sei in trappola | in battaglia: scontro chiuso subito, direzione casuale, le due squadre non possono riaffrontarsi per 10 min. In trappola: annulla il blocco |
+| Trappola | zaino | piazzata nella tua posizione GPS; il primo altro giocatore entro 30 m viene bloccato 5 min (salvo Cristallo di fumo) |
+| Pozione di cura | battaglia | cura 8 PS al posto della mossa di quel turno (cura prima dei danni) |
+| Cristallo del richiamo | zaino | avvisa tutti i giocatori del party con distanza e direzione |
+| Fiore della rinascita | zaino o popup della sconfitta | dopo una sconfitta: al tavolo annulla la fase da fermo e il rifugio (torni dove hai lottato), dal vivo i 5 min di recupero |
+| Cristallo risonatore | zaino | elenca gli altri giocatori con distanza, direzione e "aggiornato X fa" (esclusi quelli con Cristallo di fumo) |
+| Pergamena | borsa, fuori dalla lotta | sovrascrive una delle 2 mosse con una nuova (qualsiasi tipo, stesse regole della creazione); costa 1 azione al tavolo, dal vivo 1 minuto di attesa; si consuma solo al salvataggio. Solo come premio della prima vittoria su un capopalestra, massimo 1 in borsa, non si compra né si scambia |
 
 Nuove regole introdotte per far funzionare gli strumenti:
 - **Ogni giocatore è un "party"** (la squadra della scheda coincide con l'account).
-- **Sconfitta = Pokémon esausto per 5 minuti** dal vivo (non può combattere); al tavolo rifugio e una fase da fermo. Il Revitalizzante lo annulla.
-- Il Radar mostra la posizione **al momento dell'uso**, non in tempo reale.
+- **Sconfitta = Pokémon esausto per 5 minuti** dal vivo (non può combattere); al tavolo rifugio e una fase da fermo. Il Fiore della rinascita lo annulla.
+- Il Cristallo risonatore mostra la posizione **al momento dell'uso**, non in tempo reale.
 
 ## Strumenti, monete ed Emporio (v8)
 
@@ -857,42 +877,41 @@ Tutte le regole numeriche sono in `lib/items.dart` (costanti `k...`).
 
 | Categoria | Strumenti |
 |---|---|
-| Base | Repellente, Caramella Rara, Fune di fuga, Trappola, Pozione, Calmanella, Revitalizzante, Radar |
-| Esplorazione | **Lente** (tracce: zone già battute e direzioni degli altri), **Sensore** (quanti indizi nascosti qui; prezzo 6, raddoppiato dopo il pilot; al massimo **zone in gioco − 3** usi per partita, almeno 1: con 5 zone 2, con 6 zone 3, con 8 zone 5; contati in `Users/{uid}.sensorUses`, azzerati a ogni nuova partita; nella Borsa la scheda dice "ancora N di M usi"; `ItemService.sensorMaxUses`), **Allarme** (come la Trappola ma avvisa in segreto, non blocca), **Radar meteo** (eventi dei prossimi 2 giri), **Passo felpato** (ignora Trappole/Allarmi, nessuna traccia, invisibile al Radar), **Clessidra** (al tavolo agisci subito una volta, anche di fila; dal vivo azzera le attese), **Chiave** (sblocca un settore chiuso da frana/marea) |
-| Battaglia | **Elisir** (+5 energie), **Super Pozione** (+15 PS), **Antidoto** (toglie DOT e malus), **Amuleto** (blocca il primo status, da dichiarare prima del 1º turno), **Guanto** (+2 danno per uno scontro, da dichiarare prima del 1º turno) |
-| Mosse | **MT** (sovrascrive una mossa; solo premio dei capipalestra, vedi sotto) |
-| Protezioni di bioma | Corda da scalata (Canyon), Bussola (Giungla), Tuta da neve (Regione innevata), Tuta ignifuga (Vulcano), Zattera (Isola), Parafulmine (Colline): per 2 giri annullano gli effetti dell'evento di quella zona (costo extra, settori bloccati, azioni perse, nebbia per il tuo Radar, bonus di tipo) |
+| Base | Cristallo di fumo, Cristallo del potere, Cristallo di fumo, Trappola, Pozione di cura, Cristallo del richiamo, Fiore della rinascita, Cristallo risonatore |
+| Esplorazione | **Lente di ricerca** (tracce: zone già battute e direzioni degli altri), **Cristallo cercatore** (quanti indizi nascosti qui; prezzo 6, raddoppiato dopo il pilot; al massimo **zone in gioco − 3** usi per partita, almeno 1: con 5 zone 2, con 6 zone 3, con 8 zone 5; contati in `Users/{uid}.sensorUses`, azzerati a ogni nuova partita; nella Borsa la scheda dice "ancora N di M usi"; `ItemService.sensorMaxUses`), **Campanella** (come la Trappola ma avvisa in segreto, non blocca), **Cristallo del cielo** (eventi dei prossimi 2 giri), **Piuma del silenzio** (ignora Trappole/Campanelle, nessuna traccia, invisibile al Cristallo risonatore), **Cristallo del tempo** (al tavolo agisci subito una volta, anche di fila; dal vivo azzera le attese), **Chiave** (sblocca un settore chiuso da frana/marea) |
+| Battaglia | **Cristallo dell’energia** (+5 energie), **Pozione di cura maggiore** (+15 PS), **Fiore purificante** (toglie DOT e malus), **Cristallo di guardia** (blocca il primo status, da dichiarare prima del 1º turno), **Cristallo del vigore** (+2 danno per uno scontro, da dichiarare prima del 1º turno) |
+| Mosse | **Pergamena** (sovrascrive una mossa; solo premio dei capipalestra, vedi sotto) |
+| Protezioni di bioma | Corda da scalata (Canyon), Bussola (Giungla), Tuta da neve (Regione innevata), Tuta ignifuga (Vulcano), Zattera (Isola), Parafulmine (Colline): per 2 giri annullano gli effetti dell'evento di quella zona (costo extra, settori bloccati, azioni perse, nebbia per il tuo Cristallo risonatore, bonus di tipo) |
 
-Il Radar meteo sostituisce il Telescopio.
+Il Cristallo del cielo sostituisce il Telescopio.
 
 **Emporio** (al tavolo: bottone nella scheda "La tua posizione" della tab Tavolo; dal vivo: bottone nella Borsa)
 - **Scambio all'emporio** (`ItemService.buy(tradeIn:)`): si può dare in cambio uno strumento della borsa, che vale metà
   del suo prezzo per difetto (`tradeInValue`); il valore si scala dal prezzo dell'acquisto (minimo 0, niente resto) e
-  libera il suo posto in borsa. Non si danno in cambio gli strumenti senza prezzo (MT, Anima Zenit).
-- Tavolo: ogni zona ha il suo emporio (Pozione, Fune, Antidoto, Elisir, Sensore, **Biglietto** + la protezione del suo bioma); il **Mercato centrale** con tutti gli strumenti è nella **Gilda** (gli altri settori cittadini dell'Hub hanno l'emporio normale). È aperto solo in un **settore cittadino**: fuori il bottone è grigio e dice in quale settore andare. Nella Borsa al tavolo resta solo la **Forgia**, che si usa solo nella Gilda.
+  libera il suo posto in borsa. Non si danno in cambio gli strumenti senza prezzo (Pergamena, Anima Zenit).
+- Tavolo: ogni zona ha il suo emporio (Pozione di cura, Cristallo di fumo, Fiore purificante, Cristallo dell’energia, Cristallo cercatore, **Biglietto** + la protezione del suo bioma); il **Mercato centrale** con tutti gli strumenti è nella **Gilda** (gli altri settori cittadini dell'Hub hanno l'emporio normale). È aperto solo in un **settore cittadino**: fuori il bottone è grigio e dice in quale settore andare. In "La tua posizione" c'è il bottone grande **Emporio** quando sei in un settore con l'emporio; altrimenti la riga "Emporio più vicino: Settore N (zona)" (`nearestTableShop`).
 - Dal vivo: dentro una zona come al tavolo; fuori dalle zone si compra entro `kGymRadiusMeters` da una palestra (tutti gli strumenti tranne il Biglietto).
 - Prezzi: `price` di ogni `ItemDef`.
 
 **Come si ottengono**
 - *Cerca* senza indizi: `kSearchItemChance` (15%) di trovare uno strumento.
 - Dichiarare un indizio non tuo: strumento bonus + monete (`kCoinsDeclare`).
-- Vittoria PvP: `kCoinsPvpWin` monete e `kPvpDropChance` di uno strumento. Primo badge di una palestra (capopalestra di zona o palestra GPS): `kCoinsGymWin` monete + la **MT** (se ne hai già una, uno strumento a caso come prima). Leggendario: 2 strumenti + `kCoinsLegendary`.
+- Vittoria PvP: `kCoinsPvpWin` monete e `kPvpDropChance` di uno strumento. Primo badge di una palestra (capopalestra di zona o palestra GPS): `kCoinsGymWin` monete + la **Pergamena** (se ne hai già una, uno strumento a caso come prima). Leggendario: 2 strumenti + `kCoinsLegendary`.
 - Eventi Mercato/Raccolto (già presenti).
-- **MT** (`ItemId.mt`, sprite `assets/images/items/mt.png`, icona Material finché manca): `ItemDef` senza prezzo con i flag
+- **Pergamena** (`ItemId.mt`, sprite `assets/images/items/mt.png`, icona Material finché manca): `ItemDef` senza prezzo con i flag
   `buyable: false` (niente emporio), `random: false` (esclusa da Cerca, Scavo, premi PvP, selvatici, eventi, leggendario,
-  crafting e Fortuna), `tradable: false` (niente Scambia) e `maxInBag: 1`. Dalla Borsa apre `moves_screen.dart` in modalità
-  "sostituisci una mossa": scegli quale delle 2 sovrascrivere e la ricrei; la MT (e l'azione) si consumano solo al salvataggio
+  e Fortuna), `tradable: false` (niente Scambia) e `maxInBag: 1`. Dalla Borsa apre `moves_screen.dart` in modalità
+  "sostituisci una mossa": scegli quale delle 2 sovrascrivere e la ricrei; la Pergamena (e l'azione) si consumano solo al salvataggio
   (`ItemService.replaceMoveWithTm`).
 - **Scambi** tra giocatori dalla Borsa ("Scambia"): proposta con o senza richiesta in cambio; al tavolo bisogna essere nella stessa zona.
-- **Crafting nella Forgia** (solo nella Gilda al tavolo, solo nell'Hub centrale dal vivo; `ItemService.forgeBlock`. Altrove le ricette si vedono ma non si fanno; vale anche per l'abilità Forgia): 2 Pozioni → Super Pozione; 2 Caramelle → Guanto; Pozione + Elisir → Revitalizzante (`kRecipes`).
 - Nuove partite al tavolo azzerano monete, protezioni e tracce.
 
-**Tracce (per la Lente)**: ogni spostamento e ogni ricerca scrive un documento in `Party/{codice}/traces` (non lo fa chi ha il Passo felpato). Gli Allarmi stanno in `Party/{codice}/alarms`, gli scambi in `Party/{codice}/trades`.
+**Tracce (per la Lente di ricerca)**: ogni spostamento e ogni ricerca scrive un documento in `Party/{codice}/traces` (non lo fa chi ha la Piuma del silenzio). Le Campanelle stanno in `Party/{codice}/alarms`, gli scambi in `Party/{codice}/trades`.
 Gli strumenti nuovi usano le icone Material finché non aggiungi gli sprite in `assets/images/items/<chiave>.png` (chiavi: lente, sensore, allarme, meteo, passoFelpato, clessidra, chiave, elisir, superPozione, antidoto, amuleto, guanto, corda, bussola, tutaNeve, tutaIgnifuga, zattera, parafulmine).
 
 ## Posizione (GPS)
 
-Usata da Radar, Calmanella e Trappola. Funziona solo con l'app aperta in primo piano e viene salvata
+Usata da Cristallo risonatore, Cristallo del richiamo e Trappola. Funziona solo con l'app aperta in primo piano e viene salvata
 su `Users/{uid}.location` ogni ~20 secondi.
 
 - **Web:** serve HTTPS (GitHub Pages lo è); il browser chiede il permesso.
@@ -928,7 +947,7 @@ Il pulsante diventa "Rigenera capipalestra" (nuovi Pokémon e mosse; posizioni c
 difende, Fuoco attacca quasi sempre. Se non ha energia per nessuna mossa si difende per recuperarla. Usa le stesse regole dei giocatori.
 
 **Sfida.** Serve essere entro 50 m (`kGymRadiusMeters`). La vittoria dà il **badge** della palestra (una sola volta); la sconfitta
-mette il Pokémon in recupero per 5 minuti come in ogni battaglia. Gli oggetti (Pozione, Caramella, Fune di fuga) valgono anche qui.
+mette il Pokémon in recupero per 5 minuti come in ogni battaglia. Gli oggetti (Pozione di cura, Cristallo del potere, Cristallo di fumo) valgono anche qui.
 
 **Coordinate: da calibrare.** Non ho trovato coordinate affidabili online, quindi quelle in `kGyms` sono provvisorie.
 Due modi per sistemarle: (1) sul posto, il Master preme **Imposta qui** accanto a ogni palestra; (2) sostituire i valori in

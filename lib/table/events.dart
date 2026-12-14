@@ -14,7 +14,7 @@ class ZoneEventDef {
   final int blockSectors; // quanti settori vengono bloccati
   final int actionPenalty; // azioni perse al prossimo turno da chi è nella zona all'inizio
   final Map<String, int> typeBonus; // bonus di danno per tipo di mossa, nelle battaglie in zona
-  final bool hideRadar; // chi è nella zona è invisibile al Radar
+  final bool hideRadar; // chi è nella zona è invisibile al Cristallo risonatore
   final bool claimItem; // chi è nella zona può prendere uno strumento
   final List<String>? claimPool; // strumenti possibili (null = tutti)
   final bool legendary;
@@ -69,7 +69,7 @@ const List<ZoneEventDef> kZoneEventDefs = [
     zone: 'giungla',
     name: 'Nebbia fitta',
     announce: 'Una nebbia densa sale dalla Giungla…',
-    active: 'La nebbia nasconde chi è nella Giungla: il Radar non li vede.',
+    active: 'La nebbia nasconde chi è nella Giungla: il Cristallo risonatore non li vede.',
     table: 'Metti il segnalino nebbia sulla Giungla.',
     hideRadar: true,
   ),

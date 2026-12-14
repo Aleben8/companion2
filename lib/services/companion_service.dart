@@ -24,7 +24,7 @@ class CompanionService {
             (q) => [for (final d in q.docs) {...d.data(), 'id': d.id}],
           ));
 
-  /// Registra una cattura (dopo una lotta vinta con la Poké Ball).
+  /// Registra una cattura (dopo una lotta vinta con il Prisma).
   static Future<void> record(String uid,
       {required String name, required String? type, required String? family, required String? zone}) async {
     final ref = await AbilityService.pokemonRef(uid);

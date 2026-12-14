@@ -71,7 +71,7 @@ class LocationService extends ChangeNotifier {
     }
   }
 
-  /// Posizione aggiornata al momento (usata da Radar, Calmanella e Trappola).
+  /// Posizione aggiornata al momento (usata da Cristallo risonatore, Cristallo del richiamo e Trappola).
   Future<Position?> current() async {
     try {
       final p = await Geolocator.getCurrentPosition(

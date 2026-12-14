@@ -144,7 +144,7 @@ final List<(String, List<String>)> _sections = [
           'almeno $kTitleLocalsZones; conta anche se la prova fallisce).',
       'Astuzia: Magnate ($kTitleCoins monete in tasca nello stesso momento), Scommettitore ($kTitleBetNet monete vinte con '
           'le scommesse, al netto delle puntate perse), Fantasma (entra $kTitleStealth volte senza farti notare in un '
-          'settore con un altro giocatore; con il Passo felpato non conta), Sapiente (livello $kTitleLevel).',
+          'settore con un altro giocatore; con la Piuma del silenzio non conta), Sapiente (livello $kTitleLevel).',
       'Nessuno riceve due titoli difficili insieme (Cacciatore di leggende e Fantasma). Fino a 5 giocatori i titoli sono '
           'tutti diversi; da 6 in su un titolo può toccare a due giocatori, che diventano rivali.',
       'Degli altri vedi solo quanti titoli hanno completato: quando qualcuno ne completa uno la spilla della Gilda '
@@ -174,7 +174,7 @@ final List<(String, List<String>)> _sections = [
       'Cambi di zona: al massimo $kZoneMovesPerDay al giorno, e distanziati: se cambi zona la sera, la notte e la mattina '
           'dopo no, dal pomeriggio sì.',
       'Uno spostamento costa $kMoveActionCost azione; entrare in un settore impervio +$kImperviousExtraCost.',
-      'La Clessidra ti fa agire subito una volta, anche di fila.',
+      'Il Cristallo del tempo ti fa agire subito una volta, anche di fila.',
     ],
   ),
   (
@@ -193,7 +193,7 @@ final List<(String, List<String>)> _sections = [
           'senza azioni: 1, nella fase dopo.',
       'Si perdono prima quelle rimaste nella fase, poi quelle della fase dopo; al massimo $kMaxLostPerPhase per fase, le '
           'altre si scartano.',
-      'La Fune di fuga contro la Trappola (e il Revitalizzante dopo una sconfitta) te le restituisce.',
+      'Il Cristallo di fumo contro la Trappola (e il Fiore della rinascita dopo una sconfitta) te le restituisce.',
     ],
   ),
   (
@@ -207,7 +207,7 @@ final List<(String, List<String>)> _sections = [
           '${((kWildChanceBySector[SectorType.selvaggio] ?? 0) * 100).round()}%, impervio '
           '${((kWildChanceBySector[SectorType.impervio] ?? 0) * 100).round()}%, passaggio '
           '${((kWildChanceBySector[SectorType.passaggio] ?? 0) * 100).round()}% (mai nei rifugi e nella Gilda).',
-      'I selvatici hanno $kWildHp PS: portali a $kCatchMaxHp PS o meno e lancia una Poké Ball: tiri il d20 al tavolo e un altro '
+      'I selvatici hanno $kWildHp PS: portali a $kCatchMaxHp PS o meno e lancia un Prisma: tiri il d20 al tavolo e un altro '
           'giocatore approva se hai fatto $kCatchRoll o più. '
           'Se li abbatti prendi solo i punti esperienza.',
       'Impervio: entrare costa di più, le tracce si vedono meglio, cercando trovi strumenti più spesso. Qui compare il '
@@ -216,7 +216,7 @@ final List<(String, List<String>)> _sections = [
           'giocatori.',
       'Passaggio: da qui partono e arrivano Biglietto, treno e traghetto.',
       'La Gilda, nell’Hub centrale: si parte tutti da qui. C’è il rifornimento principale (Mercato centrale, con tutti gli '
-          'strumenti) e la Forgia, l’unico posto dove si fa crafting.',
+          'strumenti: anche Pozione di cura maggiore, Cristallo del vigore e Fiore della rinascita).',
       'Ogni spostamento e ogni ricerca lasciano una traccia che gli altri possono trovare. Anche comprare all’emporio e '
           'parlare con i locali lasciano una traccia debole. Una lotta lascia una traccia forte quanto l’attacco più forte '
           'lanciato, che resta visibile almeno un giorno.',
@@ -259,7 +259,7 @@ final List<(String, List<String>)> _sections = [
     [
       'Quando entri in un settore dove c’è qualcuno, la app tira per te: d20 + la tua Destrezza contro 10 + il tipo di '
           'settore + la Percezione del più attento. Se fallisci, chi è lì ti nota.',
-      'Decidi tu per primo: eludere ($kEludeCost azione, resti dove sei), fuggire con la Fune in un altro settore, o '
+      'Decidi tu per primo: eludere ($kEludeCost azione, resti dove sei), fuggire con il Cristallo di fumo in un altro settore, o '
           'restare allo scoperto.',
       'Se resti allo scoperto, chi ti ha notato ha la priorità: può sfidarti, usare un’abilità o uno strumento anche se ha '
           'appena agito. Dura fino alla tua prossima azione, una volta per coppia per fase.',
@@ -329,10 +329,10 @@ final List<(String, List<String>)> _sections = [
       'Abilità iniziale: alla creazione scegli una tra 2 attive della tua famiglia. Ce l’hai subito e a ogni nuova '
           'partita, e conta nel kit. Nuova abilità: scegli tra 2 carte delle tue famiglie. Il kit completo è 2 attive e '
           '1 passiva.',
-      'Le mosse si creano solo dei tuoi tipi. Una Pergamena (MT) insegna una mossa di qualsiasi tipo: del tuo tipo fa '
+      'Le mosse si creano solo dei tuoi tipi. Una Pergamena insegna una mossa di qualsiasi tipo: del tuo tipo fa '
           '+$kSameTypeMoveBonus danno, di un altro tipo −$kOtherTypeMoveMalus, di un tipo a cui sei debole '
           '−$kWeakTypeMoveMalus (minimo 1). Le mosse di altri tipi create prima restano, come Pergamene.',
-      'Catturando un selvatico (Poké Ball) lo trovi nella scheda Catture della tab Statistiche. Con una cattura di '
+      'Catturando un selvatico (Prisma) lo trovi nella scheda Catture della tab Statistiche. Con una cattura di '
           'un’altra famiglia puoi stringere un legame (non costa azioni): diventa il tuo compagno, segnato dal cristallo.',
       'Con un compagno, alla Nuova abilità compare una terza carta della sua famiglia. Se la prendi il legame diventa '
           'definitivo; puoi prenderne al massimo una. Catture e compagno si azzerano a ogni nuova partita.',
@@ -340,7 +340,7 @@ final List<(String, List<String>)> _sections = [
           'e vincendo in PvP contro un giocatore di livello più alto ($kAnimaPvpPct%). Si usa dalla borsa (1 azione).',
       'Quadrifoglio: ritiri un dado dopo un fallimento. In lotta, se il dado del tuo attacco esce sotto il $kCloverBelow, '
           'la app ti chiede se usarlo. Fuori dalla lotta, quando chi approva dice che la prova (locali, azioni di settore, '
-          'Poké Ball) non è riuscita, puoi ritirare il d20 e lui giudica il nuovo tiro. Si trova solo con Cerca e Cerca '
+          'Prisma) non è riuscita, puoi ritirare il d20 e lui giudica il nuovo tiro. Si trova solo con Cerca e Cerca '
           'tracce ($kCloverFindPct%); non si compra e non si scambia.',
     ],
   ),
@@ -349,22 +349,26 @@ final List<(String, List<String>)> _sections = [
     [
       'In ogni zona c’è un capopalestra del tipo della zona. Lo sfidi dal suo settore, dopo essere rimasto nella zona per '
           'una fase intera.',
-      'La prima vittoria dà $kCoinsGymWin monete, la medaglia e la MT (cambia una mossa).',
+      'La prima vittoria dà $kCoinsGymWin monete, la medaglia e la Pergamena (cambia una mossa).',
       'Durante un evento nella sua zona il capopalestra è nel suo elemento (+$kGymEventDice al dado); con la bufera la '
           'palestra è chiusa, e anche se il suo settore è bloccato da frana o marea. La protezione di bioma annulla tutto '
           'questo, la Chiave apre la palestra chiusa.',
-      'Le palestre danno punti esperienza (3 la prima volta, poi 1), monete, la medaglia e la MT.',
+      'Le palestre danno punti esperienza (3 la prima volta, poi 1), monete, la medaglia e la Pergamena.',
     ],
   ),
   (
     'Strumenti, monete ed emporio',
     [
       'Si parte con $kStartingCoins monete. Si guadagnano vincendo lotte, trovando e prendendo indizi.',
-      'L’emporio si apre solo in un settore cittadino. La borsa tiene 8 oggetti più metà della tua Forza.',
+      'L’emporio si apre solo in un settore cittadino: lì in "La tua posizione" c’è il bottone Emporio; altrove una riga '
+          'ti dice dov’è il più vicino. La borsa tiene 8 oggetti più metà della tua Forza.',
+      'Il Cristallo di fumo fa due cose: fuori dalla lotta ti nasconde per 2 giri e nessuno ti può sfidare; in lotta, in '
+          'una Trappola o quando ti notano ti fa fuggire. Si consuma in ogni caso.',
       'All’emporio puoi dare in cambio uno strumento della borsa: vale metà del suo prezzo (per difetto), che si scala '
           'dal prezzo di quello che compri. Non si danno resti.',
-      'Gli strumenti si scambiano con chi è nella tua stessa zona. Il crafting si fa solo nella Forgia della Gilda (Hub '
-          'centrale); dalla Borsa puoi vedere le ricette.',
+      'Gli strumenti si scambiano con chi è nella tua stessa zona.',
+      'Nella Borsa, sotto il nome di ogni strumento, c’è scritto quando si usa (prima di una lotta, in lotta, fuori '
+          'dalla lotta).',
     ],
   ),
   (
@@ -412,7 +416,7 @@ final List<(String, List<String>)> _liveSections = [
     [
       'Non ci sono turni né fasi: il giro avanza da solo ogni N minuti (li sceglie il Master, di solito '
           '$kDefaultRoundMinutes).',
-      'Tutto ciò che dura "N giri" dura N giri di minuti: eventi delle zone, Repellente, effetti delle abilità.',
+      'Tutto ciò che dura "N giri" dura N giri di minuti: eventi delle zone, Cristallo di fumo, effetti delle abilità.',
       'L’orologio va avanti finché qualcuno ha la app aperta; se la chiudono tutti si ferma e alla riapertura recupera.',
     ],
   ),
@@ -432,8 +436,8 @@ final List<(String, List<String>)> _liveSections = [
       'Cerca indizi: una volta ogni $kLiveSearchCooldownMinutes minuti.',
       'Entrare in una zona con un evento che costa di più: $kLiveEnterWaitMinutes minuto di attesa per ogni azione in più.',
       'Azioni perse (per esempio un’eruzione con te nella zona): $kLivePenaltyMinutes minuti per ognuna.',
-      'Un’abilità attiva o la MT: $kLiveAbilityWaitMinutes minuto di attesa.',
-      'Durante un’attesa non cerchi, non compri e non prendi gli strumenti degli eventi. La Clessidra le azzera.',
+      'Un’abilità attiva o la Pergamena: $kLiveAbilityWaitMinutes minuto di attesa.',
+      'Durante un’attesa non cerchi, non compri e non prendi gli strumenti degli eventi. Il Cristallo del tempo le azzera.',
     ],
   ),
   (
@@ -458,9 +462,9 @@ final List<(String, List<String>)> _liveSections = [
           'fisiche da Lontano sono una carica (−$kDistancePenalty al dado, poi siete Vicini). Con la Schiva scegli '
           'Allontanati, Avvicinati o Resta: se riesce, la distanza la decidi tu. Le lotte partono da Lontano.',
       'Boost, una volta per lotta: scegliendo una mossa puoi pagare il doppio delle energie per raddoppiare il danno.',
-      'PS ed energie restano tra una lotta e l’altra: si recuperano con gli strumenti (Pozioni, Elisir) dalla Borsa.',
-      'Sconfitta: il Pokémon è esausto per $kKoMinutes minuti (il Revitalizzante lo rimette in piedi subito).',
-      'Dopo una fuga con la Fune, per $kFleeBlockMinutes minuti non potete affrontarvi di nuovo.',
+      'PS ed energie restano tra una lotta e l’altra: si recuperano con gli strumenti (Pozioni di cura, Cristallo dell’energia) dalla Borsa.',
+      'Sconfitta: il Pokémon è esausto per $kKoMinutes minuti (il Fiore della rinascita lo rimette in piedi subito).',
+      'Dopo una fuga con il Cristallo di fumo, per $kFleeBlockMinutes minuti non potete affrontarvi di nuovo.',
     ],
   ),
   (
@@ -497,7 +501,7 @@ final List<(String, List<String>)> _liveSections = [
           'debolezze, resistenze e abilità di entrambi i tipi.',
       'Abilità iniziale: scelta alla creazione tra 2 attive della famiglia; ce l’hai a ogni nuova partita. Nuova '
           'abilità: scegli tra 2 carte delle tue famiglie (kit completo: 2 attive e 1 passiva).',
-      'Le mosse si creano solo dei tuoi tipi; una Pergamena (MT) insegna una mossa di qualsiasi tipo: del tuo tipo fa '
+      'Le mosse si creano solo dei tuoi tipi; una Pergamena insegna una mossa di qualsiasi tipo: del tuo tipo fa '
           '+$kSameTypeMoveBonus danno, di un altro tipo −$kOtherTypeMoveMalus, di un tipo a cui sei debole '
           '−$kWeakTypeMoveMalus (minimo 1).',
       'Anima Zenit: vale una Nuova abilità. Si ottiene vincendo in PvP contro un giocatore di livello più alto '
@@ -510,11 +514,11 @@ final List<(String, List<String>)> _liveSections = [
     'Palestre, badge e abilità',
     [
       'Le palestre sono sulla mappa. Per sfidarne una devi essere entro ${kGymRadiusMeters.round()} metri.',
-      'La prima vittoria dà $kCoinsGymWin monete, la medaglia e la MT (cambia una mossa).',
+      'La prima vittoria dà $kCoinsGymWin monete, la medaglia e la Pergamena (cambia una mossa).',
       'Durante un evento nella sua zona il capopalestra è nel suo elemento (+$kGymEventDice al dado); con la bufera la '
           'palestra è chiusa, e anche se il suo settore è bloccato da frana o marea. La protezione di bioma annulla tutto '
           'questo, la Chiave apre la palestra chiusa.',
-      'Le palestre danno punti esperienza (3 la prima volta, poi 1), monete, la medaglia e la MT.',
+      'Le palestre danno punti esperienza (3 la prima volta, poi 1), monete, la medaglia e la Pergamena.',
     ],
   ),
   (
@@ -523,7 +527,7 @@ final List<(String, List<String>)> _liveSections = [
       'Si parte con $kStartingCoins monete. Si guadagnano vincendo lotte, trovando e prendendo indizi.',
       'Dentro una zona l’emporio è quello della zona; fuori dalle zone c’è quello delle palestre. La borsa tiene al '
           'massimo $kBagLimit oggetti.',
-      'Gli strumenti si scambiano dalla Borsa. Il crafting (la Forgia) si fa solo quando sei nell’Hub centrale.',
+      'Gli strumenti si scambiano dalla Borsa.',
     ],
   ),
   (

@@ -253,7 +253,7 @@ class ClueService {
       myPos = me?['pos'] as Map?;
       if (myPos == null) throw Exception('Non sei ancora sulla mappa');
       if (me?['wildEncounter'] is Map) throw Exception('Prima affronta o sfuggi al Pokémon selvatico');
-      if (me?['spotted'] is Map) throw Exception('Ti hanno notato: prima elùdili (azione o Fune di fuga)');
+      if (me?['spotted'] is Map) throw Exception('Ti hanno notato: prima elùdili (azione o Cristallo di fumo)');
       await TableService.loadLayout(party);
       sectorType = TableLayout.typeOf('${myPos['zone']}', (myPos['sector'] as num).toInt());
       await _assertNotDistracted(party, uid, myPos);
@@ -281,7 +281,7 @@ class ClueService {
       }, SetOptions(merge: true));
     }
 
-    // Traccia per la Lente: dove hai cercato.
+    // Traccia per la Lente di ricerca: dove hai cercato.
     await ItemService.addTrace(
       party,
       uid,
@@ -490,7 +490,7 @@ Future<void> _assertNotDistracted(String party, String uid, Map pos) async {
 /// Esito di una ricerca: indizi trovati e, se non c'erano indizi, l'eventuale strumento trovato.
 class SearchResult {
   final List<Map<String, dynamic>> clues; // i tuoi, trovati e presi (con il testo)
-  final String? item; // testo del premio ("Pozione")
+  final String? item; // testo del premio ("Pozione di cura")
   final List<Map<String, dynamic>> foreign; // non tuoi: solo id, simbolo e numero (scegli cosa farne)
   const SearchResult(this.clues, this.item, {this.foreign = const []});
 }

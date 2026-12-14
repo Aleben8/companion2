@@ -17,17 +17,16 @@ import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/drop.dart';
 
-/// Emporio e Forgia (crafting). Al tavolo l'emporio si apre dalla tab Tavolo (scheda "La tua posizione") e dalla
-/// Borsa solo la Forgia ([craftOnly]); dal vivo resta anche nella Borsa. Si forgia solo nella Gilda
-/// ([ItemService.forgeBlock]): altrove le ricette si vedono ma non si fanno.
+/// Emporio. Al tavolo si apre dalla tab Tavolo (bottone "Emporio" in "La tua posizione"); dal vivo anche dalla Borsa.
+/// Il crafting è uscito dal gioco (pilot-2.md 4.2).
 ///  - Al tavolo: ogni zona ha il suo emporio (assortimento base + la protezione del bioma);
 ///    l'Hub ha il mercato centrale con tutti gli strumenti.
 ///  - Dal vivo: dentro una zona come al tavolo, altrimenti vicino a una palestra (entro [kGymRadiusMeters]).
-Future<void> showShop(BuildContext context, String uid, {bool craftOnly = false}) => showModalBottomSheet<void>(
+Future<void> showShop(BuildContext context, String uid) => showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
-      builder: (_) => FractionallySizedBox(heightFactor: 0.88, child: _ShopBody(uid: uid, craftOnly: craftOnly)),
+      builder: (_) => FractionallySizedBox(heightFactor: 0.88, child: _ShopBody(uid: uid)),
     );
 
 /// Emporio aperto qui? Al tavolo solo nei settori cittadini (null = aperto, altrimenti il motivo).
@@ -42,10 +41,19 @@ String? tableShopClosedReason(Map? pos) {
       : 'Emporio nel settore cittadino $city';
 }
 
+/// Emporio più vicino quando qui non c'è (pilot-2.md 4.3): il settore cittadino della tua zona, altrimenti la Gilda.
+({String zone, int sector, String label})? nearestTableShop(Map? pos) {
+  final zone = pos?['zone'] as String?;
+  if (zone == null) return null;
+  final city = TableLayout.firstOf(zone, SectorType.cittadino);
+  if (city != null) return (zone: zone, sector: city, label: 'Settore $city (${zoneSpec(zone).name})');
+  final g = TableLayout.guildSector();
+  return (zone: kGuildZone, sector: g, label: 'Settore $g (${zoneSpec(kGuildZone).name}, la Gilda)');
+}
+
 class _ShopBody extends StatefulWidget {
   final String uid;
-  final bool craftOnly;
-  const _ShopBody({required this.uid, this.craftOnly = false});
+  const _ShopBody({required this.uid});
   @override
   State<_ShopBody> createState() => _ShopBodyState();
 }
@@ -58,7 +66,7 @@ class _ShopBodyState extends State<_ShopBody> {
   @override
   void initState() {
     super.initState();
-    if (!kTableMode && !widget.craftOnly) _pos = context.read<LocationService>().current();
+    if (!kTableMode) _pos = context.read<LocationService>().current();
   }
 
   Future<void> _do(Future<void> Function() f, String ok) async {
@@ -148,11 +156,10 @@ class _ShopBodyState extends State<_ShopBody> {
             final coins = ItemService.coinsOf(user);
             final limit = bagLimitFor(passives, bagBaseOf(pkSnap.data));
             final full = ItemService.bagCount(inv) >= limit;
-            final waiting = !kTableMode && !widget.craftOnly && posSnap.connectionState != ConnectionState.done;
+            final waiting = !kTableMode && posSnap.connectionState != ConnectionState.done;
             final shop = _shop(user, posSnap.data);
-            final showShop = !widget.craftOnly;
             return ListView(padding: const EdgeInsets.fromLTRB(16, 0, 16, 24), children: [
-              Text(showShop ? shop.title : 'La Forgia', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: Pal.ink)),
+              Text(shop.title, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: Pal.ink)),
               const SizedBox(height: 8),
               Row(children: [
                 InfoChip('🪙 $coins', color: const Color(0xFFD08A00)),
@@ -163,16 +170,14 @@ class _ShopBodyState extends State<_ShopBody> {
                   const InfoChip('🤝 Sconto attivo', color: Pal.ok),
                 ],
               ]),
-              if (kTableMode && showShop && shop.closed == null)
+              if (kTableMode && shop.closed == null)
                 Padding(
                   padding: EdgeInsets.only(top: 6),
                   child: Text('Al tavolo comprare lascia una traccia debole nel settore (non si vede cosa compri).',
                       style: TextStyle(color: Pal.sub, fontSize: 12)),
                 ),
               const SizedBox(height: 12),
-              if (!showShop)
-                const SizedBox.shrink()
-              else if (waiting)
+              if (waiting)
                 const Center(child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator()))
               else if (shop.closed != null)
                 Padding(
@@ -185,19 +190,6 @@ class _ShopBodyState extends State<_ShopBody> {
                   _row(item, inv, coins, full && _tradeIn == null,
                       ItemService.priceWithTradeIn(ItemService.priceFor(item, user, passives: passives), _tradeIn)),
               ],
-              if (!showShop)
-                Text('L’emporio si apre dalla tab Tavolo, quando sei in un settore cittadino.',
-                    style: TextStyle(color: Pal.sub, fontSize: 12)),
-              const SizedBox(height: 16),
-              Text('La Forgia (crafting)', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: Pal.ink)),
-              const SizedBox(height: 4),
-              Text(
-                  ItemService.forgeBlock(user) == null
-                      ? 'Unisci strumenti che hai già in borsa.'
-                      : '${ItemService.forgeBlock(user)}: solo lì puoi unire gli strumenti. Le ricette sono queste.',
-                  style: TextStyle(color: Pal.sub, fontSize: 12)),
-              const SizedBox(height: 8),
-              for (final r in kRecipes) _recipe(r, inv, forge: ItemService.forgeBlock(user) == null),
               const SizedBox(height: 16),
               const Text('Come guadagnare monete e strumenti', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800)),
               const SizedBox(height: 4),
@@ -288,28 +280,4 @@ class _ShopBodyState extends State<_ShopBody> {
     );
   }
 
-  Widget _recipe(Recipe r, Map<String, int> inv, {bool forge = true}) {
-    final ok = forge && r.inputs.entries.every((e) => (inv[e.key.name] ?? 0) >= e.value) && !_busy;
-    final out = itemDef(r.output);
-    final ins = r.inputs.entries.map((e) => '${e.value}× ${itemDef(e.key).name}').join(' + ');
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.all(10),
-      decoration: BoxDecoration(
-        color: Pal.card,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Pal.line, width: 2),
-      ),
-      child: Row(children: [
-        Icon(out.icon, color: out.colors.first),
-        const SizedBox(width: 10),
-        Expanded(child: Text('$ins  →  ${out.name}', style: const TextStyle(fontWeight: FontWeight.w700))),
-        FilledButton(
-          style: FilledButton.styleFrom(backgroundColor: out.colors.first, visualDensity: VisualDensity.compact),
-          onPressed: ok ? () => _do(() => ItemService.craft(widget.uid, r), '${out.name} creato') : null,
-          child: const Text('Crea'),
-        ),
-      ]),
-    );
-  }
 }

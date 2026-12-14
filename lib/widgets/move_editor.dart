@@ -6,7 +6,7 @@ import '../table/type_chart.dart';
 import 'common.dart';
 
 /// Una mossa da creare: nome, tipo, categoria (fisica/magica), danno ed effetto alterato. Usata nella creazione del
-/// personaggio, nella schermata Mosse e con la Pergamena (la vecchia MT).
+/// personaggio, nella schermata Mosse e con la Pergamena (la vecchia Pergamena).
 ///
 /// Le mosse si fanno solo dei tipi del Pokémon ([types]); la Pergamena ([anyType]) permette qualsiasi tipo.
 class MoveDraft {

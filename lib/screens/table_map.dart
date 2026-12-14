@@ -304,7 +304,7 @@ class _TableMapState extends State<TableMap> {
             contentPadding: EdgeInsets.zero,
             controlAffinity: ListTileControlAffinity.leading,
             title: const Text('Lascia una traccia ben visibile', style: TextStyle(fontSize: 13)),
-            subtitle: const Text('La Lente e i locali la notano di più e più a lungo', style: TextStyle(fontSize: 11)),
+            subtitle: const Text('La Lente di ricerca e i locali la notano di più e più a lungo', style: TextStyle(fontSize: 11)),
             value: _visible,
             onChanged: (v) => setState(() => _visible = v ?? false),
           ),

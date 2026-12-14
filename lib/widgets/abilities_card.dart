@@ -300,14 +300,6 @@ class _AbilitiesCardState extends State<AbilitiesCard> {
           if (!mounted) break;
           target = await _pick<String>('Cosa rubi?', [('item', 'Uno strumento a caso'), ('coins', '$kPickpocketCoins monete')]);
           if (target == null) throw const _Cancel();
-        case Ab.forgia:
-          final inv = ItemService.readInventory((await ItemService.userRef(uid).get()).data());
-          final opts = AbilityService.forgeOptions();
-          final can = [for (var i = 0; i < opts.length; i++) if ((inv[opts[i].pay.name] ?? 0) > 0) i];
-          if (can.isEmpty) throw Exception('Non hai ingredienti per nessuna ricetta');
-          if (!mounted) break;
-          recipe = await _pick<int>('Quale ricetta?', [for (final i in can) (i, AbilityService.forgeLabel(opts[i]))]);
-          if (recipe == null) throw const _Cancel();
       }
       if (!mounted || !await _confirm(d)) throw const _Cancel();
       final r = await AbilityService.use(party: party, uid: uid, key: d.key, target: target, sector: sector, recipe: recipe);

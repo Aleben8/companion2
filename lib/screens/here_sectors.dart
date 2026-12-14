@@ -145,7 +145,7 @@ class _HereSectorsState extends State<HereSectors> {
       final mineClues = [for (final c in clues) if (atPlace(c, s)) '${c['symbol']}${c['number']}'];
       if (mineClues.isNotEmpty) out.add('🧩 Hai nascosto qui: ${mineClues.join(', ')}');
       if (traps.any((t) => at(t, s))) out.add('🪤 La tua Trappola è qui');
-      if (alarms.any((a) => at(a, s))) out.add('🚨 Il tuo Allarme è qui');
+      if (alarms.any((a) => at(a, s))) out.add('🚨 La tua Campanella è qui');
       // le tue abilità sulla mappa (quelle degli altri restano segrete, salvo i costi e i blocchi)
       for (final e in widget.mob.effects) {
         if (e['owner'] != widget.me || e['zone'] != _zone || (e['sector'] != null && _i(e['sector']) != s)) continue;
@@ -216,7 +216,7 @@ class _HereSectorsState extends State<HereSectors> {
             const Text('Entrando lascerai una traccia ', style: TextStyle(fontSize: 12)),
             TraceMeter(traceStrength(TableLayout.typeOf(_zone, sel), visible: _visible), label: true),
             Expanded(
-              child: Text(' (nessuna con Passo felpato o Svanire)',
+              child: Text(' (nessuna con Piuma del silenzio o Svanire)',
                   style: TextStyle(fontSize: 11, color: Pal.sub), overflow: TextOverflow.ellipsis),
             ),
           ]),
@@ -357,7 +357,7 @@ Widget myTraceLine(List<Map<String, dynamic>> mine, int round, {String lead = 'L
 }
 
 /// Riquadro "Le tue tracce" della scheda "La tua posizione": la traccia che hai lasciato nel settore in cui sei
-/// e quelle ancora visibili nel resto della zona. Gli altri le trovano con Cerca tracce, la Lente e i locali.
+/// e quelle ancora visibili nel resto della zona. Gli altri le trovano con Cerca tracce, la Lente di ricerca e i locali.
 class MyTracesHere extends StatelessWidget {
   final String party, me;
   final Map pos;

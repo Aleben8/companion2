@@ -83,15 +83,20 @@ class _InventoryTabState extends State<InventoryTab> {
     try {
       switch (item.id) {
         case ItemId.repellente:
-          if (!await _confirm('Repellente', 'Sarai nascosto per ${kTableMode ? '$kRepellentRounds giri' : '$kRepellentMinutes minuti'}, ma non potrai combattere.')) break;
+          if (!await _confirm('Cristallo di fumo',
+              'Sarai nascosto per ${kTableMode ? '$kRepellentRounds giri' : '$kRepellentMinutes minuti'}, ma non potrai combattere.')) {
+            break;
+          }
           await ItemService.useRepellent(_uid);
-          if (mounted) snack(context, 'Repellente attivato!');
+          if (mounted) snack(context, 'Cristallo di fumo attivato!');
         case ItemId.revitalizzante:
-          if (!await _confirm('Revitalizzante', 'Il tuo Pokémon recupera subito tutti i PS.')) break;
+          if (!await _confirm('Fiore della rinascita', 'Il tuo Pokémon recupera subito tutti i PS.')) break;
           await ItemService.useRevive(_uid);
           if (mounted) snack(context, 'Pokémon rivitalizzato!');
         case ItemId.calmanella:
-          if (!await _confirm('Calmanella', 'Gli altri giocatori sapranno dove sei in questo momento.')) break;
+          if (!await _confirm('Cristallo del richiamo', 'Gli altri giocatori sapranno dove sei in questo momento.')) {
+            break;
+          }
           final partyB = await _party();
           await ItemService.useBell(_uid, partyB, await _maybePos());
           if (mounted) snack(context, '🔔 Hai rivelato la tua posizione');
@@ -101,10 +106,13 @@ class _InventoryTabState extends State<InventoryTab> {
           await ItemService.placeTrap(_uid, partyT, await _maybePos());
           if (mounted) snack(context, 'Trappola piazzata!');
         case ItemId.allarme:
-          if (!await _confirm('Allarme', 'Verrà piazzato qui. Non blocca nessuno: ti avvisa in segreto quando qualcuno passa.')) break;
+          if (!await _confirm(
+              'Campanella', 'Verrà piazzata qui. Non blocca nessuno: ti avvisa in segreto quando qualcuno passa.')) {
+            break;
+          }
           final partyA = await _party();
           await ItemService.placeAlarm(_uid, partyA, await _maybePos());
-          if (mounted) snack(context, 'Allarme piazzato!');
+          if (mounted) snack(context, 'Campanella piazzata!');
         case ItemId.radar:
           final partyR = await _party();
           final contacts = await ItemService.useRadar(_uid, partyR, await _maybePos());
@@ -113,29 +121,43 @@ class _InventoryTabState extends State<InventoryTab> {
           final partyL = await _party();
           final rep = await ItemService.useLens(_uid, partyL, await _maybePos());
           if (!mounted) break;
-          await _info('Lente', [
-            if (rep.searched.isNotEmpty) '— Già battuto —',
-            ...rep.searched,
-            if (rep.moves.isNotEmpty) '— Tracce di passaggio —',
-            ...rep.moves,
-          ], empty: 'Nessuna traccia recente da queste parti.');
+          await _info(
+              'Lente di ricerca',
+              [
+                if (rep.searched.isNotEmpty) '— Già battuto —',
+                ...rep.searched,
+                if (rep.moves.isNotEmpty) '— Tracce di passaggio —',
+                ...rep.moves,
+              ],
+              empty: 'Nessuna traccia recente da queste parti.');
         case ItemId.sensore:
           final partyS = await _party();
           final n = await ItemService.useSensor(_uid, partyS, await _maybePos());
           if (!mounted) break;
-          await _info('Sensore', [
-            n == 0 ? 'Nessun indizio nascosto qui.' : (n == 1 ? 'C’è 1 indizio nascosto qui.' : 'Ci sono $n indizi nascosti qui.'),
+          await _info('Cristallo cercatore', [
+            n == 0
+                ? 'Nessun indizio nascosto qui.'
+                : (n == 1 ? 'C’è 1 indizio nascosto qui.' : 'Ci sono $n indizi nascosti qui.'),
           ]);
         case ItemId.meteo:
           final partyM = await _party();
           final rows = await ItemService.useWeather(_uid, partyM);
-          if (mounted) await _info('Radar meteo', rows, empty: 'Nessun evento previsto nei prossimi $kWeatherLookahead giri.');
+          if (mounted) {
+            await _info('Cristallo del cielo', rows,
+                empty: 'Nessun evento previsto nei prossimi $kWeatherLookahead giri.');
+          }
         case ItemId.passoFelpato:
-          if (!await _confirm('Passo felpato', 'Ignori Trappole e Allarmi, non lasci tracce e sei invisibile al Radar finché dura.')) break;
+          if (!await _confirm('Piuma del silenzio',
+              'Ignori Trappole e Campanelle, non lasci tracce e sei invisibile al Cristallo risonatore finché dura.')) {
+            break;
+          }
           await ItemService.useStealth(_uid);
-          if (mounted) snack(context, 'Passo felpato attivo');
+          if (mounted) snack(context, 'Piuma del silenzio attiva');
         case ItemId.clessidra:
-          if (!await _confirm('Clessidra', kTableMode ? 'Ottieni subito altre azioni per questo turno.' : 'Azzeri subito tutte le attese.')) break;
+          if (!await _confirm('Cristallo del tempo',
+              kTableMode ? 'Ottieni subito altre azioni per questo turno.' : 'Azzeri subito tutte le attese.')) {
+            break;
+          }
           final partyC = await _party();
           await ItemService.useHourglass(_uid, partyC);
           if (mounted) snack(context, kTableMode ? '⏳ Azioni aggiunte al turno' : '⏳ Attese azzerate');
@@ -153,7 +175,8 @@ class _InventoryTabState extends State<InventoryTab> {
           final pick = await showDialog<int>(
             context: context,
             builder: (ctx) => SimpleDialog(title: const Text('Quale settore sblocchi?'), children: [
-              for (final b in blocked) SimpleDialogOption(onPressed: () => Navigator.pop(ctx, b), child: Text('Settore $b')),
+              for (final b in blocked)
+                SimpleDialogOption(onPressed: () => Navigator.pop(ctx, b), child: Text('Settore $b')),
             ]),
           );
           if (pick == null) break;
@@ -172,15 +195,21 @@ class _InventoryTabState extends State<InventoryTab> {
         case ItemId.superPozione:
           // fuori dalla battaglia: cura il Pokémon (i PS restano tra uno scontro e l'altro)
           final pk = context.read<Session>().pokemonId!;
-          if (!await _confirm(item.name, 'Il tuo Pokémon recupera fino a ${item.id == ItemId.pozione ? kPotionHeal : kSuperPotionHeal} PS.')) break;
+          if (!await _confirm(item.name,
+              'Il tuo Pokémon recupera fino a ${item.id == ItemId.pozione ? kPotionHeal : kSuperPotionHeal} PS.')) {
+            break;
+          }
           final healed = await BattleService.healOutsideBattle(uid: _uid, pk: pk, item: item.id);
           if (mounted) snack(context, '💊 +$healed PS');
         case ItemId.elisir:
         case ItemId.antidoto:
           // energie e status restano tra uno scontro e l'altro: si sistemano anche fuori dalla battaglia
           final pk2 = context.read<Session>().pokemonId!;
-          if (!await _confirm(item.name,
-              item.id == ItemId.elisir ? 'Il tuo Pokémon recupera fino a $kEnergyElixir energie.' : 'Il tuo Pokémon perde lo status alterato.')) {
+          if (!await _confirm(
+              item.name,
+              item.id == ItemId.elisir
+                  ? 'Il tuo Pokémon recupera fino a $kEnergyElixir energie.'
+                  : 'Il tuo Pokémon perde lo status alterato.')) {
             break;
           }
           final msg = await BattleService.useOutsideBattle(uid: _uid, pk: pk2, item: item.id);
@@ -188,21 +217,21 @@ class _InventoryTabState extends State<InventoryTab> {
         case ItemId.pokeball:
           break; // si lancia in lotta contro un selvatico
         case ItemId.mt:
-          // sovrascrivi una mossa: la MT (e l'azione) si consumano solo al salvataggio della nuova mossa
+          // sovrascrivi una mossa: la Pergamena (e l'azione) si consumano solo al salvataggio della nuova mossa
           final partyMt = await _party();
           await ItemService.assertCanUseTm(_uid, partyMt);
           if (!mounted) break;
-          final saved = await Navigator.of(context).push<bool>(
-              MaterialPageRoute(builder: (_) => MovesScreen(replaceWithTm: true, party: partyMt)));
-          if (saved == true && mounted) snack(context, 'Nuova mossa salvata: la MT è stata usata');
+          final saved = await Navigator.of(context)
+              .push<bool>(MaterialPageRoute(builder: (_) => MovesScreen(replaceWithTm: true, party: partyMt)));
+          if (saved == true && mounted) snack(context, 'Nuova mossa salvata: la Pergamena è stata usata');
         case ItemId.anima:
           if (!await _confirm(item.name, 'Ricevi una nuova abilità: scegli tra le carte della tua famiglia.')) break;
           final msg = await ItemService.useAnima(_uid, await _party());
           if (mounted) snack(context, msg);
         case ItemId.biglietto:
         case ItemId.quadrifoglio:
+        case ItemId.fune: // vecchia chiave: si legge come Cristallo di fumo
         case ItemId.caramella:
-        case ItemId.fune:
         case ItemId.amuleto:
         case ItemId.guanto:
           if (mounted) snack(context, item.usage);
@@ -219,7 +248,7 @@ class _InventoryTabState extends State<InventoryTab> {
       builder: (_) => Padding(
         padding: const EdgeInsets.all(20),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Text('Radar', style: TextStyle(color: Pal.ink, fontSize: 24, fontWeight: FontWeight.w800)),
+          Text('Cristallo risonatore', style: TextStyle(color: Pal.ink, fontSize: 24, fontWeight: FontWeight.w800)),
           const SizedBox(height: 12),
           if (contacts.isEmpty)
             Text('Nessun altro party individuato.', style: TextStyle(color: Pal.sub))
@@ -230,7 +259,8 @@ class _InventoryTabState extends State<InventoryTab> {
                 title: Text(c.name, style: TextStyle(color: Pal.ink, fontWeight: FontWeight.w700)),
                 subtitle: Text(c.place ?? '${formatDistance(c.distance)} verso ${c.direction}',
                     style: TextStyle(color: Pal.sub)),
-                trailing: c.place != null ? null : Text(formatAge(c.age), style: TextStyle(color: Pal.sub, fontSize: 12)),
+                trailing:
+                    c.place != null ? null : Text(formatAge(c.age), style: TextStyle(color: Pal.sub, fontSize: 12)),
               ),
         ]),
       ),
@@ -242,10 +272,16 @@ class _InventoryTabState extends State<InventoryTab> {
   Future<void> _trade(Map<String, int> inv) async {
     try {
       final party = await _party();
-      final players = [for (final d in (await PartyService.players(party).get()).docs) if (d.id != _uid) d.id];
+      final players = [
+        for (final d in (await PartyService.players(party).get()).docs)
+          if (d.id != _uid) d.id
+      ];
       if (players.isEmpty) throw Exception('Non ci sono altri giocatori nel party');
       if (!mounted) return;
-      final owned = [for (final i in kItems) if ((inv[i.key] ?? 0) > 0 && i.tradable) i];
+      final owned = [
+        for (final i in kItems)
+          if ((inv[i.key] ?? 0) > 0 && i.tradable) i
+      ];
       if (owned.isEmpty) throw Exception('Non hai strumenti da scambiare');
       String to = players.first;
       ItemId give = owned.first.id;
@@ -269,7 +305,9 @@ class _InventoryTabState extends State<InventoryTab> {
                 DropdownButton<ItemId>(
                   isExpanded: true,
                   value: give,
-                  items: [for (final i in owned) DropdownMenuItem(value: i.id, child: Text('${i.name}  ×${inv[i.key]}'))],
+                  items: [
+                    for (final i in owned) DropdownMenuItem(value: i.id, child: Text('${i.name}  ×${inv[i.key]}'))
+                  ],
                   onChanged: (v) => set(() => give = v ?? give),
                 ),
                 const SizedBox(height: 8),
@@ -280,14 +318,16 @@ class _InventoryTabState extends State<InventoryTab> {
                   items: [
                     const DropdownMenuItem<ItemId?>(value: null, child: Text('Niente (regalo)')),
                     for (final i in kItems)
-                      if ((kTableMode || !i.tableOnly) && i.tradable) DropdownMenuItem<ItemId?>(value: i.id, child: Text(i.name)),
+                      if ((kTableMode || !i.tableOnly) && i.tradable)
+                        DropdownMenuItem<ItemId?>(value: i.id, child: Text(i.name)),
                   ],
                   onChanged: (v) => set(() => want = v),
                 ),
                 if (kTableMode)
                   Padding(
                     padding: EdgeInsets.only(top: 8),
-                    child: Text('Al tavolo dovete essere nella stessa zona.', style: TextStyle(fontSize: 12, color: Pal.sub)),
+                    child: Text('Al tavolo dovete essere nella stessa zona.',
+                        style: TextStyle(fontSize: 12, color: Pal.sub)),
                   ),
               ]),
             ),
@@ -346,11 +386,21 @@ class _InventoryTabState extends State<InventoryTab> {
                               : '${t['from']} ti offre $give in cambio di $want'),
                       const SizedBox(height: 8),
                       Row(children: [
-                        Expanded(child: DropButton(label: 'Accetta', icon: Icons.check, height: 40, colors: Pal.gold, onTap: () => answer(true))),
+                        Expanded(
+                            child: DropButton(
+                                label: 'Accetta',
+                                icon: Icons.check,
+                                height: 40,
+                                colors: Pal.gold,
+                                onTap: () => answer(true))),
                         const SizedBox(width: 8),
                         Expanded(
                           child: DropButton(
-                              label: 'Rifiuta', icon: Icons.close, height: 40, colors: Pal.neutral, onTap: () => answer(false)),
+                              label: 'Rifiuta',
+                              icon: Icons.close,
+                              height: 40,
+                              colors: Pal.neutral,
+                              onTap: () => answer(false)),
                         ),
                       ]),
                     ]),
@@ -378,7 +428,8 @@ class _InventoryTabState extends State<InventoryTab> {
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text(item.name, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: Pal.ink)),
-                    Text('Ne hai $qty', style: TextStyle(color: item.colors.first, fontWeight: FontWeight.w800)),
+                    Text('Ne hai $qty · ${item.when}',
+                        style: TextStyle(color: item.colors.first, fontWeight: FontWeight.w800)),
                   ]),
                 ),
               ]),
@@ -394,7 +445,7 @@ class _InventoryTabState extends State<InventoryTab> {
                       : Padding(
                           padding: const EdgeInsets.only(top: 6),
                           child: Text(
-                            'Sensore: ancora ${ItemService.sensorUsesLeft(u.data!.data())} '
+                            'Cristallo cercatore: ancora ${ItemService.sensorUsesLeft(u.data!.data())} '
                             'di ${ItemService.sensorMaxUses()} usi in questa partita',
                             style: TextStyle(color: item.colors.first, fontWeight: FontWeight.w800),
                           ),
@@ -424,69 +475,73 @@ class _InventoryTabState extends State<InventoryTab> {
       // Lega: la borsa ha 2 posti in più
       stream: AbilityService.watchPokemon(_uid, context.read<Session>().pokemonId!),
       builder: (context, pkSnap) => StreamBuilder<Map<String, dynamic>>(
-      stream: ItemService.watchUserFields(_uid, const ['inventory', 'coins']),
-      builder: (context, snap) {
-        final limit = bagLimitFor(passivesOf(pkSnap.data), bagBaseOf(pkSnap.data)); // 8 + metà della Forza
-        if (!snap.hasData && snap.connectionState == ConnectionState.waiting) {
-          return const Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator()));
-        }
-        final inv = ItemService.readInventory(snap.data);
-        final coins = ItemService.coinsOf(snap.data);
-        final count = ItemService.bagCount(inv);
-        final visible = [for (final i in kItems) if ((kTableMode || !i.tableOnly) && (inv[i.key] ?? 0) > 0) i];
-        return Column(children: [
-          const SectionTitle('Borsa'),
-          Row(children: [
-            InfoChip('🎒 $count/$limit', color: count >= limit ? Pal.bad : Pal.accent),
-            const SizedBox(width: 8),
-            InfoChip('🪙 $coins', color: const Color(0xFFD08A00)),
-          ]),
-          const SizedBox(height: 10),
-          Row(children: [
-            Expanded(
-              child: DropButton(
-                // al tavolo l'emporio sta nella tab Tavolo (si apre nei settori cittadini): qui solo la Forgia
-                // (si forgia solo nella Gilda; altrove si vedono le ricette)
-                label: kTableMode ? 'Forgia' : 'Emporio',
-                icon: kTableMode ? Icons.handyman : Icons.storefront,
-                height: 44,
-                colors: Pal.gold,
-                onTap: () => showShop(context, _uid, craftOnly: kTableMode),
+        stream: ItemService.watchUserFields(_uid, const ['inventory', 'coins']),
+        builder: (context, snap) {
+          final limit = bagLimitFor(passivesOf(pkSnap.data), bagBaseOf(pkSnap.data)); // 8 + metà della Forza
+          if (!snap.hasData && snap.connectionState == ConnectionState.waiting) {
+            return const Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator()));
+          }
+          final inv = ItemService.readInventory(snap.data);
+          final coins = ItemService.coinsOf(snap.data);
+          final count = ItemService.bagCount(inv);
+          final visible = [
+            for (final i in kItems)
+              if ((kTableMode || !i.tableOnly) && (inv[i.key] ?? 0) > 0) i
+          ];
+          return Column(children: [
+            const SectionTitle('Borsa'),
+            Row(children: [
+              InfoChip('🎒 $count/$limit', color: count >= limit ? Pal.bad : Pal.accent),
+              const SizedBox(width: 8),
+              InfoChip('🪙 $coins', color: const Color(0xFFD08A00)),
+            ]),
+            const SizedBox(height: 10),
+            Row(children: [
+              Expanded(
+                child: DropButton(
+                  // al tavolo l'emporio si apre dalla tab Tavolo (bottone in "La tua posizione")
+                  label: 'Emporio',
+                  icon: Icons.storefront,
+                  height: 44,
+                  colors: Pal.gold,
+                  onTap: () => kTableMode
+                      ? snack(context, 'L’emporio si apre dalla tab Tavolo, quando sei in un settore con l’emporio.')
+                      : showShop(context, _uid),
+                ),
               ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: DropButton(
-                label: 'Scambia',
-                icon: Icons.swap_horiz,
-                height: 44,
-                colors: const [Pal.accent, Color(0xFF9C7BE0)],
-                onTap: () => _trade(inv),
+              const SizedBox(width: 8),
+              Expanded(
+                child: DropButton(
+                  label: 'Scambia',
+                  icon: Icons.swap_horiz,
+                  height: 44,
+                  colors: const [Pal.accent, Color(0xFF9C7BE0)],
+                  onTap: () => _trade(inv),
+                ),
               ),
-            ),
-          ]),
-          const SizedBox(height: 8),
-          _incomingTrades(),
-          if (visible.isEmpty)
-            Padding(
-              padding: EdgeInsets.all(24),
-              child: Text('La borsa è vuota: passa all’Emporio, cerca indizi o sfida una palestra.',
-                  textAlign: TextAlign.center, style: TextStyle(color: Pal.sub)),
-            ),
-          // griglia: solo l'oggetto e la quantità; toccandolo si apre la scheda con descrizione e "Usa"
-          for (final cat in ItemCategory.values)
-            if (visible.any((i) => i.category == cat)) ...[
-              SectionTitle(cat.label),
-              SizedBox(
-                width: double.infinity, // la griglia parte da sinistra
-                child: Wrap(spacing: 12, runSpacing: 14, children: [
-                  for (final item in visible.where((i) => i.category == cat))
-                    ItemTile(item: item, qty: inv[item.key] ?? 0, onTap: () => _details(item, inv[item.key] ?? 0)),
-                ]),
+            ]),
+            const SizedBox(height: 8),
+            _incomingTrades(),
+            if (visible.isEmpty)
+              Padding(
+                padding: EdgeInsets.all(24),
+                child: Text('La borsa è vuota: passa all’Emporio, cerca indizi o sfida una palestra.',
+                    textAlign: TextAlign.center, style: TextStyle(color: Pal.sub)),
               ),
-            ],
-        ]);
-      },
+            // griglia: solo l'oggetto e la quantità; toccandolo si apre la scheda con descrizione e "Usa"
+            for (final cat in ItemCategory.values)
+              if (visible.any((i) => i.category == cat)) ...[
+                SectionTitle(cat.label),
+                SizedBox(
+                  width: double.infinity, // la griglia parte da sinistra
+                  child: Wrap(spacing: 12, runSpacing: 14, children: [
+                    for (final item in visible.where((i) => i.category == cat))
+                      ItemTile(item: item, qty: inv[item.key] ?? 0, onTap: () => _details(item, inv[item.key] ?? 0)),
+                  ]),
+                ),
+              ],
+          ]);
+        },
       ),
     );
   }
@@ -498,19 +553,23 @@ class ItemImage extends StatelessWidget {
   final double size;
   const ItemImage(this.item, {super.key, this.size = 56});
 
-  @override
-  Widget build(BuildContext context) => Image.asset(
-        item.asset,
+  Widget _placeholder() => Container(
         width: size,
         height: size,
-        fit: BoxFit.contain,
-        errorBuilder: (_, __, ___) => Container(
+        decoration: BoxDecoration(shape: BoxShape.circle, gradient: LinearGradient(colors: item.colors)),
+        child: Icon(item.icon, color: Colors.white, size: size * 0.55),
+      );
+
+  @override
+  Widget build(BuildContext context) => !item.hasArt
+      ? _placeholder()
+      : Image.asset(
+          item.asset,
           width: size,
           height: size,
-          decoration: BoxDecoration(shape: BoxShape.circle, gradient: LinearGradient(colors: item.colors)),
-          child: Icon(item.icon, color: Colors.white, size: size * 0.55),
-        ),
-      );
+          fit: BoxFit.contain,
+          errorBuilder: (_, __, ___) => _placeholder(),
+        );
 }
 
 /// Casella della Borsa: solo l'oggetto e quante ne hai. Toccandola si apre la scheda con
@@ -523,43 +582,64 @@ class ItemTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Tooltip(
-        message: item.name,
+        message: '${item.name} · ${item.when}',
         child: GestureDetector(
           onTap: onTap,
-          child: Container(
-            width: 76,
-            height: 76,
-            decoration: BoxDecoration(
-              color: Pal.card,
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: item.colors.first, width: 2),
-              boxShadow: [BoxShadow(color: item.colors.first.withOpacity(0.18), blurRadius: 8, offset: const Offset(0, 3))],
-            ),
-            child: Stack(clipBehavior: Clip.none, children: [
-              Center(child: ItemImage(item, size: 52)),
-              Positioned(
-                right: -6,
-                top: -6,
-                child: Container(
-                  constraints: const BoxConstraints(minWidth: 24),
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                  decoration: BoxDecoration(
-                    color: item.colors.first,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: Colors.white, width: 2),
-                  ),
-                  child: Text('$qty',
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 12)),
-                ),
-              ),
+          child: SizedBox(
+            width: 84,
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              _box(),
+              const SizedBox(height: 4),
+              Text(item.name,
+                  textAlign: TextAlign.center,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 11, height: 1.15, fontWeight: FontWeight.w800, color: Pal.ink)),
+              Text(item.when,
+                  textAlign: TextAlign.center,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 9.5, height: 1.15, color: item.colors.first, fontWeight: FontWeight.w700)),
             ]),
           ),
         ),
       );
+
+  Widget _box() => Container(
+        width: 76,
+        height: 76,
+        decoration: BoxDecoration(
+          color: Pal.card,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: item.colors.first, width: 2),
+          boxShadow: [BoxShadow(color: item.colors.first.withOpacity(0.18), blurRadius: 8, offset: const Offset(0, 3))],
+        ),
+        child: Stack(clipBehavior: Clip.none, children: [
+          Center(child: ItemImage(item, size: 52)),
+          Positioned(
+            right: -6,
+            top: -6,
+            child: Container(
+              constraints: const BoxConstraints(minWidth: 24),
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+              decoration: BoxDecoration(
+                color: item.colors.first,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: Colors.white, width: 2),
+              ),
+              child: Text('$qty',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 12)),
+            ),
+          ),
+        ]),
+      );
 }
 
-/// Strumenti che si usano solo in battaglia (Pozione e Super Pozione curano anche fuori).
+/// Strumenti che si usano solo in battaglia (Pozione di cura e Pozione di cura maggiore curano anche fuori).
 bool _battleOnly(ItemDef i) => const {
-      ItemId.caramella, ItemId.fune, ItemId.amuleto, ItemId.guanto, ItemId.pokeball,
+      ItemId.caramella,
+      ItemId.amuleto,
+      ItemId.guanto,
+      ItemId.pokeball,
     }.contains(i.id);

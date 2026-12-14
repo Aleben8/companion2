@@ -42,7 +42,7 @@ class AttackRoll {
   final bool unblockable;
   final bool statusTriggered;
   final Map<String, dynamic>? status;
-  final int rawDice; // tiro del dado prima di eventuali bonus (Caramella Rara)
+  final int rawDice; // tiro del dado prima di eventuali bonus (Cristallo del potere)
   AttackRoll(this.dice, this.category, this.bonus, this.elementalModifier, this.unblockable, this.statusTriggered,
       this.status, this.rawDice);
 }
@@ -72,7 +72,7 @@ class BattleService {
 
   /// PS con cui il Pokémon entra in battaglia: quelli con cui è finito lo scontro precedente
   /// (`currentHp` sul documento del Pokémon). Se era stato sconfitto (0 PS) ed è qui, il recupero
-  /// è finito o ha usato un Revitalizzante: riparte con tutti i PS. Il capopalestra e il leggendario
+  /// è finito o ha usato un Fiore della rinascita: riparte con tutti i PS. Il capopalestra e il leggendario
   /// non hanno `currentHp` e partono sempre pieni.
   static int startHp(Map<String, dynamic> pokemon) {
     final hp = (pokemon['currentHp'] as num?)?.toInt();
@@ -114,7 +114,7 @@ class BattleService {
   static int currentHp(Map<String, dynamic>? pokemon, {bool ko = false}) =>
       ko && ((pokemon?['currentHp'] as num?)?.toInt() ?? 1) <= 0 ? 0 : startHp(pokemon ?? const {});
 
-  /// Pozione / Super Pozione dalla Borsa: cura il Pokémon fuori dalla battaglia.
+  /// Pozione di cura / Pozione di cura maggiore dalla Borsa: cura il Pokémon fuori dalla battaglia.
   /// Restituisce i PS recuperati.
   static Future<int> healOutsideBattle({required String uid, required String pk, required ItemId item}) {
     final heal = switch (item) {
@@ -129,7 +129,7 @@ class BattleService {
       final p = (await tx.get(pref)).data() ?? {};
       final ko = ItemService.isActive(u['koUntil']);
       final hp = currentHp(p, ko: ko);
-      if (ko && hp <= 0) throw Exception('Il tuo Pokémon è esausto: serve un Revitalizzante');
+      if (ko && hp <= 0) throw Exception('Il tuo Pokémon è esausto: serve un Fiore della rinascita');
       if (hp >= maxHpOf(p)) throw Exception('Il tuo Pokémon ha già tutti i PS');
       final inv = ItemService.readInventory(u);
       if ((inv[item.name] ?? 0) <= 0) throw Exception('Non hai più ${itemDef(item).name}');
@@ -141,7 +141,7 @@ class BattleService {
     });
   }
 
-  /// Elisir (energie) e Antidoto (status alterato) dalla Borsa, fuori dalla battaglia.
+  /// Cristallo dell’energia (energie) e Fiore purificante (status alterato) dalla Borsa, fuori dalla battaglia.
   /// Restituisce un breve testo con l'effetto.
   static Future<String> useOutsideBattle({required String uid, required String pk, required ItemId item}) {
     if (item != ItemId.elisir && item != ItemId.antidoto) throw Exception('Questo strumento si usa in battaglia');
@@ -150,7 +150,7 @@ class BattleService {
     return _db.runTransaction<String>((tx) async {
       final u = (await tx.get(uref)).data() ?? {};
       final p = (await tx.get(pref)).data() ?? {};
-      if (ItemService.isActive(u['koUntil'])) throw Exception('Il tuo Pokémon è esausto: serve un Revitalizzante');
+      if (ItemService.isActive(u['koUntil'])) throw Exception('Il tuo Pokémon è esausto: serve un Fiore della rinascita');
       final inv = ItemService.readInventory(u);
       if ((inv[item.name] ?? 0) <= 0) throw Exception('Non hai più ${itemDef(item).name}');
       final update = <String, dynamic>{};
@@ -562,7 +562,7 @@ class BattleService {
     await chooseAction(battleId: battleId, playerKey: playerKey, action: 'item', itemKey: item.name);
   }
 
-  /// Lancia una Poké Ball contro il selvatico (solo selvatici, e solo con al massimo [kCatchMaxHp] PS): la palla si
+  /// Lancia un Prisma contro il selvatico (solo selvatici, e solo con al massimo [kCatchMaxHp] PS): la palla si
   /// consuma subito; la cattura (d20 ≥ [kCatchRoll]) si risolve con il turno, al posto della mossa.
   static Future<void> throwBall({required String battleId, required String playerKey, required String uid}) async {
     final d = (await battleRef(battleId).get()).data();
@@ -586,13 +586,13 @@ class BattleService {
     await chooseAction(battleId: battleId, playerKey: playerKey, action: 'item', itemKey: ItemId.pokeball.name);
   }
 
-  /// Risposta dell'approvatore alla cattura: il turno si risolve con la Poké Ball già decisa ([success]).
+  /// Risposta dell'approvatore alla cattura: il turno si risolve con la cattura già decisa ([success]).
   static Future<void> resolveCatch({required String battleId, required String playerKey, required bool success}) async {
     await battleRef(battleId).update({'catchPending': FieldValue.delete(), '$playerKey.catch_ok': success});
     await chooseAction(battleId: battleId, playerKey: playerKey, action: 'item', itemKey: ItemId.pokeball.name);
   }
 
-  /// Compatibilità: Pozione.
+  /// Compatibilità: Pozione di cura.
   static Future<void> usePotion({required String battleId, required String playerKey, required String uid}) =>
       useBattleItem(battleId: battleId, playerKey: playerKey, uid: uid, item: ItemId.pozione);
 
@@ -622,21 +622,21 @@ class BattleService {
     await ref.update({'$playerKey.$field': true});
   }
 
-  /// Caramella Rara: va dichiarata prima del primo turno; +[kCandyBonus] ai tiri del giocatore.
+  /// Cristallo del potere: va dichiarata prima del primo turno; +[kCandyBonus] ai tiri del giocatore.
   static Future<void> declareCandy({required String battleId, required String playerKey, required String uid}) async {
     final ref = battleRef(battleId);
     final snap = await ref.get();
     final d = snap.data();
     if (d == null) throw Exception('Battaglia non trovata');
     if ((d['turn_number'] as num? ?? 0) > 0 || (d['status'] != 'pending' && d['status'] != 'in_progress')) {
-      throw Exception('La Caramella Rara va dichiarata prima dello scontro');
+      throw Exception('Il Cristallo del potere va dichiarato prima dello scontro');
     }
-    if ((d[playerKey] as Map?)?['candy'] == true) throw Exception('Caramella Rara già attiva');
+    if ((d[playerKey] as Map?)?['candy'] == true) throw Exception('Cristallo del potere già attivo');
     await ItemService.consume(uid, ItemId.caramella);
     await ref.update({'$playerKey.candy': true});
   }
 
-  /// Fune di fuga: la battaglia termina all'istante; direzione casuale e
+  /// Cristallo di fumo: la battaglia termina all'istante; direzione casuale e
   /// blocco temporaneo dello scontro tra le due squadre. Restituisce la direzione.
   static Future<String> flee({required String battleId, required String playerKey}) async {
     const dirs = ['nord', 'nord-est', 'est', 'sud-est', 'sud', 'sud-ovest', 'ovest', 'nord-ovest'];
@@ -654,8 +654,8 @@ class BattleService {
       final meRef = ItemService.userRef(me['uid'] as String);
       final oppRef = ItemService.userRef(opp['uid'] as String);
       final inv = ItemService.readInventory((await tx.get(meRef)).data());
-      if ((inv['fune'] ?? 0) <= 0) throw Exception('Non hai Funi di fuga');
-      inv['fune'] = inv['fune']! - 1;
+      if ((inv['repellente'] ?? 0) <= 0) throw Exception('Non hai Cristalli di fumo');
+      inv['repellente'] = inv['repellente']! - 1;
       final until = ItemService.fleeUntil();
       final oppIsNpc = (opp['uid'] as String).startsWith('gym:');
       tx.set(
@@ -678,7 +678,7 @@ class BattleService {
         'fledBy': me['uid'],
         'fleeDirection': dir,
         'processing': FieldValue.delete(),
-        'last_turn_log': '${me['pokemon_name']} usa la Fune di fuga! La battaglia termina: allontanatevi verso $dir.',
+        'last_turn_log': '${me['pokemon_name']} usa il Cristallo di fumo! La battaglia termina: allontanatevi verso $dir.',
       });
     });
     // anche fuggendo si resta con i PS che si avevano
@@ -720,7 +720,7 @@ class BattleService {
     var bonus = 0;
     var unblockable = false;
     if (rawDice == 1) {
-      category = 'Nullo'; // un 1 naturale resta Nullo anche con la Caramella
+      category = 'Nullo'; // un 1 naturale resta Nullo anche con il Cristallo del potere
       idx = 0;
     } else if (dice <= tWeak) {
       category = 'Debole';
@@ -788,9 +788,9 @@ class BattleService {
     if (real.isEmpty) return;
     final party = data['party'] as String? ?? await PartyService.actualParty(real.first);
     await TableService.setFighting(party, real, null);
-    // risonanza: il totalizzatore paga (senza vincitore, cioè Fune di fuga o pareggio, rimborsa tutti)
+    // risonanza: il totalizzatore paga (senza vincitore, cioè Cristallo di fumo o pareggio, rimborsa tutti)
     if (party != null) await ResonanceService.settle(party, battleId, data['winnerUid'] as String?);
-    // al tavolo una lotta lascia una traccia (anche con il Passo felpato o Svanire): forte quanto l'attacco più
+    // al tavolo una lotta lascia una traccia (anche con la Piuma del silenzio o Svanire): forte quanto l'attacco più
     // forte lanciato, visibile almeno un giorno. Contro un altro giocatore si legge anche contro chi.
     if (!kTableMode || party == null) return;
     final strength = fightTraceStrength(_i(data['maxAtkCat']));
@@ -1074,11 +1074,11 @@ class BattleService {
           );
           final parts = <String>[];
           if (isNew) {
-            // la MT al posto dello strumento a caso (se ne hai già una, strumento a caso come prima)
+            // la Pergamena al posto dello strumento a caso (se ne hai già una, strumento a caso come prima)
             final winner = (await ItemService.userRef(result.winnerUid!).get()).data();
             parts.add(await ItemService.grant(result.winnerUid!,
                 coins: kCoinsGymWin,
-                // Fortuna vale per lo strumento a caso, mai per la MT
+                // Fortuna vale per lo strumento a caso, mai per la Pergamena
                 items: await ItemService.luckyDrops(result.winnerUid!, [ItemService.gymPrize(winner, rnd: _rnd)],
                     rnd: _rnd)));
           }
@@ -1178,29 +1178,29 @@ class BattleService {
               _i(wildOpp['current_hp']) <= kCatchMaxHp &&
               hit) {
             p['captured'] = true;
-            log.write('$name lancia una Poké Ball ($dice)... ${wildOpp['pokemon_name']} è catturato!\n');
+            log.write('$name lancia un Prisma ($dice)... ${wildOpp['pokemon_name']} è catturato!\n');
           } else {
-            log.write('$name lancia una Poké Ball ($dice)... ${wildOpp['pokemon_name']} si libera!\n');
+            log.write('$name lancia un Prisma ($dice)... ${wildOpp['pokemon_name']} si libera!\n');
           }
         case 'superPozione':
           final healedS = max(0, min(kSuperPotionHeal, _i(p['max_hp']) - _i(p['current_hp'])));
           p['current_hp'] = _i(p['current_hp']) + healedS;
-          log.write('$name usa una Super Pozione e recupera $healedS PS.\n');
+          log.write('$name usa una Pozione di cura maggiore e recupera $healedS PS.\n');
         case 'elisir':
           final gained = max(0, min(kEnergyElixir, _i(p['max_energies']) - _i(p['current_energies'])));
           p['current_energies'] = _i(p['current_energies']) + gained;
-          log.write('$name usa un Elisir e recupera $gained energie.\n');
+          log.write('$name usa un Cristallo dell’energia e recupera $gained energie.\n');
         case 'antidoto':
           if (p['stato'] != null) {
             p.remove('stato');
-            log.write('$name usa un Antidoto: gli status alterati sono rimossi.\n');
+            log.write('$name usa un Fiore purificante: gli status alterati sono rimossi.\n');
           } else {
-            log.write('$name usa un Antidoto, ma non aveva status alterati.\n');
+            log.write('$name usa un Fiore purificante, ma non aveva status alterati.\n');
           }
         default: // pozione
           final healedP = max(0, min(kPotionHeal, _i(p['max_hp']) - _i(p['current_hp'])));
           p['current_hp'] = _i(p['current_hp']) + healedP;
-          log.write('$name usa una Pozione e recupera $healedP PS.\n');
+          log.write('$name usa una Pozione di cura e recupera $healedP PS.\n');
       }
     }
 
@@ -1301,7 +1301,7 @@ class BattleService {
       final ardor = total > 0 && moveType == 'fuoco' && _has(atk, Ab.ardore);
       if (ardor) total += kArdorFireBonus; // Ardore
       final glove = total > 0 && atk['glove'] == true;
-      if (glove) total += kGloveDamage; // Guanto
+      if (glove) total += kGloveDamage; // Cristallo del vigore
       if (boost && total > 0) total *= kBoostDamageFactor; // Boost: danno finale raddoppiato (la Difesa poi lo dimezza)
 
       log.write('${atk['pokemon_name']} lancia $moveName '
@@ -1310,7 +1310,7 @@ class BattleService {
       if (typeMod < 0 && total > 0) log.write('Mossa di un tipo a cui è debole: $typeMod.\n');
       if (zb > 0 && total > 0) log.write('Bonus di zona: +$zb.\n');
       if (ardor) log.write('Ardore: +$kArdorFireBonus al danno Fuoco.\n');
-      if (glove) log.write('Il Guanto aggiunge +$kGloveDamage al danno.\n');
+      if (glove) log.write('Il Cristallo del vigore aggiunge +$kGloveDamage al danno.\n');
       if (boost) log.write(total > 0 ? 'BOOST! Il danno raddoppia.\n' : 'Boost sprecato: il colpo è Nullo.\n');
       if (elem > 0) {
         log.write('È super efficace! (+$elem)\n');
@@ -1372,8 +1372,8 @@ class BattleService {
         if (_immuneTo(target, '${status['type']}')) {
           log.write('${target['pokemon_name']} è immune a ${statusLabel(status).toLowerCase()}.\n');
         } else if (target['amulet'] == true) {
-          target['amulet'] = false; // l'Amuleto blocca il primo status
-          log.write("L'Amuleto di ${target['pokemon_name']} blocca lo status alterato!\n");
+          target['amulet'] = false; // il Cristallo di guardia blocca il primo status
+          log.write("Il Cristallo di guardia di ${target['pokemon_name']} blocca lo status alterato!\n");
         } else {
           target['stato'] = status;
           log.write('${target['pokemon_name']} è stato affetto da ${status['type']}.\n');
@@ -1447,7 +1447,7 @@ class BattleService {
     String status;
     String? winner;
     if (capturedBy != null) {
-      // cattura: vince chi ha lanciato la Poké Ball (il selvatico non va KO)
+      // cattura: vince chi ha lanciato il Prisma (il selvatico non va KO)
       status = identical(capturedBy, a) ? 'playerA_win' : 'playerB_win';
       winner = capturedBy['uid'] as String?;
       updates['captured'] = true;

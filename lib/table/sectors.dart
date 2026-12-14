@@ -85,7 +85,7 @@ const int kRefugeEnergy = 2; // rifugio: energie recuperate a ogni nuova fase (o
 // Tiro d20 + destrezza contro CD = base + settore + percezione del più attento nel settore.
 // Destrezza (`Vel`) e Percezione (`Per`) del Pokémon attivo, con i livelli (pilot-2.md 1.1 e 8).
 const int kStealthBaseCd = 10;
-const int kEludeCost = 1; // se ti notano: 1 azione per eludere (oppure una Fune di fuga)
+const int kEludeCost = 1; // se ti notano: 1 azione per eludere (oppure un Cristallo di fumo)
 /// Chi ti nota ha la priorità: la sua prossima azione (sfidarti, un'abilità, uno strumento...) ignora le regole di
 /// turno. Vale fino alla prossima azione di chi è stato notato (o fino alla fine della fase), una volta per coppia per fase.
 const int kPriorityChallengeCost = 1; // ingaggiare chi hai notato costa 1 azione (con la priorità)
@@ -100,7 +100,7 @@ int stealthCd(SectorType? t, int bestPer) => kStealthBaseCd + (t?.stealthCdModif
 const int kTraceBaseStrength = 1; // forza di una traccia normale
 const int kTraceVisibleBonus = 1; // "Lascia una traccia ben visibile"
 const int kTraceMaxStrength = 3;
-const int kTraceRoundsPerStrength = 2; // la Lente vede una traccia per (forza × 2) giri
+const int kTraceRoundsPerStrength = 2; // la Lente di ricerca vede una traccia per (forza × 2) giri
 
 /// Forza di una traccia lasciata in un settore di tipo [t].
 int traceStrength(SectorType? t, {bool visible = false}) =>

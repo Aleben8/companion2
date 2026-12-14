@@ -19,7 +19,7 @@ class BetOutcome {
 }
 
 /// Il totalizzatore.
-///  - [winner] null (Fune di fuga, pareggio, partita chiusa): tutti rimborsati.
+///  - [winner] null (Cristallo di fumo, pareggio, partita chiusa): tutti rimborsati.
 ///  - Chi ha puntato sul vincitore si divide il piatto in proporzione, per difetto. Se il vincitore era il
 ///    **favorito** ([favorite]) il guadagno (quello che prende oltre la sua puntata) si dimezza, per difetto.
 ///    Quello che avanza va al combattente vincitore, se è un giocatore; altrimenti resta a Gustaf.

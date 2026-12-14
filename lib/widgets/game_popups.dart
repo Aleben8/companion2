@@ -184,7 +184,7 @@ const spottedColors = [Color(0xFF5B6B8C), Color(0xFF9AA8C7)];
 
 /// Ti hanno notato entrando in un settore: decidi tu per primo, prima che chi ti ha notato possa reagire.
 ///  - Eludi: resti nel settore ma ti nascondi (1 azione); chi ti ha notato perde l'occasione.
-///  - Fune di fuga: scappi in un altro settore della zona (scegli quale).
+///  - Cristallo di fumo: scappi in un altro settore della zona (scegli quale).
 ///  - Resta: rimani allo scoperto e chi ti ha notato ottiene la priorità.
 class SpottedActions extends StatelessWidget {
   final String party, uid;
@@ -218,7 +218,7 @@ class SpottedActions extends StatelessWidget {
           if (u != null && sp == null) {
             return Text('Fatto: nessuno ti sta più osservando.', style: TextStyle(color: Pal.sub));
           }
-          final ropes = ItemService.readInventory(u)['fune'] ?? 0;
+          final ropes = ItemService.readInventory(u)['repellente'] ?? 0;
           return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
             if (sp != null) ...[
               Text('Entrando in ${zoneSpec('${sp['zone']}').name}, ${TableLayout.title('${sp['zone']}', _i(sp['sector']))}, '
@@ -238,11 +238,11 @@ class SpottedActions extends StatelessWidget {
               action: () => TableService.elude(party, uid),
             ),
             _PopupButton(
-              label: 'Fune di fuga ×$ropes · fuggi in un altro settore',
+              label: 'Cristallo di fumo ×$ropes · fuggi in un altro settore',
               icon: Icons.logout,
               colors: const [Color(0xFFB5694F), Color(0xFFD9A07A)],
               close: close,
-              action: ropes <= 0 ? () async => throw Exception('Non hai Funi di fuga') : () => _rope(context),
+              action: ropes <= 0 ? () async => throw Exception('Non hai Cristalli di fumo') : () => _rope(context),
             ),
             _PopupButton(
               label: 'Resta allo scoperto',
@@ -364,7 +364,7 @@ class _GamePopupsWatcherState extends State<GamePopupsWatcher> {
     if (party == null) return;
     final sp = u?['spotted'];
     if (kTableMode && sp is Map) {
-      // ti hanno notato entrando: decidi tu per primo (eludere, fuggire con la Fune, restare)
+      // ti hanno notato entrando: decidi tu per primo (eludere, fuggire con il Cristallo di fumo, restare)
       _later(() => showGamePopup(context,
           key: 'spotted:${sp['zone']}:${sp['sector']}:${sp['roll']}:${sp['total']}',
           title: 'Ti hanno notato!',
@@ -634,7 +634,7 @@ class CheckAnswer extends StatelessWidget {
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
         Text(
             data['kind'] == 'capture'
-                ? '$who lancia una Poké Ball contro ${data['place'] ?? 'il selvatico'}: serve $cd o più?'
+                ? '$who lancia un Prisma contro ${data['place'] ?? 'il selvatico'}: serve $cd o più?'
                 : cd == null
                     ? '$who: ha superato la prova?'
                     : '$who: serve $cd o più?',
@@ -670,7 +670,7 @@ class CloverCheck extends StatelessWidget {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
       Text(
           data['kind'] == 'capture'
-              ? '${data['approver'] ?? 'Chi approva'} dice che la Poké Ball non ha preso ${data['place'] ?? 'il selvatico'}.'
+              ? '${data['approver'] ?? 'Chi approva'} dice che il Prisma non ha preso ${data['place'] ?? 'il selvatico'}.'
               : '${data['approver'] ?? 'Chi approva'} dice che la prova non è riuscita.',
           style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
       Text('Hai un Quadrifoglio: puoi ritirare il d20${cd == null ? '' : ' (serve $cd o più)'}. Si consuma.',

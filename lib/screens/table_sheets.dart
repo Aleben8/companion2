@@ -223,17 +223,6 @@ class _ToolsSheet extends StatelessWidget {
                 const SizedBox(width: 6),
                 Expanded(child: Text('Emporio chiuso qui · $closed', style: TextStyle(color: Pal.sub, fontSize: 12))),
               ]),
-            // la Forgia: solo nella Gilda
-            if (ItemService.forgeBlock(user) == null) ...[
-              const SizedBox(height: 8),
-              DropButton(
-                label: 'La Forgia (crafting)',
-                icon: Icons.handyman,
-                colors: const [Color(0xFF8C6A4F), Color(0xFFC9A27E)],
-                height: 44,
-                onTap: () => showShop(context, me, craftOnly: true),
-              ),
-            ],
             const InventoryTab(),
           ]);
         },
@@ -323,7 +312,7 @@ class _ExploreSheetState extends State<_ExploreSheet> {
           final searchBlock = block(ActKind.search);
           final pos0 = user['pos'] as Map?;
           final type0 = pos0 == null ? null : TableLayout.typeOf('${pos0['zone']}', _i(pos0['sector']));
-          const hidden = 'niente con Passo felpato o Svanire';
+          const hidden = 'niente con Piuma del silenzio o Svanire';
           return ListView(padding: const EdgeInsets.fromLTRB(16, 0, 16, 24), children: [
             _title('Esplorazione', 'Cosa puoi fare nel settore in cui ti trovi.'),
             ClueSearchButton(party: widget.party, uid: widget.me, enabled: searchBlock == null, disabledReason: searchBlock),

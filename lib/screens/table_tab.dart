@@ -373,12 +373,12 @@ class _TableTabState extends State<TableTab> {
     );
   }
 
-  /// Qualcuno nel settore ti ha notato entrando (è già stato avvisato): elùdilo con un'azione o una Fune di fuga.
+  /// Qualcuno nel settore ti ha notato entrando (è già stato avvisato): elùdilo con un'azione o un Cristallo di fumo.
   Widget _spottedCard(Map sp, int ropes) => DropCard(
         colors: spottedColors,
         label: 'Ti hanno notato!',
         labelOnTop: true,
-        // stesse scelte del popup: eludere, fuggire con la Fune, restare allo scoperto
+        // stesse scelte del popup: eludere, fuggire con il Cristallo di fumo, restare allo scoperto
         child: SpottedActions(party: _party!, uid: _s.userName!, close: () {}),
       );
 
@@ -557,7 +557,7 @@ class _TableTabState extends State<TableTab> {
                 final wild = uSnap.data?['wildEncounter'] as Map?;
                 final locals = uSnap.data?['localsInfo'] as Map?;
                 final spotted = uSnap.data?['spotted'] as Map?;
-                final ropes = ItemService.readInventory(uSnap.data)['fune'] ?? 0;
+                final ropes = ItemService.readInventory(uSnap.data)['repellente'] ?? 0;
                 return Column(children: [
                   SectionTitle(table ? 'Tavolo' : 'Partita'),
                   GameManualButton(live: !table), // il manuale: regole di base, sempre in cima (tavolo o dal vivo)
@@ -756,7 +756,7 @@ class _TableTabState extends State<TableTab> {
         Text('Un ${wild['name']} selvatico!', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
         Text('${z.name}, settore ${wild['sector']}', style: TextStyle(color: Pal.sub, fontSize: 12)),
         const SizedBox(height: 6),
-        Text('Ha $kWildHp PS. Se lo abbatti prendi $kXpWild PE (niente monete). Se lo indebolisci fino a $kCatchMaxHp PS o meno puoi lanciare una Poké Ball e '
+        Text('Ha $kWildHp PS. Se lo abbatti prendi $kXpWild PE (niente monete). Se lo indebolisci fino a $kCatchMaxHp PS o meno puoi lanciare un Prisma e '
             'catturarlo (d20 ≥ $kCatchRoll): +$kCoinsWild 🪙 e una cattura per questa zona. '
             'Fuggire costa $kWildFleeCost azione.', style: const TextStyle(fontSize: 12)),
         const SizedBox(height: 10),
@@ -892,11 +892,11 @@ class _TableTabState extends State<TableTab> {
         if (lostNext > 0)
           Text('Nella prossima fase perdi ancora $lostNext ${lostNext == 1 ? 'azione' : 'azioni'}',
               style: const TextStyle(color: Pal.bad, fontSize: 12, fontWeight: FontWeight.w700)),
-        if (lostActions(st, me) + lostNext > 0 && (ItemService.readInventory(user)['fune'] ?? 0) > 0)
+        if (lostActions(st, me) + lostNext > 0 && (ItemService.readInventory(user)['repellente'] ?? 0) > 0)
           Padding(
             padding: const EdgeInsets.only(top: 6),
             child: DropButton(
-              label: 'Fune di fuga: recupera le azioni perse',
+              label: 'Cristallo di fumo: recupera le azioni perse',
               icon: Icons.logout,
               colors: const [Color(0xFFB5694F), Color(0xFFD9A07A)],
               height: 40,
@@ -924,7 +924,7 @@ class _TableTabState extends State<TableTab> {
           style: TextStyle(fontWeight: FontWeight.w800, color: general == null ? Pal.ok : Pal.sub),
         ),
         if (user?['freeAction'] == true)
-          const Text('⌛ Clessidra: la prossima azione è libera', style: TextStyle(fontSize: 12)),
+          const Text('⌛ Cristallo del tempo: la prossima azione è libera', style: TextStyle(fontSize: 12)),
         if (general == null && last != null && user?['freeAction'] != true)
           Text('Ora non puoi ${ActKind.label(last)}: l’hai appena fatto', style: TextStyle(color: Pal.sub, fontSize: 12)),
         Text(
@@ -977,7 +977,7 @@ class _TableTabState extends State<TableTab> {
                       left > 0
                           ? 'Ti ${left == 1 ? 'resta 1 azione: diventa' : 'restano $left azioni: diventano'} "stare fermo" '
                               '(+$kWaitHp PS e +$kWaitEnergy energie per ognuna). Fino alla prossima fase non potrai più agire.'
-                          : 'Fino alla prossima fase non potrai più agire (Borsa, scambi e, se sei nella Gilda, la Forgia restano).',
+                          : 'Fino alla prossima fase non potrai più agire (Borsa e scambi restano).',
                       'Ho concluso')) {
                     return;
                   }
@@ -1331,14 +1331,43 @@ class _TableTabState extends State<TableTab> {
                 Expanded(
                   child: Text(
                       TableLayout.isGuild(z.id, _i(pos['sector']))
-                          ? 'La Gilda (${t.label.toLowerCase()} ${pos['sector']}) · qui partono tutti: Mercato centrale e Forgia, '
-                              'l’unico posto dove si fa crafting. ${t.rules}'
+                          ? 'La Gilda (${t.label.toLowerCase()} ${pos['sector']}) · qui partono tutti: Mercato centrale con tutti gli '
+                              'strumenti. ${t.rules}'
                           : '${t.label} ${pos['sector']} · ${t.rules}',
                       style: TextStyle(color: Pal.sub, fontSize: 12)),
                 ),
               ]),
             );
           }),
+          // l'emporio si trova subito (pilot-2.md 4.3): bottone grande se è qui, altrimenti dov'è il più vicino
+          Builder(builder: (_) {
+              if (tableShopClosedReason(pos) == null) {
+                return Padding(
+                  padding: const EdgeInsets.only(top: 10),
+                  child: DropButton(
+                    label: 'Emporio',
+                    icon: Icons.storefront,
+                    colors: Pal.gold,
+                    height: 48,
+                    onTap: () => showShop(context, me),
+                  ),
+                );
+              }
+              final near = nearestTableShop(pos);
+              if (near == null) return const SizedBox.shrink();
+              return Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: InkWell(
+                  onTap: () => snack(context, 'L’emporio più vicino è nel ${near.label}: raggiungilo dalla mappa qui sotto.'),
+                  child: Row(children: [
+                    Icon(Icons.storefront, size: 16, color: Pal.sub),
+                    const SizedBox(width: 6),
+                    Expanded(
+                        child: Text('Emporio più vicino: ${near.label}', style: TextStyle(color: Pal.sub, fontSize: 12))),
+                  ]),
+                ),
+              );
+            }),
           // le tue tracce qui e nel resto della zona, sempre in vista
           MyTracesHere(party: _party!, me: me, pos: pos!, round: _i(st['round'])),
           // eventi della tua zona (con le loro azioni)

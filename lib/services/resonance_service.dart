@@ -116,7 +116,7 @@ class ResonanceService {
       };
 
   /// Fine della lotta: il totalizzatore paga, una volta sola (`settled` in transazione).
-  /// [winnerUid] null = nessun vincitore (Fune di fuga, pareggio): tutti rimborsati.
+  /// [winnerUid] null = nessun vincitore (Cristallo di fumo, pareggio): tutti rimborsati.
   static Future<void> settle(String party, String battleId, String? winnerUid) async {
     final ref = col(party).doc(battleId);
     try {

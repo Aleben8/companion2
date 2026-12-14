@@ -147,14 +147,6 @@ class AbilityService {
     ];
   }
 
-  /// Forgia: ogni ricetta fatta con uno solo dei suoi ingredienti (per Pozione + Elisir si sceglie quale dare).
-  static List<({Recipe recipe, ItemId pay})> forgeOptions() => [
-        for (final r in kRecipes)
-          for (final id in r.inputs.keys) (recipe: r, pay: id),
-      ];
-
-  static String forgeLabel(({Recipe recipe, ItemId pay}) o) => '${itemDef(o.recipe.output).name} con 1 ${itemDef(o.pay).name}';
-
   // ------------------------------------------------------------------- sblocco
 
   /// Nuovo badge nella partita in corso: estrae le abilità da offrire (o le sblocca subito).
@@ -248,7 +240,6 @@ class AbilityService {
 
   /// Usa l'attiva [key]. Al tavolo costa [kAbilityActionCost] azione (regole di actBlock), dal vivo
   /// un'attesa breve. [target] = giocatore scelto (Sfida, Spavento); [sector] = settore scelto (Sismo);
-  /// [recipe] = indice della ricetta (Forgia).
   static Future<AbilityResult> use({
     required String party,
     required String uid,
@@ -270,7 +261,7 @@ class AbilityService {
     final why = abilityBlock(pk, key, round);
     if (why != null) throw Exception(why);
     if (me['wildEncounter'] is Map) throw Exception('Prima affronta o sfuggi al Pokémon selvatico');
-    if (me['spotted'] is Map) throw Exception('Ti hanno notato: prima elùdili (azione o Fune di fuga)');
+    if (me['spotted'] is Map) throw Exception('Ti hanno notato: prima elùdili (azione o Cristallo di fumo)');
     if (!kTableMode) LiveService.assertNotBusy(me);
     // regole del tavolo (mai due volte di fila, fermo...): controllate qui, fuori dalle transazioni, perché sul web
     // un errore lanciato dentro una transazione arriva come "Dart exception thrown from converted Future"
@@ -325,7 +316,7 @@ class AbilityService {
     }
     const heal = {Ab.idratazione, Ab.sintesi, Ab.ibernazione, Ab.benedizione};
     if (heal.contains(def.key) && ItemService.isActive(me['koUntil'])) {
-      throw Exception('Il tuo Pokémon è esausto: serve il recupero o un Revitalizzante');
+      throw Exception('Il tuo Pokémon è esausto: serve il recupero o un Fiore della rinascita');
     }
     switch (def.key) {
       case Ab.sfida:
@@ -346,11 +337,6 @@ class AbilityService {
               .any((e) => e['zone'] == z && e['legendary'] == true && e['defeatedBy'] == null && _i(e['sector']) == s);
           if (legend) throw Exception('Nel settore del leggendario non si può barricare');
         }
-      case Ab.forgia:
-        final opts = forgeOptions();
-        if (recipe == null || recipe < 0 || recipe >= opts.length) throw Exception('Scegli una ricetta');
-        final inv = ItemService.readInventory(me);
-        if ((inv[opts[recipe].pay.name] ?? 0) <= 0) throw Exception('Ti serve 1 ${itemDef(opts[recipe].pay).name}');
       case Ab.impulso:
       case Ab.fiuto:
         await ItemService.assertNoSwarm(party, uid, me);
@@ -445,20 +431,20 @@ class AbilityService {
         return AbilityResult('Preveggenza', lines: rows.isEmpty ? ['Nessun evento previsto nei prossimi 2 giri.'] : rows);
       case Ab.depistaggio:
         await addEffect(party, kind: Ab.depistaggio, owner: uid, rounds: def.duration);
-        return const AbilityResult('Depistaggio per 2 giri: chi ti cerca con Radar o Calmanella vede una zona a caso');
+        return const AbilityResult('Depistaggio per 2 giri: chi ti cerca con Cristallo risonatore o Cristallo del richiamo vede una zona a caso');
       case Ab.fiuto:
         final rep = await ItemService.useLens(uid, party, null, consume: false, sectorOnly: true);
         final lines = [...rep.searched, ...rep.moves];
         return AbilityResult('Fiuto', lines: lines.isEmpty ? ['Nessuna traccia recente nel tuo settore.'] : lines);
       case Ab.sciame:
         await map(Ab.sciame, wholeZone: true);
-        return AbilityResult('Sciame su ${zoneSpec(zone!).name}: per 1 giro nessun altro può usare Radar, Lente o Sensore');
+        return AbilityResult('Sciame su ${zoneSpec(zone!).name}: per 1 giro nessun altro può usare Cristallo risonatore, Lente di ricerca o Cristallo cercatore');
       case Ab.barricata:
         await map(Ab.barricata);
         return AbilityResult('Barricata: $place è chiuso agli altri per 1 giro');
       case Ab.svanire:
         await addEffect(party, kind: Ab.svanire, owner: uid, rounds: def.duration);
-        return const AbilityResult('Svanisci per 2 giri: invisibile al Radar, nessuna traccia');
+        return const AbilityResult('Svanisci per 2 giri: invisibile al Cristallo risonatore, nessuna traccia');
       case Ab.spavento:
         if (await shieldSaves(target!)) {
           await notice(party, [target], '🛡️ Lo Scudo magico ti ha protetto dallo Spavento di $uid');
@@ -472,10 +458,6 @@ class AbilityService {
       case Ab.imboscata:
         await map(Ab.imboscata);
         return AbilityResult('Imboscata in $place per 2 giri: se qualcuno entra potrai sfidarlo');
-      case Ab.forgia:
-        final o = forgeOptions()[recipe!];
-        await ItemService.craftWith(uid, o.recipe, o.pay, anywhere: true); // Forgia: anche lontano dalla Gilda
-        return AbilityResult('Forgia: ${itemDef(o.recipe.output).name} creato con 1 ${itemDef(o.pay).name}');
       case Ab.sonda:
         final lines = await _probe(party, uid, zone!, here!);
         return AbilityResult('Sonda su $place', lines: lines.isEmpty ? ['Non c’era niente da disattivare.'] : lines);
@@ -543,7 +525,7 @@ class AbilityService {
     }
   }
 
-  /// Borseggio: un giocatore a caso nel tuo settore ti passa uno strumento a caso (non la MT).
+  /// Borseggio: un giocatore a caso nel tuo settore ti passa uno strumento a caso (non la Pergamena).
   /// Borseggio: uno strumento a caso, oppure ([coins]) fino a [kPickpocketCoins] monete, da un giocatore a caso nel settore.
   static Future<String> _pickpocket(String party, String uid, {bool coins = false}) async {
     final near = await playersNear(party, uid)..shuffle(_rnd);
@@ -606,7 +588,7 @@ class AbilityService {
     ];
   }
 
-  /// Sonda: disattiva nel tuo settore Trappole, Allarmi, Gelata ed Esca tossica e dice di chi erano.
+  /// Sonda: disattiva nel tuo settore Trappole, Campanelle, Gelata ed Esca tossica e dice di chi erano.
   static Future<List<String>> _probe(String party, String uid, String zone, int sector) async {
     final out = <String>[];
     final live = kTableMode ? null : await LiveService.zones(party);
@@ -617,7 +599,7 @@ class AbilityService {
       return at?['zone'] == zone && _i(at?['sector']) == sector;
     }
 
-    for (final (col, label) in [('traps', 'Trappola'), ('alarms', 'Allarme')]) {
+    for (final (col, label) in [('traps', 'Trappola'), ('alarms', 'Campanella')]) {
       for (final d in (await PartyService.party(party).collection(col).where('active', isEqualTo: true).get()).docs) {
         if (d.data()['ownerUid'] == uid || !here(d.data())) continue;
         await d.reference.update({'active': false, 'disabledBy': uid});
@@ -763,7 +745,7 @@ class AbilityService {
 
   // ------------------------------------------------------------- sfide tra giocatori
 
-  /// Sfida e Imboscata: niente rifugi, Repellente, Ibernazione o giocatori non disponibili.
+  /// Sfida e Imboscata: niente rifugi, Cristallo di fumo, Ibernazione o giocatori non disponibili.
   static Future<void> assertCanChallenge(String party, String uid, String target) async {
     await ItemService.assertCanFight(uid, opponentUid: target);
     await TableService.assertNotInRefuge(uid);

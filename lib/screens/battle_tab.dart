@@ -174,7 +174,7 @@ class _BattleTabState extends State<BattleTab> {
     );
   }
 
-  /// Strumenti da dichiarare prima del primo turno (Caramella, Amuleto, Guanto).
+  /// Strumenti da dichiarare prima del primo turno (Cristallo del potere, Cristallo di guardia, Cristallo del vigore).
   Widget _prefight(String id, String key, Map? mine) {
     const items = {ItemId.caramella: 'candy', ItemId.amuleto: 'amulet', ItemId.guanto: 'glove'};
     return StreamBuilder<Map<String, dynamic>>(
@@ -267,7 +267,7 @@ class _BattleTabState extends State<BattleTab> {
     final go = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Fune di fuga'),
+        title: const Text('Cristallo di fumo'),
         content: const Text('La battaglia termina subito e dovrete allontanarvi in una direzione casuale.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Annulla')),
@@ -472,7 +472,7 @@ class _BattleTabState extends State<BattleTab> {
                     final def = itemDef(ItemId.pokeball);
                     final sel = isSel('item', ItemId.pokeball.name);
                     return _ActionTile(
-                      title: 'Lancia Poké Ball  ×${inv[ItemId.pokeball.name]}',
+                      title: 'Lancia Prisma  ×${inv[ItemId.pokeball.name]}',
                       subtitle: 'Cattura con d20 ≥ $kCatchRoll; se fallisce la palla è persa e il selvatico agisce',
                       icon: def.icon,
                       colors: def.colors,
@@ -519,12 +519,12 @@ class _BattleTabState extends State<BattleTab> {
                 Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Expanded(
                     child: _ActionTile(
-                      title: 'Fune  ×${inv['fune'] ?? 0}',
+                      title: 'Cristallo di fumo  ×${inv['repellente'] ?? 0}',
                       subtitle: 'Termina subito lo scontro',
                       icon: Icons.logout,
-                      colors: itemDef(ItemId.fune).colors,
-                      dimmed: (inv['fune'] ?? 0) <= 0,
-                      onTap: (inv['fune'] ?? 0) <= 0 ? null : () => _flee(myKey),
+                      colors: itemDef(ItemId.repellente).colors,
+                      dimmed: (inv['repellente'] ?? 0) <= 0,
+                      onTap: (inv['repellente'] ?? 0) <= 0 ? null : () => _flee(myKey),
                     ),
                   ),
                 ]),
@@ -757,9 +757,9 @@ class BattleStripsHeader extends SliverPersistentHeaderDelegate {
 
 /// Effetti positivi del combattente (strumenti dichiarati e abilità in campo), per l'icona "buff".
 List<String> _buffs(Map<String, dynamic> p) => [
-      if (p['candy'] == true) 'Caramella Rara: +$kCandyBonus ai tiri',
-      if (p['glove'] == true) 'Guanto: +$kGloveDamage al danno',
-      if (p['amulet'] == true) 'Amuleto: blocca il primo status',
+      if (p['candy'] == true) 'Cristallo del potere: +$kCandyBonus ai tiri',
+      if (p['glove'] == true) 'Cristallo del vigore: +$kGloveDamage al danno',
+      if (p['amulet'] == true) 'Cristallo di guardia: blocca il primo status',
       for (final m in (p['mods'] as List? ?? const []))
         if (abilityDef('$m') != null) '${abilityDef('$m')!.name}: ${abilityDef('$m')!.text}',
     ];
@@ -997,7 +997,7 @@ class MoveCard extends StatelessWidget {
   }
 }
 
-/// Riquadro azione (Difesa, Schiva, Pozione, Caramella, Fune).
+/// Riquadro azione (Difesa, Schiva, Pozione di cura, Cristallo del potere, Cristallo di fumo).
 class _ActionTile extends StatelessWidget {
   final String title, subtitle;
   final IconData icon;
@@ -1215,10 +1215,10 @@ Future<void> showBattleResultPopup(BuildContext context, String battleId, String
             const SizedBox(height: 8),
             Text(
                 data['defeatFor'] == me && data['defeatText'] != null
-                    ? '${data['defeatText']}${'${data['defeatText']}'.contains('Tenacia') ? '' : ' (o usa un Revitalizzante).'}'
+                    ? '${data['defeatText']}${'${data['defeatText']}'.contains('Tenacia') ? '' : ' (o usa un Fiore della rinascita).'}'
                     : kTableMode
-                        ? 'Sei stato sconfitto: torni al rifugio e resti fermo per una fase (o usa un Revitalizzante).'
-                        : 'Il tuo Pokémon è esausto: aspetta il recupero o usa un Revitalizzante.',
+                        ? 'Sei stato sconfitto: torni al rifugio e resti fermo per una fase (o usa un Fiore della rinascita).'
+                        : 'Il tuo Pokémon è esausto: aspetta il recupero o usa un Fiore della rinascita.',
                 style: const TextStyle(fontSize: 12)),
             _ReviveNow(me: me, close: close),
           ],
@@ -1414,7 +1414,7 @@ class MyMoves extends StatelessWidget {
   }
 }
 
-/// Cattura al tavolo: chi ha lanciato la Poké Ball tira il d20, un altro giocatore approva.
+/// Cattura al tavolo: chi ha lanciato il Prisma tira il d20, un altro giocatore approva.
 class _CatchWait extends StatelessWidget {
   final Map<String, dynamic> pending;
   final String me;
@@ -1426,7 +1426,7 @@ class _CatchWait extends StatelessWidget {
     final who = pending['approver'] as String?;
     return DropCard(
       colors: const [Color(0xFFE84A4A), Color(0xFFF59C9C)],
-      label: 'Poké Ball',
+      label: 'Prisma',
       labelOnTop: true,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Text(mine ? 'Tira il d20 al tavolo!' : 'Cattura in corso',
@@ -1493,7 +1493,7 @@ class _CloverAskState extends State<_CloverAsk> {
   }
 }
 
-/// Subito dopo la sconfitta: "Usa Revitalizzante" (se ne hai uno e il Pokémon è esausto). Al tavolo torni nel settore
+/// Subito dopo la sconfitta: "Usa Fiore della rinascita" (se ne hai uno e il Pokémon è esausto). Al tavolo torni nel settore
 /// dove hai lottato invece di restare nel rifugio, e non perdi la fase.
 class _ReviveNow extends StatefulWidget {
   final String me;
@@ -1516,7 +1516,7 @@ class _ReviveNowState extends State<_ReviveNow> {
           return Padding(
             padding: const EdgeInsets.only(top: 10),
             child: DropButton(
-              label: kTableMode ? 'Usa Revitalizzante: resti dove hai lottato' : 'Usa Revitalizzante',
+              label: kTableMode ? 'Usa Fiore della rinascita: resti dove hai lottato' : 'Usa Fiore della rinascita',
               icon: Icons.favorite,
               colors: itemDef(ItemId.revitalizzante).colors,
               height: 44,

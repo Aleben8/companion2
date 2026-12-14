@@ -227,7 +227,7 @@ class TableService {
     });
     if (!live) TitleService.assign(batch, party, order);
     for (final uid in order) {
-      // Poké Ball: chi ne ha meno della dotazione iniziale arriva a kStartingPokeballs (chi non ha ancora un inventario
+      // Prisma: chi ne ha meno della dotazione iniziale arriva a kStartingPokeballs (chi non ha ancora un inventario
       // le riceve con la dotazione)
       final inv = (await ItemService.userRef(uid).get()).data()?['inventory'];
       if (inv is Map && ((inv['pokeball'] as num?) ?? 0) < kStartingPokeballs) {
@@ -266,7 +266,7 @@ class TableService {
           'coins': kStartingCoins,
           // abilità: badge della partita (lo storico `badges` resta) e stato delle abilità del Pokémon
           'gameBadges': FieldValue.delete(),
-          'sensorUses': FieldValue.delete(), // Sensore: usi contati per partita
+          'sensorUses': FieldValue.delete(), // Cristallo cercatore: usi contati per partita
           // vie della vittoria: catture, giocatori battuti, sfide finali già annunciate
           'catches': FieldValue.delete(),
           'pvpBeaten': FieldValue.delete(),
@@ -834,14 +834,14 @@ class TableService {
     }
   }
 
-  /// Fune di fuga contro la Trappola, Revitalizzante dopo una sconfitta (fasi del giorno): ti restituiscono
+  /// Cristallo di fumo contro la Trappola, Fiore della rinascita dopo una sconfitta (fasi del giorno): ti restituiscono
   /// le azioni perse.
   static Future<void> recoverLostActions(String party, String uid) =>
       stateRef(party).update({'lost.$uid': FieldValue.delete(), 'lostNext.$uid': FieldValue.delete()});
 
   /// "Ho concluso": chiudi la tua fase. Le azioni che ti restano diventano "stare fermo" (recuperi [kWaitHp] PS e
   /// [kWaitEnergy] energie per ognuna, se non sei stato sconfitto). Chi è fermo (sconfitta, Trappola...) lo preme quando
-  /// ha finito con Borsa, scambi e crafting: fino ad allora la fase lo aspetta.
+  /// ha finito con Borsa e scambi: fino ad allora la fase lo aspetta.
   static Future<String> concludePhase(String party, String uid) async {
     final s0 = (await stateRef(party).get()).data();
     final why = concludeBlock(s0, uid);
@@ -919,7 +919,7 @@ class TableService {
     await uref.set({
       if (to.sector != null) 'pos': {'zone': to.zone, 'sector': to.sector},
       if (to.sector != null && to.zone != zone) 'zoneSince': round,
-      // dove hai lottato: con un Revitalizzante usato mentre sei esausto ci torni (vedi ItemService.useRevive)
+      // dove hai lottato: con un Fiore della rinascita usato mentre sei esausto ci torni (vedi ItemService.useRevive)
       'defeatFrom': pos != null && !tenacity ? {'zone': pos['zone'], 'sector': pos['sector'], 'zoneSince': me?['zoneSince']} : FieldValue.delete(),
       'spotted': FieldValue.delete(),
       'wildEncounter': FieldValue.delete(),
@@ -1017,7 +1017,7 @@ class TableService {
     if (pos == null) return;
     await loadLayout(party);
     if (TableLayout.typeOf('${pos['zone']}', _i(pos['sector'])) != SectorType.rifugio) return;
-    if (ItemService.isActive(u?['koUntil'])) return; // esausto: serve il recupero o un Revitalizzante
+    if (ItemService.isActive(u?['koUntil'])) return; // esausto: serve il recupero o un Fiore della rinascita
     final pk = await activePokemon(uid, u);
     if (pk == null) return;
     final pref = uref.collection('Pokemon').doc(pk);
@@ -1137,7 +1137,7 @@ class TableService {
     final events = await activeEvents(party);
     final me = (await ItemService.userRef(uid).get()).data();
     if (me?['wildEncounter'] is Map) throw Exception('Prima affronta o sfuggi al Pokémon selvatico');
-    if (me?['spotted'] is Map) throw Exception('Ti hanno notato: prima elùdili (azione o Fune di fuga)');
+    if (me?['spotted'] is Map) throw Exception('Ti hanno notato: prima elùdili (azione o Cristallo di fumo)');
     final mob = await AbilityService.mobility(party, uid, me);
     final cur = me?['pos'] as Map?;
     final from = cur?['zone'] as String?;
@@ -1201,10 +1201,10 @@ class TableService {
     if (updraft) {
       await ItemService.userRef(uid).set({'updraftRound': TableClock.round}, SetOptions(merge: true));
     }
-    // Rovi: chi entra lascia una traccia evidente (anche con il Passo felpato)
+    // Rovi: chi entra lascia una traccia evidente (anche con la Piuma del silenzio)
     final brambles = effectsAt(mob.effects, Ab.rovi, zone, sector: sector, notOwner: uid).isNotEmpty;
     if (!ItemService.isActive(me?['stealthUntil'])) {
-      // Passo felpato: niente tracce, trappole, allarmi e nessuno ti nota
+      // Piuma del silenzio: niente tracce, trappole, allarmi e nessuno ti nota
       if (!updraft || brambles) {
         await ItemService.addTrace(party, uid, {
           'kind': 'move',
@@ -1220,13 +1220,13 @@ class TableService {
         // il selvatico ingaggia chi entra: chi è nel settore lo elude senza costo
         distracted = true;
       } else if (await _checkSpotted(party, uid, zone, sector)) {
-        msgs.add('Qualcuno nel settore ti ha notato! Per eluderlo usa $kEludeCost azione oppure una Fune di fuga.');
+        msgs.add('Qualcuno nel settore ti ha notato! Per eluderlo usa $kEludeCost azione oppure un Cristallo di fumo.');
       }
       if (await _checkTrap(party, uid, zone, sector)) {
         msgs.add(kTableTurns
-            ? 'Sei finito in una Trappola! Salterai il prossimo turno, a meno di usare una Fune di fuga.'
+            ? 'Sei finito in una Trappola! Salterai il prossimo turno, a meno di usare un Cristallo di fumo.'
             : 'Sei finito in una Trappola! Perdi $kTrapWaitActions azioni (prima quelle di questa fase, poi della prossima), '
-                'a meno di usare una Fune di fuga.');
+                'a meno di usare un Cristallo di fumo.');
       }
     } else if (brambles) {
       await ItemService.addTrace(party, uid, {
@@ -1251,7 +1251,7 @@ class TableService {
       }
     } else if (distracted && await _checkSpotted(party, uid, zone, sector)) {
       // il selvatico non è uscito (trappola, Rovi...): la furtività si tira come sempre
-      msgs.add('Qualcuno nel settore ti ha notato! Per eluderlo usa $kEludeCost azione oppure una Fune di fuga.');
+      msgs.add('Qualcuno nel settore ti ha notato! Per eluderlo usa $kEludeCost azione oppure un Cristallo di fumo.');
     }
     if (zoneXp != null) msgs.add('Nuova zona: $zoneXp');
     return msgs.isEmpty ? null : msgs.join('\n');
@@ -1290,7 +1290,7 @@ class TableService {
 
   /// Chi entra in un settore dove ci sono altri giocatori tira d20 + Destrezza contro la CD
   /// del settore + la Percezione del più attento. Se fallisce resta "notato"
-  /// (`Users/{uid}.spotted`) finché non elude (1 azione o una Fune di fuga) e chi è nel settore riceve
+  /// (`Users/{uid}.spotted`) finché non elude (1 azione o un Cristallo di fumo) e chi è nel settore riceve
   /// subito l'avviso. Se riesce non succede niente (e non sa se c'era qualcuno).
   static Future<bool> _checkSpotted(String party, String uid, String zone, int sector) async {
     final others = <String>[];
@@ -1355,10 +1355,10 @@ class TableService {
       () => PartyService.party(party).collection('events').where('to', arrayContains: uid).snapshots());
 
   /// Eludere chi ti ha notato (è già stato avvisato): con un'azione (se non ne hai più, la perdi al
-  /// turno dopo) oppure con una Fune di fuga ([rope]).
+  /// turno dopo) oppure con un Cristallo di fumo ([rope]).
   /// Chi entra e viene notato decide **per primo** (prima che chi l'ha notato possa reagire):
   ///  - eludere ([kEludeCost] azione): resta nel settore ma si nasconde; chi l'ha notato perde l'occasione;
-  ///  - Fune di fuga ([rope]): scappa in un altro settore della zona ([toSector]); nessuno vede dove;
+  ///  - Cristallo di fumo ([rope]): scappa in un altro settore della zona ([toSector]); nessuno vede dove;
   ///  - affrontarlo ([face]): resta allo scoperto e chi l'ha notato ottiene la priorità.
   static Future<void> elude(String party, String uid, {bool rope = false, int? toSector}) async {
     final uref = ItemService.userRef(uid);
@@ -1370,10 +1370,10 @@ class TableService {
       if (toSector == null || !(await escapeSectors(party, uid)).contains(toSector)) {
         throw Exception('Scegli un altro settore libero della zona');
       }
-      if ((ItemService.readInventory(me)['fune'] ?? 0) <= 0) throw Exception('Non hai Funi di fuga');
-      await ItemService.consume(uid, ItemId.fune);
+      if ((ItemService.readInventory(me)['repellente'] ?? 0) <= 0) throw Exception('Non hai Cristalli di fumo');
+      await ItemService.consume(uid, ItemId.repellente);
       await uref.set({'spotted': FieldValue.delete(), 'pos': {'zone': pos['zone'], 'sector': toSector}}, SetOptions(merge: true));
-      await _releaseSpotters(party, uid, 'è fuggito con una Fune di fuga');
+      await _releaseSpotters(party, uid, 'è fuggito con un Cristallo di fumo');
       return;
     }
     if (!kTableTurns) {
@@ -1436,7 +1436,7 @@ class TableService {
     if (told.isNotEmpty) await AbilityService.notice(party, told, '💨 $uid $what');
   }
 
-  /// Dove si può scappare con la Fune di fuga: gli altri settori della tua zona non bloccati.
+  /// Dove si può scappare con il Cristallo di fumo: gli altri settori della tua zona non bloccati.
   static Future<List<int>> escapeSectors(String party, String uid) async {
     await loadLayout(party);
     final me = (await ItemService.userRef(uid).get()).data();
@@ -1455,7 +1455,7 @@ class TableService {
   static bool priorityValid(Map<String, dynamic>? user, {Map<String, dynamic>? state}) =>
       priorityActive(state ?? TableClock.state, user);
 
-  /// Con la priorità: ingaggi in una sfida chi hai notato entrare (non può rifiutare; rifugi, Repellente e
+  /// Con la priorità: ingaggi in una sfida chi hai notato entrare (non può rifiutare; rifugi, Cristallo di fumo e
   /// Ibernazione valgono sempre). Costa [kPriorityChallengeCost] azione, che ignora le regole di turno.
   static Future<String> priorityChallenge(String party, String uid) async {
     final me = (await ItemService.userRef(uid).get()).data();
@@ -1539,13 +1539,13 @@ class TableService {
 
   /// "Cerca tracce" (1 azione): chi è passato dal tuo settore di recente, da dove è arrivato, dove è
   /// andato e chi ci ha cercato. Una traccia si vede per (forza × [kTraceRoundsPerStrength]) giri/fasi.
-  /// La Lente vede di più (tutta la zona e le direzioni).
+  /// La Lente di ricerca vede di più (tutta la zona e le direzioni).
   static Future<List<String>> searchTracks(String party, String uid) async {
     final me = (await ItemService.userRef(uid).get()).data();
     final pos = me?['pos'] as Map?;
     if (pos == null) throw Exception('Non sei ancora sulla mappa');
     if (me?['wildEncounter'] is Map) throw Exception('Prima affronta o sfuggi al Pokémon selvatico');
-    if (me?['spotted'] is Map) throw Exception('Ti hanno notato: prima elùdili (azione o Fune di fuga)');
+    if (me?['spotted'] is Map) throw Exception('Ti hanno notato: prima elùdili (azione o Cristallo di fumo)');
     await _spend(party, uid, kTracksActionCost, kind: ActKind.tracks);
     final zone = pos['zone'];
     final sector = _i(pos['sector']);
@@ -1602,7 +1602,7 @@ class TableService {
     final me = (await ItemService.userRef(uid).get()).data();
     if (me?['pos'] == null) throw Exception('Non sei ancora sulla mappa');
     if (me?['wildEncounter'] is Map) throw Exception('Prima affronta o sfuggi al Pokémon selvatico');
-    if (me?['spotted'] is Map) throw Exception('Ti hanno notato: prima elùdili (azione o Fune di fuga)');
+    if (me?['spotted'] is Map) throw Exception('Ti hanno notato: prima elùdili (azione o Cristallo di fumo)');
     final pending = await localsRequests(party).where('uid', isEqualTo: uid).get();
     if (pending.docs.isNotEmpty) throw Exception('Hai già una prova in attesa: aspetta la risposta');
     final check = await localsCheck(party, uid);
@@ -1848,7 +1848,7 @@ class TableService {
     final pos = me?['pos'] as Map?;
     if (pos == null) throw Exception('Non sei ancora sulla mappa');
     if (me?['wildEncounter'] is Map) throw Exception('Prima affronta o sfuggi al Pokémon selvatico');
-    if (me?['spotted'] is Map) throw Exception('Ti hanno notato: prima elùdili (azione o Fune di fuga)');
+    if (me?['spotted'] is Map) throw Exception('Ti hanno notato: prima elùdili (azione o Cristallo di fumo)');
     await loadLayout(party);
     final zone = '${pos['zone']}';
     final sector = _i(pos['sector']);
@@ -1858,7 +1858,7 @@ class TableService {
       // Riposare: nessuna prova
       final pk = await activePokemon(uid, me);
       if (pk == null) throw Exception('Nessun Pokémon');
-      if (ItemService.isActive(me?['koUntil'])) throw Exception('Il tuo Pokémon è esausto: serve il recupero o un Revitalizzante');
+      if (ItemService.isActive(me?['koUntil'])) throw Exception('Il tuo Pokémon è esausto: serve il recupero o un Fiore della rinascita');
       await _spend(party, uid, kSectorActionCost, kind: id);
       final pref = ItemService.userRef(uid).collection('Pokemon').doc(pk);
       final p = (await pref.get()).data() ?? {};
@@ -2193,11 +2193,11 @@ class TableService {
     _checkTurn(s, uid);
   }
 
-  /// Clessidra con le fasi del giorno: la prossima azione ignora "mai due volte di fila" e "mai due uguali".
+  /// Cristallo del tempo con le fasi del giorno: la prossima azione ignora "mai due volte di fila" e "mai due uguali".
   static Future<void> grantFreeAction(String uid) =>
       ItemService.userRef(uid).set({'freeAction': true}, SetOptions(merge: true));
 
-  /// Clessidra: aggiunge al turno corrente altre azioni (quante ne ha un turno).
+  /// Cristallo del tempo: aggiunge al turno corrente altre azioni (quante ne ha un turno).
   static Future<void> grantActions(String party, String uid) {
     final ref = stateRef(party);
     return _db.runTransaction<void>((tx) async {
@@ -2238,7 +2238,7 @@ class TableService {
     return false;
   }
 
-  /// Zone dove il Radar non vede nessuno (es. nebbia).
+  /// Zone dove il Cristallo risonatore non vede nessuno (es. nebbia).
   static Future<Set<String>> radarHiddenZones(String party) async => {
         for (final e in await activeEvents(party))
           if (eventDef(e['defId'] as String).hideRadar) e['zone'] as String,

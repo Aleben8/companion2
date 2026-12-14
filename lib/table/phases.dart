@@ -177,7 +177,7 @@ class ActKind {
   static const forced = 'forced'; // eludere, fuggire: reazioni obbligate
   static const wait = 'wait'; // stare fermo: è un'azione (recuperi un po' di PS ed energie)
   static const ability = 'ability'; // usare un'abilità attiva del Pokémon (lib/abilities.dart)
-  static const item = 'item'; // usare uno strumento che costa un'azione (MT)
+  static const item = 'item'; // usare uno strumento che costa un'azione (Pergamena)
   static const challenge = 'challenge'; // ingaggiare chi hai notato entrare nel tuo settore (con la priorità)
 
   static String label(String? k) => switch (k) {
@@ -227,7 +227,7 @@ String untilLabel(int round, int now) {
 
 /// Perché [uid] non può fare un'azione di tipo [kind] adesso (null = può).
 ///  - [state]: `round`, `lastUid` (chi ha agito per ultimo), le mappe della fase (vedi sopra);
-///  - [user]: `lastKind`, `zoneMoves` (fasi in cui ha cambiato zona), `freeAction` (Clessidra), `priority`, `koUntil`.
+///  - [user]: `lastKind`, `zoneMoves` (fasi in cui ha cambiato zona), `freeAction` (Cristallo del tempo), `priority`, `koUntil`.
 String? actBlock({
   required Map<String, dynamic>? state,
   required Map<String, dynamic>? user,
@@ -255,7 +255,7 @@ String? actBlock({
           : 'Hai usato le tue azioni di questa fase: aspetta gli altri';
     }
   }
-  // Clessidra, oppure la priorità di chi ha notato qualcuno entrare nel suo settore (finché non scade)
+  // Cristallo del tempo, oppure la priorità di chi ha notato qualcuno entrare nel suo settore (finché non scade)
   final free = user?['freeAction'] == true || priorityActive(state, user);
   // mai due volte di fila, ma solo se qualcun altro ha ancora azioni in questa fase (altrimenti si resterebbe bloccati)
   final othersCanAct = !phases || waitingFor(state).any((p) => p != uid && actionsLeft(state, p) > 0);

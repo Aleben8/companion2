@@ -119,7 +119,7 @@ class LiveService {
     return {'busyUntil': Timestamp.fromDate(from.add(Duration(minutes: minutes)))};
   }
 
-  /// Clessidra dal vivo: azzera le attese.
+  /// Cristallo del tempo dal vivo: azzera le attese.
   static Future<void> clearWaits(String uid) => ItemService.userRef(uid).set({
         'busyUntil': FieldValue.delete(),
         'searchReadyAt': FieldValue.delete(),

@@ -48,7 +48,7 @@ class _CountdownState extends State<Countdown> {
   }
 }
 
-/// Effetti attivi: Repellente, Pokémon esausto, bloccato in una Trappola.
+/// Effetti attivi: Cristallo di fumo, Pokémon esausto, bloccato in una Trappola.
 /// Dal vivo mostra un conto alla rovescia, al tavolo i giri rimasti.
 class StatusBanner extends StatelessWidget {
   const StatusBanner({super.key});
@@ -108,13 +108,13 @@ class StatusBanner extends StatelessWidget {
         final rope = TextButton(
           style: TextButton.styleFrom(foregroundColor: Colors.white, backgroundColor: const Color(0xFFB5694F)),
           onPressed: useRope,
-          child: const Text('Fune di fuga'),
+          child: const Text('Cristallo di fumo'),
         );
 
         return Column(children: [
           if (ItemService.isActive(rep))
             _chip(Icons.shield_moon, const Color(0xFF8CD0A8),
-                'Repellente attivo: sei nascosto e non puoi combattere', _time(rep, const Color(0xFF3F9F72))),
+                'Cristallo di fumo attivo: sei nascosto e non puoi combattere', _time(rep, const Color(0xFF3F9F72))),
           if (ItemService.isActive(ko))
             _chip(Icons.healing, const Color(0xFF6CA8F0), kTableMode ? 'Sconfitto: fermo nel rifugio' : 'Pokémon esausto: in recupero', _time(ko, const Color(0xFF2F7FD0))),
           if (skip > 0)
@@ -141,7 +141,7 @@ class StatusBanner extends StatelessWidget {
 }
 
 /// Osservatore invisibile: avvia il GPS, controlla le trappole vicine e
-/// avvisa quando un altro giocatore suona la Calmanella.
+/// avvisa quando un altro giocatore suona il Cristallo del richiamo.
 class GameWatcher extends StatefulWidget {
   const GameWatcher({super.key});
   @override
@@ -242,7 +242,7 @@ class _GameWatcherState extends State<GameWatcher> {
           final lat = (data['lat'] as num).toDouble(), lng = (data['lng'] as num).toDouble();
           where = ' a ${formatDistance(distanceMeters(pos.latitude, pos.longitude, lat, lng))} da te';
         }
-        if (mounted) snack(context, '🚨 Il tuo Allarme è scattato$where: è passato ${data['uid']}');
+        if (mounted) snack(context, '🚨 La tua Campanella è scattata$where: è passato ${data['uid']}');
         continue;
       }
       if (data['type'] == 'spotted') {
@@ -266,7 +266,7 @@ class _GameWatcherState extends State<GameWatcher> {
         where =
             ' — a ${formatDistance(distanceMeters(pos.latitude, pos.longitude, lat, lng))} verso ${compass(pos.latitude, pos.longitude, lat, lng)}';
       }
-      if (mounted) snack(context, '🔔 ${data['uid']} ha suonato la Calmanella$where');
+      if (mounted) snack(context, '🔔 ${data['uid']} ha suonato il Cristallo del richiamo$where');
     }
   }
 
@@ -275,7 +275,7 @@ class _GameWatcherState extends State<GameWatcher> {
     if (pos == null || _party == null || (_traps.isEmpty && _alarms.isEmpty)) return;
     // a ogni posizione GPS: si usa il profilo già in memoria invece di rileggerlo dal server
     final me = ItemService.lastUser(_uid) ?? (await ItemService.userRef(_uid).get()).data();
-    if (ItemService.isActive(me?['stealthUntil'])) return; // Passo felpato
+    if (ItemService.isActive(me?['stealthUntil'])) return; // Piuma del silenzio
     for (final a in _alarms) {
       final d = a.data();
       final key = 'alarm:${a.id}';
@@ -299,7 +299,7 @@ class _GameWatcherState extends State<GameWatcher> {
       try {
         final hit = await ItemService.triggerTrap(_party!, t.id, _uid);
         if (hit && mounted) {
-          snack(context, '⚠️ Sei caduto in una Trappola! Usa una Fune di fuga o perdi $kTrapPenaltyMinutes minuti', error: true);
+          snack(context, '⚠️ Sei caduto in una Trappola! Usa un Cristallo di fumo o perdi $kTrapPenaltyMinutes minuti', error: true);
         }
       } catch (_) {
         _handling.remove(t.id);

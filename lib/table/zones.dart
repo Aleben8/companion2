@@ -66,7 +66,7 @@ const Map<String, List<SectorType>> kDefaultSectors = {
 const int kMinSectors = 1;
 const int kMaxSectors = 8;
 const int kLiveSectors = 4; // dal vivo: i 4 spicchi del cerchio
-const String kGuildZone = 'hub'; // la Gilda (rifornimento principale e Forgia) sta nell'Hub centrale
+const String kGuildZone = 'hub'; // la Gilda (rifornimento principale) sta nell'Hub centrale
 
 /// Disposizione dei settori e biomi della partita corrente (tavolo).
 /// La aggiorna in tempo reale l'osservatore della tab Tavolo dallo stato della partita
@@ -98,8 +98,8 @@ class TableLayout {
     return firstOf(zone, g.sectorType) ?? 1;
   }
 
-  /// La Gilda: il settore dell'Hub da cui partono tutti, con il rifornimento principale (Mercato centrale) e la
-  /// Forgia (l'unico posto dove si fa crafting). È il primo settore cittadino dell'Hub che non è del capopalestra
+  /// La Gilda: il settore dell'Hub da cui partono tutti, con il rifornimento principale (Mercato centrale).
+  /// È il primo settore cittadino dell'Hub che non è del capopalestra
   /// (con la disposizione di partenza il 2); se non ce n'è, il primo cittadino, altrimenti il settore 1.
   static int guildSector() {
     final list = sectors[kGuildZone] ?? kDefaultSectors[kGuildZone] ?? const [];
