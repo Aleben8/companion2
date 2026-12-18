@@ -68,8 +68,8 @@ Entrambe le modalità usano lo stesso progetto Firebase (`lib/firebase_options.d
   selvatico senza azioni (1): contano come usate. Prima si perdono quelle rimaste nella fase, poi quelle della fase dopo, e
   **al massimo `kMaxLostPerPhase` (2) per fase**: quelle in più si scartano, non passano oltre. Il Cristallo di fumo contro la
   Trappola (e il Fiore della rinascita dopo una sconfitta) te le restituisce. Stato: `lost` (questa fase) e `lostNext` (la prossima).
-- **"Stai fermo" e "Ho concluso".** Stare fermo è un'azione: recuperi `kWaitHp` (3) PS e `kWaitEnergy` (2) energie. Entrambi i bottoni chiedono conferma.
-  **Ho concluso** (sempre nella scheda della fase) chiude la tua fase: le azioni che ti restano diventano "stare fermo", con il
+- **"Riposati" (era "Stai fermo") e "Ho concluso la fase".** Riposarsi è un'azione: recuperi `kWaitHp` (3) PS e `kWaitEnergy` (2) energie. Entrambi i bottoni chiedono conferma.
+  **Ho concluso la fase** (sotto le schede delle azioni) chiude la tua fase: le azioni che ti restano diventano "stare fermo", con il
   recupero per ognuna. Chi ha usato tutte le azioni ha finito da solo; chi ne ha **perse** (è fermo: sconfitta, Trappola…)
   deve premere "Ho concluso": la fase lo aspetta, così ha il tempo di usare la Borsa o scambiare. Quando manca
   una sola persona la scheda lo dice agli altri ("Si aspetta Marco"). Stato: `done`.
@@ -1031,3 +1031,23 @@ Dati Firestore aggiunti: `Party/{codice}/gyms/{gymId}` (palestra + capopalestra)
 
 > Nota: il codice passa `flutter analyze` e `flutter build web`; il calcolo di zona e settore dal GPS ha un test
 > (`flutter test`). Il gioco dal vivo va ancora provato sul campo.
+
+## Tab Tavolo: nuova disposizione (dicembre 2026)
+Con la partita avviata la tab Tavolo (`TableTab._tableView`) mostra solo, dall'alto:
+1. **Quello da risolvere subito**: ti hanno notato, incontro selvatico, risposta dei locali, prove da approvare.
+2. **Il posto** (`_placeHeader`): regione, posto (Gilda, palestra o tipo di settore), settore, giorno e fase, e
+   **"Le tue tracce qui"** con le orme (`assets/images/icons/orma.png`, una per livello: debole, chiara, evidente; vuote in
+   bianco trasparente). Toccandolo: regole del settore, emporio più vicino, le tue tracce nella zona (`MyTracesHere`).
+   La striscia della posizione in cima alla home (`PositionStrip`) al tavolo non compare in questa tab.
+3. **Stato** (`_statusRow`): a sinistra verde **"Puoi agire"** o grigio **"Sei in attesa…"** (con "mancano N giocatori");
+   toccandolo, chi si aspetta e perché (`_statusInfo`). Al centro le **azioni** della fase (piene quelle che hai, rosse
+   quelle perse). A destra **Riposati**.
+4. **Sei schede** (`_actionGrid`): Movimento, Borsa (strumenti ed emporio), Lotta (sfida nella regione, capopalestra,
+   Campione, leggendari), Cerca (indizi, tracce, azioni del settore), Locali, Abilità. Ognuna apre un pannello dal basso;
+   se da Lotta o Abilità parte una lotta, il pannello si chiude da solo (`_goBattle`). Icone provvisorie.
+5. **Ho concluso la fase**, poi gli eventi della tua zona, il Titolo alla Gilda, i tuoi indizi, la Corsa al titolo, il
+   manuale e gli strumenti del Master.
+
+Le lotte che risuonano non sono più nella tab: le trovi nella spilla della Gilda in alto (con il numero).
+`kTableUserFields` ora comprende anche `zoneSince`, `gameBadges`, `badges`, `myLegendary` e `coins`: prima mancavano, e
+nella tab l'attesa di una fase prima del capopalestra, la medaglia già presa e il tuo leggendario non si vedevano.

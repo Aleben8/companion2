@@ -180,10 +180,13 @@ final List<(String, List<String>)> _sections = [
     ],
   ),
   (
-    '"Stai fermo" e "Ho concluso"',
+    '"Riposati" e "Ho concluso la fase"',
     [
-      'Stai fermo: usi 1 azione per non fare nulla e recuperi $kWaitHp PS e $kWaitEnergy energie.',
-      'Ho concluso: chiudi la tua fase. Le azioni che ti restano diventano "stare fermo", con il recupero per ognuna.',
+      'Riposati (in alto a destra nella tab Tavolo): usi 1 azione per non fare nulla e recuperi $kWaitHp PS e '
+          '$kWaitEnergy energie.',
+      'Ho concluso la fase (sotto le schede delle azioni): chiudi la tua fase. Le azioni che ti restano diventano riposo, '
+          'con il recupero per ognuna.',
+      'In alto a sinistra: verde "Puoi agire", grigio "Sei in attesa…". Toccalo per sapere chi si aspetta.',
       'Chi ha usato tutte le azioni ha finito da solo. Chi ne ha perse (è fermo) deve premere "Ho concluso": la fase lo '
           'aspetta, così ha tempo per Borsa e scambi.',
     ],
@@ -297,7 +300,7 @@ final List<(String, List<String>)> _sections = [
       'Sconfitta contro capipalestra, selvatici o leggendario: vai subito nel rifugio della zona e resti fermo per una '
           'fase (puoi usare Borsa e scambi). Poi riparti con PS pieni.',
       'Sconfitta contro un altro giocatore: vai al rifugio con metà PS, ma non resti fermo.',
-      'Sfida nella regione: da "La tua posizione" puoi sfidare un giocatore che è nella tua stessa regione (non serve '
+      'Sfida nella regione: dalla scheda Lotta puoi sfidare un giocatore che è nella tua stessa regione (non serve '
           'lo stesso settore). Costa $kRegionChallengeCost azione anche se non lo trovi (chi ha il Cristallo di fumo attivo '
           'non si trova; nei rifugi non si combatte). Lui può accettare, e la lotta parte da Lontano, o evitarla perdendo '
           '$kDuelDeclineCost azione.',
@@ -352,7 +355,7 @@ final List<(String, List<String>)> _sections = [
           'abilità delle catture non contano nel kit, ma ne tieni al massimo $kMaxCatchAbilities: alla terza la app ti '
           'chiede quale lasciare. Le catture sono nella scheda Catture della tab Statistiche e si azzerano a ogni nuova '
           'partita.',
-      'Le attive sono nella barra delle abilità della tab Tavolo, sotto "La tua posizione": "Pronta" o "Tra 2 giri". '
+      'Le attive sono nella scheda Abilità della tab Tavolo: "Pronta" o "Tra 2 giri". '
           'Tieni premuto un bottone per leggere cosa fa. Vale sempre: un’attiva per giro, ricarica, 1 azione.',
       'Anima Zenit: vale una Nuova abilità. Si trova di rado cercando o scavando nei settori impervi ($kAnimaSearchPct%) '
           'e vincendo in PvP contro un giocatore di livello più alto ($kAnimaPvpPct%). Si usa dalla borsa (1 azione).',
@@ -378,8 +381,8 @@ final List<(String, List<String>)> _sections = [
     'Strumenti, monete ed emporio',
     [
       'Si parte con $kStartingCoins monete. Si guadagnano vincendo lotte, trovando e prendendo indizi.',
-      'L’emporio si apre solo in un settore cittadino: lì in "La tua posizione" c’è il bottone Emporio; altrove una riga '
-          'ti dice dov’è il più vicino. La borsa tiene 8 oggetti più metà della tua Forza.',
+      'L’emporio si apre solo in un settore cittadino: lì nella scheda Borsa c’è il bottone Emporio; altrove una riga '
+          'ti dice dov’è il più vicino (anche toccando il nome del posto in cima alla tab Tavolo). La borsa tiene 8 oggetti più metà della tua Forza.',
       'Il Cristallo di fumo fa due cose: fuori dalla lotta ti nasconde per 2 giri e nessuno ti può sfidare; in lotta, in '
           'una Trappola o quando ti notano ti fa fuggire. Si consuma in ogni caso.',
       'All’emporio puoi dare in cambio uno strumento della borsa: vale metà del suo prezzo (per difetto), che si scala '

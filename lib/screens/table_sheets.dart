@@ -25,6 +25,8 @@ int _i(dynamic v) => v is num ? v.toInt() : 0;
 const List<String> kTableUserFields = [
   'pos', 'shield', 'busyUntil', 'searchReadyAt', 'wildEncounter', 'spotted', 'inventory', 'localsInfo',
   'ticketReturn', 'lastKind', 'waitUntilAction', 'zoneMoves', 'freeAction', 'priority',
+  // capopalestra (una fase nella zona, medaglie), Campione, il tuo leggendario, Titolo di Magnate
+  'zoneSince', 'gameBadges', 'badges', 'myLegendary', 'coins',
 ];
 
 /// Perché [me] non può fare un'azione di tipo [kind] adesso (null = può): con le fasi del giorno
@@ -37,8 +39,8 @@ String? tableBlock(Map<String, dynamic>? st, Map<String, dynamic>? user, String 
   return actBlock(state: st, user: user, uid: me, kind: kind);
 }
 
-/// I tre pannelli del Tavolo: Movimento, Strumenti, Esplorazione.
-enum TableSheet { movement, tools, explore }
+/// I pannelli del Tavolo: Movimento, Borsa (strumenti ed emporio), Cerca (indizi, tracce, azioni del settore), Locali.
+enum TableSheet { movement, tools, explore, locals }
 
 Future<void> showTableSheet(BuildContext context, TableSheet which, {required String party, required String me}) =>
     showModalBottomSheet<void>(
@@ -51,6 +53,7 @@ Future<void> showTableSheet(BuildContext context, TableSheet which, {required St
           TableSheet.movement => _MovementSheet(party: party, me: me),
           TableSheet.tools => _ToolsSheet(party: party, me: me),
           TableSheet.explore => _ExploreSheet(party: party, me: me),
+          TableSheet.locals => _ExploreSheet(party: party, me: me, locals: true),
         },
       ),
     );
@@ -207,8 +210,9 @@ class _ToolsSheet extends StatelessWidget {
         me: me,
         builder: (context, st, events, user, mob) {
           final closed = tableShopClosedReason(user['pos'] as Map?);
+          final near = closed == null ? null : nearestTableShop(user['pos'] as Map?);
           return ListView(padding: const EdgeInsets.fromLTRB(16, 0, 16, 24), children: [
-            _title('Strumenti', 'La tua borsa e, nei settori cittadini, l’emporio.'),
+            _title('Borsa', 'I tuoi strumenti e, nei settori cittadini, l’emporio.'),
             if (closed == null)
               DropButton(
                 label: 'Emporio',
@@ -221,7 +225,9 @@ class _ToolsSheet extends StatelessWidget {
               Row(children: [
                 Icon(Icons.storefront, size: 16, color: Pal.sub),
                 const SizedBox(width: 6),
-                Expanded(child: Text('Emporio chiuso qui · $closed', style: TextStyle(color: Pal.sub, fontSize: 12))),
+                Expanded(
+                    child: Text('Emporio chiuso qui · $closed${near == null ? '' : '. Il più vicino: ${near.label}'}',
+                        style: TextStyle(color: Pal.sub, fontSize: 12))),
               ]),
             const InventoryTab(),
           ]);
@@ -231,9 +237,11 @@ class _ToolsSheet extends StatelessWidget {
 
 // -------------------------------------------------------------------- Esplorazione
 
+/// Cerca (indizi, tracce, azioni del settore) oppure, con [locals], solo Parla con i locali.
 class _ExploreSheet extends StatefulWidget {
   final String party, me;
-  const _ExploreSheet({required this.party, required this.me});
+  final bool locals;
+  const _ExploreSheet({required this.party, required this.me, this.locals = false});
   @override
   State<_ExploreSheet> createState() => _ExploreSheetState();
 }
@@ -313,18 +321,23 @@ class _ExploreSheetState extends State<_ExploreSheet> {
           final pos0 = user['pos'] as Map?;
           final type0 = pos0 == null ? null : TableLayout.typeOf('${pos0['zone']}', _i(pos0['sector']));
           const hidden = 'niente con Piuma del silenzio o Svanire';
+          final locals = widget.locals;
           return ListView(padding: const EdgeInsets.fromLTRB(16, 0, 16, 24), children: [
-            _title('Esplorazione', 'Cosa puoi fare nel settore in cui ti trovi.'),
-            ClueSearchButton(party: widget.party, uid: widget.me, enabled: searchBlock == null, disabledReason: searchBlock),
-            Padding(
-              padding: EdgeInsets.only(left: 4),
-              child: Text('1 azione: trovi gli indizi nascosti qui e, a volte, uno strumento.',
-                  style: TextStyle(color: Pal.sub, fontSize: 12)),
-            ),
-            TraceImpact(traceStrength(type0), note: hidden),
-            _action('Cerca tracce', Icons.pets, const [Color(0xFF6B7A8F), Color(0xFFADB9C9)], block(ActKind.tracks), _tracks,
-                '1 azione: chi è passato da questo settore di recente, da dove è arrivato e dove è andato.',
-                trace: const TraceImpact(null, note: 'guardare non si nota')),
+            if (locals)
+              _title('Parla con i locali', 'Chiedi a chi vive nel settore in cui ti trovi.')
+            else ...[
+              _title('Cerca', 'Indizi, tracce e le azioni del settore in cui ti trovi.'),
+              ClueSearchButton(party: widget.party, uid: widget.me, enabled: searchBlock == null, disabledReason: searchBlock),
+              Padding(
+                padding: EdgeInsets.only(left: 4),
+                child: Text('1 azione: trovi gli indizi nascosti qui e, a volte, uno strumento.',
+                    style: TextStyle(color: Pal.sub, fontSize: 12)),
+              ),
+              TraceImpact(traceStrength(type0), note: hidden),
+              _action('Cerca tracce', Icons.pets, const [Color(0xFF6B7A8F), Color(0xFFADB9C9)], block(ActKind.tracks), _tracks,
+                  '1 azione: chi è passato da questo settore di recente, da dove è arrivato e dove è andato.',
+                  trace: const TraceImpact(null, note: 'guardare non si nota')),
+            ],
             StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
               stream: TableService.watchLocalsRequests(widget.party),
               builder: (context, snap) {
@@ -335,6 +348,7 @@ class _ExploreSheetState extends State<_ExploreSheet> {
                 final type = pos == null ? null : TableLayout.typeOf('${pos['zone']}', _i(pos['sector']));
                 final here = [for (final id in SectorAction.all) if (SectorAction.allowed(id, type)) id];
                 return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  if (locals)
                   _action(
                     'Parla con i locali',
                     Icons.record_voice_over,
@@ -345,7 +359,7 @@ class _ExploreSheetState extends State<_ExploreSheet> {
                     'chi è passato, gli eventi in arrivo e se c’è qualcosa di nascosto in zona.',
                     trace: const TraceImpact(kTraceBaseStrength, note: hidden),
                   ),
-                  if (here.isNotEmpty) ...[
+                  if (!locals && here.isNotEmpty) ...[
                     const SizedBox(height: 18),
                     Text('Azioni di questo settore${type == null ? '' : ' (${type.label.toLowerCase()})'}',
                         style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),

@@ -418,7 +418,7 @@ class _TableTabState extends State<TableTab> {
   Future<void> _wild(bool fight) => _run(() async {
         if (fight) {
           final id = await TableService.fightWild(party: _party!, uid: _s.userName!, pk: _s.pokemonId!);
-          if (mounted) widget.onBattle(id);
+          if (mounted) _goBattle(id);
         } else {
           await TableService.fleeWild(_party!, _s.userName!);
           if (mounted) snack(context, 'Sei fuggito (−$kWildFleeCost azione)');
@@ -586,10 +586,7 @@ class _TableTabState extends State<TableTab> {
                 }
                 TableClock.actions = _i(st?['actions']); // fasi del giorno: azioni del gruppo
                 TableClock.state = st;
-                final wild = uSnap.data?['wildEncounter'] as Map?;
-                final locals = uSnap.data?['localsInfo'] as Map?;
-                final spotted = uSnap.data?['spotted'] as Map?;
-                final ropes = ItemService.readInventory(uSnap.data)['repellente'] ?? 0;
+                if (table && started) return _tableView(st!, events, uSnap.data, pos, me);
                 return Column(children: [
                   SectionTitle(table ? 'Tavolo' : 'Partita'),
                   GameManualButton(live: !table), // il manuale: regole di base, sempre in cima (tavolo o dal vivo)
@@ -607,33 +604,14 @@ class _TableTabState extends State<TableTab> {
                       ),
                     )
                   else ...[
-                    // le azioni stanno in tre pannelli che salgono dal basso: in cima, sopra il giorno
+                    // dal vivo (al tavolo la partita avviata è in _tableView)
                     ResonanceStrip(party: _party!, me: me), // lotte che risuonano adesso
-                    if (table) MyCluesStrip(party: _party!, me: me),
                     RaceCard(party: _party!, me: me), // Corsa al titolo: le vie della vittoria di tutti
-                    if (table) _actionTiles(me),
-                    if (table && !kTableTurns)
-                      _phaseCard(st!, uSnap.data, me)
-                    else if (table && st!['order'] is List)
-                      _turnCard(st, me)
-                    else if (!table)
-                      _clockCard(st!, uSnap.data),
-                    // prima quello che va risolto subito, poi dove sei e cosa puoi fare
-                    if (table && spotted != null) _spottedCard(spotted, ropes),
-                    if (table && wild != null) _wildCard(wild),
-                    if (table && locals != null) _localsCard(locals, me),
-                    if (table) _localsRequests(),
-                    if (table) ...[
-                      _positionCard(pos, st: st, events: events, me: me, user: uSnap.data),
-                      // barra delle abilità, sempre visibile sotto "La tua posizione" (pilot-2.md 2)
-                      if (pos != null) AbilitiesCard(compact: true, onBattle: widget.onBattle),
-                    ] else ...[
-                      _positionCard(pos, st: st, user: uSnap.data),
-                      ..._eventCards(events, st!, pos, me),
-                      const SectionTitle('Zone'),
-                      for (final z in kZones) _zoneCard(z, pos, events, st, me),
-                    ],
-                    if (_master && table) ...[const SizedBox(height: 16), _masterTools(started, st, events)],
+                    _clockCard(st!, uSnap.data),
+                    _positionCard(pos, st: st, user: uSnap.data),
+                    ..._eventCards(events, st, pos, me),
+                    const SectionTitle('Zone'),
+                    for (final z in kZones) _zoneCard(z, pos, events, st, me),
                   ],
                 ]);
               },
@@ -880,144 +858,488 @@ class _TableTabState extends State<TableTab> {
     );
   }
 
-  /// Fasi del giorno: in che fase siamo, quante azioni mancano alla prossima e cosa puoi fare tu.
-  Widget _phaseCard(Map<String, dynamic> st, Map<String, dynamic>? user, String me) {
-    final round = max(1, _i(st['round']));
+  // ------------------------------------------------------------ Tavolo (partita avviata)
+
+  /// Navigatore del pannello aperto dal Tavolo (Lotta, Abilità): si chiude quando parte una lotta.
+  NavigatorState? _sheetNav;
+
+  /// Apre la lotta: prima chiude il pannello da cui è partita, se c'è.
+  void _goBattle(String id) {
+    final nav = _sheetNav;
+    _sheetNav = null;
+    if (nav != null && nav.mounted && nav.canPop()) nav.pop();
+    widget.onBattle(id);
+  }
+
+  /// La tab Tavolo a partita avviata: dove sei, se puoi agire, le 6 schede delle azioni e poco altro.
+  /// Le lotte in corso stanno nella spilla della Gilda (in alto, con il numero).
+  Widget _tableView(
+      Map<String, dynamic> st, List<Map<String, dynamic>> events, Map<String, dynamic>? user, Map? pos, String me) {
+    final wild = user?['wildEncounter'] as Map?;
+    final locals = user?['localsInfo'] as Map?;
+    final spotted = user?['spotted'] as Map?;
+    final ropes = ItemService.readInventory(user)['repellente'] ?? 0;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      // prima quello che va risolto subito
+      if (spotted != null) _spottedCard(spotted, ropes),
+      if (wild != null) _wildCard(wild),
+      if (locals != null) _localsCard(locals, me),
+      _localsRequests(),
+      _placeHeader(pos, st, me),
+      const SizedBox(height: 14),
+      if (kTableTurns)
+        (st['order'] is List ? _turnCard(st, me) : const SizedBox.shrink())
+      else
+        _statusRow(st, user, me),
+      const SizedBox(height: 14),
+      _actionGrid(st, user, pos, me),
+      if (!kTableTurns) ...[const SizedBox(height: 12), _concludeButton(st, user, me)],
+      // eventi della tua zona e il Titolo alla Gilda
+      if (pos != null) ...[
+        ..._eventCards(events, st, pos, me, onlyHere: true, inCard: true),
+        _title(pos, st, user),
+      ],
+      const SizedBox(height: 8),
+      MyCluesStrip(party: _party!, me: me), // il tuo obiettivo: i tuoi indizi
+      RaceCard(party: _party!, me: me), // Corsa al titolo: le vie della vittoria di tutti
+      const SizedBox(height: 8),
+      const GameManualButton(live: false),
+      if (_master) ...[const SizedBox(height: 16), _masterTools(true, st, events)],
+    ]);
+  }
+
+  /// In cima: la regione, il posto in cui sei e le tue tracce qui. Toccandola: regole del settore e tracce nella zona.
+  Widget _placeHeader(Map? pos, Map<String, dynamic> st, String me) {
+    if (pos == null) {
+      return Container(
+        margin: const EdgeInsets.only(top: 10),
+        padding: const EdgeInsets.all(18),
+        decoration: BoxDecoration(color: Pal.strip, borderRadius: BorderRadius.circular(22)),
+        child: const Text('Non sei ancora sulla mappa',
+            textAlign: TextAlign.center, style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800)),
+      );
+    }
+    final z = zoneSpec('${pos['zone']}');
+    final sector = _i(pos['sector']);
+    final type = TableLayout.typeOf(z.id, sector);
+    final colors = typeColors(z.type);
+    final round = _i(st['round']);
+    final place = TableLayout.isGuild(z.id, sector)
+        ? 'Gilda'
+        : TableLayout.gymPlace(z.id, sector) ?? type?.label ?? 'Settore $sector';
+    final soft = TextStyle(color: Colors.white.withOpacity(0.8), fontSize: 12, fontWeight: FontWeight.w600);
+    return GestureDetector(
+      onTap: () => _placeInfo(pos, st, me),
+      child: Container(
+        margin: const EdgeInsets.only(top: 10),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
+        decoration: BoxDecoration(
+          gradient: LinearGradient(colors: colors, begin: Alignment.topLeft, end: Alignment.bottomRight),
+          borderRadius: BorderRadius.circular(22),
+          boxShadow: [BoxShadow(color: colors.first.withOpacity(0.35), blurRadius: 14, offset: const Offset(0, 5))],
+        ),
+        child: Column(children: [
+          Text(z.name,
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: Colors.white, fontSize: 26, fontWeight: FontWeight.w800, letterSpacing: 1)),
+          Container(
+            width: 190,
+            height: 1.5,
+            margin: const EdgeInsets.symmetric(vertical: 6),
+            color: Colors.white.withOpacity(0.8),
+          ),
+          Text(place,
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w700, letterSpacing: 0.5)),
+          Text(
+              kTableTurns
+                  ? 'Settore $sector'
+                  : 'Settore $sector · giorno ${dayOf(round)}, ${phaseName(round).toLowerCase()}',
+              style: soft),
+          const SizedBox(height: 10),
+          Text('Le tue tracce qui', style: soft.copyWith(fontSize: 13, color: Colors.white)),
+          const SizedBox(height: 4),
+          _PawRow(party: _party!, me: me, pos: pos, round: round),
+        ]),
+      ),
+    );
+  }
+
+  /// Dettagli del posto: regole del settore, emporio più vicino e le tue tracce nella zona.
+  Future<void> _placeInfo(Map pos, Map<String, dynamic> st, String me) {
+    final z = zoneSpec('${pos['zone']}');
+    final sector = _i(pos['sector']);
+    final t = TableLayout.typeOf(z.id, sector);
+    final near = tableShopClosedReason(pos) == null ? null : nearestTableShop(pos);
+    return showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(TableLayout.title(z.id, sector)),
+        content: SingleChildScrollView(
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            if (t != null)
+              Text(
+                  TableLayout.isGuild(z.id, sector)
+                      ? 'La Gilda (${t.label.toLowerCase()}): qui partono tutti, Mercato centrale con tutti gli strumenti. ${t.rules}'
+                      : '${t.label}: ${t.rules}',
+                  style: const TextStyle(fontSize: 13)),
+            const SizedBox(height: 8),
+            Text(
+                tableShopClosedReason(pos) == null
+                    ? 'Qui c’è l’emporio: lo trovi nella Borsa.'
+                    : near == null
+                        ? 'In questa regione non c’è un emporio aperto.'
+                        : 'Emporio più vicino: ${near.label}.',
+                style: TextStyle(fontSize: 12, color: Pal.sub)),
+            MyTracesHere(party: _party!, me: me, pos: pos, round: _i(st['round'])),
+          ]),
+        ),
+        actions: [FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('Ok'))],
+      ),
+    );
+  }
+
+  /// Sotto il posto: puoi agire o sei in attesa, le tue azioni della fase e Riposati.
+  Widget _statusRow(Map<String, dynamic> st, Map<String, dynamic>? user, String me) {
     final per = actionsPerPlayer(st);
     final used = usedActions(st, me);
     final lostNow = min(used, lostActions(st, me)); // azioni perse in questa fase
     final lostNext = lostNextActions(st, me);
+    final others = waitingFor(st).where((p) => p != me).length;
+    _healFights(st);
+    final general = actBlock(state: st, user: user, uid: me, kind: '_');
+    final canAct = general == null;
+    final waitBlock = actBlock(state: st, user: user, uid: me, kind: ActKind.wait);
+    final pending = user?['wildEncounter'] is Map || user?['spotted'] is Map;
+    final restOn = waitBlock == null && !pending && !_busy;
+    const restColors = [Color(0xFF5B6B8C), Color(0xFF9AA8C7)];
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        // verde: puoi agire; grigio: sei in attesa. Toccandolo: chi si aspetta e perché
+        Expanded(
+          child: GestureDetector(
+            onTap: () => _statusInfo(st, user, me),
+            child: Column(children: [
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 250),
+                height: 48,
+                alignment: Alignment.center,
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                decoration: BoxDecoration(
+                  color: canAct ? Pal.ok : Pal.neutral.first,
+                  borderRadius: BorderRadius.circular(16),
+                  boxShadow: [
+                    BoxShadow(color: (canAct ? Pal.ok : Pal.neutral.first).withOpacity(0.35), blurRadius: 10, offset: const Offset(0, 4)),
+                  ],
+                ),
+                child: Text(canAct ? 'Puoi agire' : 'Sei in attesa…',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w800)),
+              ),
+              if (!canAct && others > 0)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Text(others == 1 ? 'manca 1 giocatore' : 'mancano $others giocatori',
+                      style: TextStyle(color: Pal.sub, fontSize: 11, fontWeight: FontWeight.w600)),
+                ),
+            ]),
+          ),
+        ),
+        const SizedBox(width: 10),
+        // le tue azioni: piene quelle che hai, rosse quelle perse
+        GestureDetector(
+          onTap: () => _statusInfo(st, user, me),
+          child: Column(children: [
+            Text('Azioni', style: TextStyle(color: Pal.sub, fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 0.5)),
+            const SizedBox(height: 6),
+            Row(mainAxisSize: MainAxisSize.min, children: [
+              for (var i = 0; i < per; i++)
+                Container(
+                  width: 20,
+                  height: 20,
+                  margin: const EdgeInsets.symmetric(horizontal: 3),
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: i < per - used ? Pal.accent : (i >= per - lostNow ? Pal.bad.withOpacity(0.25) : Pal.line),
+                    border: i >= per - lostNow && i >= per - used ? Border.all(color: Pal.bad, width: 1.5) : null,
+                  ),
+                ),
+            ]),
+          ]),
+        ),
+        const SizedBox(width: 10),
+        // Riposati (era "Stai fermo"): 1 azione, +PS ed energie
+        Expanded(
+          child: Opacity(
+            opacity: restOn ? 1 : 0.45,
+            child: GestureDetector(
+              onTap: !restOn
+                  ? (waitBlock == null ? null : () => snack(context, waitBlock))
+                  : () async {
+                      if (!await _confirm('Riposati?',
+                          'Usi 1 azione per non fare nulla: recuperi $kWaitHp PS e $kWaitEnergy energie.', 'Mi riposo')) {
+                        return;
+                      }
+                      await _run(() async {
+                        final msg = await TableService.waitInPlace(_party!, me);
+                        if (mounted) snack(context, msg);
+                      });
+                    },
+              child: Container(
+                height: 48,
+                alignment: Alignment.center,
+                padding: const EdgeInsets.symmetric(horizontal: 6),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(colors: restColors),
+                  borderRadius: const BorderRadius.only(
+                    topLeft: Radius.circular(22),
+                    bottomRight: Radius.circular(22),
+                    topRight: Radius.circular(8),
+                    bottomLeft: Radius.circular(8),
+                  ),
+                  boxShadow: [BoxShadow(color: restColors.first.withOpacity(0.3), blurRadius: 10, offset: const Offset(0, 4))],
+                ),
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  const Text('Riposati', style: TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w800)),
+                  FittedBox(
+                    child: Text('1 azione · +$kWaitHp PS, +$kWaitEnergy energie',
+                        style: TextStyle(color: Colors.white.withOpacity(0.85), fontSize: 10)),
+                  ),
+                ]),
+              ),
+            ),
+          ),
+        ),
+      ]),
+      if (lostNext > 0)
+        Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Text('Nella prossima fase perdi ancora $lostNext ${lostNext == 1 ? 'azione' : 'azioni'}',
+              textAlign: TextAlign.center, style: const TextStyle(color: Pal.bad, fontSize: 12, fontWeight: FontWeight.w700)),
+        ),
+      if (lostActions(st, me) + lostNext > 0 && (ItemService.readInventory(user)['repellente'] ?? 0) > 0)
+        Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: DropButton(
+            label: 'Cristallo di fumo: recupera le azioni perse',
+            icon: Icons.logout,
+            colors: const [Color(0xFFB5694F), Color(0xFFD9A07A)],
+            height: 40,
+            busy: _busy,
+            onTap: () => _run(() => ItemService.useRopeOnTrap(me), ok: 'Sei fuggito dalla trappola: hai di nuovo le tue azioni'),
+          ),
+        ),
+    ]);
+  }
+
+  /// Toccando "Puoi agire / Sei in attesa": la fase, le tue azioni, chi si aspetta e perché.
+  Future<void> _statusInfo(Map<String, dynamic> st, Map<String, dynamic>? user, String me) {
+    final round = max(1, _i(st['round']));
+    final per = actionsPerPlayer(st);
+    final used = usedActions(st, me);
+    final lostNow = min(used, lostActions(st, me));
     final waiting = waitingFor(st);
     final hold = fightHold(st).where((p) => p != me).toList();
     final fighting = [for (final p in phasePlayers(st)) if (isFighting(st, p) && p != me) p];
-    final concluded = hasConcluded(st, me);
-    final concludeWhy = concludeBlock(st, me);
-    _healFights(st);
     final general = actBlock(state: st, user: user, uid: me, kind: '_');
-    final waitBlock = actBlock(state: st, user: user, uid: me, kind: ActKind.wait);
     final last = user?['lastKind'] as String?;
     final lastUid = st['lastUid'] as String?;
-    return DropCard(
-      colors: const [Color(0xFF5B6B8C), Color(0xFF9AA8C7)],
-      label: 'Giorno ${dayOf(round)}',
-      labelOnTop: true,
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('${phaseIcon(round)} ${phaseName(round)}', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
-        const SizedBox(height: 8),
-        // le tue azioni di questa fase (in rosso quelle perse per Trappola o eventi)
-        Row(children: [
-          for (var i = 0; i < per; i++)
-            Padding(
-              padding: const EdgeInsets.only(right: 5),
-              child: Icon(i < used ? Icons.circle : Icons.circle_outlined,
-                  size: 16, color: i < used ? (i >= used - lostNow ? Pal.bad : Pal.warn) : Pal.line),
-            ),
-          const SizedBox(width: 4),
-          Flexible(
-            child: Text(
-              'Le tue azioni: ${per - used} di $per${lostNow > 0 ? ' ($lostNow perse)' : ''}',
-              style: TextStyle(color: Pal.sub, fontWeight: FontWeight.w700, fontSize: 13),
-            ),
+    final small = TextStyle(color: Pal.sub, fontSize: 12);
+    return showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Giorno ${dayOf(round)} · ${phaseName(round)}'),
+        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(general ?? 'Puoi agire',
+              style: TextStyle(fontWeight: FontWeight.w800, color: general == null ? Pal.ok : Pal.ink)),
+          const SizedBox(height: 6),
+          Text('Le tue azioni: ${per - used} di $per${lostNow > 0 ? ' ($lostNow perse)' : ''}',
+              style: const TextStyle(fontWeight: FontWeight.w700)),
+          const SizedBox(height: 10),
+          Text(
+            hold.isNotEmpty
+                ? 'Aspetta: ${hold.join(', ')} ${hold.length == 1 ? 'è' : 'sono'} in lotta (intanto ognuno fa al massimo 1 azione)'
+                : waiting.isEmpty
+                    ? 'Tutti hanno finito: si passa a ${phaseName(round + 1).toLowerCase()}'
+                    : 'Per passare a ${phaseName(round + 1).toLowerCase()} si aspetta: '
+                        '${[for (final p in waiting) '${p == me ? 'tu' : p} (${actionsLeft(st, p) > 0 ? '${actionsLeft(st, p)} ${actionsLeft(st, p) == 1 ? 'azione' : 'azioni'}' : 'fermo'})'].join(', ')}',
+            style: TextStyle(color: hold.isNotEmpty ? Pal.bad : Pal.ink, fontSize: 13),
           ),
+          if (fighting.isNotEmpty && hold.isEmpty) Text('In lotta: ${fighting.join(', ')} (la fase non li aspetta)', style: small),
+          if (user?['freeAction'] == true) Text('Cristallo del tempo: la prossima azione è libera', style: small),
+          if (general == null && last != null && user?['freeAction'] != true)
+            Text('Ora non puoi ${ActKind.label(last)}: l’hai appena fatto', style: small),
+          if (lastUid != null) Text('Ultimo ad agire: ${lastUid == me ? 'tu' : lastUid}', style: small),
+          const SizedBox(height: 8),
+          Text('Cambiare regione costa $kRegionMoveCost azioni; spostarsi tra settori della regione $kMoveActionCost.',
+              style: small),
         ]),
-        if (lostNext > 0)
-          Text('Nella prossima fase perdi ancora $lostNext ${lostNext == 1 ? 'azione' : 'azioni'}',
-              style: const TextStyle(color: Pal.bad, fontSize: 12, fontWeight: FontWeight.w700)),
-        if (lostActions(st, me) + lostNext > 0 && (ItemService.readInventory(user)['repellente'] ?? 0) > 0)
-          Padding(
-            padding: const EdgeInsets.only(top: 6),
-            child: DropButton(
-              label: 'Cristallo di fumo: recupera le azioni perse',
-              icon: Icons.logout,
-              colors: const [Color(0xFFB5694F), Color(0xFFD9A07A)],
-              height: 40,
-              busy: _busy,
-              onTap: () => _run(() => ItemService.useRopeOnTrap(me), ok: 'Sei fuggito dalla trappola: hai di nuovo le tue azioni'),
-            ),
-          ),
-        const SizedBox(height: 4),
-        Text(
-          hold.isNotEmpty
-              ? 'Aspetta: ${hold.join(', ')} ${hold.length == 1 ? 'è' : 'sono'} in lotta (intanto ognuno fa al massimo 1 azione)'
-              : waiting.isEmpty
-                  ? 'Tutti hanno finito: si passa a ${phaseName(round + 1).toLowerCase()}'
-                  : waiting.length == 1 && waiting.first != me
-                      ? 'Si aspetta ${waiting.first}'
-                      : 'Per passare a ${phaseName(round + 1).toLowerCase()} mancano: '
-                          '${[for (final p in waiting) '${p == me ? 'tu' : p} (${actionsLeft(st, p) > 0 ? actionsLeft(st, p) : 'fermo'})'].join(', ')}',
-          style: TextStyle(color: hold.isNotEmpty ? Pal.bad : Pal.sub, fontSize: 12, fontWeight: hold.isNotEmpty ? FontWeight.w700 : null),
-        ),
-        if (fighting.isNotEmpty && hold.isEmpty)
-          Text('In lotta: ${fighting.join(', ')} (la fase non li aspetta)', style: TextStyle(color: Pal.sub, fontSize: 12)),
-        const SizedBox(height: 10),
-        Text(
-          general == null ? '✅ Puoi agire' : '⏳ $general',
-          style: TextStyle(fontWeight: FontWeight.w800, color: general == null ? Pal.ok : Pal.sub),
-        ),
-        if (user?['freeAction'] == true)
-          const Text('⌛ Cristallo del tempo: la prossima azione è libera', style: TextStyle(fontSize: 12)),
-        if (general == null && last != null && user?['freeAction'] != true)
-          Text('Ora non puoi ${ActKind.label(last)}: l’hai appena fatto', style: TextStyle(color: Pal.sub, fontSize: 12)),
-        Text('Cambiare regione costa $kRegionMoveCost azioni; spostarsi tra settori della regione $kMoveActionCost.',
-            style: TextStyle(color: Pal.sub, fontSize: 12)),
-        if (lastUid != null)
-          Text('Ultimo ad agire: ${lastUid == me ? 'tu' : lastUid}', style: TextStyle(color: Pal.sub, fontSize: 12)),
-        const SizedBox(height: 10),
-        DropButton(
-          label: waitBlock == null ? 'Stai fermo (1 azione · +$kWaitHp PS, +$kWaitEnergy energie)' : 'Stai fermo · ${waitBlock.toLowerCase()}',
-          icon: Icons.self_improvement,
-          colors: const [Color(0xFF5B6B8C), Color(0xFF9AA8C7)],
-          height: 42,
-          busy: _busy,
-          onTap: waitBlock != null || user?['wildEncounter'] is Map || user?['spotted'] is Map
-              ? null
-              : () async {
-                  if (!await _confirm('Stai fermo?',
-                      'Usi 1 azione per non fare nulla: recuperi $kWaitHp PS e $kWaitEnergy energie.', 'Sto fermo')) {
-                    return;
-                  }
-                  await _run(() async {
-                    final msg = await TableService.waitInPlace(_party!, me);
-                    if (mounted) snack(context, msg);
-                  });
-                },
-        ),
-        const SizedBox(height: 8),
-        // chiude la tua fase: le azioni rimaste diventano "stare fermo"; chi è fermo lo preme quando ha finito
-        DropButton(
-          label: concluded
-              ? 'Hai concluso la tua fase'
-              : concludeWhy != null
-                  ? 'Ho concluso · ${concludeWhy.toLowerCase()}'
-                  : actionsLeft(st, me) > 0
-                      ? 'Ho concluso (le ${actionsLeft(st, me)} azioni rimaste: stai fermo)'
-                      : 'Ho concluso',
-          icon: Icons.check_circle_outline,
-          colors: Pal.gold,
-          height: 42,
-          busy: _busy,
-          onTap: concludeWhy != null || user?['wildEncounter'] is Map || user?['spotted'] is Map
-              ? null
-              : () async {
-                  final left = actionsLeft(st, me);
-                  if (!await _confirm(
-                      'Hai concluso la tua fase?',
-                      left > 0
-                          ? 'Ti ${left == 1 ? 'resta 1 azione: diventa' : 'restano $left azioni: diventano'} "stare fermo" '
-                              '(+$kWaitHp PS e +$kWaitEnergy energie per ognuna). Fino alla prossima fase non potrai più agire.'
-                          : 'Fino alla prossima fase non potrai più agire (Borsa e scambi restano).',
-                      'Ho concluso')) {
-                    return;
-                  }
-                  await _run(() async {
-                    final msg = await TableService.concludePhase(_party!, me);
-                    if (mounted) snack(context, msg);
-                  });
-                },
-        ),
-      ]),
+        actions: [FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('Ok'))],
+      ),
     );
   }
+
+  /// Le 6 schede delle azioni. Icone provvisorie: da sostituire con quelle fornite.
+  Widget _actionGrid(Map<String, dynamic> st, Map<String, dynamic>? user, Map? pos, String me) {
+    final shopHere = pos != null && tableShopClosedReason(pos) == null;
+    Widget tile(String label, String sub, Widget icon, List<Color> colors, VoidCallback onTap) => Expanded(
+          child: GestureDetector(
+            onTap: onTap,
+            child: Container(
+              height: 104,
+              margin: const EdgeInsets.symmetric(horizontal: 5),
+              padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
+              decoration: BoxDecoration(
+                gradient: LinearGradient(colors: colors, begin: Alignment.topLeft, end: Alignment.bottomRight),
+                borderRadius: BorderRadius.circular(20),
+                boxShadow: [BoxShadow(color: colors.first.withOpacity(0.35), blurRadius: 10, offset: const Offset(0, 4))],
+              ),
+              child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                SizedBox(height: 32, child: Center(child: icon)),
+                const SizedBox(height: 6),
+                FittedBox(
+                  child: Text(label, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 14)),
+                ),
+                Text(sub,
+                    textAlign: TextAlign.center,
+                    maxLines: 2,
+                    style: TextStyle(color: Colors.white.withOpacity(0.88), fontSize: 10.5, height: 1.2)),
+              ]),
+            ),
+          ),
+        );
+    Icon ic(IconData i) => Icon(i, color: Colors.white, size: 30);
+    void sheet(TableSheet s) => showTableSheet(context, s, party: _party!, me: me);
+    return Column(children: [
+      Row(children: [
+        tile('Movimento', 'settori e regioni', ic(Icons.directions_walk), const [Color(0xFF4F8FE0), Color(0xFF7FB8F0)],
+            () => sheet(TableSheet.movement)),
+        tile('Borsa', shopHere ? 'qui c’è l’emporio' : 'strumenti ed emporio',
+            Image.asset('assets/images/borsa.png', width: 30, height: 30, color: Colors.white), Pal.gold,
+            () => sheet(TableSheet.tools)),
+        tile('Lotta', 'sfide e capopalestra', ic(Icons.sports_mma), typeColors('Lotta'), () => _openFight(me)),
+      ]),
+      const SizedBox(height: 10),
+      Row(children: [
+        tile('Cerca', 'indizi, tracce, azioni del settore', ic(Icons.travel_explore),
+            const [Color(0xFF8E6BD8), Color(0xFFD08AE0)], () => sheet(TableSheet.explore)),
+        tile('Locali', 'parla con chi vive qui', ic(Icons.record_voice_over), const [Color(0xFF00897B), Color(0xFF4DB6AC)],
+            () => sheet(TableSheet.locals)),
+        tile('Abilità', 'del tuo Pokémon', ic(Icons.auto_awesome), const [Color(0xFF1976D2), Color(0xFF4FC3F7)],
+            () => _openAbilities()),
+      ]),
+    ]);
+  }
+
+  /// "Ho concluso la fase": le azioni rimaste diventano riposo; chi è fermo lo preme quando ha finito.
+  Widget _concludeButton(Map<String, dynamic> st, Map<String, dynamic>? user, String me) {
+    final concluded = hasConcluded(st, me);
+    final why = concludeBlock(st, me);
+    return DropButton(
+      label: concluded
+          ? 'Hai concluso la tua fase'
+          : why != null
+              ? 'Ho concluso la fase · ${why.toLowerCase()}'
+              : 'Ho concluso la fase',
+      icon: Icons.check_circle_outline,
+      colors: Pal.gold,
+      height: 46,
+      busy: _busy,
+      onTap: why != null || user?['wildEncounter'] is Map || user?['spotted'] is Map
+          ? null
+          : () async {
+              final left = actionsLeft(st, me);
+              if (!await _confirm(
+                  'Hai concluso la tua fase?',
+                  left > 0
+                      ? 'Ti ${left == 1 ? 'resta 1 azione: diventa' : 'restano $left azioni: diventano'} riposo '
+                          '(+$kWaitHp PS e +$kWaitEnergy energie per ognuna). Fino alla prossima fase non potrai più agire.'
+                      : 'Fino alla prossima fase non potrai più agire (Borsa e scambi restano).',
+                  'Ho concluso')) {
+                return;
+              }
+              await _run(() async {
+                final msg = await TableService.concludePhase(_party!, me);
+                if (mounted) snack(context, msg);
+              });
+            },
+    );
+  }
+
+  /// Pannello dal basso aperto dal Tavolo; se da lì parte una lotta si chiude da solo.
+  Future<void> _sheet(Widget Function(BuildContext ctx) body) {
+    final f = showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (ctx) {
+        _sheetNav = Navigator.of(ctx);
+        return FractionallySizedBox(heightFactor: 0.9, child: body(ctx));
+      },
+    );
+    return f.whenComplete(() => _sheetNav = null);
+  }
+
+  Widget _sheetTitle(String t, String sub) => Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(t, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: Pal.ink)),
+          Text(sub, style: TextStyle(color: Pal.sub, fontSize: 12)),
+        ]),
+      );
+
+  /// Lotta: sfida nella regione, capopalestra della zona, Campione, il tuo leggendario e i leggendari della zona.
+  Future<void> _openFight(String me) => _sheet((ctx) => StreamBuilder<Map<String, dynamic>?>(
+        stream: TableService.watchState(_party!),
+        builder: (ctx, stSnap) => StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+          stream: TableService.watchEvents(_party!),
+          builder: (ctx, evSnap) => StreamBuilder<Map<String, dynamic>>(
+            stream: ItemService.watchUserFields(me, kTableUserFields),
+            builder: (ctx, uSnap) {
+              final st = stSnap.data;
+              final user = uSnap.data;
+              if (st == null || user == null) {
+                return const Center(child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator()));
+              }
+              final events = <Map<String, dynamic>>[
+                for (final d in evSnap.data?.docs ?? const <QueryDocumentSnapshot<Map<String, dynamic>>>[])
+                  {...d.data(), 'id': d.id},
+              ];
+              final pos = user['pos'] as Map?;
+              final legends = [for (final e in events) if (eventDef(e['defId'] as String).legendary) e];
+              return ListView(padding: const EdgeInsets.fromLTRB(16, 0, 16, 24), children: [
+                _sheetTitle('Lotta', 'Sfida un altro giocatore o i capopalestra.'),
+                DropButton(
+                  label: 'Sfida un giocatore della regione',
+                  icon: Icons.sports_mma,
+                  colors: typeColors('Lotta'),
+                  height: 46,
+                  onTap: () => _challengeInRegion(me),
+                ),
+                Padding(
+                  padding: const EdgeInsets.only(top: 4, left: 4),
+                  child: Text(
+                      '$kRegionChallengeCost azione, anche se non lo trovi. Se c’è può accettare (si parte da Lontano) o evitarla '
+                      'perdendo $kDuelDeclineCost azione.',
+                      style: TextStyle(color: Pal.sub, fontSize: 12)),
+                ),
+                if (pos != null) ...[
+                  _zoneGym(pos, st, user, events),
+                  _champion(pos, st, user),
+                  ..._eventCards(legends, st, pos, me, onlyHere: true, inCard: true),
+                ],
+                _myLegendary(user),
+              ]);
+            },
+          ),
+        ),
+      ));
+
+  /// Abilità del tuo Pokémon (prima erano una barra sempre visibile).
+  Future<void> _openAbilities() => _sheet((ctx) => ListView(padding: const EdgeInsets.fromLTRB(16, 0, 16, 24), children: [
+        _sheetTitle('Abilità', 'Le abilità del tuo Pokémon e quando tornano pronte.'),
+        AbilitiesCard(onBattle: _goBattle),
+      ]));
 
   final _healed = <String>{};
 
@@ -1127,7 +1449,7 @@ class _TableTabState extends State<TableTab> {
               ? null
               : () => _run(() async {
                     final id = await TableService.challengeMyLegendary(party: _party!, uid: _s.userName!, pk: _s.pokemonId!);
-                    if (mounted) widget.onBattle(id);
+                    if (mounted) _goBattle(id);
                   }),
         ),
       ]),
@@ -1173,7 +1495,7 @@ class _TableTabState extends State<TableTab> {
                   ? null
                   : () => _run(() async {
                         final id = await TableService.challengeChampion(party: _party!, uid: _s.userName!, pk: _s.pokemonId!);
-                        if (mounted) widget.onBattle(id);
+                        if (mounted) _goBattle(id);
                       }),
             ),
           ]),
@@ -1252,53 +1574,12 @@ class _TableTabState extends State<TableTab> {
                           id = await TableService.challengeZoneGym(
                               party: _party!, uid: _s.userName!, pk: _s.pokemonId!, useKey: true);
                         }
-                        if (mounted) widget.onBattle(id);
+                        if (mounted) _goBattle(id);
                       }),
             ),
           ]),
         );
       },
-    );
-  }
-
-  /// I tre blocchi del Tavolo: ognuno apre il suo pannello dal basso.
-  /// Icone provvisorie (Strumenti usa già la borsa del giocatore): da sostituire con quelle fornite.
-  Widget _actionTiles(String me) {
-    Widget tile(TableSheet which, String label, String sub, Widget icon, List<Color> colors) => Expanded(
-          child: GestureDetector(
-            onTap: () => showTableSheet(context, which, party: _party!, me: me),
-            child: Container(
-              margin: const EdgeInsets.symmetric(horizontal: 4),
-              padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 6),
-              decoration: BoxDecoration(
-                gradient: LinearGradient(colors: colors, begin: Alignment.topLeft, end: Alignment.bottomRight),
-                borderRadius: BorderRadius.circular(20),
-                boxShadow: [BoxShadow(color: colors.first.withOpacity(0.35), blurRadius: 10, offset: const Offset(0, 4))],
-              ),
-              child: Column(children: [
-                SizedBox(height: 34, child: Center(child: icon)),
-                const SizedBox(height: 6),
-                Text(label, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 14)),
-                Text(sub,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(color: Colors.white.withOpacity(0.85), fontSize: 10.5, height: 1.2)),
-              ]),
-            ),
-          ),
-        );
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 10),
-      // IntrinsicHeight + stretch: i tre pulsanti hanno sempre la stessa altezza
-      child: IntrinsicHeight(
-        child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        tile(TableSheet.movement, 'Movimento', 'settori e zone',
-            const Icon(Icons.directions_walk, color: Colors.white, size: 30), const [Color(0xFF4F8FE0), Color(0xFF7FB8F0)]),
-        tile(TableSheet.tools, 'Strumenti', 'borsa ed emporio',
-            Image.asset('assets/images/borsa.png', width: 30, height: 30, color: Colors.white), Pal.gold),
-        tile(TableSheet.explore, 'Esplorazione', 'indizi, tracce, locali',
-            const Icon(Icons.travel_explore, color: Colors.white, size: 30), const [Color(0xFF8E6BD8), Color(0xFFD08AE0)]),
-        ]),
-      ),
     );
   }
 
@@ -1536,7 +1817,7 @@ class _TableTabState extends State<TableTab> {
                                 extra: extra,
                               ),
                             );
-                            if (mounted) widget.onBattle(id);
+                            if (mounted) _goBattle(id);
                           }),
                   );
                 }),
@@ -2209,6 +2490,51 @@ class MyCluesStrip extends StatelessWidget {
               );
             },
           );
+        },
+      );
+}
+
+/// Le tue tracce nel settore in cui sei: un'orma per ogni livello (debole, chiara, evidente), piene fino alla più forte.
+class _PawRow extends StatelessWidget {
+  final String party, me;
+  final Map pos;
+  final int round;
+  const _PawRow({required this.party, required this.me, required this.pos, required this.round});
+
+  @override
+  Widget build(BuildContext context) => StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+        stream: shared('here:traces:$party:$me',
+            () => PartyService.party(party).collection('traces').where('uid', isEqualTo: me).snapshots()),
+        builder: (context, snap) {
+          final here = [
+            for (final d in snap.data?.docs ?? const <QueryDocumentSnapshot<Map<String, dynamic>>>[])
+              if (d.data()['zone'] == pos['zone'] &&
+                  _i(d.data()['sector']) == _i(pos['sector']) &&
+                  d.data()['old'] != true &&
+                  traceVisible(d.data(), round))
+                d.data(),
+          ];
+          final s = here.isEmpty ? 0 : strongestTrace(here);
+          return Row(mainAxisSize: MainAxisSize.min, children: [
+            for (var i = 1; i <= kTraceMaxStrength; i++)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: Opacity(
+                  opacity: i <= s ? 1 : 0.35,
+                  child: Image.asset(
+                    'assets/images/icons/orma.png',
+                    width: 28,
+                    height: 28,
+                    // vuote: in bianco trasparente
+                    color: i <= s ? null : Colors.white,
+                    colorBlendMode: i <= s ? null : BlendMode.srcIn,
+                  ),
+                ),
+              ),
+            const SizedBox(width: 6),
+            Text(s == 0 ? 'nessuna' : traceStrengthLabel(s),
+                style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w800)),
+          ]);
         },
       );
 }
