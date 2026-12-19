@@ -194,7 +194,7 @@ class _ShopBodyState extends State<_ShopBody> {
               const SizedBox(height: 16),
               const Text('Come guadagnare monete e strumenti', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800)),
               const SizedBox(height: 4),
-              Text(
+              CoinText(
                 'Vittorie contro altri giocatori (+$kCoinsPvpWin 🪙), capipalestra (+$kCoinsGymWin 🪙), '
                 'leggendari (+$kCoinsLegendary 🪙), indizi dichiarati (+$kCoinsDeclare 🪙). '
                 'Cercando indizi puoi trovare strumenti, e puoi scambiarli con gli altri giocatori.',
@@ -228,7 +228,7 @@ class _ShopBodyState extends State<_ShopBody> {
           for (final id in opts)
             DropdownMenuItem<ItemId?>(
               value: id,
-              child: Text('${itemDef(id).name} (×${inv[id.name]}) · vale ${ItemService.tradeInValue(id)} 🪙'),
+              child: CoinText('${itemDef(id).name} (×${inv[id.name]}) · vale ${ItemService.tradeInValue(id)} 🪙'),
             ),
         ],
         onChanged: (v) => setState(() => _tradeIn = v),
@@ -270,7 +270,7 @@ class _ShopBodyState extends State<_ShopBody> {
                   }, give == null ? '${item.name} acquistato' : '${item.name} preso in cambio di ${itemDef(give).name}');
                 }
               : null,
-          child: Text(price < item.price ? '$price 🪙 (era ${item.price})' : '$price 🪙'),
+          child: CoinText(price < item.price ? '$price 🪙 (era ${item.price})' : '$price 🪙'),
         ),
       ]),
     );

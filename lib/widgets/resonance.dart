@@ -118,7 +118,7 @@ class _ResonanceCardState extends State<ResonanceCard> {
             'Sulla lavagna: ${total(a?['uid'] == me ? 'A' : 'B')} su di te, ${total(a?['uid'] == me ? 'B' : 'A')} contro',
             style: const TextStyle(fontWeight: FontWeight.w700))
       else if (mine != null)
-        Text('Hai puntato ${mine.amount} 🪙 su ${fighterName(mine.on == 'A' ? a : b)}',
+        CoinText('Hai puntato ${mine.amount} 🪙 su ${fighterName(mine.on == 'A' ? a : b)}',
             style: const TextStyle(fontWeight: FontWeight.w700))
       else if (!open)
         DropButton(
@@ -130,7 +130,7 @@ class _ResonanceCardState extends State<ResonanceCard> {
             Padding(
               padding: const EdgeInsets.only(left: 6),
               child: ChoiceChip(
-                label: Text('$n 🪙'),
+                label: CoinText('$n 🪙'),
                 selected: _amount == n,
                 onSelected: (_) => setState(() => _amount = n),
               ),
@@ -200,7 +200,7 @@ class _ResonanceCardState extends State<ResonanceCard> {
             ),
           ),
           const SizedBox(height: 2),
-          Text('${max <= 0 ? '?' : hp}/${max <= 0 ? '?' : max} PS · $onIt 🪙 su di lui',
+          CoinText('${max <= 0 ? '?' : hp}/${max <= 0 ? '?' : max} PS · $onIt 🪙 su di lui',
               style: TextStyle(fontSize: 11, color: Pal.sub)),
           if (d['favorite'] == side)
             const Text('favorito', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Pal.warn)),

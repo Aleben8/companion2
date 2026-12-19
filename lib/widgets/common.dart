@@ -6,6 +6,47 @@ import '../constants.dart';
 
 String cap(String s) => s.isEmpty ? s : s[0].toUpperCase() + s.substring(1).toLowerCase();
 
+/// La moneta del gioco (assets/images/icons/moneta.png).
+class CoinIcon extends StatelessWidget {
+  final double size;
+  const CoinIcon({super.key, this.size = 16});
+  @override
+  Widget build(BuildContext context) => Image.asset('assets/images/icons/moneta.png',
+      width: size, height: size, errorBuilder: (_, __, ___) => Text('🪙', style: TextStyle(fontSize: size * 0.85)));
+}
+
+/// Testo in cui ogni 🪙 diventa l'icona della moneta (stessa altezza del testo).
+class CoinText extends StatelessWidget {
+  final String text;
+  final TextStyle? style;
+  final TextOverflow? overflow;
+  final TextAlign? textAlign;
+  final int? maxLines;
+  const CoinText(this.text, {super.key, this.style, this.overflow, this.textAlign, this.maxLines});
+
+  @override
+  Widget build(BuildContext context) {
+    if (!text.contains('🪙')) {
+      return Text(text, style: style, overflow: overflow, textAlign: textAlign, maxLines: maxLines);
+    }
+    final size = (style?.fontSize ?? DefaultTextStyle.of(context).style.fontSize ?? 14) * 1.15;
+    final parts = text.split('🪙');
+    return Text.rich(
+      TextSpan(children: [
+        for (var i = 0; i < parts.length; i++) ...[
+          TextSpan(text: parts[i]),
+          if (i < parts.length - 1)
+            WidgetSpan(alignment: PlaceholderAlignment.middle, child: CoinIcon(size: size)),
+        ],
+      ]),
+      style: style,
+      overflow: overflow,
+      textAlign: textAlign,
+      maxLines: maxLines,
+    );
+  }
+}
+
 /// Icona del tipo elementale (assets/images/icons/tipi/<Tipo>.png).
 class TypeIcon extends StatelessWidget {
   final String type;
@@ -164,7 +205,7 @@ void snack(BuildContext context, String msg, {bool error = false}) {
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
     ..showSnackBar(SnackBar(
-      content: Text(msg),
+      content: CoinText(msg),
       backgroundColor: error ? Colors.red.shade700 : null,
     ));
 }

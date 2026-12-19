@@ -545,7 +545,7 @@ class _GamePopupsWatcherState extends State<GamePopupsWatcher> {
           style: const TextStyle(fontWeight: FontWeight.w800)),
       const SizedBox(height: 10),
       for (var i = 0; i < rows.length; i++)
-        Text('${i + 1}. ${rows[i]['uid'] == _uid ? 'tu' : rows[i]['uid']}'
+        CoinText('${i + 1}. ${rows[i]['uid'] == _uid ? 'tu' : rows[i]['uid']}'
             '${rows[i]['way'] == null ? '' : ' · ${rows[i]['way']}: ${rows[i]['wayLabel']} (${rows[i]['percent']}%)'}'
             ' · ${rows[i]['badges']} medaglie · ${rows[i]['coins']} 🪙'),
       if (santa != null) ...[

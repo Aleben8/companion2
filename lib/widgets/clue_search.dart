@@ -55,7 +55,7 @@ class _ClueSearchButtonState extends State<ClueSearchButton> {
                             style: TextStyle(color: Pal.sub, fontSize: 12)),
                       const SizedBox(height: 10),
                     ],
-                    Text('+$kCoinsDeclare 🪙 per indizio. Li ritrovi nella tab Party.', style: TextStyle(color: Pal.sub, fontSize: 12)),
+                    CoinText('+$kCoinsDeclare 🪙 per indizio. Li ritrovi nella tab Party.', style: TextStyle(color: Pal.sub, fontSize: 12)),
                   ]),
             actions: [FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('Ok'))],
           ),
@@ -91,7 +91,7 @@ class _ClueSearchButtonState extends State<ClueSearchButton> {
                 child: Text(moved ? 'Spostalo (già spostato una volta)' : 'Spostalo in un altro settore della zona (1 azione)')),
           FilledButton(
               onPressed: () => Navigator.pop(ctx, 'take'),
-              child: const Text('Prendilo: lo vedranno tutti (+$kCoinsDeclare 🪙 e uno strumento)')),
+              child: const CoinText('Prendilo: lo vedranno tutti (+$kCoinsDeclare 🪙 e uno strumento)')),
         ],
       ),
     );

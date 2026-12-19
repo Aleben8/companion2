@@ -774,7 +774,7 @@ class _TableTabState extends State<TableTab> {
         Text('Un ${wild['name']} selvatico!', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
         Text('${z.name}, settore ${wild['sector']}', style: TextStyle(color: Pal.sub, fontSize: 12)),
         const SizedBox(height: 6),
-        Text('Ha $kWildHp PS. Se lo abbatti prendi $kXpWild PE (niente monete). In lotta puoi lanciare un Prisma quando vuoi: '
+        CoinText('Ha $kWildHp PS. Se lo abbatti prendi $kXpWild PE (niente monete). In lotta puoi lanciare un Prisma quando vuoi: '
             'serve un d20 pari ai suoi PS (più lo indebolisci, più è facile). Catturandolo: +$kCoinsWild 🪙 e un’abilità della sua famiglia. '
             'Fuggire costa $kWildFleeCost azione.', style: const TextStyle(fontSize: 12)),
         const SizedBox(height: 10),
@@ -1461,7 +1461,7 @@ class _TableTabState extends State<TableTab> {
         border: Border.all(color: const Color(0xFFD08A00), width: 2),
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        const Text('🪙 Il Titolo di Magnate', style: TextStyle(fontWeight: FontWeight.w800)),
+        const CoinText('🪙 Il Titolo di Magnate', style: TextStyle(fontWeight: FontWeight.w800)),
         Text('Costa $kTitlePrice monete e non costa azioni: chi lo compra vince la partita.',
             style: TextStyle(color: Pal.sub, fontSize: 12)),
         const SizedBox(height: 8),
