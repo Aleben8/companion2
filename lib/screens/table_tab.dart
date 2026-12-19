@@ -899,6 +899,7 @@ class _TableTabState extends State<TableTab> {
         _statusRow(st, user, me),
       const SizedBox(height: 22),
       _actionGrid(st, user, pos, me),
+      _placeButtons(pos, me),
       if (!kTableTurns) ...[
         const SizedBox(height: 22),
         // le schede hanno 9 di margine ai lati: Ho concluso si allinea con loro
@@ -996,7 +997,7 @@ class _TableTabState extends State<TableTab> {
             const SizedBox(height: 8),
             Text(
                 tableShopClosedReason(pos) == null
-                    ? 'Qui c’è l’emporio: lo trovi nella Borsa.'
+                    ? 'Qui c’è l’emporio: pulsante Emporio sotto le azioni.'
                     : near == null
                         ? 'In questa regione non c’è un emporio aperto.'
                         : 'Emporio più vicino: ${near.label}.',
@@ -1190,7 +1191,6 @@ class _TableTabState extends State<TableTab> {
 
   /// Le 6 schede delle azioni. Icone provvisorie: da sostituire con quelle fornite.
   Widget _actionGrid(Map<String, dynamic> st, Map<String, dynamic>? user, Map? pos, String me) {
-    final shopHere = pos != null && tableShopClosedReason(pos) == null;
     const colors = kTableButtonColors;
     Widget tile(String label, String sub, Widget icon, VoidCallback onTap) => Expanded(
           child: GestureDetector(
@@ -1224,7 +1224,7 @@ class _TableTabState extends State<TableTab> {
     return Column(children: [
       Row(children: [
         tile('Movimento', 'settori e regioni', ic(Icons.directions_walk), () => sheet(TableSheet.movement)),
-        tile('Borsa', shopHere ? 'qui c’è l’emporio' : 'strumenti ed emporio',
+        tile('Borsa', 'i tuoi strumenti',
             Image.asset('assets/images/borsa.png', width: 24, height: 24, color: Colors.white),
             () => sheet(TableSheet.tools)),
         tile('Lotta', 'sfide e capopalestra', ic(Icons.sports_mma), () => _openFight(me)),
@@ -1295,6 +1295,60 @@ class _TableTabState extends State<TableTab> {
         ]),
       );
 
+  /// Se qui c'è la palestra della zona.
+  bool _gymHere(Map? pos) {
+    if (pos == null) return false;
+    final sector = TableLayout.gymSector('${pos['zone']}');
+    return sector != null && _i(pos['sector']) == sector;
+  }
+
+  /// Sotto le azioni: Emporio e Palestra, se sono nel tuo settore (non stanno più nella Borsa e nella Lotta).
+  Widget _placeButtons(Map? pos, String me) {
+    final shop = pos != null && tableShopClosedReason(pos) == null;
+    final gym = _gymHere(pos);
+    if (!shop && !gym) return const SizedBox.shrink();
+    Widget btn(String label, IconData icon, VoidCallback onTap) => Expanded(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 9),
+            child: DropButton(label: label, icon: icon, colors: kTableButtonColors, height: 42, onTap: onTap),
+          ),
+        );
+    return Padding(
+      padding: const EdgeInsets.only(top: 18),
+      child: Row(children: [
+        if (shop) btn('Emporio', Icons.storefront, () => showShop(context, me)),
+        if (gym) btn('Palestra', Icons.military_tech, () => _openGym(me)),
+      ]),
+    );
+  }
+
+  /// Palestra: il capopalestra della zona (pulsante sotto le azioni, quando sei nel suo settore).
+  Future<void> _openGym(String me) => _sheet((ctx) => StreamBuilder<Map<String, dynamic>?>(
+        stream: TableService.watchState(_party!),
+        builder: (ctx, stSnap) => StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+          stream: TableService.watchEvents(_party!),
+          builder: (ctx, evSnap) => StreamBuilder<Map<String, dynamic>>(
+            stream: ItemService.watchUserFields(me, kTableUserFields),
+            builder: (ctx, uSnap) {
+              final st = stSnap.data;
+              final user = uSnap.data;
+              if (st == null || user == null) {
+                return const Center(child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator()));
+              }
+              final events = <Map<String, dynamic>>[
+                for (final d in evSnap.data?.docs ?? const <QueryDocumentSnapshot<Map<String, dynamic>>>[])
+                  {...d.data(), 'id': d.id},
+              ];
+              final pos = user['pos'] as Map?;
+              return ListView(padding: const EdgeInsets.fromLTRB(16, 0, 16, 24), children: [
+                _sheetTitle('Palestra', 'Il capopalestra di questa zona.'),
+                if (pos != null) _zoneGym(pos, st, user, events),
+              ]);
+            },
+          ),
+        ),
+      ));
+
   /// Lotta: sfida nella regione, capopalestra della zona, Campione, il tuo leggendario e i leggendari della zona.
   Future<void> _openFight(String me) => _sheet((ctx) => StreamBuilder<Map<String, dynamic>?>(
         stream: TableService.watchState(_party!),
@@ -1331,7 +1385,8 @@ class _TableTabState extends State<TableTab> {
                       style: TextStyle(color: Pal.sub, fontSize: 12)),
                 ),
                 if (pos != null) ...[
-                  _zoneGym(pos, st, user, events),
+                  // nel settore della palestra c'è il pulsante Palestra sotto le azioni
+                  if (!_gymHere(pos)) _zoneGym(pos, st, user, events),
                   _champion(pos, st, user),
                   ..._eventCards(legends, st, pos, me, onlyHere: true, inCard: true),
                 ],

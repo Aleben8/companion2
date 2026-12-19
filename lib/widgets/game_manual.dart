@@ -368,7 +368,7 @@ final List<(String, List<String>)> _sections = [
   (
     'Capipalestra, badge e abilità',
     [
-      'In ogni zona c’è un capopalestra del tipo della zona. Lo sfidi dal suo settore: arrivando nella regione prenoti la '
+      'In ogni zona c’è un capopalestra del tipo della zona. Lo sfidi dal suo settore, con il pulsante Palestra sotto le azioni: arrivando nella regione prenoti la '
           'sfida, e resti lì una fase intera prima di poterlo affrontare.',
       'La prima vittoria dà $kCoinsGymWin monete, la medaglia e la Pergamena (cambia una mossa).',
       'Durante un evento nella sua zona il capopalestra è nel suo elemento (+$kGymEventDice al dado); con la bufera la '
@@ -381,7 +381,7 @@ final List<(String, List<String>)> _sections = [
     'Strumenti, monete ed emporio',
     [
       'Si parte con $kStartingCoins monete. Si guadagnano vincendo lotte, trovando e prendendo indizi.',
-      'L’emporio si apre solo in un settore cittadino: lì nella scheda Borsa c’è il bottone Emporio; altrove una riga '
+      'L’emporio si apre solo in un settore cittadino: lì sotto le azioni c’è il pulsante Emporio; altrove una riga nella Borsa '
           'ti dice dov’è il più vicino (anche toccando il nome del posto in cima alla tab Tavolo). La borsa tiene 8 oggetti più metà della tua Forza.',
       'Il Cristallo di fumo fa due cose: fuori dalla lotta ti nasconde per 2 giri e nessuno ti può sfidare; in lotta, in '
           'una Trappola o quando ti notano ti fa fuggire. Si consuma in ogni caso.',

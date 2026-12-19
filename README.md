@@ -1042,9 +1042,11 @@ Con la partita avviata la tab Tavolo (`TableTab._tableView`) mostra solo, dall'a
 3. **Stato** (`_statusRow`): "Azioni" sopra, poi una riga sottile attaccata ai bordi dello schermo (sul telefono). A sinistra verde **"Puoi agire"** o grigio **"Sei in attesa…"** (con "mancano N giocatori");
    toccandolo, chi si aspetta e perché (`_statusInfo`). Al centro le **azioni** della fase (piene quelle che hai, rosse
    quelle perse). A destra **Riposati**.
-4. **Sei schede** (`_actionGrid`): Movimento, Borsa (strumenti ed emporio), Lotta (sfida nella regione, capopalestra,
-   Campione, leggendari), Cerca (indizi, tracce, azioni del settore), Locali, Abilità. Ognuna apre un pannello dal basso;
+4. **Sei schede** (`_actionGrid`): Movimento, Borsa (strumenti), Lotta (sfida nella regione, capopalestra se non sei nel
+   suo settore, Campione, leggendari), Cerca (indizi, tracce, azioni del settore), Locali, Abilità. Ognuna apre un pannello dal basso;
    se da Lotta o Abilità parte una lotta, il pannello si chiude da solo (`_goBattle`). Icone provvisorie.
+   Sotto le schede (`_placeButtons`): **Emporio** se nel settore c'è l'emporio e **Palestra** se c'è il capopalestra
+   della zona; non stanno più nella Borsa e nella Lotta.
    Tutti i bottoni della tab hanno un solo colore (`kTableButtonColors`); solo lo stato è verde o grigio.
 5. **Ho concluso la fase**, poi gli eventi della tua zona, il Titolo alla Gilda, i tuoi indizi, la Corsa al titolo, il
    manuale e gli strumenti del Master.

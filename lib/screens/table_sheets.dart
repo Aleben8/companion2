@@ -39,7 +39,7 @@ String? tableBlock(Map<String, dynamic>? st, Map<String, dynamic>? user, String 
   return actBlock(state: st, user: user, uid: me, kind: kind);
 }
 
-/// I pannelli del Tavolo: Movimento, Borsa (strumenti ed emporio), Cerca (indizi, tracce, azioni del settore), Locali.
+/// I pannelli del Tavolo: Movimento, Borsa (strumenti), Cerca (indizi, tracce, azioni del settore), Locali.
 enum TableSheet { movement, tools, explore, locals }
 
 Future<void> showTableSheet(BuildContext context, TableSheet which, {required String party, required String me}) =>
@@ -212,16 +212,9 @@ class _ToolsSheet extends StatelessWidget {
           final closed = tableShopClosedReason(user['pos'] as Map?);
           final near = closed == null ? null : nearestTableShop(user['pos'] as Map?);
           return ListView(padding: const EdgeInsets.fromLTRB(16, 0, 16, 24), children: [
-            _title('Borsa', 'I tuoi strumenti e, nei settori cittadini, l’emporio.'),
-            if (closed == null)
-              DropButton(
-                label: 'Emporio',
-                icon: Icons.storefront,
-                colors: Pal.gold,
-                height: 44,
-                onTap: () => showShop(context, me),
-              )
-            else
+            _title('Borsa', 'I tuoi strumenti.'),
+            // l'emporio del settore ha il suo pulsante sotto le azioni: qui solo dov'è il più vicino
+            if (closed != null)
               Row(children: [
                 Icon(Icons.storefront, size: 16, color: Pal.sub),
                 const SizedBox(width: 6),
