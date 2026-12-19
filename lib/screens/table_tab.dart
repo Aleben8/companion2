@@ -38,6 +38,7 @@ import '../widgets/drop.dart';
 import '../widgets/game_manual.dart';
 import '../widgets/game_popups.dart';
 import '../widgets/game_status.dart';
+import '../widgets/hp_crescent.dart';
 import 'here_sectors.dart';
 import '../widgets/resonance.dart';
 import '../widgets/race_card.dart';
@@ -45,7 +46,7 @@ import '../widgets/race_card.dart';
 int _i(dynamic v) => v is num ? v.toInt() : 0;
 
 /// Un solo colore per tutti i bottoni della tab Tavolo (stato verde/grigio a parte).
-const kTableButtonColors = [Pal.accent, Color(0xFF9C7BE0)];
+const kTableButtonColors = [kTableDark, kTableDark];
 
 /// Tab "Tavolo": turni, azioni, posizione, eventi di zona e mappa a settori.
 class TableTab extends StatefulWidget {
@@ -945,19 +946,24 @@ class _TableTabState extends State<TableTab> {
           borderRadius: BorderRadius.circular(22),
           boxShadow: [BoxShadow(color: colors.first.withOpacity(0.35), blurRadius: 14, offset: const Offset(0, 5))],
         ),
-        child: Column(children: [
+        child: Row(children: [
+          // il tuo Pokémon con PS ed energie a mezzaluna, in alto a sinistra
+          const Align(alignment: Alignment.topLeft, child: HpCrescent(size: 100)),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Column(children: [
           Text(z.name,
               textAlign: TextAlign.center,
-              style: const TextStyle(color: Colors.white, fontSize: 26, fontWeight: FontWeight.w800, letterSpacing: 1)),
+              style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w800, letterSpacing: 1)),
           Container(
-            width: 190,
+            width: 150,
             height: 1.5,
             margin: const EdgeInsets.symmetric(vertical: 6),
             color: Colors.white.withOpacity(0.8),
           ),
           Text(place,
               textAlign: TextAlign.center,
-              style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w700, letterSpacing: 0.5)),
+              style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w700, letterSpacing: 0.5)),
           Text(
               kTableTurns
                   ? 'Settore $sector'
@@ -966,7 +972,9 @@ class _TableTabState extends State<TableTab> {
           const SizedBox(height: 10),
           Text('Le tue tracce qui', style: soft.copyWith(fontSize: 13, color: Colors.white)),
           const SizedBox(height: 4),
-          _PawRow(party: _party!, me: me, pos: pos, round: round),
+          FittedBox(child: _PawRow(party: _party!, me: me, pos: pos, round: round)),
+            ]),
+          ),
         ]),
       ),
     );
@@ -1010,7 +1018,6 @@ class _TableTabState extends State<TableTab> {
   Widget _statusRow(Map<String, dynamic> st, Map<String, dynamic>? user, String me) {
     final per = actionsPerPlayer(st);
     final used = usedActions(st, me);
-    final lostNow = min(used, lostActions(st, me)); // azioni perse in questa fase
     final lostNext = lostNextActions(st, me);
     final others = waitingFor(st).where((p) => p != me).length;
     _healFights(st);
@@ -1084,8 +1091,9 @@ class _TableTabState extends State<TableTab> {
             margin: const EdgeInsets.symmetric(horizontal: 4),
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: i < per - used ? Pal.accent : (i >= per - lostNow ? Pal.bad.withOpacity(0.25) : Pal.line),
-              border: i >= per - lostNow && i >= per - used ? Border.all(color: Pal.bad, width: 1.5) : null,
+              // da usare: pallino vuoto; usate (anche quelle perse): grigio pieno
+              color: i < per - used ? Colors.transparent : const Color(0xFFBDBDC7),
+              border: i < per - used ? Border.all(color: kTableDark, width: 2) : null,
             ),
           ),
       ]),
@@ -1193,7 +1201,7 @@ class _TableTabState extends State<TableTab> {
           child: GestureDetector(
             onTap: onTap,
             child: Container(
-              height: 86,
+              height: 94,
               margin: const EdgeInsets.symmetric(horizontal: 9),
               padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6),
               decoration: BoxDecoration(

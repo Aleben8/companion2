@@ -1,4 +1,5 @@
 import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -13,6 +14,10 @@ import 'theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // in debug ogni errore di disegno si stampa per intero (non solo il primo), così si capisce dov'è
+  if (kDebugMode) {
+    FlutterError.onError = (d) => FlutterError.dumpErrorToConsole(d, forceReport: true);
+  }
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
   final dark = await ThemeSettings.load();
   runApp(MultiProvider(
