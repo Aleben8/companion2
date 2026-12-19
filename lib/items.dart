@@ -98,8 +98,9 @@ class ItemDef {
 }
 
 const Set<ItemId> _newArtPending = {
-  // vecchie immagini da sostituire (non sono più Repellente, Fune, Caramella, Calmanella, Radar, Revitalizzante)
-  ItemId.repellente, ItemId.fune, ItemId.caramella, ItemId.calmanella, ItemId.radar, ItemId.revitalizzante,
+  // vecchia immagine da sostituire (non è più la Calmanella). Le nuove (dicembre 2026): Cristallo di fumo, Cristallo
+  // del potere, Cristallo risonatore, Fiore della rinascita, Pozione di cura, Trappola.
+  ItemId.calmanella,
 };
 
 // ---- Regole numeriche (modificale qui) -------------------------------------
