@@ -1,4 +1,5 @@
 import '../mode.dart';
+import 'hexmap.dart';
 import 'sectors.dart' show SectorTypeX;
 
 /// Le 8 macro-zone della mappa da tavolo: un Hub centrale e 7 biomi.
@@ -76,6 +77,10 @@ class TableLayout {
 
   /// Zone in gioco (l'Hub c'è sempre). null = tutte (es. partita avviata prima dei biomi, o dal vivo).
   static Set<String>? biomes;
+
+  /// Mappa a esagoni della partita (lib/table/hexmap.dart). null = partita iniziata prima della mappa
+  /// (valgono i vecchi collegamenti tra zone) o partita non avviata.
+  static HexMap? hexMap;
 
   static int count(String zone) => kTableMode ? (sectors[zone] ?? kDefaultSectors[zone] ?? const []).length : kLiveSectors;
 

@@ -32,6 +32,9 @@ class HereSectors extends StatefulWidget {
   final bool busy;
   final Future<void> Function(ZoneSpec zone, int sector, {required bool ticket, required bool visibleTrace}) onMove;
 
+  /// Mappa a esagoni: solo il settore toccato sulla mappa (già scelto, se ci si può andare).
+  final int? only;
+
   const HereSectors({
     super.key,
     required this.party,
@@ -46,6 +49,7 @@ class HereSectors extends StatefulWidget {
     required this.pending,
     required this.busy,
     required this.onMove,
+    this.only,
   });
 
   @override
@@ -166,13 +170,14 @@ class _HereSectorsState extends State<HereSectors> {
 
     bool canGo(int s) => s != _here && widget.myTurn && !widget.pending && !blocked.contains(s) && cost(s) <= widget.actionsLeft;
 
-    final sel = _sector != null && canGo(_sector!) ? _sector : null;
+    final pick = widget.only ?? _sector;
+    final sel = pick != null && canGo(pick) ? pick : null;
     final colors = typeColors(z.type);
     // le tue tracce ancora visibili in questa zona (ingressi, ricerche, lotte, emporio, locali)
     final myZoneTraces = [for (final t in traces) if (t['zone'] == _zone && t['old'] != true && traceVisible(t, round)) t];
     List<Map<String, dynamic>> mineAt(int s) => [for (final t in myZoneTraces) if (_i(t['sector']) == s) t];
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Text('Dove puoi andare in ${z.name}', style: const TextStyle(fontWeight: FontWeight.w800)),
+      Text(widget.only != null ? '${z.name} · la tua regione' : 'Dove puoi andare in ${z.name}', style: const TextStyle(fontWeight: FontWeight.w800)),
       Padding(
         padding: const EdgeInsets.only(top: 4),
         child: myZoneTraces.isEmpty
@@ -196,7 +201,8 @@ class _HereSectorsState extends State<HereSectors> {
           child: Text(widget.blockReason!, style: TextStyle(color: Pal.sub, fontSize: 12)),
         ),
       const SizedBox(height: 6),
-      for (var s = 1; s <= z.sectors; s++) _row(s, notes(s), canGo(s), sel == s, cost(s), reason(s), colors, mineAt(s), round),
+      for (var s = 1; s <= z.sectors; s++)
+        if (widget.only == null || widget.only == s) _row(s, notes(s), canGo(s), sel == s, cost(s), reason(s), colors, mineAt(s), round),
       if (sel != null) ...[
         Material(
           type: MaterialType.transparency,

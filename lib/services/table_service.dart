@@ -10,6 +10,7 @@ import '../progress.dart';
 import '../constants.dart';
 import '../families.dart';
 import '../table/events.dart';
+import '../table/hexmap.dart';
 import '../table/phases.dart';
 import '../table/sectors.dart';
 import '../table/type_chart.dart';
@@ -121,11 +122,14 @@ class TableService {
     }
     List<String>? inPlay;
     Map<String, List<SectorType>>? sectors;
+    HexMap? hex; // al tavolo: la mappa a esagoni (quella del Master o la proposta) decide i collegamenti
     if (!live) {
       inPlay = {'hub', ...(biomes ?? drawBiomes(players.docs.length))}.toList();
       sectors = await partySectors(party);
       TableLayout.sectors = sectors;
       TableLayout.biomes = inPlay.toSet();
+      hex = hexMapFor(await partyHexMap(party), sectors, inPlay);
+      TableLayout.hexMap = hex;
     }
     if (live) {
       final miss = LiveService.missing(await LiveService.zones(party));
@@ -136,7 +140,7 @@ class TableService {
     await seedTypesIfMissing();
     final order = players.docs.map((d) => d.id).toList()..shuffle(_rnd);
     final per = order.length.isOdd ? kActionsOdd : kActionsEven;
-    final links = await partyLinks(party);
+    final links = hex?.links ?? await partyLinks(party);
     final minutes = await roundMinutes(party);
 
     final wasStarted = (await stateRef(party).get()).data()?['started'] == true;
@@ -225,6 +229,7 @@ class TableService {
       'startedAt': FieldValue.serverTimestamp(),
       if (inPlay != null) 'biomes': inPlay,
       if (sectors != null) 'sectors': TableLayout.encode(sectors),
+      if (hex != null) 'hexMap': hex.toJson(),
     });
     if (!live) TitleService.assign(batch, party, order);
     for (final uid in order) {
@@ -399,6 +404,7 @@ class TableService {
     final p = (await PartyService.party(party).get()).data();
     TableLayout.sectors = sectorsOf(st, p);
     TableLayout.biomes = st?['started'] == true ? biomesOf(st) : null;
+    TableLayout.hexMap = st?['started'] == true ? hexMapOf(st) : null;
     return st;
   }
 
@@ -411,8 +417,15 @@ class TableService {
     final st = (await stateRef(party).get()).data();
     final before = sectorsOf(st, null);
     if (st == null || st['started'] != true) return;
-    await stateRef(party).update({'sectors': enc});
+    final hex = hexMapOf(st);
+    final newHex = hex == null ? null : normalizeHexMap(hex, sectors, biomesOf(st) ?? {for (final z in kZones) z.id});
+    await stateRef(party).update({
+      'sectors': enc,
+      if (newHex != null) 'hexMap': newHex.toJson(),
+      if (newHex != null) 'links': newHex.links.toList(),
+    });
     TableLayout.sectors = sectors;
+    if (newHex != null) TableLayout.hexMap = newHex;
     final shrunk = <String, int>{
       for (final e in sectors.entries)
         if ((before[e.key]?.length ?? 0) > e.value.length) e.key: e.value.length,
@@ -456,6 +469,30 @@ class TableService {
     await batch.commit();
   }
 
+  // ------------------------------------------------- mappa a esagoni (lib/table/hexmap.dart)
+
+  /// Mappa a esagoni della partita (dallo stato); null nelle partite iniziate prima della mappa.
+  static HexMap? hexMapOf(Map<String, dynamic>? state) => HexMap.parse(state?['hexMap']);
+
+  /// Mappa scelta dal Master per il party (null = la proposta della app).
+  static Future<HexMap?> partyHexMap(String party) async =>
+      HexMap.parse((await PartyService.party(party).get()).data()?['hexMap']);
+
+  /// La mappa per una partita con quei settori e quelle regioni: quella del Master (adattata) o la proposta.
+  static HexMap hexMapFor(HexMap? chosen, Map<String, List<SectorType>> sectors, Iterable<String> zones) =>
+      chosen == null || chosen.cells.isEmpty ? generateHexMap(sectors, zones) : normalizeHexMap(chosen, sectors, zones);
+
+  /// Il Master salva la mappa (null = torna alla proposta): vale dalla prossima partita e, se è in corso, subito.
+  static Future<void> setHexMap(String party, HexMap? map) async {
+    await PartyService.party(party).set({'hexMap': map?.toJson() ?? FieldValue.delete()}, SetOptions(merge: true));
+    final st = (await stateRef(party).get()).data();
+    if (st == null || st['started'] != true || !kTableMode) return;
+    final sectors = sectorsOf(st, null);
+    final hex = hexMapFor(map, sectors, biomesOf(st) ?? {for (final z in kZones) z.id});
+    await stateRef(party).update({'hexMap': hex.toJson(), 'links': hex.links.toList()});
+    TableLayout.hexMap = hex;
+  }
+
   // ------------------------------------------------- collegamenti tra zone
 
   static String linkKey(String a, String b) => ([a, b]..sort()).join('|');
@@ -470,6 +507,8 @@ class TableService {
 
   /// Collegamenti in uso nella partita (dallo stato; altrimenti la proposta).
   static Set<String> linksOf(Map<String, dynamic>? state) {
+    final hex = hexMapOf(state);
+    if (hex != null) return hex.links; // mappa a esagoni: collegate le regioni che si toccano
     final raw = state?['links'];
     return raw is List ? raw.map((e) => e.toString()).toSet() : defaultLinks;
   }
@@ -1183,11 +1222,18 @@ class TableService {
 
   /// A piedi in un'altra regione si arriva nel settore di passaggio o in un settore normale a scelta: non nel settore
   /// impervio, che si raggiunge poi dall'interno pagando il suo costo extra (pilot-2.md 3.1). Null = si può.
-  static String? arrivalBlock(String? fromZone, String zone, int sector) {
+  /// Con la mappa a esagoni, in più, si entra solo in un settore che tocca quello da cui parti ([fromSector]).
+  static String? arrivalBlock(String? fromZone, String zone, int sector, {int? fromSector}) {
     if (!kTableMode || fromZone == null || fromZone == zone) return null;
-    return TableLayout.typeOf(zone, sector) == SectorType.impervio
-        ? 'Nel settore impervio si entra dall’interno della regione'
-        : null;
+    if (TableLayout.typeOf(zone, sector) == SectorType.impervio) return 'Nel settore impervio si entra dall’interno della regione';
+    final hex = TableLayout.hexMap;
+    if (hex != null && fromSector != null && !hex.touches(fromZone, fromSector, zone, sector)) {
+      final gates = hex.gatewaysTo(fromZone, zone);
+      return gates.isEmpty
+          ? '${zoneSpec(zone).name} non tocca la tua regione sulla mappa'
+          : 'Questo settore non tocca il tuo: entri in ${zoneSpec(zone).name} da ${gates.map((s) => TableLayout.title(fromZone, s)).join(', ')}';
+    }
+    return null;
   }
 
   /// Pulsanti della mappa: le zone dove il giocatore di turno può andare adesso (colorate; le altre
@@ -1211,25 +1257,39 @@ class TableService {
     Mobility mob = Mobility.none,
     String? freeReturn,
   }) {
+    for (var s = 1; s <= TableLayout.count(to); s++) {
+      if (canReachSector(
+          state: state, events: events, pos: pos, to: to, sector: s, actionsLeft: actionsLeft,
+          tickets: tickets, mob: mob, freeReturn: freeReturn)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /// Si può andare adesso nel settore [sector] di [to]? (mappa a esagoni: gli esagoni colorati)
+  static bool canReachSector({
+    required Map<String, dynamic>? state,
+    required List<Map<String, dynamic>> events,
+    required Map? pos,
+    required String to,
+    required int sector,
+    required int actionsLeft,
+    required int tickets,
+    Mobility mob = Mobility.none,
+    String? freeReturn,
+  }) {
     final from = pos?['zone'] as String?;
     final fromSector = _i(pos?['sector']);
+    if (from == to && sector == fromSector) return false;
+    if (blockedSectors(events, to, mob: mob).contains(sector)) return false;
+    if (moveCost(events, from, to, mob: mob, sector: sector) > actionsLeft) return false;
     final route = routeTo(state, events, from, to);
-    final blocked = blockedSectors(events, to, mob: mob);
-    bool ok(int s) =>
-        !blocked.contains(s) &&
-        !(from == to && s == fromSector) &&
-        arrivalBlock(from, to, s) == null &&
-        moveCost(events, from, to, mob: mob, sector: s) <= actionsLeft;
-    if (route == MoveRoute.direct) {
-      for (var s = 1; s <= TableLayout.count(to); s++) {
-        if (ok(s)) return true;
-      }
-      return false;
-    }
+    if (route == MoveRoute.direct) return arrivalBlock(from, to, sector, fromSector: fromSector) == null;
+    // Biglietto, treno o traghetto: dal settore di passaggio al settore di passaggio
     if (from != null && TableLayout.typeOf(from, fromSector) != SectorType.passaggio) return false;
     if (route == MoveRoute.ticket && tickets <= 0 && freeReturn != to) return false;
-    final arrival = arrivalSector(to);
-    return arrival != null && ok(arrival);
+    return arrivalSector(to) == sector;
   }
 
   /// Settori chiusi: dagli eventi (frana, marea; non per chi ne è protetto) e dalle abilità degli altri
@@ -1281,7 +1341,7 @@ class TableService {
       throw Exception('Il settore $sector di ${spec.name} è bloccato');
     }
     if (cur?['zone'] == zone && _i(cur?['sector']) == sector) throw Exception('Sei già in questo settore');
-    final arrive = travel ? null : arrivalBlock(from, zone, sector);
+    final arrive = travel ? null : arrivalBlock(from, zone, sector, fromSector: _i(cur?['sector']));
     if (arrive != null) throw Exception(arrive);
     var cost = moveCost(events, from, zone, mob: mob, sector: sector);
     final discount = _i(me?['moveDiscount']); // Scalare riuscito: il prossimo spostamento costa meno

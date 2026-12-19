@@ -177,6 +177,10 @@ final List<(String, List<String>)> _sections = [
           'stare fermo sono liberi.',
       'Cambiare regione costa sempre $kRegionMoveCost azioni (a piedi, treno, traghetto o Biglietto), senza limiti al '
           'giorno: con 2 azioni per fase occupa la fase intera. Si arriva nel settore di passaggio o in un settore normale.',
+      'La mappa a esagoni (Movimento): ogni esagono è un settore e ogni colore una regione. Nella tua regione vai in '
+          'qualsiasi settore; a piedi entri in un’altra regione solo da un settore che tocca il suo esagono, e arrivi in '
+          'quello. Biglietto, treno e traghetto invece vanno da passaggio a passaggio, anche tra regioni lontane. '
+          'La disposizione la propone la app e la cambia il Master.',
       'Dentro la regione uno spostamento costa $kMoveActionCost azione; i costi extra si pagano qui: settore impervio '
           '+$kImperviousExtraCost, e +1 a ogni spostamento finché nella regione c’è una bufera, un’eruzione, una Fiammata '
           'o (nel settore) una Gelata.',

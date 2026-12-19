@@ -39,6 +39,7 @@ import '../widgets/game_manual.dart';
 import '../widgets/game_popups.dart';
 import '../widgets/game_status.dart';
 import 'here_sectors.dart';
+import 'hex_map_editor.dart';
 import '../widgets/resonance.dart';
 import '../widgets/race_card.dart';
 
@@ -161,7 +162,7 @@ class _TableTabState extends State<TableTab> {
       snack(context, 'Al tavolo si gioca al massimo in $kMaxTablePlayers (ora siete $players)', error: true);
       return;
     }
-    final links = await TableService.partyLinks(_party!);
+    final chosenMap = await TableService.partyHexMap(_party!); // regioni collegate: quelle che si toccano sulla mappa
     var sel = TableService.drawBiomes(players).toSet();
     var perPhase = kDefaultActionsPerPlayer; // fasi del giorno: azioni di ogni giocatore per fase
     // vie della vittoria: quali sono in gioco e quante medaglie / catture servono (proposta ricalcolata sui biomi)
@@ -172,7 +173,8 @@ class _TableTabState extends State<TableTab> {
     final biomes = await showDialog<List<String>>(
       context: context,
       builder: (ctx) => StatefulBuilder(builder: (ctx, set) {
-        final isolated = TableService.unreachableBiomes(sel, links);
+        final isolated = TableService.unreachableBiomes(
+            sel, TableService.hexMapFor(chosenMap, TableLayout.sectors, {'hub', ...sel}).links);
         return AlertDialog(
           title: Text(started ? 'Riavvia la partita' : 'Nuova partita'),
           content: SizedBox(
@@ -247,7 +249,7 @@ class _TableTabState extends State<TableTab> {
                   child: Text(
                     '⚠️ Dall’Hub non si arriva a piedi in: ${isolated.map((z) => zoneSpec(z).name).join(', ')}. '
                     'Si potrà andarci solo con Biglietto, treno o traghetto (puoi avviare lo stesso, '
-                    'oppure cambiare i collegamenti).',
+                    'oppure cambiare la Mappa a esagoni).',
                     style: const TextStyle(fontSize: 12),
                   ),
                 ),
@@ -432,7 +434,26 @@ class _TableTabState extends State<TableTab> {
         }
       });
 
-  /// Master: decide quali zone sono collegate tra loro.
+  /// Master: la mappa a esagoni (le partite iniziate prima della mappa tengono i vecchi collegamenti tra zone).
+  /// Prima dell'avvio si dispongono tutte le regioni; a partita in corso quelle in gioco, e vale subito.
+  Future<void> _editMap(Map<String, dynamic>? st) async {
+    final started = st != null && st['started'] == true;
+    if (started && TableService.hexMapOf(st) == null) return _editLinks(st);
+    final zones = [
+      for (final z in kZones)
+        if (!started || (TableService.biomesOf(st) ?? {z.id}).contains(z.id)) z.id,
+    ];
+    final initial = started
+        ? TableService.hexMapOf(st)!
+        : TableService.hexMapFor(await TableService.partyHexMap(_party!), TableLayout.sectors, zones);
+    if (!mounted) return;
+    final map = await showHexMapEditor(context, initial: initial, zones: zones);
+    if (map != null) {
+      await _run(() => TableService.setHexMap(_party!, map), ok: started ? 'Mappa salvata: vale da subito' : 'Mappa salvata');
+    }
+  }
+
+  /// Master: decide quali zone sono collegate tra loro (solo partite iniziate prima della mappa a esagoni).
   Future<void> _editLinks(Map<String, dynamic>? st) async {
     final started = st != null && st['started'] == true;
     final current = started ? TableService.linksOf(st) : await TableService.partyLinks(_party!);
@@ -590,6 +611,7 @@ class _TableTabState extends State<TableTab> {
                   // settori e biomi della partita (o, prima dell'avvio, quelli scelti per il party)
                   TableLayout.sectors = TableService.sectorsOf(st, pSnap.data);
                   TableLayout.biomes = started ? TableService.biomesOf(st) : null;
+                  TableLayout.hexMap = started ? TableService.hexMapOf(st) : null;
                 }
                 TableClock.actions = _i(st?['actions']); // fasi del giorno: azioni del gruppo
                 TableClock.state = st;
@@ -728,11 +750,11 @@ class _TableTabState extends State<TableTab> {
         const SizedBox(height: 8),
         if (kTableMode) ...[
           DropButton(
-            label: 'Collegamenti tra zone',
-            icon: Icons.alt_route,
+            label: 'Mappa a esagoni',
+            icon: Icons.hexagon_outlined,
             colors: Pal.neutral,
             height: 44,
-            onTap: _busy ? null : () => _editLinks(st),
+            onTap: _busy ? null : () => _editMap(st),
           ),
           const SizedBox(height: 8),
           DropButton(
@@ -2214,6 +2236,7 @@ class _TableWatcherState extends State<TableWatcher> {
     if (!kTableMode) return;
     TableLayout.sectors = TableService.sectorsOf(_lastState, _partyDoc);
     TableLayout.biomes = _lastState?['started'] == true ? TableService.biomesOf(_lastState) : null;
+    TableLayout.hexMap = _lastState?['started'] == true ? TableService.hexMapOf(_lastState) : null;
   }
 
   void _onState(Map<String, dynamic>? st) {

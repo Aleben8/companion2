@@ -29,6 +29,10 @@ class TableMap extends StatefulWidget {
   final bool busy;
   final Future<void> Function(ZoneSpec zone, int sector, {required bool ticket, required bool visibleTrace}) onMove;
 
+  /// Mappa a esagoni: mostra solo il pannello di questa regione, con il settore toccato sulla mappa.
+  final String? only;
+  final int? onlySector;
+
   const TableMap({
     super.key,
     required this.state,
@@ -43,6 +47,8 @@ class TableMap extends StatefulWidget {
     required this.wildPending,
     required this.busy,
     required this.onMove,
+    this.only,
+    this.onlySector,
   });
 
   @override
@@ -88,6 +94,7 @@ class _TableMapState extends State<TableMap> {
 
   @override
   Widget build(BuildContext context) {
+    if (widget.only != null) return _sectorPanel(zoneSpec(widget.only!));
     final zones = TableLayout.zonesInPlay;
     // la zona aperta si chiude se non è più raggiungibile (ad esempio dopo lo spostamento)
     // la tua zona ha i suoi settori nella scheda "La tua posizione": qui si aprono solo le altre
@@ -231,7 +238,8 @@ class _TableMapState extends State<TableMap> {
         if (e['zone'] == z.id && e['legendary'] == true && e['sector'] != null) _i(e['sector']),
     };
     // con Biglietto/treno/traghetto il settore di arrivo è obbligato
-    final sector = travel ? arrival : _sector;
+    final only = widget.onlySector;
+    final sector = only ?? (travel ? arrival : _sector);
     final type = sector == null ? null : TableLayout.typeOf(z.id, sector);
     final colors = typeColors(z.type);
     int cost(int s) => TableService.moveCost(_active, _from, z.id, mob: widget.mob, sector: s);
@@ -239,20 +247,32 @@ class _TableMapState extends State<TableMap> {
         !travel &&
         !blocked.contains(s) &&
         !(z.id == _from && s == _fromSector) &&
-        TableService.arrivalBlock(_from, z.id, s) == null &&
+        TableService.arrivalBlock(_from, z.id, s, fromSector: _fromSector) == null &&
         cost(s) <= widget.actionsLeft;
 
     String? problem;
     if (!widget.myTurn) problem = 'Non è il tuo turno';
+    if (problem == null && widget.wildPending) problem = 'Prima risolvi quello che ti è successo entrando';
     if (problem == null && sector == null) problem = 'Scegli il settore di arrivo';
-    if (problem == null && !travel) problem = TableService.arrivalBlock(_from, z.id, sector!);
+    if (problem == null && blocked.contains(sector)) problem = 'Settore bloccato';
+    if (problem == null && travel) {
+      if (_from != null && TableLayout.typeOf(_from!, _fromSector) != SectorType.passaggio) {
+        problem = 'Per ${route == MoveRoute.ticket ? 'il Biglietto' : 'treno e traghetto'} parti dal settore di passaggio';
+      } else if (sector != arrival) {
+        problem = 'Con ${route == MoveRoute.ticket ? 'il Biglietto' : 'treno e traghetto'} arrivi solo nel passaggio'
+            '${arrival == null ? '' : ' (${TableLayout.title(z.id, arrival)})'}';
+      } else if (useTicket && widget.ticketCount <= 0) {
+        problem = 'Non hai Biglietti';
+      }
+    }
+    if (problem == null && !travel) problem = TableService.arrivalBlock(_from, z.id, sector!, fromSector: _fromSector);
     if (problem == null && cost(sector!) > widget.actionsLeft) {
       problem = 'Ti servono ${cost(sector)} azioni, ne hai ${widget.actionsLeft}';
     }
 
     return DropCard(
       colors: colors,
-      label: z.id == _from ? '${z.name} · sei qui' : z.name,
+      label: only != null ? '${z.name} · ${TableLayout.title(z.id, only)}' : (z.id == _from ? '${z.name} · sei qui' : z.name),
       labelOnTop: true,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         if (travel)
@@ -286,7 +306,8 @@ class _TableMapState extends State<TableMap> {
                 style: const TextStyle(fontSize: 12, height: 1.3),
               ),
             ),
-        Wrap(spacing: 8, runSpacing: 8, children: [
+        if (only == null)
+         Wrap(spacing: 8, runSpacing: 8, children: [
           for (var s = 1; s <= z.sectors; s++)
             _sectorChip(
               z,
@@ -318,7 +339,7 @@ class _TableMapState extends State<TableMap> {
         ),
         DropButton(
           label: problem ??
-              'Vai: ${z.name}, settore $sector · ${cost(sector!)} ${cost(sector) == 1 ? 'azione' : 'azioni'}'
+              'Vai: ${z.name}, ${TableLayout.title(z.id, sector!)} · ${cost(sector)} ${cost(sector) == 1 ? 'azione' : 'azioni'}'
                   '${useTicket ? ' + Biglietto' : (freeReturn ? ' · ritorno gratis' : '')}',
           icon: problem == null ? Icons.directions_walk : null,
           colors: colors,

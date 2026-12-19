@@ -7,6 +7,7 @@ import '../services/ability_service.dart';
 import '../services/item_service.dart';
 import '../services/session.dart';
 import '../services/table_service.dart';
+import '../table/hexmap.dart';
 import '../table/phases.dart';
 import '../table/sectors.dart';
 import '../table/zones.dart';
@@ -15,6 +16,7 @@ import '../widgets/clue_search.dart';
 import '../widgets/common.dart';
 import '../widgets/drop.dart';
 import 'here_sectors.dart';
+import 'hex_map_view.dart';
 import 'inventory_screen.dart';
 import 'shop_sheet.dart';
 import 'table_map.dart';
@@ -125,6 +127,9 @@ class _MovementSheet extends StatefulWidget {
 
 class _MovementSheetState extends State<_MovementSheet> {
   bool _busy = false;
+  Hex? _sel; // mappa a esagoni: il settore toccato
+
+  void _pick(Hex h) => setState(() => _sel = _sel == h ? null : h);
 
   /// Sposta la pedina; se va a buon fine chiude il pannello.
   Future<void> _move(ZoneSpec z, int sector, {required bool ticket, required bool visibleTrace}) async {
@@ -141,7 +146,7 @@ class _MovementSheetState extends State<_MovementSheet> {
       );
       if (!mounted) return;
       Navigator.pop(context);
-      snack(context, msg ?? 'Sei in ${z.name}', error: msg != null);
+      snack(context, msg ?? 'Sei in ${z.name}, ${TableLayout.title(z.id, sector)}', error: msg != null);
       return;
     } catch (e) {
       if (mounted) snack(context, _err(e), error: true);
@@ -159,6 +164,10 @@ class _MovementSheetState extends State<_MovementSheet> {
           final moveBlock = tableBlock(st, user, widget.me, ActKind.move);
           final zoneBlock = tableBlock(st, user, widget.me, ActKind.zone);
           final actionsLeft = kTableTurns ? _i(st['actionsLeft']) : 99;
+          final hex = TableService.hexMapOf(st);
+          if (hex != null) {
+            return _hexBody(hex, st, events, user, mob, pos, pending, moveBlock, zoneBlock, actionsLeft);
+          }
           return ListView(padding: const EdgeInsets.fromLTRB(16, 0, 16, 24), children: [
             _title('Movimento', 'Spostati in un altro settore della tua zona o in un’altra zona.'),
             if (pos != null)
@@ -196,6 +205,101 @@ class _MovementSheetState extends State<_MovementSheet> {
           ]);
         },
       );
+}
+
+extension on _MovementSheetState {
+  /// Movimento con la mappa a esagoni: la mappa, e sotto il pannello del settore toccato.
+  Widget _hexBody(HexMap hex, Map<String, dynamic> st, List<Map<String, dynamic>> events, Map<String, dynamic> user,
+      Mobility mob, Map? pos, bool pending, String? moveBlock, String? zoneBlock, int actionsLeft) {
+    final active = [for (final e in events) if (e['status'] == 'active') e];
+    final from = pos?['zone'] as String?;
+    final tickets = ItemService.readInventory(user)['biglietto'] ?? 0;
+    final freeReturn = TableService.freeReturnZone(user['ticketReturn'] as Map?, pos);
+    final zones = {for (final c in hex.cells) c.zone};
+    bool reachable(HexCell c) {
+      final block = c.zone == from ? moveBlock : zoneBlock;
+      return block == null &&
+          !pending &&
+          TableService.canReachSector(
+              state: st, events: active, pos: pos, to: c.zone, sector: c.sector, actionsLeft: actionsLeft,
+              tickets: tickets, mob: mob, freeReturn: freeReturn);
+    }
+
+    final cell = _sel == null ? null : hex.cellAt(_sel!);
+    final gates = from == null
+        ? const <String>[]
+        : [
+            for (final z in zones)
+              if (z != from && hex.gatewaysTo(from, z).isNotEmpty) zoneSpec(z).name,
+          ];
+    return ListView(padding: const EdgeInsets.fromLTRB(16, 0, 16, 24), children: [
+      _title('Movimento', 'Tocca un settore sulla mappa.'),
+      Text(
+        'Colorati i settori dove puoi andare adesso. Nella tua regione vai dove vuoi; in un’altra regione '
+        'entri a piedi solo da un settore che la tocca ($kRegionMoveCost azioni). Biglietto, treno e traghetto '
+        'vanno da passaggio a passaggio.'
+        '${gates.isEmpty ? '' : ' Dalla tua regione confini con: ${gates.join(', ')}.'}',
+        style: TextStyle(color: Pal.sub, fontSize: 12),
+      ),
+      const SizedBox(height: 8),
+      HexMapView(
+        map: hex,
+        selected: _sel,
+        hereZone: from,
+        hereSector: _i(pos?['sector']),
+        reachable: reachable,
+        blocked: {
+          for (final z in zones)
+            for (final b in TableService.blockedSectors(active, z, mob: mob)) '$z#$b',
+        },
+        legendary: {
+          for (final e in active)
+            if (e['legendary'] == true && e['defeatedBy'] == null && e['sector'] != null) '${e['zone']}#${_i(e['sector'])}',
+        },
+        onTap: _pick,
+      ),
+      const SizedBox(height: 8),
+      HexLegend(zones: [for (final z in kZones) if (zones.contains(z.id)) z.id], eventZones: {for (final e in active) '${e['zone']}'}),
+      const SizedBox(height: 12),
+      if (cell == null)
+        Text('Tocca un settore per vedere cosa c’è e andarci.', style: TextStyle(color: Pal.sub, fontSize: 12))
+      else if (pos != null && cell.zone == from)
+        HereSectors(
+          key: ValueKey('here:${cell.sector}'),
+          party: widget.party,
+          me: widget.me,
+          state: st,
+          events: events,
+          pos: pos,
+          mob: mob,
+          myTurn: moveBlock == null,
+          blockReason: moveBlock,
+          actionsLeft: actionsLeft,
+          pending: pending,
+          busy: _busy,
+          onMove: _move,
+          only: cell.sector,
+        )
+      else
+        TableMap(
+          key: ValueKey('map:${cell.zone}:${cell.sector}'),
+          state: st,
+          events: events,
+          pos: pos,
+          mob: mob,
+          myTurn: zoneBlock == null,
+          blockReason: zoneBlock,
+          actionsLeft: actionsLeft,
+          wildPending: pending,
+          ticketCount: tickets,
+          freeReturn: freeReturn,
+          busy: _busy,
+          onMove: _move,
+          only: cell.zone,
+          onlySector: cell.sector,
+        ),
+    ]);
+  }
 }
 
 // ----------------------------------------------------------------------- Strumenti

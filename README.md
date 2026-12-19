@@ -119,9 +119,13 @@ Nel riquadro Master della tab Tavolo c'è l'interruttore **Eventi di zona manual
 - **Automatici**: la app pianifica e fa partire gli eventi (come prima). Passando ad automatico a partita in corso, i nuovi eventi vengono pianificati dal giro corrente.
 - **Manuali**: la app non pianifica nulla. Dopo aver pescato la carta, il Master tocca *Inserisci evento*, sceglie l'evento (e la zona per il leggendario) e decide se **annunciarlo** (poi lo fa partire con *Attiva*) o **attivarlo subito**. *Termina* chiude un evento in corso, *Annulla* ritira uno annunciato. Effetti e durata in giri restano quelli di `lib/table/events.dart`; il Cristallo del cielo in manuale vede solo gli eventi già annunciati con una data.
 
-### Collegamenti tra zone e viaggi speciali
+### Mappa a esagoni, collegamenti e viaggi speciali
 
-Non tutte le zone confinano: a piedi ci si sposta (di settore o di zona) solo tra zone **collegate**, scegliendo liberamente il settore di arrivo. Il Master decide i collegamenti dal riquadro Master della tab Tavolo, bottone **Collegamenti tra zone** (spunta le coppie; "Proposta" ripristina la bozza letta dalla mappa, `kDefaultLinks` in `lib/table/zones.dart`). Le scelte restano salvate nel party e valgono dalla partita successiva e, se la partita è in corso, subito. Sulla mappa le zone raggiungibili sono colorate.
+Al tavolo il mondo è **un'unica mappa a esagoni** (`lib/table/hexmap.dart`, vista `lib/screens/hex_map_view.dart`): ogni settore è un esagono, ogni regione un gruppo di esagoni colorati (`kZoneColors`). La scheda **Movimento** mostra la mappa: i settori dove puoi andare adesso sono colorati, gli altri sbiaditi; toccandone uno compare sotto il suo pannello (note e "Vai").
+- **Dentro la tua regione** ti muovi in qualsiasi settore, come prima (gli esagoni non contano).
+- **Per entrare a piedi in un'altra regione** devi essere in un settore che **tocca** un suo esagono, e arrivi in quello (`TableService.arrivalBlock` con `fromSector`); nell'impervio non si entra da fuori. Due regioni sono **collegate** se hanno esagoni che si toccano (`HexMap.links`, usati da `linksOf`).
+- **Disposizione**: la app propone l'Hub al centro e ogni regione attaccata all'Hub con il suo settore di passaggio, l'impervio verso l'esterno (`generateHexMap`). Il Master la cambia dal riquadro Master, bottone **Mappa a esagoni** (tocca un settore e poi un altro per scambiarli, o un esagono vuoto per spostarlo; "Proposta" rifà la disposizione; avvisa se una regione non tocca nessun'altra). La scelta sta in `Party/{codice}.hexMap`; a "Nuova partita" viene adattata ai biomi e ai settori in gioco (`normalizeHexMap`) e copiata in `state.hexMap` (con `state.links`). Se il Master la cambia a partita in corso vale subito.
+- Le partite iniziate prima della mappa (senza `state.hexMap`) tengono i vecchi **collegamenti tra zone** (bottone "Mappa a esagoni" → spunte delle coppie, `kDefaultLinks`) e la mappa a pulsanti.
 
 Per andare in una zona **non collegata** (es. Neve → Canyon) non si va a piedi:
 - **Biglietto** (strumento solo tavolo) o **eventi di passaggio**: *Treno straordinario* (Hub) e *Traghetto dei relitti* (Isola); finché sono attivi, chi è in quella zona raggiunge qualsiasi zona senza Biglietto.
@@ -132,7 +136,7 @@ Per andare in una zona **non collegata** (es. Neve → Canyon) non si va a piedi
 
 ### Biomi in gioco
 
-A **Nuova partita** il Master vede i biomi estratti: l'Hub c'è sempre, poi **giocatori + 1** biomi a caso tra gli altri 7 (al massimo tutti). Può cambiarli con le spunte (o "Riestrai") prima di avviare. Se con i collegamenti l'Hub non raggiunge a piedi uno dei biomi scelti, la app lo avvisa (si può avviare lo stesso). La scelta sta in `state.biomes`: mappa, collegamenti, Biglietto, eventi (anche il leggendario), indizi ed emporio usano solo i biomi in gioco. Dal vivo i biomi non ci sono.
+A **Nuova partita** il Master vede i biomi estratti: l'Hub c'è sempre, poi **giocatori + 1** biomi a caso tra gli altri 7 (al massimo tutti). Può cambiarli con le spunte (o "Riestrai") prima di avviare. Se sulla mappa a esagoni l'Hub non raggiunge a piedi uno dei biomi scelti, la app lo avvisa (si può avviare lo stesso). La scelta sta in `state.biomes`: mappa, collegamenti, Biglietto, eventi (anche il leggendario), indizi ed emporio usano solo i biomi in gioco. Dal vivo i biomi non ci sono.
 
 ### Settori e loro tipo
 
@@ -302,7 +306,7 @@ Tavolo): non puoi muoverti né cercare finché non decidi. **Decidi tu per primo
   voto chiuso (`answerCheck` rifiuta prima); il voto si chiude quando hanno votato tutti o allo scadere del tempo (ogni
   telefono prova a chiuderlo). Popup: `VotePanel` (chi vota), `MyVotePanel` (chi fa la prova), in `game_popups.dart`.
 
-### Proposta per il futuro (non fatta): una mappa con più settori
+### Proposta per il futuro: una mappa con più settori (in parte fatta: mappa a esagoni)
 
 Oggi le zone hanno 3–5 settori e la mappa è un disegno semplice. Per le versioni successive:
 1. **Settori come caselle sulla mappa.** Ogni settore diventa una casella con le sue coordinate (`kSectorMapPos`), e i collegamenti si definiscono anche *tra settori* (non solo tra zone): ci si sposta da un settore a uno adiacente, anche di un'altra zona, se confinano.
