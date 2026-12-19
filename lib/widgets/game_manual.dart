@@ -136,8 +136,11 @@ final List<(String, List<String>)> _sections = [
   (
     'I titoli segreti: come si vince',
     [
-      'A inizio partita ognuno riceve 2 titoli segreti di gruppi diversi. Vince chi li completa per primo entrambi. Li '
-          'vedi nella scheda "I tuoi titoli" in cima alla Home, con l’avanzamento.',
+      'A inizio partita ognuno riceve 2 titoli segreti di gruppi diversi e la missione "Trova e sconfiggi". Vince chi '
+          'completa per primo tutti e tre. Li vedi nella scheda "I tuoi obiettivi" in cima alla Home, con l’avanzamento.',
+      'Trova e sconfiggi: la app ti assegna dei giocatori precisi da battere in PvP (in qualsiasi lotta tra giocatori). '
+          'Sono segreti: loro non sanno che li cerchi. Quanti: metà dei giocatori per difetto meno 1, almeno 1 '
+          '(3-5 giocatori: 1; 6-7: 2; 8: 3). Ognuno è cercato dallo stesso numero di avversari.',
       'Lotta: Campione ($kTitleBadges medaglie), Duellante (batti $kTitlePvp giocatori diversi), Cacciatore di leggende '
           '(batti un leggendario: compare almeno $kTitleLegendaries volte a partita).',
       'Esplorazione: Domatore (catture di $kTitleFamilies famiglie diverse, almeno una rara: Arcano, Acciaio, Notte o '
@@ -149,8 +152,8 @@ final List<(String, List<String>)> _sections = [
       'Nessuno riceve due titoli difficili insieme (Cacciatore di leggende e Fantasma). Fino a 5 giocatori i titoli sono '
           'tutti diversi; da 6 in su un titolo può toccare a due giocatori, che diventano rivali.',
       'Degli altri vedi solo quanti titoli hanno completato: quando qualcuno ne completa uno la spilla della Gilda '
-          'risuona per tutti. Vincendo in PvP scopri un titolo dell’avversario. A fine partita si svelano tutti.',
-      'La durata in giorni è indicativa: se nessuno completa i due titoli, il Master chiude la partita. Vince chi ne ha '
+          'risuona per tutti. Vincendo in PvP scopri un titolo dell’avversario (la missione no). A fine partita si svela tutto.',
+      'La durata in giorni è indicativa: se nessuno completa tutto, il Master chiude la partita. Vince chi ne ha '
           'completati di più, poi chi è più avanti in quello che gli manca, poi il livello più alto.',
     ],
   ),

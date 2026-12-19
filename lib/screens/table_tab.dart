@@ -208,8 +208,9 @@ class _TableTabState extends State<TableTab> {
               const SizedBox(height: 12),
               const Text('Titoli segreti', style: TextStyle(fontWeight: FontWeight.w800)),
               Text(
-                'Ognuno riceve 2 titoli segreti di gruppi diversi (Lotta, Esplorazione, Astuzia): vince chi li completa '
-                'per primo entrambi. Fino a 5 giocatori i titoli sono tutti diversi.',
+                'Ognuno riceve 2 titoli segreti di gruppi diversi (Lotta, Esplorazione, Astuzia) e la missione "Trova e '
+                'sconfiggi" (giocatori precisi da battere in PvP): vince chi completa per primo tutti e tre. Fino a 5 '
+                'giocatori i titoli sono tutti diversi.',
                 style: TextStyle(fontSize: 12, color: Pal.sub),
               ),
               const SizedBox(height: 8),
@@ -223,7 +224,7 @@ class _TableTabState extends State<TableTab> {
                 IconButton(onPressed: days < 14 ? () => set(() => days++) : null, icon: const Icon(Icons.add_circle_outline)),
               ]),
               Text(
-                'Indicativa: se nessuno completa i due titoli, la chiudi tu con "Fine partita". Vince chi ne ha completati '
+                'Indicativa: se nessuno completa tutto, la chiudi tu con "Fine partita". Vince chi ne ha completati '
                 'di più, poi chi è più avanti in quello che gli manca, poi il livello più alto.',
                 style: TextStyle(fontSize: 12, color: Pal.sub),
               ),

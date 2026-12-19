@@ -562,8 +562,8 @@ class _GamePopupsWatcherState extends State<GamePopupsWatcher> {
             winner == null
                 ? 'Il Master ha chiuso la partita: vince chi ha completato più titoli.'
                 : winner == _uid
-                    ? 'Hai vinto: hai completato entrambi i tuoi titoli!'
-                    : 'Ha vinto $winner: ha completato entrambi i suoi titoli.',
+                    ? 'Hai vinto: hai completato i tuoi titoli e la missione!'
+                    : 'Ha vinto $winner: ha completato i suoi titoli e la missione.',
             style: const TextStyle(fontWeight: FontWeight.w800)),
         const SizedBox(height: 10),
         for (var i = 0; i < rows.length; i++) ...[

@@ -36,7 +36,10 @@ class TitleService {
   /// Avanzamento dei titoli di un giocatore.
   static List<TitleProgress> progressOf(Map<String, dynamic>? player, Map<String, dynamic>? user,
           {required int cluesInHand, required TitleContext ctx}) =>
-      [for (final k in keysOf(player)) titleProgress(k, user, cluesInHand: cluesInHand, ctx: ctx)];
+      [for (final k in keysOf(player)) titleProgress(k, user, cluesInHand: cluesInHand, ctx: ctx, huntTargets: huntOf(player))];
+
+  /// I bersagli della missione "Trova e sconfiggi".
+  static List<String> huntOf(Map<String, dynamic>? player) => keysOf(player, 'huntTargets');
 
   /// Campi di `Users/{uid}` da azzerare a ogni nuova partita.
   static Map<String, dynamic> resetUserFields() => {
@@ -48,17 +51,28 @@ class TitleService {
         'stealthWins': FieldValue.delete(),
       };
 
-  /// Nuova partita: 2 titoli segreti a testa (nel batch di startGame).
+  /// Nuova partita: 2 titoli segreti a testa più la missione "Trova e sconfiggi" con i suoi bersagli (nel batch di
+  /// startGame).
   static void assign(WriteBatch batch, String party, List<String> uids) {
     final titles = assignTitles(uids, rnd: _rnd);
+    final hunts = assignHunts(uids, rnd: _rnd);
     for (final e in titles.entries) {
-      batch.set(playerRef(party, e.key), {'titles': e.value, 'titlesDone': <String>[], 'titlesRevealed': <String>[]},
+      final hunt = hunts[e.key] ?? const <String>[];
+      batch.set(
+          playerRef(party, e.key),
+          {
+            'titles': [...e.value, if (hunt.isNotEmpty) TitleKey.caccia],
+            'huntTargets': hunt,
+            'titlesDone': <String>[],
+            'titlesRevealed': <String>[],
+          },
           SetOptions(merge: true));
     }
   }
 
   /// Dopo ogni progresso di [uid]: i titoli appena completati finiscono in `titlesDone`; la spilla della Gilda risuona
-  /// per tutti ("Marco ha completato un titolo", senza dire quale). Con entrambi completati la partita è vinta.
+  /// per tutti ("Marco ha completato un obiettivo", senza dire quale). Con tutti completati (2 titoli e la missione) la
+  /// partita è vinta.
   static Future<void> check(String party, String uid) async {
     final p = (await PartyService.party(party).get()).data();
     if (p?['gameOver'] != null) return;
@@ -75,7 +89,9 @@ class TitleService {
     final ctx = contextOf(st, players.length);
     final fresh = [
       for (final k in mine)
-        if (!done.contains(k) && titleProgress(k, user, cluesInHand: ClueService.progress(clues, uid), ctx: ctx).done) k,
+        if (!done.contains(k) &&
+            titleProgress(k, user, cluesInHand: ClueService.progress(clues, uid), ctx: ctx, huntTargets: huntOf(player)).done)
+          k,
     ];
     if (fresh.isEmpty) return;
     // in transazione: se due controlli partono insieme il titolo si annuncia una volta sola
@@ -88,10 +104,15 @@ class TitleService {
     if (added.isEmpty) return;
     final total = done.length + added.length;
     for (final k in added) {
-      await AbilityService.notice(party, [uid], '🏅 Hai completato il titolo ${titleDef(k)?.name ?? k}! ($total/2)');
+      await AbilityService.notice(
+          party,
+          [uid],
+          k == TitleKey.caccia
+              ? '🎯 Hai completato la missione Trova e sconfiggi! ($total/${mine.length})'
+              : '🏅 Hai completato il titolo ${titleDef(k)?.name ?? k}! ($total/${mine.length})');
     }
     await AbilityService.notice(party, [for (final o in players) if (o.id != uid) o.id],
-        '🏅 $uid ha completato un titolo ($total/2)');
+        '🏅 $uid ha completato un obiettivo ($total/${mine.length})');
     // la spilla della Gilda risuona per tutti
     await PartyService.party(party).set({'titleEvent': {'uid': uid, 'count': total, 'at': FieldValue.serverTimestamp()}},
         SetOptions(merge: true));
@@ -104,7 +125,11 @@ class TitleService {
     if (!active(st)) return null;
     final ref = playerRef(party, loser);
     final p = (await ref.get()).data();
-    final hidden = [for (final k in keysOf(p)) if (!keysOf(p, 'titlesRevealed').contains(k)) k];
+    // la missione non si svela: i bersagli restano segreti
+    final hidden = [
+      for (final k in keysOf(p))
+        if (k != TitleKey.caccia && !keysOf(p, 'titlesRevealed').contains(k)) k,
+    ];
     if (hidden.isEmpty) return null;
     final k = hidden[_rnd.nextInt(hidden.length)];
     await ref.set({'titlesRevealed': FieldValue.arrayUnion([k])}, SetOptions(merge: true));
@@ -135,7 +160,14 @@ class TitleService {
         'done': done.length,
         'percent': missing.isEmpty ? 100 : missing.map((t) => t.percent).reduce(max),
         'level': (u?['gameLevel'] as num?)?.toInt() ?? 1,
-        'titles': [for (final t in prog) {'name': t.def.name, 'done': done.contains(t.def.key), 'label': t.label}],
+        'titles': [
+          for (final t in prog)
+            {
+              'name': t.def.key == TitleKey.caccia ? '${t.def.name} (${huntOf(p.data()).join(', ')})' : t.def.name,
+              'done': done.contains(t.def.key),
+              'label': t.label,
+            },
+        ],
       });
       titles[p.id] = keysOf(p.data());
       final to = p.data()['santaFor'];

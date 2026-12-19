@@ -52,4 +52,33 @@ void main() {
     expect(titleProgress(TitleKey.sapiente, {'gameLevel': 4}, cluesInHand: 0, ctx: ctx).done, isFalse);
     expect(titleProgress(TitleKey.tesori, {}, cluesInHand: 3, ctx: ctx).done, isTrue);
   });
+
+  test('Trova e sconfiggi: quanti bersagli in base ai giocatori', () {
+    expect([for (final n in [2, 3, 4, 5, 6, 7, 8]) huntTargetsCount(n)], [1, 1, 1, 1, 2, 2, 3]);
+  });
+
+  test('Trova e sconfiggi: bersagli diversi da sé, ognuno cercato lo stesso numero di volte', () {
+    final uids = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
+    final h = assignHunts(uids, rnd: Random(3));
+    final hunted = <String, int>{};
+    for (final e in h.entries) {
+      expect(e.value.length, 3);
+      expect(e.value.contains(e.key), isFalse);
+      expect(e.value.toSet().length, 3);
+      for (final t in e.value) {
+        hunted[t] = (hunted[t] ?? 0) + 1;
+      }
+    }
+    expect(hunted.values.toSet(), {3});
+  });
+
+  test('Trova e sconfiggi: completata quando hai battuto tutti i bersagli', () {
+    const ctx = TitleContext(zonesInPlay: ['hub'], gymsInPlay: 0, players: 6);
+    final p1 = titleProgress(TitleKey.caccia, {'pvpBeaten': ['luca']}, cluesInHand: 0, ctx: ctx, huntTargets: ['luca', 'sara']);
+    expect(p1.done, isFalse);
+    expect(p1.label, '1/2 battuti');
+    final p2 = titleProgress(TitleKey.caccia, {'pvpBeaten': ['sara', 'luca', 'x']}, cluesInHand: 0, ctx: ctx,
+        huntTargets: ['luca', 'sara']);
+    expect(p2.done, isTrue);
+  });
 }

@@ -656,6 +656,12 @@ Dopo il secondo pilot (`pilot-2.md`, sezione 0) al tavolo le vie della vittoria 
 (dal vivo restano le vie, sotto). Regole pure in `lib/table/titles.dart`, servizio in `lib/services/title_service.dart`,
 scheda "I tuoi titoli" in `lib/widgets/titles_card.dart` (in cima alla Home).
 
+- **Trova e sconfiggi** (dicembre 2026): oltre ai 2 titoli ognuno riceve una missione, il terzo obiettivo: battere in PvP
+  (qualsiasi lotta tra giocatori) dei giocatori precisi, segreti. Quanti: metà dei giocatori per difetto meno 1, almeno 1
+  (`huntTargetsCount`: 3-5 → 1, 6-7 → 2, 8 → 3). Assegnati a rotazione (`assignHunts`): ognuno è cercato dallo stesso
+  numero di avversari. Sta in `titles` come terza chiave `caccia` (`kHuntTitle`), i bersagli in `huntTargets`; si
+  completa con `Users/{uid}.pvpBeaten`. Per vincere servono tutti e tre gli obiettivi. Non si svela vincendo in PvP.
+
 - A "Nuova partita" (`TableService.startGame`, stato `titleMode: true`) ognuno riceve 2 titoli (`assignTitles`): di
   gruppi diversi (Lotta, Esplorazione, Astuzia), al massimo uno difficile (Cacciatore di leggende, Fantasma); fino a 5
   giocatori tutti diversi, da 6 in su ogni titolo al massimo a 2. Su `Party/{codice}/players/{uid}`: `titles`,

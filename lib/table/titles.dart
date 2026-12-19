@@ -1,5 +1,5 @@
-/// I titoli segreti (pilot-2.md, sezione 0): a inizio partita ognuno ne riceve 2 di gruppi diversi; vince chi li
-/// completa per primo entrambi. Regole pure, senza Firestore: definizioni, avanzamento, assegnazione.
+/// I titoli segreti (pilot-2.md, sezione 0): a inizio partita ognuno ne riceve 2 di gruppi diversi, più la missione
+/// "Trova e sconfiggi" ([kHuntTitle]); vince chi completa per primo tutti e tre. Regole pure, senza Firestore: definizioni, avanzamento, assegnazione.
 ///
 /// Dati: `Party/{codice}/players/{uid}` -> { titles: [k1, k2], titlesDone: [...], titlesRevealed: [...] };
 /// contatori su `Users/{uid}`: gameBadges, pvpBeaten, legendaryBeaten, catchFamilies, zonesVisited, localsZones,
@@ -23,7 +23,8 @@ class TitleKey {
       magnate = 'magnate',
       scommettitore = 'scommettitore',
       fantasma = 'fantasma',
-      sapiente = 'sapiente';
+      sapiente = 'sapiente',
+      caccia = 'caccia'; // la missione "Trova e sconfiggi" (terzo obiettivo, dicembre 2026)
 }
 
 // ---- soglie (da tarare) --------------------------------------------------------------
@@ -65,7 +66,27 @@ const List<TitleDef> kTitles = [
   TitleDef(TitleKey.sapiente, 'Sapiente', TitleGroup.astuzia, 'Raggiungi il livello $kTitleLevel', easy: true),
 ];
 
+/// La missione "Trova e sconfiggi" (dicembre 2026): oltre ai 2 titoli ognuno riceve dei giocatori precisi da battere in
+/// PvP, segreti (loro non lo sanno). Quanti: metà dei giocatori per difetto meno 1, almeno 1 ([huntTargetsCount]).
+/// È il terzo obiettivo: per vincere servono i 2 titoli e la missione. Sta in `titles` come terza chiave; i bersagli in
+/// `Party/{codice}/players/{uid}.huntTargets`.
+const TitleDef kHuntTitle = TitleDef(TitleKey.caccia, 'Trova e sconfiggi', TitleGroup.lotta, 'Batti in PvP i giocatori che ti sono stati assegnati');
+
+/// Bersagli della missione per [players] giocatori: 3-5 → 1, 6-7 → 2, 8 → 3 (mai più degli avversari).
+int huntTargetsCount(int players) => min(max(1, players ~/ 2 - 1), max(0, players - 1));
+
+/// Bersagli a rotazione: in un ordine a caso ognuno caccia i [huntTargetsCount] che lo seguono, così ognuno è cercato
+/// dallo stesso numero di avversari. Restituisce uid → bersagli.
+Map<String, List<String>> assignHunts(List<String> uids, {Random? rnd}) {
+  final order = [...uids]..shuffle(rnd ?? Random());
+  final k = huntTargetsCount(order.length);
+  return {
+    for (var i = 0; i < order.length; i++) order[i]: [for (var j = 1; j <= k; j++) order[(i + j) % order.length]],
+  };
+}
+
 TitleDef? titleDef(String key) {
+  if (key == TitleKey.caccia) return kHuntTitle;
   for (final t in kTitles) {
     if (t.key == key) return t;
   }
@@ -85,7 +106,9 @@ class TitleProgress {
   final double ratio; // 0..1
   final bool done;
   final String label; // "2/4 medaglie"
-  const TitleProgress(this.def, this.ratio, this.done, this.label);
+  final String? detail; // al posto di def.howTo (la missione: i nomi dei bersagli)
+  const TitleProgress(this.def, this.ratio, this.done, this.label, {this.detail});
+  String get howTo => detail ?? def.howTo;
   int get percent => (ratio * 100).round();
 }
 
@@ -98,9 +121,18 @@ TitleProgress _count(TitleDef d, int have, int need, String what) {
 }
 
 /// Avanzamento di un titolo per [user] (`Users/{uid}`). [cluesInHand]: i suoi indizi in mano.
-TitleProgress titleProgress(String key, Map<String, dynamic>? user, {required int cluesInHand, required TitleContext ctx}) {
+/// [huntTargets]: i bersagli della missione "Trova e sconfiggi" (solo per [TitleKey.caccia]).
+TitleProgress titleProgress(String key, Map<String, dynamic>? user,
+    {required int cluesInHand, required TitleContext ctx, List<String> huntTargets = const []}) {
   final d = titleDef(key) ?? kTitles.first;
   switch (key) {
+    case TitleKey.caccia:
+      final beaten = _set(user?['pvpBeaten']);
+      final got = huntTargets.where(beaten.contains).length;
+      final need = max(1, huntTargets.length);
+      return TitleProgress(d, (got / need).clamp(0, 1).toDouble(), huntTargets.isNotEmpty && got >= huntTargets.length,
+          '$got/${huntTargets.length} battuti',
+          detail: 'Trova e batti in PvP: ${[for (final t in huntTargets) beaten.contains(t) ? '$t ✓' : t].join(', ')}');
     case TitleKey.campione:
       return _count(d, _set(user?['gameBadges']).length, min(kTitleBadges, max(1, ctx.gymsInPlay)), 'medaglie');
     case TitleKey.duellante:

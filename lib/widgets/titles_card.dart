@@ -81,7 +81,7 @@ class _TitlesCardState extends State<TitlesCard> {
     final others = [for (final p in players.keys) if (p != me) p]..sort();
     return DropCard(
       colors: _colors,
-      label: 'I tuoi titoli · ${done.length}/2',
+      label: 'I tuoi obiettivi · ${done.length}/${prog.length}',
       labelOnTop: true,
       onTap: () => setState(() => _open = !_open),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -89,7 +89,7 @@ class _TitlesCardState extends State<TitlesCard> {
         Row(children: [
           Expanded(
             child: Text(
-              'Vince chi li completa per primo entrambi.${days == null ? '' : ' Giorno $day di $days.'}',
+              'Vince chi li completa per primo tutti.${days == null ? '' : ' Giorno $day di $days.'}',
               style: TextStyle(color: Pal.sub, fontSize: 11),
             ),
           ),
@@ -100,8 +100,8 @@ class _TitlesCardState extends State<TitlesCard> {
           Text('Gli altri', style: const TextStyle(fontWeight: FontWeight.w800)),
           for (final o in others) _other(o, players[o]),
           const SizedBox(height: 4),
-          Text('Quando qualcuno completa un titolo la spilla della Gilda risuona. Vincendo in PvP scopri un titolo '
-              'dell’avversario. A fine partita si svelano tutti.',
+          Text('Quando qualcuno completa un titolo o la missione la spilla della Gilda risuona. Vincendo in PvP scopri un '
+              'titolo dell’avversario (la missione no: chi cerchi resta segreto). A fine partita si svela tutto.',
               style: TextStyle(color: Pal.sub, fontSize: 11)),
         ],
       ]),
@@ -125,7 +125,7 @@ class _TitlesCardState extends State<TitlesCard> {
             const SizedBox(width: 4),
             Text(done ? 'Completato' : t.label, style: TextStyle(color: Pal.sub, fontSize: 12, fontWeight: FontWeight.w700)),
           ]),
-          Text(t.def.howTo, style: TextStyle(color: Pal.sub, fontSize: 11)),
+          Text(t.howTo, style: TextStyle(color: Pal.sub, fontSize: 11)),
           const SizedBox(height: 4),
           ClipRRect(
             borderRadius: BorderRadius.circular(6),
@@ -141,12 +141,13 @@ class _TitlesCardState extends State<TitlesCard> {
 
   Widget _other(String uid, Map<String, dynamic>? p) {
     final done = TitleService.keysOf(p, 'titlesDone').length;
+    final total = TitleService.keysOf(p).length;
     final seen = [for (final k in TitleService.keysOf(p, 'titlesRevealed')) titleDef(k)?.name ?? k];
     return Padding(
       padding: const EdgeInsets.only(top: 4),
       child: Row(children: [
         Expanded(child: Text(uid, style: const TextStyle(fontWeight: FontWeight.w700))),
-        for (var i = 0; i < 2; i++)
+        for (var i = 0; i < total; i++)
           Icon(i < done ? Icons.emoji_events : Icons.emoji_events_outlined, size: 16, color: i < done ? _colors.first : Pal.sub),
         if (seen.isNotEmpty) ...[
           const SizedBox(width: 6),
