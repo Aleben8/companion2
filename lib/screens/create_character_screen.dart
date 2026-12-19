@@ -154,7 +154,7 @@ class _CreateCharacterScreenState extends State<CreateCharacterScreen> {
                       color: _family == f.key ? typeColors(f.types.first).first : Pal.line, width: _family == f.key ? 2.5 : 1),
                 ),
                 child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Icon(f.icon, color: typeColors(f.types.first).first, size: 28),
+                  FamilyIcon(f, size: 40, fallbackColor: typeColors(f.types.first).first),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

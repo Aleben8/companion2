@@ -16,6 +16,7 @@ import '../table/zones.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/drop.dart';
+import 'inventory_screen.dart' show ItemImage;
 
 /// Emporio. Al tavolo si apre dalla tab Tavolo (bottone "Emporio" in "La tua posizione"); dal vivo anche dalla Borsa.
 /// Il crafting è uscito dal gioco (pilot-2.md 4.2).
@@ -246,12 +247,7 @@ class _ShopBodyState extends State<_ShopBody> {
         border: Border.all(color: item.colors.first, width: 2),
       ),
       child: Row(children: [
-        Container(
-          width: 44,
-          height: 44,
-          decoration: BoxDecoration(shape: BoxShape.circle, gradient: LinearGradient(colors: item.colors)),
-          child: Icon(item.icon, color: Colors.white),
-        ),
+        ItemImage(item, size: 48),
         const SizedBox(width: 10),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

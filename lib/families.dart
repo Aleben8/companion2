@@ -18,7 +18,7 @@ class FamilyDef {
   final List<String> types; // tipi della famiglia (chiavi come in kTypes)
   final String? home; // zona di casa (id di kZones), null per Acciaio, Arcano e Notte
   final List<String> abilities; // attiva A, attiva B, passiva, poi quelle della prima versione del suo tipo
-  final IconData icon; // segnaposto finché non arrivano le icone
+  final IconData icon; // di riserva, se manca l'immagine (vedi FamilyIcon)
   const FamilyDef(this.key, this.name, this.types, this.home, this.abilities, this.icon);
 }
 
@@ -44,6 +44,22 @@ const List<FamilyDef> kFamilies = [
   FamilyDef(Fam.notte, 'Notte', ['Veleno', 'Buio'], null, [Ab.secrezione, Ab.borseggio, Ab.immunita, Ab.escaTossica, Ab.imboscata, Ab.ombra], Icons.dark_mode),
   FamilyDef(Fam.comune, 'Comune', ['Normale', 'Lotta'], 'hub', [Ab.racimolare, Ab.sfida, Ab.clienteAbituale, Ab.distrazione, Ab.pugnoDiFerro, Ab.tenacia], Icons.groups),
 ];
+
+/// Icona della famiglia (assets/images/icons/famiglie/<key>.png, dicembre 2026); se manca, l'icona di riserva.
+class FamilyIcon extends StatelessWidget {
+  final FamilyDef family;
+  final double size;
+  final Color? fallbackColor;
+  const FamilyIcon(this.family, {super.key, this.size = 28, this.fallbackColor});
+
+  @override
+  Widget build(BuildContext context) => Image.asset(
+        'assets/images/icons/famiglie/${family.key}.png',
+        width: size,
+        height: size,
+        errorBuilder: (_, __, ___) => Icon(family.icon, size: size, color: fallbackColor),
+      );
+}
 
 FamilyDef? familyDef(String? key) {
   for (final f in kFamilies) {

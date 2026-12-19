@@ -574,7 +574,7 @@ Widget _familyLine(Map<String, dynamic> pk) {
     child: Wrap(spacing: 8, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
       for (final f in fams)
         Row(mainAxisSize: MainAxisSize.min, children: [
-          Icon(f.icon, size: 16, color: typeColors(f.types.first).first),
+          FamilyIcon(f, size: 22, fallbackColor: typeColors(f.types.first).first),
           const SizedBox(width: 4),
           Text('Famiglia ${f.name}', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12)),
         ]),
