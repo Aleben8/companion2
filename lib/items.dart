@@ -99,7 +99,8 @@ class ItemDef {
 
 // Le nuove immagini (dicembre 2026): Cristallo di fumo, del potere, del richiamo, risonatore, Fiore della rinascita,
 // Pozione di cura, Trappola, Prisma; poi Cristallo dell'energia, del vigore, di guardia, Pozione di cura maggiore,
-// Fiore purificante, MT, Anima Zenit. Qui gli strumenti che aspettano ancora la loro.
+// Fiore purificante, MT, Anima Zenit; poi Lente, Cristallo cercatore, Allarme, Cristallo del cielo, Passo felpato,
+// Cristallo del tempo, Chiave, Bussola, Biglietto. Qui gli strumenti che aspettano ancora la loro.
 const Set<ItemId> _newArtPending = {};
 
 // ---- Regole numeriche (modificale qui) -------------------------------------
