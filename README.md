@@ -1039,12 +1039,13 @@ Con la partita avviata la tab Tavolo (`TableTab._tableView`) mostra solo, dall'a
    **"Le tue tracce qui"** con le orme (`assets/images/icons/orma.png`, una per livello: debole, chiara, evidente; vuote in
    bianco trasparente). Toccandolo: regole del settore, emporio più vicino, le tue tracce nella zona (`MyTracesHere`).
    La striscia della posizione in cima alla home (`PositionStrip`) al tavolo non compare in questa tab.
-3. **Stato** (`_statusRow`): a sinistra verde **"Puoi agire"** o grigio **"Sei in attesa…"** (con "mancano N giocatori");
+3. **Stato** (`_statusRow`): "Azioni" sopra, poi una riga sottile attaccata ai bordi dello schermo (sul telefono). A sinistra verde **"Puoi agire"** o grigio **"Sei in attesa…"** (con "mancano N giocatori");
    toccandolo, chi si aspetta e perché (`_statusInfo`). Al centro le **azioni** della fase (piene quelle che hai, rosse
    quelle perse). A destra **Riposati**.
 4. **Sei schede** (`_actionGrid`): Movimento, Borsa (strumenti ed emporio), Lotta (sfida nella regione, capopalestra,
    Campione, leggendari), Cerca (indizi, tracce, azioni del settore), Locali, Abilità. Ognuna apre un pannello dal basso;
    se da Lotta o Abilità parte una lotta, il pannello si chiude da solo (`_goBattle`). Icone provvisorie.
+   Tutti i bottoni della tab hanno un solo colore (`kTableButtonColors`); solo lo stato è verde o grigio.
 5. **Ho concluso la fase**, poi gli eventi della tua zona, il Titolo alla Gilda, i tuoi indizi, la Corsa al titolo, il
    manuale e gli strumenti del Master.
 

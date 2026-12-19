@@ -44,6 +44,9 @@ import '../widgets/race_card.dart';
 
 int _i(dynamic v) => v is num ? v.toInt() : 0;
 
+/// Un solo colore per tutti i bottoni della tab Tavolo (stato verde/grigio a parte).
+const kTableButtonColors = [Pal.accent, Color(0xFF9C7BE0)];
+
 /// Tab "Tavolo": turni, azioni, posizione, eventi di zona e mappa a settori.
 class TableTab extends StatefulWidget {
   /// Chiamata quando si sfida un leggendario (apre la battaglia).
@@ -886,14 +889,18 @@ class _TableTabState extends State<TableTab> {
       if (locals != null) _localsCard(locals, me),
       _localsRequests(),
       _placeHeader(pos, st, me),
-      const SizedBox(height: 14),
+      const SizedBox(height: 18),
       if (kTableTurns)
         (st['order'] is List ? _turnCard(st, me) : const SizedBox.shrink())
       else
         _statusRow(st, user, me),
-      const SizedBox(height: 14),
+      const SizedBox(height: 22),
       _actionGrid(st, user, pos, me),
-      if (!kTableTurns) ...[const SizedBox(height: 12), _concludeButton(st, user, me)],
+      if (!kTableTurns) ...[
+        const SizedBox(height: 22),
+        // le schede hanno 9 di margine ai lati: Ho concluso si allinea con loro
+        Padding(padding: const EdgeInsets.symmetric(horizontal: 9), child: _concludeButton(st, user, me)),
+      ],
       // eventi della tua zona e il Titolo alla Gilda
       if (pos != null) ...[
         ..._eventCards(events, st, pos, me, onlyHere: true, inCard: true),
@@ -1012,105 +1019,104 @@ class _TableTabState extends State<TableTab> {
     final waitBlock = actBlock(state: st, user: user, uid: me, kind: ActKind.wait);
     final pending = user?['wildEncounter'] is Map || user?['spotted'] is Map;
     final restOn = waitBlock == null && !pending && !_busy;
-    const restColors = [Color(0xFF5B6B8C), Color(0xFF9AA8C7)];
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        // verde: puoi agire; grigio: sei in attesa. Toccandolo: chi si aspetta e perché
-        Expanded(
-          child: GestureDetector(
-            onTap: () => _statusInfo(st, user, me),
-            child: Column(children: [
-              AnimatedContainer(
-                duration: const Duration(milliseconds: 250),
-                height: 48,
-                alignment: Alignment.center,
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-                decoration: BoxDecoration(
-                  color: canAct ? Pal.ok : Pal.neutral.first,
-                  borderRadius: BorderRadius.circular(16),
-                  boxShadow: [
-                    BoxShadow(color: (canAct ? Pal.ok : Pal.neutral.first).withOpacity(0.35), blurRadius: 10, offset: const Offset(0, 4)),
-                  ],
-                ),
-                child: Text(canAct ? 'Puoi agire' : 'Sei in attesa…',
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w800)),
-              ),
-              if (!canAct && others > 0)
-                Padding(
-                  padding: const EdgeInsets.only(top: 4),
-                  child: Text(others == 1 ? 'manca 1 giocatore' : 'mancano $others giocatori',
-                      style: TextStyle(color: Pal.sub, fontSize: 11, fontWeight: FontWeight.w600)),
-                ),
-            ]),
-          ),
+    final edge = MediaQuery.of(context).size.width < 700; // su telefono attaccati ai bordi dello schermo
+    const h = 38.0;
+    final pill = GestureDetector(
+      onTap: () => _statusInfo(st, user, me),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 250),
+        height: h,
+        alignment: Alignment.center,
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        decoration: BoxDecoration(
+          color: canAct ? Pal.ok : Pal.neutral.first,
+          borderRadius: edge
+              ? const BorderRadius.horizontal(right: Radius.circular(14))
+              : BorderRadius.circular(14),
         ),
-        const SizedBox(width: 10),
-        // le tue azioni: piene quelle che hai, rosse quelle perse
-        GestureDetector(
-          onTap: () => _statusInfo(st, user, me),
-          child: Column(children: [
-            Text('Azioni', style: TextStyle(color: Pal.sub, fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 0.5)),
-            const SizedBox(height: 6),
-            Row(mainAxisSize: MainAxisSize.min, children: [
-              for (var i = 0; i < per; i++)
-                Container(
-                  width: 20,
-                  height: 20,
-                  margin: const EdgeInsets.symmetric(horizontal: 3),
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: i < per - used ? Pal.accent : (i >= per - lostNow ? Pal.bad.withOpacity(0.25) : Pal.line),
-                    border: i >= per - lostNow && i >= per - used ? Border.all(color: Pal.bad, width: 1.5) : null,
-                  ),
-                ),
-            ]),
+        child: FittedBox(
+          child: Text(canAct ? 'Puoi agire' : 'Sei in attesa…',
+              style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w800)),
+        ),
+      ),
+    );
+    final rest = Opacity(
+      opacity: restOn ? 1 : 0.45,
+      child: GestureDetector(
+        onTap: !restOn
+            ? (waitBlock == null ? null : () => snack(context, waitBlock))
+            : () async {
+                if (!await _confirm('Riposati?',
+                    'Usi 1 azione per non fare nulla: recuperi $kWaitHp PS e $kWaitEnergy energie.', 'Mi riposo')) {
+                  return;
+                }
+                await _run(() async {
+                  final msg = await TableService.waitInPlace(_party!, me);
+                  if (mounted) snack(context, msg);
+                });
+              },
+        child: Container(
+          height: h,
+          alignment: Alignment.center,
+          padding: const EdgeInsets.symmetric(horizontal: 6),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(colors: kTableButtonColors),
+            borderRadius:
+                edge ? const BorderRadius.horizontal(left: Radius.circular(14)) : BorderRadius.circular(14),
+          ),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            const Text('Riposati', style: TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w800, height: 1.1)),
+            FittedBox(
+              child: Text('1 azione · +$kWaitHp PS, +$kWaitEnergy energie',
+                  style: TextStyle(color: Colors.white.withOpacity(0.85), fontSize: 9.5, height: 1.1)),
+            ),
           ]),
         ),
-        const SizedBox(width: 10),
-        // Riposati (era "Stai fermo"): 1 azione, +PS ed energie
-        Expanded(
-          child: Opacity(
-            opacity: restOn ? 1 : 0.45,
-            child: GestureDetector(
-              onTap: !restOn
-                  ? (waitBlock == null ? null : () => snack(context, waitBlock))
-                  : () async {
-                      if (!await _confirm('Riposati?',
-                          'Usi 1 azione per non fare nulla: recuperi $kWaitHp PS e $kWaitEnergy energie.', 'Mi riposo')) {
-                        return;
-                      }
-                      await _run(() async {
-                        final msg = await TableService.waitInPlace(_party!, me);
-                        if (mounted) snack(context, msg);
-                      });
-                    },
-              child: Container(
-                height: 48,
-                alignment: Alignment.center,
-                padding: const EdgeInsets.symmetric(horizontal: 6),
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(colors: restColors),
-                  borderRadius: const BorderRadius.only(
-                    topLeft: Radius.circular(22),
-                    bottomRight: Radius.circular(22),
-                    topRight: Radius.circular(8),
-                    bottomLeft: Radius.circular(8),
-                  ),
-                  boxShadow: [BoxShadow(color: restColors.first.withOpacity(0.3), blurRadius: 10, offset: const Offset(0, 4))],
-                ),
-                child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  const Text('Riposati', style: TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w800)),
-                  FittedBox(
-                    child: Text('1 azione · +$kWaitHp PS, +$kWaitEnergy energie',
-                        style: TextStyle(color: Colors.white.withOpacity(0.85), fontSize: 10)),
-                  ),
-                ]),
-              ),
+      ),
+    );
+    final dots = GestureDetector(
+      onTap: () => _statusInfo(st, user, me),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        for (var i = 0; i < per; i++)
+          Container(
+            width: 18,
+            height: 18,
+            margin: const EdgeInsets.symmetric(horizontal: 4),
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: i < per - used ? Pal.accent : (i >= per - lostNow ? Pal.bad.withOpacity(0.25) : Pal.line),
+              border: i >= per - lostNow && i >= per - used ? Border.all(color: Pal.bad, width: 1.5) : null,
             ),
           ),
-        ),
       ]),
+    );
+    final row = Row(children: [
+      Expanded(child: pill),
+      const SizedBox(width: 14),
+      dots,
+      const SizedBox(width: 14),
+      Expanded(child: rest),
+    ]);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      // "Azioni" sopra tutto, poi la riga: attesa · pallini · Riposati
+      Text('Azioni',
+          textAlign: TextAlign.center,
+          style: TextStyle(color: Pal.sub, fontSize: 13, fontWeight: FontWeight.w700, letterSpacing: 1)),
+      const SizedBox(height: 6),
+      if (edge)
+        // la pagina ha 16 di margine: la riga lo scavalca per toccare i bordi dello schermo
+        SizedBox(
+          height: h,
+          child: OverflowBox(minWidth: 0, maxWidth: MediaQuery.of(context).size.width, child: row),
+        )
+      else
+        row,
+      if (!canAct && others > 0)
+        Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: Text(others == 1 ? 'manca 1 giocatore' : 'mancano $others giocatori',
+              style: TextStyle(color: Pal.sub, fontSize: 11, fontWeight: FontWeight.w600)),
+        ),
       if (lostNext > 0)
         Padding(
           padding: const EdgeInsets.only(top: 8),
@@ -1182,51 +1188,49 @@ class _TableTabState extends State<TableTab> {
   /// Le 6 schede delle azioni. Icone provvisorie: da sostituire con quelle fornite.
   Widget _actionGrid(Map<String, dynamic> st, Map<String, dynamic>? user, Map? pos, String me) {
     final shopHere = pos != null && tableShopClosedReason(pos) == null;
-    Widget tile(String label, String sub, Widget icon, List<Color> colors, VoidCallback onTap) => Expanded(
+    const colors = kTableButtonColors;
+    Widget tile(String label, String sub, Widget icon, VoidCallback onTap) => Expanded(
           child: GestureDetector(
             onTap: onTap,
             child: Container(
-              height: 104,
-              margin: const EdgeInsets.symmetric(horizontal: 5),
-              padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
+              height: 86,
+              margin: const EdgeInsets.symmetric(horizontal: 9),
+              padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6),
               decoration: BoxDecoration(
                 gradient: LinearGradient(colors: colors, begin: Alignment.topLeft, end: Alignment.bottomRight),
                 borderRadius: BorderRadius.circular(20),
                 boxShadow: [BoxShadow(color: colors.first.withOpacity(0.35), blurRadius: 10, offset: const Offset(0, 4))],
               ),
               child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                SizedBox(height: 32, child: Center(child: icon)),
-                const SizedBox(height: 6),
+                SizedBox(height: 26, child: Center(child: icon)),
+                const SizedBox(height: 4),
                 FittedBox(
-                  child: Text(label, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 14)),
+                  child: Text(label, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 13)),
                 ),
                 Text(sub,
                     textAlign: TextAlign.center,
                     maxLines: 2,
-                    style: TextStyle(color: Colors.white.withOpacity(0.88), fontSize: 10.5, height: 1.2)),
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(color: Colors.white.withOpacity(0.88), fontSize: 10, height: 1.15)),
               ]),
             ),
           ),
         );
-    Icon ic(IconData i) => Icon(i, color: Colors.white, size: 30);
+    Icon ic(IconData i) => Icon(i, color: Colors.white, size: 24);
     void sheet(TableSheet s) => showTableSheet(context, s, party: _party!, me: me);
     return Column(children: [
       Row(children: [
-        tile('Movimento', 'settori e regioni', ic(Icons.directions_walk), const [Color(0xFF4F8FE0), Color(0xFF7FB8F0)],
-            () => sheet(TableSheet.movement)),
+        tile('Movimento', 'settori e regioni', ic(Icons.directions_walk), () => sheet(TableSheet.movement)),
         tile('Borsa', shopHere ? 'qui c’è l’emporio' : 'strumenti ed emporio',
-            Image.asset('assets/images/borsa.png', width: 30, height: 30, color: Colors.white), Pal.gold,
+            Image.asset('assets/images/borsa.png', width: 24, height: 24, color: Colors.white),
             () => sheet(TableSheet.tools)),
-        tile('Lotta', 'sfide e capopalestra', ic(Icons.sports_mma), typeColors('Lotta'), () => _openFight(me)),
+        tile('Lotta', 'sfide e capopalestra', ic(Icons.sports_mma), () => _openFight(me)),
       ]),
-      const SizedBox(height: 10),
+      const SizedBox(height: 18),
       Row(children: [
-        tile('Cerca', 'indizi, tracce, azioni del settore', ic(Icons.travel_explore),
-            const [Color(0xFF8E6BD8), Color(0xFFD08AE0)], () => sheet(TableSheet.explore)),
-        tile('Locali', 'parla con chi vive qui', ic(Icons.record_voice_over), const [Color(0xFF00897B), Color(0xFF4DB6AC)],
-            () => sheet(TableSheet.locals)),
-        tile('Abilità', 'del tuo Pokémon', ic(Icons.auto_awesome), const [Color(0xFF1976D2), Color(0xFF4FC3F7)],
-            () => _openAbilities()),
+        tile('Cerca', 'indizi, tracce, settore', ic(Icons.travel_explore), () => sheet(TableSheet.explore)),
+        tile('Locali', 'parla con chi vive qui', ic(Icons.record_voice_over), () => sheet(TableSheet.locals)),
+        tile('Abilità', 'del tuo Pokémon', ic(Icons.auto_awesome), () => _openAbilities()),
       ]),
     ]);
   }
@@ -1242,8 +1246,8 @@ class _TableTabState extends State<TableTab> {
               ? 'Ho concluso la fase · ${why.toLowerCase()}'
               : 'Ho concluso la fase',
       icon: Icons.check_circle_outline,
-      colors: Pal.gold,
-      height: 46,
+      colors: kTableButtonColors,
+      height: 42,
       busy: _busy,
       onTap: why != null || user?['wildEncounter'] is Map || user?['spotted'] is Map
           ? null
@@ -1312,7 +1316,7 @@ class _TableTabState extends State<TableTab> {
                 DropButton(
                   label: 'Sfida un giocatore della regione',
                   icon: Icons.sports_mma,
-                  colors: typeColors('Lotta'),
+                  colors: kTableButtonColors,
                   height: 46,
                   onTap: () => _challengeInRegion(me),
                 ),
