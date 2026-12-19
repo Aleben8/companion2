@@ -38,7 +38,6 @@ import '../widgets/drop.dart';
 import '../widgets/game_manual.dart';
 import '../widgets/game_popups.dart';
 import '../widgets/game_status.dart';
-import '../widgets/hp_crescent.dart';
 import 'here_sectors.dart';
 import '../widgets/resonance.dart';
 import '../widgets/race_card.dart';
@@ -47,6 +46,9 @@ int _i(dynamic v) => v is num ? v.toInt() : 0;
 
 /// Un solo colore per tutti i bottoni della tab Tavolo (stato verde/grigio a parte).
 const kTableButtonColors = [kTableDark, kTableDark];
+
+/// Il colore scuro dei bottoni del Tavolo.
+const kTableDark = Color(0xFF292D32);
 
 /// Tab "Tavolo": turni, azioni, posizione, eventi di zona e mappa a settori.
 class TableTab extends StatefulWidget {
@@ -946,12 +948,7 @@ class _TableTabState extends State<TableTab> {
           borderRadius: BorderRadius.circular(22),
           boxShadow: [BoxShadow(color: colors.first.withOpacity(0.35), blurRadius: 14, offset: const Offset(0, 5))],
         ),
-        child: Row(children: [
-          // il tuo Pokémon con PS ed energie a mezzaluna, in alto a sinistra
-          const Align(alignment: Alignment.topLeft, child: HpCrescent(size: 100)),
-          const SizedBox(width: 6),
-          Expanded(
-            child: Column(children: [
+        child: Column(children: [
           Text(z.name,
               textAlign: TextAlign.center,
               style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w800, letterSpacing: 1)),
@@ -973,8 +970,6 @@ class _TableTabState extends State<TableTab> {
           Text('Le tue tracce qui', style: soft.copyWith(fontSize: 13, color: Colors.white)),
           const SizedBox(height: 4),
           FittedBox(child: _PawRow(party: _party!, me: me, pos: pos, round: round)),
-            ]),
-          ),
         ]),
       ),
     );
