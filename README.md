@@ -290,6 +290,17 @@ Tavolo): non puoi muoverti né cercare finché non decidi. **Decidi tu per primo
   partita.
   Codice: `TableService.requestLocals`, `sectorAction`, `answerCheck` (richieste in `Party/{codice}/localsRequests`, risposta su
   `Users/{uid}.localsInfo`).
+- **Racconto e voto del tavolo** (`prove-voto-timer.md` 1, dicembre 2026; solo al tavolo, dal vivo per ora no). Prima
+  dell'approvazione chi fa la prova racconta in una frase cosa fa (senza dire dove si trova) e gli altri votano entro
+  **15 secondi** 👍 (+1 al dado), 👎 (−1) o Passa; il totale va da −3 a +3. Non votano chi fa la prova e chi è in lotta;
+  nessuna ricompensa per chi vota. I voti sono **pubblici** ("Sara 👍, Luca 👎, Giulia —") e sono **gettoni**: 6 👍 e 3 👎
+  a inizio partita, finiti tutti e due la Gilda ne dà 4 e 4 (popup "Nuovi voti"). La spilla pulsa durante il voto.
+  Codice: costanti e regole in `lib/table/votes.dart`; la richiesta ha `voters`, `votes: {uid: 1|-1|0}`, `voteUntil`
+  (millisecondi), poi `voteClosed`, `voteMod`, `baseCd` e `cd` già corretta (`TableService._openVote`, `castVote`,
+  `closeVote`: transazioni, il gettone si scala al voto). I gettoni stanno in `Party/{codice}/players/{uid}.votesUp`,
+  `votesDown`, `votesRefill` (contatore delle ricariche), scritti a "Nuova partita". L'approvatore riceve il popup solo a
+  voto chiuso (`answerCheck` rifiuta prima); il voto si chiude quando hanno votato tutti o allo scadere del tempo (ogni
+  telefono prova a chiuderlo). Popup: `VotePanel` (chi vota), `MyVotePanel` (chi fa la prova), in `game_popups.dart`.
 
 ### Proposta per il futuro (non fatta): una mappa con più settori
 

@@ -276,8 +276,8 @@ class _ExploreSheetState extends State<_ExploreSheet> {
       });
 
   Future<void> _locals() => _run(() async {
-        await TableService.requestLocals(widget.party, widget.me);
-        if (mounted) snack(context, 'Tira il dado: un altro giocatore ti dirà se hai superato la CD');
+        final msg = await TableService.requestLocals(widget.party, widget.me);
+        if (mounted) snack(context, msg);
       });
 
   /// Bottone di un'azione con il motivo per cui non si può fare (se non si può).

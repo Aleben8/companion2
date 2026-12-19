@@ -19,6 +19,7 @@ import '../services/table_service.dart';
 import '../table/events.dart';
 import '../table/phases.dart';
 import '../table/sectors.dart';
+import '../table/votes.dart';
 import '../table/zones.dart';
 import '../theme.dart';
 import 'abilities_card.dart';
@@ -295,7 +296,21 @@ class _GamePopupsWatcherState extends State<GamePopupsWatcher> {
     _partySub?.cancel();
     _playersSub?.cancel();
     _betsSub?.cancel();
+    for (final t in _voteTimers.values) {
+      t.cancel();
+    }
     super.dispose();
+  }
+
+  /// Il voto di una prova si chiude allo scadere del tempo: ogni telefono lo prova (la chiusura è una transazione).
+  final Map<String, Timer> _voteTimers = {};
+  void _scheduleVoteClose(String party, String id, Map<String, dynamic> r) {
+    if (_voteTimers.containsKey(id)) return;
+    final until = voteUntilOf(r) ?? DateTime.now();
+    final wait = until.difference(DateTime.now()) + const Duration(milliseconds: 600);
+    _voteTimers[id] = Timer(wait.isNegative ? Duration.zero : wait, () {
+      TableService.closeVote(party, id).catchError((Object e) => debugPrint('closeVote: $e'));
+    });
   }
 
   void _later(VoidCallback f) => WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -323,6 +338,16 @@ class _GamePopupsWatcherState extends State<GamePopupsWatcher> {
         });
         _playersSub = PartyService.watchPlayers(party).listen((q) {
           _players = [for (final d in q.docs) d.data()];
+          // ricarica dei voti delle prove: finiti 👍 e 👎 la Gilda ne dà di nuovi
+          final refill = _i(q.docs.where((d) => d.id == _uid).firstOrNull?.data()['votesRefill']);
+          if (kTableMode && refill > 0) {
+            _later(() => showGamePopup(context,
+                key: 'votesRefill:$party:$refill',
+                title: 'Nuovi voti',
+                colors: kVoteColors,
+                content: (context, close) =>
+                    const Text('La Gilda ti ha dato nuovi voti: $kVotesRefill 👍 e $kVotesRefill 👎.')));
+          }
           _checkAllReady(party);
         });
         // fine partita: classifica e Babbo Natale segreto svelato
@@ -349,6 +374,28 @@ class _GamePopupsWatcherState extends State<GamePopupsWatcher> {
                   colors: itemDef(ItemId.quadrifoglio).colors,
                   content: (context, close) => CloverCheck(party: party, id: r.id, data: r.data(), me: _uid, close: close)));
               continue;
+            }
+            // voto del tavolo (prove-voto-timer.md 1): chi fa la prova racconta, gli altri votano; l'approvatore aspetta
+            final voters = r.data()['voters'];
+            if (voters is List && voters.isNotEmpty) {
+              final rd = r.data();
+              if (rd['uid'] == _uid) {
+                _later(() => showGamePopup(context,
+                    key: 'myvote:${r.id}',
+                    title: 'Il tavolo vota',
+                    colors: kVoteColors,
+                    content: (context, close) => MyVotePanel(party: party, id: r.id, close: close)));
+              } else if (voters.contains(_uid) && voteOpen(rd, DateTime.now()) && (rd['votes'] as Map?)?[_uid] == null) {
+                _later(() => showGamePopup(context,
+                    key: 'vote:${r.id}',
+                    title: 'Prova: vota!',
+                    colors: kVoteColors,
+                    content: (context, close) => VotePanel(party: party, id: r.id, me: _uid, close: close)));
+              }
+              if (rd['voteClosed'] != true) {
+                _scheduleVoteClose(party, r.id, rd);
+                continue;
+              }
             }
             if (r.data()['approver'] != _uid || r.data()['failed'] == true) continue;
             // tocca a te approvare una prova
@@ -695,6 +742,9 @@ class CheckAnswer extends StatelessWidget {
                 ? '🍀 Ha usato un Quadrifoglio: guarda il nuovo tiro al tavolo e rispondi.'
                 : 'Guarda il suo tiro al tavolo e rispondi.',
             style: TextStyle(color: Pal.sub, fontSize: 12)),
+        if (data['voteMod'] is num)
+          Text('Voti del tavolo: ${modLabel((data['voteMod'] as num).toInt())} (già nella CD)',
+              style: TextStyle(color: Pal.sub, fontSize: 12)),
         _PopupButton(label: 'No', icon: Icons.close, colors: const [Color(0xFF8C8C8C), Color(0xFFBDBDBD)], close: close, action: () => answer(false)),
         _PopupButton(label: cd == null ? 'Sì' : 'Sì, $cd o più', icon: Icons.check, colors: Pal.gold, close: close, action: () => answer(true)),
         if (locals && cd != null)
@@ -734,4 +784,174 @@ class CloverCheck extends StatelessWidget {
           action: () => TableService.answerCheckClover(party, id, me, use: false)),
     ]);
   }
+}
+
+// ------------------------------------------------- voto del tavolo sulle prove (prove-voto-timer.md 1)
+
+const kVoteColors = [Color(0xFF6750A4), Color(0xFFB3A3E0)];
+
+/// Il nome della prova per il voto ("Parla con i locali", "Seguire le tracce"…): non rivela il luogo.
+String checkLabel(Map<String, dynamic> r) {
+  final k = r['kind'] as String?;
+  return k == null || k == 'locals' ? 'Parla con i locali' : SectorAction.label(k);
+}
+
+/// Si ridisegna ogni secondo (per il tempo del voto che scende).
+class _Ticking extends StatefulWidget {
+  final WidgetBuilder builder;
+  const _Ticking({required this.builder});
+  @override
+  State<_Ticking> createState() => _TickingState();
+}
+
+class _TickingState extends State<_Ticking> {
+  late final Timer _t = Timer.periodic(const Duration(seconds: 1), (_) {
+    if (mounted) setState(() {});
+  });
+  @override
+  void initState() {
+    super.initState();
+    _t;
+  }
+
+  @override
+  void dispose() {
+    _t.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.builder(context);
+}
+
+/// La prova [id] dal vivo (null quando è finita e cancellata).
+Widget _requestLive(String party, String id, Widget Function(BuildContext, Map<String, dynamic>?) builder) =>
+    StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+      stream: TableService.watchLocalsRequests(party),
+      builder: (context, snap) {
+        if (!snap.hasData) return const Padding(padding: EdgeInsets.all(12), child: LinearProgressIndicator());
+        final d = snap.data!.docs.where((d) => d.id == id).firstOrNull;
+        return builder(context, d?.data());
+      },
+    );
+
+/// Secondi rimasti e barra del tempo.
+Widget _voteClock(Map<String, dynamic> r) => _Ticking(builder: (context) {
+      final until = voteUntilOf(r);
+      final left = until == null ? 0 : until.difference(DateTime.now()).inMilliseconds / 1000;
+      final secs = left.clamp(0, kVoteSeconds).ceil();
+      return Padding(
+        padding: const EdgeInsets.only(top: 8),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(4),
+            child: LinearProgressIndicator(
+                value: (left / kVoteSeconds).clamp(0.0, 1.0).toDouble(), minHeight: 6, color: kVoteColors.first),
+          ),
+          const SizedBox(height: 2),
+          Text(secs > 0 ? '$secs s' : 'tempo scaduto', textAlign: TextAlign.right, style: TextStyle(color: Pal.sub, fontSize: 11)),
+        ]),
+      );
+    });
+
+/// A fine voto: chi ha votato cosa e il modificatore.
+Widget _voteResult(Map<String, dynamic> r) {
+  final mod = (r['voteMod'] as num?)?.toInt() ?? voteModOf(r['votes'] as Map?);
+  return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+    Text(voteLine(r), style: const TextStyle(fontWeight: FontWeight.w700)),
+    Text('Modificatore: ${modLabel(mod)}', style: TextStyle(color: Pal.sub, fontSize: 12)),
+  ]);
+}
+
+/// Chi vota: "Marco fa una prova: Parla con i locali", 👍 / 👎 / Passa e i voti che ti restano.
+class VotePanel extends StatelessWidget {
+  final String party, id, me;
+  final VoidCallback? close;
+  const VotePanel({super.key, required this.party, required this.id, required this.me, this.close});
+
+  @override
+  Widget build(BuildContext context) => _requestLive(party, id, (context, r) {
+        if (r == null) return const Text('La prova è già conclusa.');
+        final mine = (r['votes'] as Map?)?[me];
+        final open = voteOpen(r, DateTime.now());
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+          Text('${r['uid']} fa una prova: ${checkLabel(r)}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+          Text('Ascolta cosa racconta e vota: 👍 +1 al suo dado, 👎 −1. I voti sono pubblici.',
+              style: TextStyle(color: Pal.sub, fontSize: 12)),
+          if (open) _voteClock(r),
+          if (!open) ...[
+            const SizedBox(height: 8),
+            _voteResult(r),
+          ] else if (mine != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(
+                  'Hai ${switch (mine) { num n when n > 0 => 'votato 👍', num n when n < 0 => 'votato 👎', _ => 'passato' }}. '
+                  'Aspetta gli altri.',
+                  style: const TextStyle(fontWeight: FontWeight.w700)),
+            )
+          else
+            StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+              stream: PartyService.watchPlayer(party, me),
+              builder: (context, ps) {
+                final p = ps.data?.data() ?? const {};
+                final up = _iOr(p['votesUp'], kVotesStartUp), down = _iOr(p['votesDown'], kVotesStartDown);
+                Future<void> vote(int v) => TableService.castVote(party, id, me, v);
+                return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  Row(children: [
+                    Expanded(
+                        child: _PopupButton(
+                            label: '👍', colors: const [Color(0xFF3F9A5B), Color(0xFF8BD0A0)], action: up > 0 ? () => vote(1) : _noVote(true))),
+                    const SizedBox(width: 8),
+                    Expanded(
+                        child: _PopupButton(
+                            label: '👎', colors: const [Color(0xFFC9473A), Color(0xFFEE9A8F)], action: down > 0 ? () => vote(-1) : _noVote(false))),
+                    const SizedBox(width: 8),
+                    Expanded(
+                        child: _PopupButton(label: 'Passa', colors: const [Color(0xFF8C8C8C), Color(0xFFBDBDBD)], action: () => vote(0))),
+                  ]),
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Text('Ti restano $up 👍 e $down 👎', textAlign: TextAlign.center, style: TextStyle(color: Pal.sub, fontSize: 12)),
+                  ),
+                ]);
+              },
+            ),
+        ]);
+      });
+
+  static Future<void> Function() _noVote(bool up) =>
+      () async => throw Exception(up ? 'Non hai più voti positivi' : 'Non hai più voti negativi');
+}
+
+int _iOr(dynamic v, int d) => v is num ? v.toInt() : d;
+
+/// Chi fa la prova: racconta, guarda i voti arrivare con i nomi, poi "Modificatore: +2. Tira il dado: serve 10 o più".
+class MyVotePanel extends StatelessWidget {
+  final String party, id;
+  final VoidCallback? close;
+  const MyVotePanel({super.key, required this.party, required this.id, this.close});
+
+  @override
+  Widget build(BuildContext context) => _requestLive(party, id, (context, r) {
+        if (r == null) return const Text('La prova è conclusa.');
+        final open = voteOpen(r, DateTime.now());
+        final votes = r['votes'] as Map? ?? const {};
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+          Text(checkLabel(r), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+          if (open) ...[
+            Text('Racconta ad alta voce, in una frase, cosa fai. Non dire dove sei!',
+                style: TextStyle(color: Pal.sub, fontSize: 12)),
+            _voteClock(r),
+            for (final u in (r['voters'] as List? ?? const []))
+              Text('$u ${switch (votes['$u']) { num n when n > 0 => '👍', num n when n < 0 => '👎', 0 => '—', _ => '…' }}'),
+          ] else ...[
+            const SizedBox(height: 6),
+            _voteResult(r),
+            const SizedBox(height: 8),
+            Text('Tira il dado: serve ${r['cd']} o più.', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
+            Text('${r['approver'] ?? 'Un altro giocatore'} ti dirà se l’hai fatto.', style: TextStyle(color: Pal.sub, fontSize: 12)),
+          ],
+        ]);
+      });
 }

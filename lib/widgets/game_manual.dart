@@ -4,6 +4,7 @@ import '../constants.dart';
 import '../abilities.dart';
 import '../gyms.dart';
 import '../items.dart';
+import '../table/votes.dart';
 import '../table/type_chart.dart';
 import '../mode.dart';
 import '../services/clue_service.dart';
@@ -245,6 +246,10 @@ final List<(String, List<String>)> _sections = [
       'Capopalestra: dopo averlo battuto ti dice quanti dei tuoi indizi sono nascosti nella sua regione, e te lo ripete '
           'gratis ogni volta che entri nel suo settore.',
       'Le prove (locali e azioni di settore) le approva un altro giocatore a rotazione: vede solo "Marco: serve 12 o più?".',
+      'Prima del tiro racconti ad alta voce, in una frase, cosa fai (senza dire dove sei) e gli altri votano entro $kVoteSeconds '
+          'secondi: ogni 👍 vale +1 al dado, ogni 👎 −1 (in tutto da −$kVoteModMax a +$kVoteModMax). Chi è in lotta non vota. '
+          'I voti sono pubblici e pochi: $kVotesStartUp 👍 e $kVotesStartDown 👎 a inizio partita; finiti tutti, la Gilda ne dà '
+          '$kVotesRefill e $kVotesRefill. La CD che vede chi approva comprende già i voti.',
     ],
   ),
   (

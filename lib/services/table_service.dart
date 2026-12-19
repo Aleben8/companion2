@@ -15,6 +15,7 @@ import '../table/sectors.dart';
 import '../table/type_chart.dart';
 import '../table/titles.dart';
 import '../table/victory.dart';
+import '../table/votes.dart';
 import '../gyms.dart';
 import '../table/zones.dart';
 import 'ability_service.dart';
@@ -292,6 +293,10 @@ class TableService {
           batch.delete(c.reference);
         }
       }
+    }
+    // voti delle prove (prove-voto-timer.md 1.3): 6 👍 e 3 👎 a testa
+    for (final d in players.docs) {
+      batch.set(d.reference, {'votesUp': kVotesStartUp, 'votesDown': kVotesStartDown, 'votesRefill': 0}, SetOptions(merge: true));
     }
     if (!manualEvents) {
       // con i titoli il leggendario compare almeno 2 volte (Cacciatore di leggende)
@@ -1732,7 +1737,7 @@ class TableService {
 
   /// "Parla con i locali" (1 azione): la richiesta arriva a un giocatore a rotazione ([_pickApprover]), che vede solo
   /// "Marco: serve 12 o più?", guarda il tiro al tavolo e risponde con [answerCheck]. Il racconto lo vede solo chi ha chiesto.
-  static Future<void> requestLocals(String party, String uid) async {
+  static Future<String> requestLocals(String party, String uid) async {
     final me = (await ItemService.userRef(uid).get()).data();
     if (me?['pos'] == null) throw Exception('Non sei ancora sulla mappa');
     if (me?['wildEncounter'] is Map) throw Exception('Prima affronta o sfuggi al Pokémon selvatico');
@@ -1748,13 +1753,85 @@ class TableService {
     // Esploratore: parlare con i locali conta anche se la prova fallisce
     await ItemService.userRef(uid).set({'localsZones': FieldValue.arrayUnion([pos['zone']])}, SetOptions(merge: true));
     await ItemService.addTrace(party, uid, {'kind': 'locals', 'zone': pos['zone'], 'sector': pos['sector'], 'strength': kTraceBaseStrength});
+    final vote = await _openVote(party, uid);
     await localsRequests(party).add({
       'uid': uid,
       'kind': 'locals',
       'cd': localsCd(check.type),
       'approver': await _pickApprover(party, uid),
       'at': FieldValue.serverTimestamp(),
+      ...vote,
     });
+    return vote.isNotEmpty
+        ? 'Racconta in una frase cosa fai, senza dire dove sei: il tavolo vota, poi tiri il dado'
+        : 'Tira il dado: un altro giocatore ti dirà se hai superato la CD';
+  }
+
+  // ---------------------------------------------- voto del tavolo sulle prove (prove-voto-timer.md 1)
+
+  /// Campi del voto per una nuova prova: chi può votare (tutti tranne chi la fa e chi è in lotta) e quando finisce.
+  /// Vuoto se non c'è nessuno che può votare (la prova va dritta all'approvatore, come prima) o dal vivo.
+  static Future<Map<String, dynamic>> _openVote(String party, String uid) async {
+    if (!kTableMode) return const {};
+    final st = (await stateRef(party).get()).data();
+    final voters = [for (final p in phasePlayers(st)) if (p != uid && !isFighting(st, p)) p];
+    if (voters.isEmpty) return const {};
+    return {
+      'voters': voters,
+      'votes': <String, int>{},
+      'voteUntil': DateTime.now().add(const Duration(seconds: kVoteSeconds)).millisecondsSinceEpoch,
+    };
+  }
+
+  /// [voter] vota la prova [requestId]: [v] = 1 (👍), −1 (👎) o 0 (passa). Il gettone si scala subito; finiti 👍 e 👎
+  /// arriva la ricarica. Quando hanno votato tutti il voto si chiude.
+  static Future<void> castVote(String party, String requestId, String voter, int v) async {
+    final ref = localsRequests(party).doc(requestId);
+    final pref = PartyService.players(party).doc(voter);
+    await _db.runTransaction((tx) async {
+      final r = (await tx.get(ref)).data();
+      if (r == null) throw Exception('La prova è già finita');
+      final voters = [for (final u in (r['voters'] as List? ?? const [])) '$u'];
+      if (!voters.contains(voter)) throw Exception('Non voti questa prova');
+      final votes = Map<String, dynamic>.from(r['votes'] as Map? ?? const {});
+      if (votes.containsKey(voter)) return;
+      // qualche secondo di tolleranza per gli orologi dei telefoni
+      final until = voteUntilOf(r);
+      if (r['voteClosed'] == true || (until != null && DateTime.now().isAfter(until.add(const Duration(seconds: 3))))) {
+        throw Exception('Il voto è chiuso');
+      }
+      if (v != 0) {
+        final p = (await tx.get(pref)).data() ?? const {};
+        final left = spendVote(_i(p['votesUp'], kVotesStartUp), _i(p['votesDown'], kVotesStartDown), v.sign);
+        if (left == null) throw Exception(v > 0 ? 'Non hai più voti positivi' : 'Non hai più voti negativi');
+        tx.set(pref, {
+          'votesUp': left.up,
+          'votesDown': left.down,
+          if (left.refilled) 'votesRefill': _i(p['votesRefill']) + 1,
+        }, SetOptions(merge: true));
+      }
+      votes[voter] = v.sign;
+      tx.update(ref, {
+        'votes': votes,
+        if (voters.every(votes.containsKey)) ..._closeFields(r, votes),
+      });
+    });
+  }
+
+  /// Chiude il voto (tempo finito): la CD della prova comprende i voti. Si può chiamare più volte.
+  static Future<void> closeVote(String party, String requestId) async {
+    final ref = localsRequests(party).doc(requestId);
+    await _db.runTransaction((tx) async {
+      final r = (await tx.get(ref)).data();
+      if (r == null || r['voteClosed'] == true || r['voters'] is! List) return;
+      tx.update(ref, _closeFields(r, r['votes'] as Map? ?? const {}));
+    });
+  }
+
+  static Map<String, dynamic> _closeFields(Map<String, dynamic> r, Map votes) {
+    final mod = voteModOf(votes);
+    final base = _i(r['cd'], 10);
+    return {'voteClosed': true, 'voteMod': mod, 'baseCd': base, 'cd': cdAfterVotes(base, mod)};
   }
 
   /// Cattura al tavolo: il giocatore tira il d20 e un altro giocatore (a rotazione) approva se ha fatto [cd] (i PS
@@ -2035,10 +2112,19 @@ class TableService {
     await _spend(party, uid, kSectorActionCost, kind: id);
     final place = '${zoneSpec(zone).name}, settore $sector${type == null ? '' : ' (${type.label.toLowerCase()})'}';
     final approver = await _pickApprover(party, uid);
-    await localsRequests(party).add(
-        {'uid': uid, 'kind': id, 'cd': cd, 'place': place, 'approver': approver, 'at': FieldValue.serverTimestamp()});
-    return 'Tira il dado: ${approver ?? 'un altro giocatore'} ti dirà se hai fatto $cd o più'
-        '${strength > 0 ? ' (la tua Forza ha già abbassato la CD di $strength)' : ''}';
+    final vote = await _openVote(party, uid);
+    await localsRequests(party).add({
+      'uid': uid,
+      'kind': id,
+      'cd': cd,
+      'place': place,
+      'approver': approver,
+      'at': FieldValue.serverTimestamp(),
+      ...vote,
+    });
+    final forza = strength > 0 ? ' (la tua Forza ha già abbassato la CD di $strength)' : '';
+    if (vote.isNotEmpty) return 'Racconta in una frase cosa fai, senza dire dove sei: il tavolo vota, poi tiri il dado$forza';
+    return 'Tira il dado: ${approver ?? 'un altro giocatore'} ti dirà se hai fatto $cd o più$forza';
   }
 
   /// L'approvatore risponde a una prova di settore: se è riuscita la app applica l'effetto.
@@ -2050,6 +2136,9 @@ class TableService {
     if (r == null) return;
     if (by != null && r['approver'] != null && r['approver'] != by) throw Exception('Questa prova la approva ${r['approver']}');
     if (r['failed'] == true) return; // aspetta che il giocatore decida sul Quadrifoglio
+    if (r['voters'] is List && (r['voters'] as List).isNotEmpty && r['voteClosed'] != true) {
+      throw Exception('Il tavolo sta ancora votando');
+    }
     final uid = '${r['uid']}';
     // Quadrifoglio: prova fallita, chi ha tirato può ritirare il d20 (una volta per prova)
     if (!success && r['clover'] != true && await ItemService.hasClover(uid)) {

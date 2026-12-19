@@ -1653,7 +1653,11 @@ class _TableTabState extends State<TableTab> {
           final me = _s.userName!;
           final reqs = [
             for (final r in snap.data?.docs ?? const <QueryDocumentSnapshot<Map<String, dynamic>>>[])
-              if (r.data()['failed'] != true && (r.data()['approver'] == me || (r.data()['approver'] == null && _master))) r,
+              if (r.data()['failed'] != true &&
+                  // finché il tavolo vota la prova non si approva
+                  (r.data()['voters'] is! List || r.data()['voteClosed'] == true) &&
+                  (r.data()['approver'] == me || (r.data()['approver'] == null && _master)))
+                r,
           ];
           if (reqs.isEmpty) return const SizedBox.shrink();
           return DropCard(

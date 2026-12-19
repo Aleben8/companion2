@@ -8,7 +8,9 @@ import '../services/item_service.dart';
 import '../services/party_service.dart';
 import '../services/resonance_service.dart';
 import '../services/session.dart';
+import '../services/table_service.dart';
 import '../table/bets.dart';
+import '../table/votes.dart';
 import '../theme.dart';
 import 'common.dart';
 import 'drop.dart';
@@ -383,8 +385,13 @@ class GuildPin extends StatelessWidget {
           // titoli: quando qualcuno ne completa uno la spilla risuona (un lampo) per tutti
           stream: PartyService.watchParty(party),
           builder: (context, pSnap) => StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+            // voto di una prova in corso: la spilla pulsa come con le scommesse aperte (prove-voto-timer.md 1.6)
+            stream: TableService.watchLocalsRequests(party),
+            builder: (context, vSnap) => StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
             stream: ResonanceService.watch(party),
             builder: (context, snap) {
+              final voting = (vSnap.data?.docs ?? const <QueryDocumentSnapshot<Map<String, dynamic>>>[])
+                  .any((d) => voteOpen(d.data(), DateTime.now()));
               final te = pSnap.data?['titleEvent'];
               final titleKey = te is Map ? 'title:${te['uid']}:${te['count']}' : null;
               final ap = pSnap.data?['appelloEvent'];
@@ -397,7 +404,7 @@ class GuildPin extends StatelessWidget {
               bool mineIn(Map d) => (d['a'] as Map?)?['uid'] == uid || (d['b'] as Map?)?['uid'] == uid;
               final state = live.any(mineIn)
                   ? _PinState.fighting
-                  : live.any((d) => d['open'] == true)
+                  : live.any((d) => d['open'] == true) || voting
                       ? _PinState.open
                       : live.isNotEmpty
                           ? _PinState.closed
@@ -418,13 +425,14 @@ class GuildPin extends StatelessWidget {
                   message: 'La spilla della Gilda',
                   child: _AnimatedPin(
                       state: state,
-                      count: live.length,
+                      count: live.length + (voting ? 1 : 0),
                       size: size,
                       flashKey: flash.isEmpty ? null : flash,
                       color: color),
                 ),
               );
             },
+          ),
           ),
         );
       },
