@@ -97,11 +97,9 @@ class ItemDef {
       };
 }
 
-const Set<ItemId> _newArtPending = {
-  // vecchia immagine da sostituire (non è più la Calmanella). Le nuove (dicembre 2026): Cristallo di fumo, Cristallo
-  // del potere, Cristallo risonatore, Fiore della rinascita, Pozione di cura, Trappola.
-  ItemId.calmanella,
-};
+// Le nuove immagini (dicembre 2026): Cristallo di fumo, del potere, del richiamo, risonatore, Fiore della rinascita,
+// Pozione di cura, Trappola, Prisma. Qui gli strumenti che aspettano ancora la loro.
+const Set<ItemId> _newArtPending = {};
 
 // ---- Regole numeriche (modificale qui) -------------------------------------
 const int kRepellentMinutes = 10; // durata del Cristallo di fumo
