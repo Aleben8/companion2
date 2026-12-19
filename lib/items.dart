@@ -98,7 +98,8 @@ class ItemDef {
 }
 
 // Le nuove immagini (dicembre 2026): Cristallo di fumo, del potere, del richiamo, risonatore, Fiore della rinascita,
-// Pozione di cura, Trappola, Prisma. Qui gli strumenti che aspettano ancora la loro.
+// Pozione di cura, Trappola, Prisma; poi Cristallo dell'energia, del vigore, di guardia, Pozione di cura maggiore,
+// Fiore purificante, MT, Anima Zenit. Qui gli strumenti che aspettano ancora la loro.
 const Set<ItemId> _newArtPending = {};
 
 // ---- Regole numeriche (modificale qui) -------------------------------------
@@ -501,7 +502,7 @@ const List<ItemDef> kItems = [
 
   // ---- Pergamena ------------------------------------------------------------------------
   // Solo come premio della prima vittoria su un capopalestra: niente prezzo, non esce nei premi casuali,
-  // non si scambia, al massimo 1 in borsa. Sprite in assets/images/items/mt.png (icona Material finché manca).
+  // non si scambia, al massimo 1 in borsa. Sprite in assets/images/items/mt.png (la pergamena).
   ItemDef(
     ItemId.mt,
     'Pergamena',
