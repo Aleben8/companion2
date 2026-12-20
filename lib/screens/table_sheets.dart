@@ -230,6 +230,16 @@ extension on _MovementSheetState {
     }
 
     final cell = _sel == null ? null : hex.cellAt(_sel!);
+    // a sinistra della mappa: il settore toccato (altrimenti quello dove sei), con l'immagine e cosa trovi
+    final shown = cell ?? (from == null ? null : hex.cellOf(from, _i(pos?['sector'])));
+    final blockedSet = {
+      for (final z in zones)
+        for (final b in TableService.blockedSectors(active, z, mob: mob)) '$z#$b',
+    };
+    final legendarySet = {
+      for (final e in active)
+        if (e['legendary'] == true && e['defeatedBy'] == null && e['sector'] != null) '${e['zone']}#${_i(e['sector'])}',
+    };
     final gates = from == null
         ? const <String>[]
         : [
@@ -246,9 +256,20 @@ extension on _MovementSheetState {
         style: TextStyle(color: Pal.sub, fontSize: 12),
       ),
       const SizedBox(height: 8),
-      StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        if (shown != null) ...[
+          Expanded(
+            flex: 2,
+            child: _SectorScene(cell: shown, here: shown.zone == from && shown.sector == _i(pos?['sector'])),
+          ),
+          const SizedBox(width: 8),
+        ],
+        Expanded(
+          flex: 3,
+          child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
         stream: NoiseService.watchMine(widget.party, widget.me),
         builder: (context, noiseSnap) => HexMapView(
+        maxHeight: _SectorScene.height,
         heard: [
           for (final d in noiseSnap.data?.docs ?? const <QueryDocumentSnapshot<Map<String, dynamic>>>[])
             if (d.data()['active'] == true)
@@ -264,14 +285,8 @@ extension on _MovementSheetState {
         hereZone: from,
         hereSector: _i(pos?['sector']),
         reachable: reachable,
-        blocked: {
-          for (final z in zones)
-            for (final b in TableService.blockedSectors(active, z, mob: mob)) '$z#$b',
-        },
-        legendary: {
-          for (final e in active)
-            if (e['legendary'] == true && e['defeatedBy'] == null && e['sector'] != null) '${e['zone']}#${_i(e['sector'])}',
-        },
+        blocked: blockedSet,
+        legendary: legendarySet,
         onTap: (h) {
           _pick(h);
           final c = hex.cellAt(h);
@@ -296,6 +311,16 @@ extension on _MovementSheetState {
           );
         },
       )),
+        ),
+      ]),
+      if (shown != null) ...[
+        const SizedBox(height: 10),
+        _SectorFinds(
+          cell: shown,
+          blocked: blockedSet.contains('${shown.zone}#${shown.sector}'),
+          legendary: legendarySet.contains('${shown.zone}#${shown.sector}'),
+        ),
+      ],
       const SizedBox(height: 8),
       HexLegend(zones: [for (final z in kZones) if (zones.contains(z.id)) z.id], eventZones: {for (final e in active) '${e['zone']}'}),
       const SizedBox(height: 12),
@@ -337,6 +362,118 @@ extension on _MovementSheetState {
           onlySector: cell.sector,
         ),
     ]);
+  }
+}
+
+/// Accanto alla mappa del Movimento: l'immagine del settore (o il colore della regione), con regione e nome.
+class _SectorScene extends StatelessWidget {
+  final HexCell cell;
+  final bool here;
+  const _SectorScene({required this.cell, required this.here});
+
+  static const double height = 360;
+
+  @override
+  Widget build(BuildContext context) {
+    final scene = sectorScene(cell.zone, cell.sector);
+    final type = TableLayout.typeOf(cell.zone, cell.sector);
+    final color = zoneColor(cell.zone);
+    const shadow = [Shadow(color: Colors.black87, blurRadius: 8)];
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(16),
+      child: SizedBox(
+        height: height,
+        child: Stack(fit: StackFit.expand, children: [
+          if (scene != null)
+            Image.asset(scene, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox.shrink())
+          else
+            DecoratedBox(
+              decoration: BoxDecoration(gradient: LinearGradient(
+                  begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [lighten(color, 0.35), color])),
+              child: Center(child: Icon(type?.icon ?? Icons.place, size: 64, color: Colors.white.withOpacity(0.8))),
+            ),
+          // scurisce il fondo per leggere i nomi
+          const DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                stops: [0.45, 1],
+                colors: [Colors.transparent, Color(0xB0000000)],
+              ),
+            ),
+          ),
+          if (here)
+            Positioned(
+              top: 8,
+              left: 8,
+              child: Container(
+                padding: const EdgeInsets.fromLTRB(8, 3, 10, 3),
+                decoration: BoxDecoration(color: Pal.accent, borderRadius: BorderRadius.circular(12)),
+                child: const Row(mainAxisSize: MainAxisSize.min, children: [
+                  Icon(Icons.person, size: 14, color: Colors.white),
+                  SizedBox(width: 4),
+                  Text('Sei qui', style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w800)),
+                ]),
+              ),
+            ),
+          Positioned(
+            left: 10,
+            right: 10,
+            bottom: 12,
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Text(zoneSpec(cell.zone).name,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800, shadows: shadow)),
+              const SizedBox(height: 2),
+              Text(TableLayout.title(cell.zone, cell.sector),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w700, shadows: shadow)),
+            ]),
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
+/// "Cosa trovi" nel settore mostrato accanto alla mappa: Gilda, palestra, emporio, regole del tipo, eventi.
+class _SectorFinds extends StatelessWidget {
+  final HexCell cell;
+  final bool blocked, legendary;
+  const _SectorFinds({required this.cell, required this.blocked, required this.legendary});
+
+  @override
+  Widget build(BuildContext context) {
+    final z = cell.zone, n = cell.sector;
+    final type = TableLayout.typeOf(z, n);
+    final guild = TableLayout.isGuild(z, n);
+    final gym = TableLayout.gymPlace(z, n);
+    final rows = <(IconData, Color, String)>[
+      if (guild) (Icons.shield, Pal.accent, 'La Gilda: qui partono tutti. Mercato centrale con tutti gli strumenti.'),
+      if (gym != null) (Icons.emoji_events, Pal.warn, 'Palestra ($gym): qui sfidi il capopalestra della regione.'),
+      if (!guild && type == SectorType.cittadino) (Icons.storefront, Pal.ok, 'Emporio: compri e vendi strumenti.'),
+      if (type != null) (type.icon, Pal.sub, '${type.label}: ${type.rules}'),
+      if (legendary) (Icons.auto_awesome, Pal.gold.first, 'Qui c’è il Pokémon leggendario.'),
+      if (blocked) (Icons.block, Pal.bad, 'Settore bloccato da un evento: per ora non ci si entra.'),
+    ];
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+      decoration: BoxDecoration(color: Pal.card, borderRadius: BorderRadius.circular(14)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('Cosa trovi · ${TableLayout.title(z, n)}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+        const SizedBox(height: 6),
+        for (final r in rows)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Icon(r.$1, size: 18, color: r.$2),
+              const SizedBox(width: 8),
+              Expanded(child: Text(r.$3, style: const TextStyle(fontSize: 13))),
+            ]),
+          ),
+      ]),
+    );
   }
 }
 
