@@ -961,21 +961,36 @@ class _TableTabState extends State<TableTab> {
     final place = TableLayout.isGuild(z.id, sector)
         ? 'Gilda'
         : TableLayout.gymPlace(z.id, sector) ?? type?.label ?? 'Settore $sector';
-    final soft = TextStyle(color: Colors.white.withOpacity(0.8), fontSize: 12, fontWeight: FontWeight.w600);
+    // ambientazione del settore (per ora solo l'Hub): l'illustrazione al posto della sfumatura, scurita per i testi
+    final scene = sectorScene(z.id, sector);
+    const shade = [Shadow(color: Colors.black87, blurRadius: 6)];
+    final soft = TextStyle(
+        color: Colors.white.withOpacity(scene == null ? 0.8 : 0.95),
+        fontSize: 12,
+        fontWeight: FontWeight.w600,
+        shadows: scene == null ? null : shade);
     return GestureDetector(
       onTap: () => _placeInfo(pos, st, me),
       child: Container(
         margin: const EdgeInsets.only(top: 10),
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
+        padding: EdgeInsets.fromLTRB(16, scene == null ? 16 : 28, 16, 14),
         decoration: BoxDecoration(
-          gradient: LinearGradient(colors: colors, begin: Alignment.topLeft, end: Alignment.bottomRight),
+          gradient: scene == null ? LinearGradient(colors: colors, begin: Alignment.topLeft, end: Alignment.bottomRight) : null,
+          color: scene == null ? null : Pal.strip,
+          image: scene == null
+              ? null
+              : DecorationImage(
+                  image: AssetImage(scene),
+                  fit: BoxFit.cover,
+                  colorFilter: ColorFilter.mode(Colors.black.withOpacity(0.42), BlendMode.darken),
+                ),
           borderRadius: BorderRadius.circular(22),
           boxShadow: [BoxShadow(color: colors.first.withOpacity(0.35), blurRadius: 14, offset: const Offset(0, 5))],
         ),
         child: Column(children: [
           Text(z.name,
               textAlign: TextAlign.center,
-              style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w800, letterSpacing: 1)),
+              style: TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w800, letterSpacing: 1, shadows: scene == null ? null : shade)),
           Container(
             width: 150,
             height: 1.5,
@@ -984,7 +999,7 @@ class _TableTabState extends State<TableTab> {
           ),
           Text(place,
               textAlign: TextAlign.center,
-              style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w700, letterSpacing: 0.5)),
+              style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w700, letterSpacing: 0.5, shadows: scene == null ? null : shade)),
           Text(
               kTableTurns
                   ? 'Settore $sector'
