@@ -5,8 +5,10 @@ import 'package:provider/provider.dart';
 
 import '../abilities.dart';
 import '../constants.dart';
+import '../families.dart';
 import '../items.dart';
 import '../mode.dart';
+import 'inventory_screen.dart' show ItemImage;
 import '../services/battle_service.dart';
 import '../services/item_service.dart';
 import '../services/session.dart';
@@ -339,7 +341,6 @@ class _BattleTabState extends State<BattleTab> {
           oppReady: oppReady,
           oppLabel: oppLabel,
         ),
-        if (!over) _DistanceBar(distance: distance),
         if (d['wild'] != true) BoardLine(battleId: _battleId!, me: me), // "Sulla lavagna: 5 su di te, 2 contro"
         // mentre scegli l'azione i due combattenti si riducono a strisce (come la barra del Pokémon nella home);
         // a ogni nuovo turno tornano grandi per vedere com'è andata
@@ -351,14 +352,18 @@ class _BattleTabState extends State<BattleTab> {
               : CrossFadeState.showFirst,
           firstChild: Column(children: [
             Combatant(player: opp, colors: oppColors, tag: oppLabel),
-            Padding(
-              padding: EdgeInsets.symmetric(vertical: 2),
-              child: Text('VS', style: TextStyle(color: Pal.sub, fontWeight: FontWeight.w800, letterSpacing: 2)),
-            ),
+            // tra i due Pokémon la distanza (a lotta finita resta il VS)
+            if (over)
+              Padding(
+                padding: EdgeInsets.symmetric(vertical: 2),
+                child: Text('VS', style: TextStyle(color: Pal.sub, fontWeight: FontWeight.w800, letterSpacing: 2)),
+              )
+            else
+              _DistanceBar(distance: distance),
             Combatant(player: mine, colors: myColors, tag: 'Tu'),
           ]),
-          // le strisce stanno fissate in alto nella Home (BattleStripsHeader)
-          secondChild: const SizedBox(width: double.infinity),
+          // le strisce stanno fissate in alto nella Home (BattleStripsHeader): qui resta solo la distanza
+          secondChild: over ? const SizedBox(width: double.infinity) : _DistanceBar(distance: distance),
         ),
         _LogCard(log: (d['last_turn_log'] ?? '').toString(), turn: turn),
         if (over)
@@ -413,11 +418,10 @@ class _BattleTabState extends State<BattleTab> {
                 const SectionTitle('Scegli la tua azione'),
                 Padding(
                   padding: EdgeInsets.only(left: 4, bottom: 2),
-                  child: Text(
-                      "Tocca un'azione: sotto si apre il pulsante Conferma. "
-                      '${distance == kNear ? 'Da Vicino le mosse magiche hanno −$kDistancePenalty al dado.' : 'Da Lontano le mosse fisiche sono una carica: −$kDistancePenalty al dado, poi siete Vicini.'}',
+                  child: Text("Tocca un'azione: sotto si apre il pulsante Conferma.",
                       style: TextStyle(color: Pal.sub, fontSize: 12)),
                 ),
+                _SuggestedKind(distance: distance),
                 for (final e in moves.entries)
                   Builder(builder: (_) {
                     final dmg = (e.value['Dmg'] as num?)?.round() ?? 1;
@@ -427,6 +431,7 @@ class _BattleTabState extends State<BattleTab> {
                     final noEnergy = energy < cost;
                     return MoveCard(
                       move: e.value,
+                      suggested: (act == 'attackSpec') == (distance != kNear),
                       selected: sel,
                       dimmed: locked && !sel,
                       disabledReason: noEnergy ? 'Energia insufficiente (hai $energy, servono $cost)' : null,
@@ -475,6 +480,7 @@ class _BattleTabState extends State<BattleTab> {
                       title: 'Lancia il Prisma: serve ${catchCd(opp)}  ×${inv[ItemId.pokeball.name]}',
                       subtitle: 'Cattura con d20 ≥ ${catchCd(opp)} (i suoi PS); se fallisce il Prisma è perso e il selvatico agisce',
                       icon: def.icon,
+                      image: ItemImage(def, size: 40),
                       colors: def.colors,
                       selected: sel,
                       dimmed: locked && !sel,
@@ -507,6 +513,7 @@ class _BattleTabState extends State<BattleTab> {
                         title: '${def.name}  ×$qty',
                         subtitle: sub,
                         icon: def.icon,
+                        image: ItemImage(def, size: 40),
                         colors: def.colors,
                         selected: sel,
                         dimmed: (locked && !sel) || why != null,
@@ -522,6 +529,7 @@ class _BattleTabState extends State<BattleTab> {
                       title: 'Cristallo di fumo  ×${inv['repellente'] ?? 0}',
                       subtitle: 'Termina subito lo scontro',
                       icon: Icons.logout,
+                      image: ItemImage(itemDef(ItemId.repellente), size: 40),
                       colors: itemDef(ItemId.repellente).colors,
                       dimmed: (inv['repellente'] ?? 0) <= 0,
                       onTap: (inv['repellente'] ?? 0) <= 0 ? null : () => _flee(myKey),
@@ -541,7 +549,7 @@ class _BattleTabState extends State<BattleTab> {
 // ======================================================================
 
 /// Testata del turno: numero, fase e chi ha già scelto.
-/// "Distanza: Vicino / Lontano" in cima all'arena (pilot-2.md 1.4). Icone provvisorie.
+/// "Vicino / Lontano" tra il tuo Pokémon e quello avversario (pilot-2.md 1.4). Icone provvisorie.
 class _DistanceBar extends StatelessWidget {
   final String distance;
   const _DistanceBar({required this.distance});
@@ -549,14 +557,61 @@ class _DistanceBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final near = distance == kNear;
+    final c = near ? Pal.warn : Pal.sub;
+    Widget line() => Expanded(child: Container(height: 2, color: c.withOpacity(0.35)));
     return Padding(
-      padding: const EdgeInsets.only(bottom: 6),
-      child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-        Icon(near ? Icons.compress : Icons.open_in_full, size: 18, color: near ? Pal.warn : Pal.sub),
-        const SizedBox(width: 6),
-        Text('Distanza: ${near ? 'Vicino' : 'Lontano'}',
-            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
+      padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 24),
+      child: Row(children: [
+        line(),
+        Container(
+          margin: const EdgeInsets.symmetric(horizontal: 8),
+          padding: const EdgeInsets.fromLTRB(10, 4, 12, 4),
+          decoration: BoxDecoration(
+            color: Pal.card,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: c.withOpacity(0.6), width: 1.5),
+          ),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Icon(near ? Icons.compress : Icons.open_in_full, size: 16, color: c),
+            const SizedBox(width: 6),
+            Text(near ? 'Vicini' : 'Lontani', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
+          ]),
+        ),
+        line(),
       ]),
+    );
+  }
+}
+
+/// Sotto "Scegli la tua azione": quale tipo di mossa conviene alla distanza attuale.
+class _SuggestedKind extends StatelessWidget {
+  final String distance;
+  const _SuggestedKind({required this.distance});
+
+  @override
+  Widget build(BuildContext context) {
+    final near = distance == kNear;
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.fromLTRB(0, 6, 0, 4),
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+      decoration: BoxDecoration(
+        color: Pal.ok.withOpacity(0.1),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Pal.ok.withOpacity(0.4)),
+      ),
+      child: Text.rich(
+        TextSpan(children: [
+          TextSpan(
+              text: near ? 'Suggerita: mossa fisica. ' : 'Suggerita: mossa magica. ',
+              style: const TextStyle(fontWeight: FontWeight.w800, color: Pal.ok)),
+          TextSpan(
+              text: near
+                  ? 'Siete Vicini: le mosse magiche hanno −$kDistancePenalty al dado.'
+                  : 'Siete Lontani: le mosse fisiche sono una carica, −$kDistancePenalty al dado e poi siete Vicini.'),
+        ]),
+        style: TextStyle(fontSize: 12.5, color: Pal.ink),
+      ),
     );
   }
 }
@@ -930,6 +985,7 @@ class MoveCard extends StatelessWidget {
   final Map<String, dynamic> move;
   final bool selected;
   final bool dimmed;
+  final bool suggested; // fisica da Vicino, magica da Lontano
   final String? disabledReason;
   final Widget? expanded;
   final VoidCallback? onTap;
@@ -937,6 +993,7 @@ class MoveCard extends StatelessWidget {
     super.key,
     required this.move,
     this.selected = false,
+    this.suggested = false,
     this.dimmed = false,
     this.disabledReason,
     this.expanded,
@@ -968,7 +1025,8 @@ class MoveCard extends StatelessWidget {
             const SizedBox(height: 8),
             Wrap(spacing: 6, runSpacing: 6, children: [
               InfoChip('Danno $dmg', color: colors.first),
-              InfoChip(speciale ? 'Magica' : 'Fisica', color: Pal.sub),
+              InfoChip(speciale ? 'Magica' : 'Fisica', color: suggested ? Pal.ok : Pal.sub),
+              if (suggested) const InfoChip('Suggerita', color: Pal.ok),
               InfoChip('$cost', color: colors.first, leading: EnergyGlyph(height: 14, color: colors.first)),
             ]),
             if (effect != null) ...[
@@ -990,7 +1048,8 @@ class MoveCard extends StatelessWidget {
           height: 58,
           padding: const EdgeInsets.all(10),
           decoration: BoxDecoration(shape: BoxShape.circle, gradient: LinearGradient(colors: colors)),
-          child: TypeIcon(type, size: 38),
+          // icona nuova della famiglia del tipo (dicembre 2026); se il tipo non ha famiglia, quella del tipo
+          child: familyOfType(type) != null ? FamilyIcon(familyOfType(type)!, size: 38) : TypeIcon(type, size: 38),
         ),
       ]),
     );
@@ -1001,6 +1060,7 @@ class MoveCard extends StatelessWidget {
 class _ActionTile extends StatelessWidget {
   final String title, subtitle;
   final IconData icon;
+  final Widget? image; // immagine nuova (strumenti); se manca, l'icona su un cerchio
   final List<Color> colors;
   final bool selected, dimmed;
   final Widget? expanded;
@@ -1009,6 +1069,7 @@ class _ActionTile extends StatelessWidget {
     required this.title,
     required this.subtitle,
     required this.icon,
+    this.image,
     required this.colors,
     this.selected = false,
     this.dimmed = false,
@@ -1026,12 +1087,13 @@ class _ActionTile extends StatelessWidget {
         onTap: onTap,
         padding: const EdgeInsets.all(12),
         child: Row(children: [
-          Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(shape: BoxShape.circle, gradient: LinearGradient(colors: colors)),
-            child: Icon(icon, color: Colors.white, size: 22),
-          ),
+          image ??
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(shape: BoxShape.circle, gradient: LinearGradient(colors: colors)),
+                child: Icon(icon, color: Colors.white, size: 22),
+              ),
           const SizedBox(width: 10),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
