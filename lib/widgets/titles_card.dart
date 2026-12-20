@@ -15,18 +15,24 @@ import '../table/titles.dart';
 import '../theme.dart';
 import 'drop.dart';
 
-/// "I tuoi titoli" (pilot-2.md, sezione 0): la scheda fissa in cima alla Home. I tuoi 2 titoli segreti con
+/// "I tuoi titoli" (pilot-2.md, sezione 0): l'icona con il trofeo nella barra in alto (come la spilla) che apre la scheda. I tuoi 2 titoli segreti con
 /// l'avanzamento; sotto, degli altri si vede solo quanti titoli hanno completato e quelli svelati (vincendo in PvP).
 /// Fa anche da controllo: quando un tuo titolo risulta completato lo registra (e la spilla risuona per tutti).
 class TitlesCard extends StatefulWidget {
-  const TitlesCard({super.key});
+  /// true = l'icona nella barra in alto (accanto alla spilla della Gilda): trofeo con "fatti/totale"; toccandola si
+  /// apre la scheda. È sempre montata, quindi è lei a registrare i titoli completati.
+  final bool pin;
+
+  /// Dentro la finestra aperta dall'icona: la scheda completa, già aperta, senza controlli.
+  final bool inDialog;
+  const TitlesCard({super.key, this.pin = false, this.inDialog = false});
   @override
   State<TitlesCard> createState() => _TitlesCardState();
 }
 
 class _TitlesCardState extends State<TitlesCard> {
   static const _colors = [Color(0xFFD08A00), Color(0xFFF2C14E)];
-  bool _open = false;
+  late bool _open = widget.inDialog;
   final Set<String> _asked = {}; // titoli per cui il controllo è già partito
 
   @override
@@ -71,7 +77,10 @@ class _TitlesCardState extends State<TitlesCard> {
     final done = TitleService.keysOf(mine, 'titlesDone').toSet();
     final revealed = TitleService.keysOf(mine, 'titlesRevealed').toSet();
     // un titolo completato ma non ancora registrato: lo registra (una volta per titolo)
-    final pending = [for (final t in prog) if (t.done && !done.contains(t.def.key) && !_asked.contains(t.def.key)) t.def.key];
+    final pending = [
+      if (!widget.inDialog)
+        for (final t in prog) if (t.done && !done.contains(t.def.key) && !_asked.contains(t.def.key)) t.def.key,
+    ];
     if (pending.isNotEmpty) {
       _asked.addAll(pending);
       WidgetsBinding.instance.addPostFrameCallback((_) => TitleService.check(party, me));
@@ -79,6 +88,7 @@ class _TitlesCardState extends State<TitlesCard> {
     final days = (st['gameDays'] as num?)?.toInt();
     final day = dayOf((st['round'] as num?)?.toInt() ?? 1);
     final others = [for (final p in players.keys) if (p != me) p]..sort();
+    if (widget.pin) return _pinIcon(done.length, prog.length);
     return DropCard(
       colors: _colors,
       label: 'I tuoi obiettivi · ${done.length}/${prog.length}',
@@ -107,6 +117,40 @@ class _TitlesCardState extends State<TitlesCard> {
       ]),
     );
   }
+
+  /// Icona nella barra in alto: trofeo dorato con quanti obiettivi hai completato.
+  Widget _pinIcon(int done, int total) => Tooltip(
+        message: 'I tuoi obiettivi',
+        child: InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: () => showDialog<void>(
+            context: context,
+            builder: (ctx) => Dialog(
+              insetPadding: const EdgeInsets.all(16),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 520),
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(8),
+                  child: TitlesCard(inDialog: true, key: UniqueKey()),
+                ),
+              ),
+            ),
+          ),
+          child: Container(
+            margin: const EdgeInsets.only(left: 6),
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(colors: _colors),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              const Icon(Icons.emoji_events, size: 18, color: Colors.white),
+              const SizedBox(width: 2),
+              Text('$done/$total', style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800)),
+            ]),
+          ),
+        ),
+      );
 
   Widget _row(TitleProgress t, bool done, bool revealed) => Padding(
         padding: const EdgeInsets.only(bottom: 8),

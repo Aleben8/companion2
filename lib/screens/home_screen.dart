@@ -81,12 +81,13 @@ class _HomeScreenState extends State<HomeScreen> {
       extendBody: true, // il contenuto scorre sotto il menu (che è di vetro)
       appBar: AppBar(
         // a sinistra: la fase del giorno (al tavolo) e la spilla della Gilda, visibili da ogni tab
-        leadingWidth: 120,
+        leadingWidth: 172,
         leading: const Padding(
           padding: EdgeInsets.only(left: 12),
           child: Row(children: [
             PhaseIcon(),
             GuildPin(size: 30),
+            TitlesCard(pin: true), // i tuoi obiettivi: si aprono toccando il trofeo
           ]),
         ),
         title: const Text('Companion', style: TextStyle(fontWeight: FontWeight.w800)),
@@ -165,8 +166,6 @@ class _HomeScreenState extends State<HomeScreen> {
                 if (_openBattleId != null && _tab != HomeTab.battle)
                   _BackToBattle(battleId: _openBattleId!, onTap: () => setState(() => _tab = HomeTab.battle)),
                 const PinnedPopups(),
-                // i titoli segreti della partita (al tavolo): sempre in cima
-                const TitlesCard(),
                 const SizedBox(height: 8),
                 switch (_tab) {
                   HomeTab.stats => _StatsPanel(pk: pk, color: color, onBattle: _openBattle),
