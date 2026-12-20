@@ -34,6 +34,10 @@ class HexMapView extends StatelessWidget {
   final Set<String> legendary; // 'zona#settore'
   final bool showEmpty;
   final ValueChanged<Hex> onTap;
+
+  /// Lotte sentite (rumore-lotte.md): con [HeardFight.tier] ≥ 1 il segno ⚔ sull'esagono della lotta; con 0 si
+  /// illumina solo il lato del proprio esagono verso la lotta.
+  final List<HeardFight> heard;
   final double maxHeight;
 
   const HexMapView({
@@ -48,6 +52,7 @@ class HexMapView extends StatelessWidget {
     this.legendary = const {},
     this.showEmpty = false,
     this.maxHeight = 420,
+    this.heard = const [],
   });
 
   static const double _size = 30; // lato dell'esagono (prima della scala)
@@ -104,6 +109,15 @@ class HexMapView extends StatelessWidget {
       );
     });
   }
+}
+
+/// Una lotta sentita, per la mappa.
+class HeardFight {
+  final Hex at; // esagono della lotta
+  final Hex from; // il tuo esagono quando l'hai sentita
+  final int side; // lato di [from] verso la lotta
+  final int tier;
+  const HeardFight({required this.at, required this.from, required this.side, required this.tier});
 }
 
 class _HexPainter extends CustomPainter {
@@ -208,6 +222,30 @@ class _HexPainter extends CustomPainter {
         canvas.drawPath(_hex(c, _size - 1.5), Paint()..style = PaintingStyle.stroke..strokeWidth = 3.5..color = ink);
       }
     }
+    // lotte sentite: ⚔ sull'esagono della lotta, oppure il lato del tuo esagono verso il rumore
+    const fightColor = Color(0xFFFF7A1A);
+    for (final f in v.heard) {
+      if (f.tier >= 1) {
+        final pt = f.at.center(_size);
+        final c = Offset(pt.x, pt.y);
+        canvas.drawPath(_hex(c, _size - 3), Paint()..style = PaintingStyle.stroke..strokeWidth = 3..color = fightColor);
+        canvas.drawCircle(c + const Offset(-14, -14), 9, Paint()..color = fightColor);
+        _icon(canvas, Icons.sports_mma, c + const Offset(-14, -14), 12, Colors.white);
+      } else {
+        final pt = f.from.center(_size);
+        final c = Offset(pt.x, pt.y);
+        final a0 = pi / 180 * (-60 * f.side - 30), a1 = pi / 180 * (-60 * f.side + 30);
+        const r = _size - 2;
+        canvas.drawLine(
+          c + Offset(r * cos(a0), r * sin(a0)),
+          c + Offset(r * cos(a1), r * sin(a1)),
+          Paint()
+            ..strokeWidth = 5
+            ..strokeCap = StrokeCap.round
+            ..color = fightColor,
+        );
+      }
+    }
   }
 
   @override
@@ -241,6 +279,7 @@ class HexLegend extends StatelessWidget {
         item(ic(Icons.emoji_events), 'capopalestra'),
         item(ic(Icons.block), 'bloccato'),
         item(ic(Icons.bolt), 'leggendario'),
+        item(const Icon(Icons.sports_mma, size: 14, color: Color(0xFFFF7A1A)), 'lotta sentita'),
         for (final t in SectorType.values) item(ic(t.icon), t.label),
       ],
     ]);

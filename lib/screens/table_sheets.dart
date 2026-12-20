@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../abilities.dart';
 import '../services/ability_service.dart';
 import '../services/item_service.dart';
+import '../services/noise_service.dart';
 import '../services/session.dart';
 import '../services/table_service.dart';
 import '../table/hexmap.dart';
@@ -242,7 +243,19 @@ extension on _MovementSheetState {
         style: TextStyle(color: Pal.sub, fontSize: 12),
       ),
       const SizedBox(height: 8),
-      HexMapView(
+      StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+        stream: NoiseService.watchMine(widget.party, widget.me),
+        builder: (context, noiseSnap) => HexMapView(
+        heard: [
+          for (final d in noiseSnap.data?.docs ?? const <QueryDocumentSnapshot<Map<String, dynamic>>>[])
+            if (d.data()['active'] == true)
+              HeardFight(
+                at: NoiseService.hexOf(d.data()),
+                from: Hex(_i(d.data()['fromQ']), _i(d.data()['fromR'])),
+                side: _i(d.data()['side']),
+                tier: _i(d.data()['tier']),
+              ),
+        ],
         map: hex,
         selected: _sel,
         hereZone: from,
@@ -257,7 +270,7 @@ extension on _MovementSheetState {
             if (e['legendary'] == true && e['defeatedBy'] == null && e['sector'] != null) '${e['zone']}#${_i(e['sector'])}',
         },
         onTap: _pick,
-      ),
+      )),
       const SizedBox(height: 8),
       HexLegend(zones: [for (final z in kZones) if (zones.contains(z.id)) z.id], eventZones: {for (final e in active) '${e['zone']}'}),
       const SizedBox(height: 12),

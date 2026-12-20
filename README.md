@@ -306,6 +306,10 @@ Tavolo): non puoi muoverti né cercare finché non decidi. **Decidi tu per primo
   voto chiuso (`answerCheck` rifiuta prima); il voto si chiude quando hanno votato tutti o allo scadere del tempo (ogni
   telefono prova a chiuderlo). Popup: `VotePanel` (chi vota), `MyVotePanel` (chi fa la prova), in `game_popups.dart`.
 
+### Rumore delle lotte (rumore-lotte.md)
+
+Al tavolo, con la mappa a esagoni, ogni lotta (anche con selvatici, capipalestra e leggendario) ha un **rumore** da 1 a 3 che sale e non scende (`Battles/{id}.noise`, calcolato in `computeTurn`): 2 con una mossa con danno ≥ 4 o un colpo Forte, 3 con danno ≥ 6, un colpo Forte e Imbloccabile o un KO (`lib/table/noise.dart`). Il tipo della mossa più rumorosa sta in `noiseType`. Quando sale, `NoiseService.notify` controlla chi non combatte: lo sente se **Percezione + rumore × 2 ≥ 6 + distanza × 2** (distanza in esagoni, stesso esagono escluso, Lente compresa). Il margine decide cosa capisce: 0–2 la direzione, 3–5 anche distanza e intensità, 6+ anche il tipo della mossa (mai il nome). Un documento per giocatore e lotta in `Party/{codice}/noises/{battleId}_{uid}` (aggiornato solo se capisce di più): popup "Rumori di lotta" e, nella mappa del Movimento, ⚔ sull'esagono della lotta (o, col margine basso, il lato del proprio esagono verso la lotta) finché la lotta dura. Solo al tavolo; dal vivo per ora no. Nota: il documento proponeva gli eventi di `Party/{codice}/events`, ma quella raccolta contiene gli eventi di zona: i rumori stanno in una raccolta a parte.
+
 ### Proposta per il futuro: una mappa con più settori (in parte fatta: mappa a esagoni)
 
 Oggi le zone hanno 3–5 settori e la mappa è un disegno semplice. Per le versioni successive:

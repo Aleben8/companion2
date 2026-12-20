@@ -10,6 +10,7 @@ import '../items.dart';
 import '../mode.dart';
 import '../progress.dart';
 import '../table/phases.dart';
+import '../table/noise.dart';
 import '../table/sectors.dart';
 import '../table/type_chart.dart';
 import '../table/victory.dart';
@@ -18,6 +19,7 @@ import 'clue_service.dart';
 import 'companion_service.dart';
 import 'gym_service.dart';
 import 'item_service.dart';
+import 'noise_service.dart';
 import 'table_service.dart';
 import 'title_service.dart';
 import 'victory_service.dart';
@@ -796,6 +798,7 @@ class BattleService {
     await TableService.setFighting(party, real, null);
     // risonanza: il totalizzatore paga (senza vincitore, cioè Cristallo di fumo o pareggio, rimborsa tutti)
     if (party != null) await ResonanceService.settle(party, battleId, data['winnerUid'] as String?);
+    if (party != null) await NoiseService.endBattle(party, battleId); // il segno ⚔ sulla mappa si spegne
     // al tavolo una lotta lascia una traccia (anche con la Piuma del silenzio o Svanire): forte quanto l'attacco più
     // forte lanciato, visibile almeno un giorno. Contro un altro giocatore si legge anche contro chi.
     if (!kTableMode || party == null) return;
@@ -866,6 +869,14 @@ class BattleService {
       debugPrint('processBattleTurn: turno non risolto: $e');
       await ref.update({'processing': false}).catchError((_) {});
       return false;
+    }
+    // rumore: se è salito, i giocatori vicini possono sentire la lotta (al tavolo, rumore-lotte.md)
+    if (kTableMode && _i(result.updates['noise']) > _i(data['noise'])) {
+      try {
+        await NoiseService.notify(battleId, {...data, ...result.updates});
+      } catch (e) {
+        debugPrint('rumore della lotta: $e');
+      }
     }
     // fine del primo turno: le scommesse sulla lavagna della Gilda si chiudono
     if (_i(data['turn_number']) == 0) {
@@ -1233,6 +1244,9 @@ class BattleService {
 
     // categoria dell'attacco più forte lanciato in tutta la lotta (per la traccia lasciata sulla mappa)
     var maxCat = _i(data['maxAtkCat']);
+    // rumore della lotta (rumore-lotte.md): da 1 a 3, sale e non scende; il tipo della mossa più rumorosa
+    var noise = max(1, _i(data['noise']));
+    var noiseType = '${data['noiseType'] ?? ''}';
 
     void attack(Map<String, dynamic> atk, Map<String, dynamic> def) {
       final action = atk['last_action'];
@@ -1313,6 +1327,9 @@ class BattleService {
       var total = max(0, dmg + bonus + elem);
       if (category == 'Nullo') total = 0; // tiro 1 = attacco Nullo
       final moveType = (move?['MoveType'] ?? '').toString().trim().toLowerCase();
+      final n = attackNoise(dmg, category);
+      if (n > noise || noiseType.isEmpty) noiseType = moveType;
+      noise = max(noise, n);
       // tipo della mossa (solo i giocatori): +1 se è del tuo tipo, −1 se è un tipo a cui sei debole (minimo 1)
       final typeMod = '${atk['uid'] ?? ''}'.startsWith('gym:') || atk['uid'] == null
           ? 0
@@ -1520,6 +1537,13 @@ class BattleService {
     }
     updates['turn_number'] = FieldValue.increment(1);
     updates['maxAtkCat'] = maxCat;
+    // un Pokémon messo KO: lotta furiosa
+    for (final k in ['playerA', 'playerB']) {
+      final hp = updates['$k.current_hp'];
+      if (hp is num && hp <= 0) noise = 3;
+    }
+    updates['noise'] = noise;
+    if (noiseType.isNotEmpty) updates['noiseType'] = noiseType;
     updates['distance'] = newDist;
     updates['last_turn_log'] = log.toString();
     updates['status'] = status;

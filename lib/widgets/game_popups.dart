@@ -12,6 +12,7 @@ import '../screens/table_sheets.dart';
 import '../services/ability_service.dart';
 import '../services/clue_service.dart';
 import '../services/item_service.dart';
+import '../services/noise_service.dart';
 import '../services/party_service.dart';
 import '../services/resonance_service.dart';
 import '../services/session.dart';
@@ -273,7 +274,7 @@ class GamePopupsWatcher extends StatefulWidget {
 }
 
 class _GamePopupsWatcherState extends State<GamePopupsWatcher> {
-  StreamSubscription? _userSub, _stateSub, _checksSub, _partySub, _playersSub, _betsSub;
+  StreamSubscription? _userSub, _stateSub, _checksSub, _partySub, _playersSub, _betsSub, _noiseSub;
   bool _master = false;
   String? _cluePhase;
   List<Map<String, dynamic>> _players = const [];
@@ -296,6 +297,7 @@ class _GamePopupsWatcherState extends State<GamePopupsWatcher> {
     _partySub?.cancel();
     _playersSub?.cancel();
     _betsSub?.cancel();
+    _noiseSub?.cancel();
     for (final t in _voteTimers.values) {
       t.cancel();
     }
@@ -328,6 +330,7 @@ class _GamePopupsWatcherState extends State<GamePopupsWatcher> {
       _partySub?.cancel();
       _playersSub?.cancel();
       _betsSub?.cancel();
+      _noiseSub?.cancel();
       _master = false;
       _cluePhase = null;
       _players = const [];
@@ -336,6 +339,20 @@ class _GamePopupsWatcherState extends State<GamePopupsWatcher> {
           _master = m;
           _checkAllReady(party);
         });
+        // rumore delle lotte vicine (rumore-lotte.md): un avviso per lotta, di nuovo solo se capisci di più
+        if (kTableMode) {
+          _noiseSub = NoiseService.watchMine(party, _uid).listen((q) {
+            for (final d in q.docs) {
+              final n = d.data();
+              if (n['active'] != true) continue;
+              _later(() => showGamePopup(context,
+                  key: 'noise:${d.id}:${n['tier']}:${n['noise']}',
+                  title: 'Rumori di lotta',
+                  colors: const [Color(0xFF8D6E63), Color(0xFFBCAAA4)],
+                  content: (context, close) => Text('${n['text']}\nSulla mappa (Movimento) trovi il segno ⚔.')));
+            }
+          });
+        }
         _playersSub = PartyService.watchPlayers(party).listen((q) {
           _players = [for (final d in q.docs) d.data()];
           // ricarica dei voti delle prove: finiti 👍 e 👎 la Gilda ne dà di nuovi

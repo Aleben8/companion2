@@ -275,6 +275,11 @@ final List<(String, List<String>)> _sections = [
       'Percezione: accorgersi di chi entra nel tuo settore. E, entrando in un settore, notare qualcosa senza spendere '
           'azioni: Percezione × 2% di trovare uno strumento (prima quelli lasciati da altri), la metà di trovare un tuo '
           'indizio nascosto lì. La Lente di ricerca dà +$kLensPerception Percezione per $kLensRounds giri.',
+      'Rumore delle lotte: ogni lotta fa rumore da 1 (normale) a 3 (furiosa: mossa con danno 6 o più, colpo Forte e '
+          'imbloccabile o un KO; vivace con danno 4 o più o un colpo Forte). La senti senza tiri se Percezione + rumore × 2 '
+          'arriva a 6 + 2 per ogni settore di distanza sulla mappa. Più superi la soglia, più capisci: la direzione, poi '
+          'distanza e intensità, poi il tipo della mossa (mai chi combatte). Sulla mappa compare il segno ⚔ finché la lotta '
+          'dura. Chi combatte non sa di essere stato sentito: con mosse leggere si resta più nascosti.',
       'Salendo di livello puoi alzarle tutte, Percezione compresa.',
     ],
   ),

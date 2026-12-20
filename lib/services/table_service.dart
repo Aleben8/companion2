@@ -26,6 +26,7 @@ import 'companion_service.dart';
 import 'gym_service.dart';
 import 'item_service.dart';
 import 'live_service.dart';
+import 'noise_service.dart';
 import 'party_service.dart';
 import 'progress_service.dart';
 import 'shared_stream.dart';
@@ -232,6 +233,7 @@ class TableService {
       if (hex != null) 'hexMap': hex.toJson(),
     });
     if (!live) TitleService.assign(batch, party, order);
+    if (!live) await NoiseService.clear(batch, party); // rumori delle lotte della partita prima
     for (final uid in order) {
       // Prisma: chi ne ha meno della dotazione iniziale arriva a kStartingPokeballs (chi non ha ancora un inventario
       // le riceve con la dotazione)
