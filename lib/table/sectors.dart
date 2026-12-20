@@ -216,3 +216,20 @@ int followCd(int totalStrength) {
   return cd < kMinDc ? kMinDc : cd;
 }
 
+
+/// Ambientazione di un settore: l'illustrazione di sfondo della striscia "dove sei" (in alto nella tab Tavolo).
+/// Per ora solo l'Hub (Corteluce), scelta per ruolo così regge anche se il Master cambia i settori:
+/// la Gilda, la piazza del capopalestra, la stazione (passaggio), la locanda (rifugio), i canali (gli altri cittadini).
+/// null = nessuna immagine (resta lo sfondo grigio).
+String? sectorScene(String zone, int sector) {
+  if (zone != kGuildZone) return null;
+  const dir = 'assets/images/settori/hub';
+  if (TableLayout.isGuild(zone, sector)) return '$dir/gilda.jpg';
+  if (TableLayout.gymSector(zone) == sector) return '$dir/piazza.jpg';
+  return switch (TableLayout.typeOf(zone, sector)) {
+    SectorType.passaggio => '$dir/stazione.jpg',
+    SectorType.rifugio => '$dir/locanda.jpg',
+    SectorType.cittadino => '$dir/canali.jpg',
+    _ => null,
+  };
+}

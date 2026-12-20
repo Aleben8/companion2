@@ -2467,11 +2467,33 @@ class PositionStrip extends StatelessWidget {
         ];
         final here = [for (final t in inZone) if (_i(t['sector']) == sector) t];
         final others = {for (final t in inZone) if (_i(t['sector']) != sector) _i(t['sector'])}.length;
+        final scene = sectorScene(zone.id, sector); // ambientazione del settore (per ora solo l'Hub)
         return Container(
           margin: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-          decoration: BoxDecoration(color: Pal.strip, borderRadius: BorderRadius.circular(18)),
-          child: Row(children: [
+          padding: EdgeInsets.fromLTRB(14, scene == null ? 10 : 64, 14, 10),
+          clipBehavior: Clip.antiAlias,
+          decoration: BoxDecoration(
+            color: Pal.strip,
+            borderRadius: BorderRadius.circular(18),
+            image: scene == null
+                ? null
+                : DecorationImage(
+                    image: AssetImage(scene),
+                    fit: BoxFit.cover,
+                    alignment: const Alignment(0, 0.2),
+                    // scurisce l'immagine perché i testi bianchi restino leggibili
+                    colorFilter: ColorFilter.mode(Colors.black.withOpacity(0.18), BlendMode.darken),
+                  ),
+          ),
+          child: Container(
+           decoration: scene == null
+               ? null
+               : BoxDecoration(
+                   color: Colors.black.withOpacity(0.45),
+                   borderRadius: BorderRadius.circular(12),
+                 ),
+           padding: scene == null ? EdgeInsets.zero : const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+           child: Row(children: [
             Container(
               width: 34,
               height: 34,
@@ -2504,6 +2526,7 @@ class PositionStrip extends StatelessWidget {
                   style: white),
             ]),
           ]),
+          ),
         );
       },
     );
