@@ -2027,11 +2027,11 @@ class TableService {
     final badges = ((user?['gameBadges'] as List?) ?? const []).length;
     if (badges < winBadges(st)) return 'Servono ${winBadges(st)} medaglie di questa partita (ne hai $badges)';
     final pos = user?['pos'] as Map?;
-    if (!atGuild(pos)) return kTableMode ? 'Il Campione è alla Gilda' : 'Il Campione è nell’Hub centrale';
+    if (!atGuild(pos)) return kTableMode ? 'Il Campione è alla Gilda' : 'Il Campione è a Corteluce';
     if (user?['wildEncounter'] is Map || user?['spotted'] is Map) return 'Prima risolvi quello che ti è successo';
     final since = _i(user?['zoneSince']);
     final round = _i(st?['round'], 1);
-    if (round <= since) return 'Resta nell’Hub per una fase intera: potrai sfidarlo ${whenLabel(since + 1, round)}';
+    if (round <= since) return 'Resta a Corteluce per una fase intera: potrai sfidarlo ${whenLabel(since + 1, round)}';
     return null;
   }
 

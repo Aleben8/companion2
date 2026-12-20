@@ -220,7 +220,7 @@ int followCd(int totalStrength) {
 /// Ambientazione di un settore: l'illustrazione di sfondo della striscia "dove sei" e dell'intestazione della tab
 /// Tavolo. Scelta per ruolo del settore (la Gilda, il capopalestra, poi il tipo), così regge anche se il Master cambia
 /// i settori. Le immagini stanno in assets/images/settori/<zona>/. null = nessuna immagine (resta lo sfondo di prima).
-/// Per ora: Corteluce (Hub) e Roccadrocra (Canyon).
+/// Per ora: Corteluce (Hub) e Rocca D’Ocra (Canyon).
 const Map<String, Map<String, String>> kSectorScenes = {
   // Corteluce: la Gilda, la piazza della fontana (capopalestra), la stazione, la locanda, i canali
   'hub': {
@@ -230,7 +230,7 @@ const Map<String, Map<String, String>> kSectorScenes = {
     'rifugio': 'locanda',
     'cittadino': 'canali',
   },
-  // Roccadrocra: mercato sulla rupe, oasi, emporio di frontiera con la ferrovia, gola dei ponti di corda
+  // Rocca D’Ocra: mercato sulla rupe, oasi, emporio di frontiera con la ferrovia, gola dei ponti di corda
   'canyon': {
     'cittadino': 'cittadino',
     'rifugio': 'rifugio',

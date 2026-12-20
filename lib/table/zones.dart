@@ -18,8 +18,8 @@ class ZoneSpec {
 }
 
 const List<ZoneSpec> kZones = [
-  ZoneSpec('hub', 'Hub centrale', 'Normale', ['Mewtwo']),
-  ZoneSpec('canyon', 'Canyon', 'Roccia', ['Regirock', 'Landorus']),
+  ZoneSpec('hub', 'Corteluce', 'Normale', ['Mewtwo']),
+  ZoneSpec('canyon', 'Rocca D’Ocra', 'Roccia', ['Regirock', 'Landorus']),
   ZoneSpec('giungla', 'Giungla', 'Erba', ['Celebi', 'Virizion']),
   ZoneSpec('neve', 'Regione innevata', 'Ghiaccio', ['Articuno', 'Regice']),
   ZoneSpec('vulcano', 'Vulcano', 'Fuoco', ['Moltres', 'Entei', 'Reshiram']),

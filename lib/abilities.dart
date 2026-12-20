@@ -207,7 +207,7 @@ const List<AbilityDef> kAbilities = [
       'Nella prossima lotta entro 2 giri il primo colpo che subisci è dimezzato, senza dover usare Difesa.',
       cooldown: 8, nextBattle: true),
   AbilityDef.passive(Ab.corazza, 'Roccia', 'Corazza',
-      'La frana del Canyon non ti blocca; in lotta Difesa ti dà +2 energie in più.'),
+      'La frana di Rocca D’Ocra non ti blocca; in lotta Difesa ti dà +2 energie in più.'),
   // ---- Spettro
   AbilityDef(Ab.svanire, 'Spettro', 'Svanire', 'Per 2 giri sei invisibile al Cristallo risonatore e non lasci tracce.',
       cooldown: 2, duration: 2),

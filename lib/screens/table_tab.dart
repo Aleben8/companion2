@@ -181,9 +181,9 @@ class _TableTabState extends State<TableTab> {
             width: 380,
             child: ListView(shrinkWrap: true, children: [
               Text(
-                '$players giocatori: l’Hub più ${min(7, players + 1)} biomi estratti a caso. Puoi cambiarli. '
+                '$players giocatori: Corteluce più ${min(7, players + 1)} biomi estratti a caso. Puoi cambiarli. '
                 '${started ? 'Giro, posizioni, trappole, eventi e indizi ripartono da zero: ognuno ridispone i suoi indizi (strumenti e badge restano). ' : ''}'
-                '${kTableTurns ? 'Tutti partono dall’Hub e l’ordine dei turni è sorteggiato.' : 'Tutti partono dall’Hub. Non ci sono turni: si gioca a fasi del giorno.'}',
+                '${kTableTurns ? 'Tutti partono da Corteluce e l’ordine dei turni è sorteggiato.' : 'Tutti partono da Corteluce. Non ci sono turni: si gioca a fasi del giorno.'}',
                 style: TextStyle(fontSize: 12, color: Pal.sub),
               ),
               if (!kTableTurns) ...[
@@ -247,7 +247,7 @@ class _TableTabState extends State<TableTab> {
                   padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(color: Pal.warn.withOpacity(0.15), borderRadius: BorderRadius.circular(10)),
                   child: Text(
-                    '⚠️ Dall’Hub non si arriva a piedi in: ${isolated.map((z) => zoneSpec(z).name).join(', ')}. '
+                    '⚠️ Da Corteluce non si arriva a piedi in: ${isolated.map((z) => zoneSpec(z).name).join(', ')}. '
                     'Si potrà andarci solo con Biglietto, treno o traghetto (puoi avviare lo stesso, '
                     'oppure cambiare la Mappa a esagoni).',
                     style: const TextStyle(fontSize: 12),

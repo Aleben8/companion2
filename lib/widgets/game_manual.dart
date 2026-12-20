@@ -228,7 +228,7 @@ final List<(String, List<String>)> _sections = [
       'Rifugio: a ogni nuova fase recuperi $kRefugeHp PS e $kRefugeEnergy energie. Qui nessuno combatte contro altri '
           'giocatori.',
       'Passaggio: da qui partono e arrivano Biglietto, treno e traghetto.',
-      'La Gilda, nell’Hub centrale: si parte tutti da qui. C’è il rifornimento principale (Mercato centrale, con tutti gli '
+      'La Gilda, a Corteluce: si parte tutti da qui. C’è il rifornimento principale (Mercato centrale, con tutti gli '
           'strumenti: anche Pozione di cura maggiore, Cristallo del vigore e Fiore della rinascita).',
       'Ogni spostamento e ogni ricerca lasciano una traccia che gli altri possono trovare. Anche comprare all’emporio e '
           'parlare con i locali lasciano una traccia debole. Una lotta lascia una traccia forte quanto l’attacco più forte '
@@ -435,7 +435,7 @@ final List<(String, List<String>)> _liveSections = [
           'chi ne completa una per primo.',
       'Cattura (Maestro Pokémon): per ora solo al tavolo (dal vivo non si incontrano selvatici).',
       'Tesoro (Cacciatore di tesori): avere in mano i tuoi 3 indizi.',
-      'Palestre (Campione): N medaglie della partita, poi batti il Campione alla Gilda (dopo una fase intera nell’Hub).',
+      'Palestre (Campione): N medaglie della partita, poi batti il Campione alla Gilda (dopo una fase intera a Corteluce).',
       'Monete (Magnate): compri il Titolo alla Gilda per $kTitlePrice monete. Chi ti batte in lotta ti prende il 25% delle '
           'monete (al massimo $kPvpCoinMax), e il Borseggio può rubarne $kPickpocketCoins.',
       'Lotta (Il più temuto): batti in lotta $kWinBeatenPlayers giocatori diversi (o tutti gli altri, se siete meno).',

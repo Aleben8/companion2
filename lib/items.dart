@@ -437,8 +437,8 @@ const List<ItemDef> kItems = [
   ItemDef(
     ItemId.corda,
     'Corda da scalata',
-    'Per $kShieldRounds giri ignori gli effetti dell’evento in corso nel Canyon (costo di ingresso, settori bloccati).',
-    'Si usa dalla borsa. Si compra nell’emporio del Canyon.',
+    'Per $kShieldRounds giri ignori gli effetti dell’evento in corso a Rocca D’Ocra (costo di ingresso, settori bloccati).',
+    'Si usa dalla borsa. Si compra nell’emporio di Rocca D’Ocra.',
     [Color(0xFFA9795A), Color(0xFFDDB596)],
     category: ItemCategory.zona,
     price: 4,
