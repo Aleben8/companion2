@@ -131,7 +131,7 @@ class HeardFight {
 }
 
 /// La mappa disegnata a tessere: esagoni inclinati con lo spessore, una trama per tipo di settore, la pedina dove
-/// sei e le frecce verso dove puoi andare.
+/// sei (bordo viola) e le frecce verso dove puoi andare.
 class _HexPainter extends CustomPainter {
   final HexMapView v;
   final List<Hex> hexes;
@@ -254,25 +254,6 @@ class _HexPainter extends CustomPainter {
     );
   }
 
-  /// La pedina del giocatore (forme semplici, nel colore del gioco).
-  void _pawn(Canvas canvas, Offset c) {
-    canvas.drawOval(Rect.fromCenter(center: c + const Offset(0, 3), width: 20, height: 7),
-        Paint()..color = Colors.black.withOpacity(0.3));
-    final body = Path()
-      ..moveTo(c.dx - 8, c.dy + 2)
-      ..quadraticBezierTo(c.dx - 7, c.dy - 12, c.dx, c.dy - 14)
-      ..quadraticBezierTo(c.dx + 7, c.dy - 12, c.dx + 8, c.dy + 2)
-      ..close();
-    final outline = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2
-      ..color = Colors.white;
-    canvas.drawPath(body, Paint()..color = Pal.accent);
-    canvas.drawPath(body, outline);
-    canvas.drawCircle(c - const Offset(0, 19), 6.5, Paint()..color = Pal.accent);
-    canvas.drawCircle(c - const Offset(0, 19), 6.5, outline);
-  }
-
   /// Freccia da [a] verso [b] (accorciata alle due estremità).
   void _arrow(Canvas canvas, Offset a, Offset b, Color color, {double width = 3.5}) {
     final dir = b - a;
@@ -356,13 +337,16 @@ class _HexPainter extends CustomPainter {
                   : TableLayout.gymSector(cell.zone) == cell.sector
                       ? Icons.emoji_events
                       : (type?.icon ?? Icons.place);
-      if (!here) _icon(canvas, icon, top - const Offset(0, 3), 17, fg, shadow: on);
-      _text(canvas, '${cell.sector}', top + Offset(0, here ? 9 : 11), 9, fg);
+      _icon(canvas, icon, top - const Offset(0, 3), 17, fg, shadow: on);
+      _text(canvas, '${cell.sector}', top + const Offset(0, 11), 9, fg);
+      if (here) {
+        canvas.drawPath(_hex(top, r - 2), Paint()..style = PaintingStyle.stroke..strokeWidth = 3.5..color = Pal.accent);
+      }
       if (v.selected == h) {
         canvas.drawPath(_hex(top, r), Paint()..style = PaintingStyle.stroke..strokeWidth = 3.5..color = ink);
       }
     }
-    // la pedina e le frecce sopra a tutto
+    // le frecce sopra a tutto
     if (hereHex != null) {
       final c = HexMapView.centerOf(hereHex) - const Offset(0, 3);
       final sel = v.selected == null ? null : v.map.cellAt(v.selected!);
@@ -380,7 +364,6 @@ class _HexPainter extends CustomPainter {
           }
         }
       }
-      _pawn(canvas, c + const Offset(0, 2));
     }
     // lotte sentite: ⚔ sull'esagono della lotta, oppure il lato del tuo esagono verso il rumore
     const fightColor = Color(0xFFFF7A1A);
