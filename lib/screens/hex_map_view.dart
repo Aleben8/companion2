@@ -56,6 +56,14 @@ class HexMapView extends StatelessWidget {
   });
 
   static const double _size = 30; // lato dell'esagono (prima della scala)
+  static const double _tilt = 0.72; // schiacciamento verticale: la mappa è vista un po' di sbieco
+  static const double _depth = 9; // spessore delle tessere
+
+  /// Centro dell'esagono sulla tela (prima della scala), con l'inclinazione.
+  static Offset centerOf(Hex h) {
+    final p = h.center(_size);
+    return Offset(p.x, p.y * _tilt);
+  }
 
   /// Esagoni da disegnare: quelli occupati e, nell'editor, un giro di vuoti intorno.
   List<Hex> get _drawn {
@@ -73,14 +81,16 @@ class HexMapView extends StatelessWidget {
     final hexes = _drawn;
     var minX = double.infinity, minY = double.infinity, maxX = -double.infinity, maxY = -double.infinity;
     for (final h in hexes) {
-      final c = h.center(_size);
-      minX = min(minX, c.x);
-      minY = min(minY, c.y);
-      maxX = max(maxX, c.x);
-      maxY = max(maxY, c.y);
+      final c = centerOf(h);
+      minX = min(minX, c.dx);
+      minY = min(minY, c.dy);
+      maxX = max(maxX, c.dx);
+      maxY = max(maxY, c.dy);
     }
-    final w = maxX - minX + _size * sqrt(3) + 8, h = maxY - minY + _size * 2 + 8;
-    final origin = Offset(-minX + _size * sqrt(3) / 2 + 4, -minY + _size + 4);
+    // in alto un po' di spazio per la pedina
+    const top = 18.0;
+    final w = maxX - minX + _size * sqrt(3) + 8, h = maxY - minY + _size * 2 * _tilt + _depth + 8 + top;
+    final origin = Offset(-minX + _size * sqrt(3) / 2 + 4, -minY + _size * _tilt + 4 + top);
     return LayoutBuilder(builder: (context, box) {
       final scale = min(box.maxWidth / w, maxHeight / h);
       final canvas = Size(w * scale, h * scale);
@@ -95,7 +105,7 @@ class HexMapView extends StatelessWidget {
                 behavior: HitTestBehavior.opaque,
                 onTapUp: (d) {
                   final p = d.localPosition / scale - origin;
-                  final hex = Hex.at(Point(p.dx, p.dy), _size);
+                  final hex = Hex.at(Point(p.dx, p.dy / _tilt), _size);
                   if (map.cellAt(hex) != null || (showEmpty && hexes.contains(hex))) onTap(hex);
                 },
                 child: CustomPaint(
@@ -120,6 +130,8 @@ class HeardFight {
   const HeardFight({required this.at, required this.from, required this.side, required this.tier});
 }
 
+/// La mappa disegnata a tessere: esagoni inclinati con lo spessore, una trama per tipo di settore, la pedina dove
+/// sei e le frecce verso dove puoi andare.
 class _HexPainter extends CustomPainter {
   final HexMapView v;
   final List<Hex> hexes;
@@ -129,22 +141,44 @@ class _HexPainter extends CustomPainter {
   _HexPainter(this.v, this.hexes, this.origin, this.scale, this.ink);
 
   static const _size = HexMapView._size;
+  static const _tilt = HexMapView._tilt;
+  static const _depth = HexMapView._depth;
+  static const _glow = Color(0xFFFFE07A); // bordo dei settori raggiungibili
+
+  /// Vertice [i] (angoli −30 + 60·i: 0 alto-destra, 1 basso-destra, 2 basso, 3 basso-sinistra, 4 alto-sinistra, 5 alto).
+  Offset _v(Offset c, double r, int i) {
+    final a = pi / 180 * (60 * i - 30);
+    return c + Offset(r * cos(a), r * sin(a) * _tilt);
+  }
 
   Path _hex(Offset c, double r) {
-    final p = Path();
-    for (var i = 0; i < 6; i++) {
-      final a = pi / 180 * (60 * i - 30);
-      final pt = c + Offset(r * cos(a), r * sin(a));
-      i == 0 ? p.moveTo(pt.dx, pt.dy) : p.lineTo(pt.dx, pt.dy);
+    final p = Path()..moveTo(_v(c, r, 0).dx, _v(c, r, 0).dy);
+    for (var i = 1; i < 6; i++) {
+      final pt = _v(c, r, i);
+      p.lineTo(pt.dx, pt.dy);
     }
     return p..close();
   }
 
-  void _icon(Canvas canvas, IconData icon, Offset c, double size, Color color) {
+  Path _poly(List<Offset> pts) {
+    final p = Path()..moveTo(pts.first.dx, pts.first.dy);
+    for (final pt in pts.skip(1)) {
+      p.lineTo(pt.dx, pt.dy);
+    }
+    return p..close();
+  }
+
+  void _icon(Canvas canvas, IconData icon, Offset c, double size, Color color, {bool shadow = false}) {
     final tp = TextPainter(
       text: TextSpan(
         text: String.fromCharCode(icon.codePoint),
-        style: TextStyle(fontSize: size, fontFamily: icon.fontFamily, package: icon.fontPackage, color: color),
+        style: TextStyle(
+          fontSize: size,
+          fontFamily: icon.fontFamily,
+          package: icon.fontPackage,
+          color: color,
+          shadows: shadow ? const [Shadow(color: Colors.black45, blurRadius: 3)] : null,
+        ),
       ),
       textDirection: TextDirection.ltr,
     )..layout();
@@ -153,19 +187,120 @@ class _HexPainter extends CustomPainter {
 
   void _text(Canvas canvas, String t, Offset c, double size, Color color) {
     final tp = TextPainter(
-      text: TextSpan(text: t, style: TextStyle(fontSize: size, fontWeight: FontWeight.w800, color: color)),
+      text: TextSpan(
+          text: t,
+          style: TextStyle(
+              fontSize: size,
+              fontWeight: FontWeight.w800,
+              color: color,
+              shadows: const [Shadow(color: Colors.black38, blurRadius: 2)])),
       textDirection: TextDirection.ltr,
     )..layout();
     tp.paint(canvas, c - Offset(tp.width / 2, tp.height / 2));
+  }
+
+  /// Trama leggera del tipo di settore (erba, rocce, onde, selciato, tende), sempre uguale per lo stesso esagono.
+  void _texture(Canvas canvas, Offset c, Hex h, SectorType? type, Color color) {
+    final rnd = Random(h.q * 7919 + h.r * 104729);
+    final paint = Paint()
+      ..color = color
+      ..strokeWidth = 1.3
+      ..strokeCap = StrokeCap.round
+      ..style = PaintingStyle.stroke;
+    canvas.save();
+    canvas.clipPath(_hex(c, _size - 3));
+    for (var k = 0; k < 7; k++) {
+      final p = c + Offset((rnd.nextDouble() - 0.5) * _size * 1.6, (rnd.nextDouble() - 0.5) * _size * 1.5 * _tilt);
+      switch (type) {
+        case SectorType.selvaggio: // ciuffi d'erba
+          canvas.drawLine(p, p + const Offset(-2, -4), paint);
+          canvas.drawLine(p, p + const Offset(0, -5), paint);
+          canvas.drawLine(p, p + const Offset(2, -4), paint);
+        case SectorType.impervio: // rocce
+          canvas.drawPath(_poly([p + const Offset(-4, 2), p + const Offset(0, -4), p + const Offset(4, 2)]), paint);
+        case SectorType.passaggio: // onde
+          canvas.drawArc(Rect.fromCenter(center: p, width: 7, height: 4), pi, pi, false, paint);
+          canvas.drawArc(Rect.fromCenter(center: p + const Offset(7, 0), width: 7, height: 4), pi, pi, false, paint);
+        case SectorType.cittadino: // selciato
+          canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromCenter(center: p, width: 6, height: 3.5), const Radius.circular(1)), paint);
+        case SectorType.rifugio: // tende
+          canvas.drawPath(_poly([p + const Offset(-3, 2), p + const Offset(0, -3), p + const Offset(3, 2)]), paint..style = PaintingStyle.fill);
+          paint.style = PaintingStyle.stroke;
+        case null:
+          canvas.drawCircle(p, 1.2, paint);
+      }
+    }
+    canvas.restore();
+  }
+
+  /// Una tessera: spessore (due facce in ombra), faccia superiore con sfumatura e trama, bordo.
+  void _tile(Canvas canvas, Offset c, Color base, {double lift = 0}) {
+    final top = c - Offset(0, lift);
+    const d = Offset(0, _depth);
+    const r = _size - 1.2;
+    final right = [_v(top, r, 0), _v(top, r, 1), _v(top, r, 2), _v(top, r, 2) + d, _v(top, r, 1) + d, _v(top, r, 0) + d];
+    final left = [_v(top, r, 2), _v(top, r, 3), _v(top, r, 4), _v(top, r, 4) + d, _v(top, r, 3) + d, _v(top, r, 2) + d];
+    canvas.drawPath(_poly(right), Paint()..color = Color.lerp(base, Colors.black, 0.32)!);
+    canvas.drawPath(_poly(left), Paint()..color = Color.lerp(base, Colors.black, 0.45)!);
+    final face = _hex(top, r);
+    canvas.drawPath(
+      face,
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color.lerp(base, Colors.white, 0.22)!, base],
+        ).createShader(Rect.fromCenter(center: top, width: r * 2, height: r * 2 * _tilt)),
+    );
+  }
+
+  /// La pedina del giocatore (forme semplici, nel colore del gioco).
+  void _pawn(Canvas canvas, Offset c) {
+    canvas.drawOval(Rect.fromCenter(center: c + const Offset(0, 3), width: 20, height: 7),
+        Paint()..color = Colors.black.withOpacity(0.3));
+    final body = Path()
+      ..moveTo(c.dx - 8, c.dy + 2)
+      ..quadraticBezierTo(c.dx - 7, c.dy - 12, c.dx, c.dy - 14)
+      ..quadraticBezierTo(c.dx + 7, c.dy - 12, c.dx + 8, c.dy + 2)
+      ..close();
+    final outline = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2
+      ..color = Colors.white;
+    canvas.drawPath(body, Paint()..color = Pal.accent);
+    canvas.drawPath(body, outline);
+    canvas.drawCircle(c - const Offset(0, 19), 6.5, Paint()..color = Pal.accent);
+    canvas.drawCircle(c - const Offset(0, 19), 6.5, outline);
+  }
+
+  /// Freccia da [a] verso [b] (accorciata alle due estremità).
+  void _arrow(Canvas canvas, Offset a, Offset b, Color color, {double width = 3.5}) {
+    final dir = b - a;
+    final len = dir.distance;
+    if (len < 1) return;
+    final u = dir / len;
+    final s = a + u * min(16.0, len * 0.3), e = b - u * min(12.0, len * 0.25);
+    final n = Offset(-u.dy, u.dx);
+    final head = [e, e - u * 9 + n * 6, e - u * 9 - n * 6];
+    for (final (col, w) in [(Colors.black.withOpacity(0.45), width + 2.5), (color, width)]) {
+      canvas.drawLine(s, e - u * 6, Paint()..color = col..strokeWidth = w..strokeCap = StrokeCap.round);
+    }
+    canvas.drawPath(_poly(head), Paint()..color = Colors.black.withOpacity(0.45)..style = PaintingStyle.stroke..strokeWidth = 2.5..strokeJoin = StrokeJoin.round);
+    canvas.drawPath(_poly(head), Paint()..color = color);
   }
 
   @override
   void paint(Canvas canvas, Size size) {
     canvas.scale(scale);
     canvas.translate(origin.dx, origin.dy);
-    for (final h in hexes) {
-      final pt = h.center(_size);
-      final c = Offset(pt.x, pt.y);
+    // dal fondo verso chi guarda: le tessere davanti coprono lo spessore di quelle dietro
+    final order = [...hexes]..sort((a, b) {
+        final ca = HexMapView.centerOf(a), cb = HexMapView.centerOf(b);
+        return ca.dy != cb.dy ? ca.dy.compareTo(cb.dy) : ca.dx.compareTo(cb.dx);
+      });
+    Hex? hereHex;
+    for (final h in order) {
+      final c = HexMapView.centerOf(h);
       final cell = v.map.cellAt(h);
       if (cell == null) {
         canvas.drawPath(
@@ -181,26 +316,36 @@ class _HexPainter extends CustomPainter {
       }
       final key = '${cell.zone}#${cell.sector}';
       final here = cell.zone == v.hereZone && cell.sector == v.hereSector;
-      final on = v.reachable == null || here || v.reachable!(cell);
-      final base = zoneColor(cell.zone);
-      final fill = on ? base : Color.lerp(base, const Color(0xFFD5D9DE), 0.72)!;
-      canvas.drawPath(_hex(c, _size - 1.5), Paint()..color = fill);
+      if (here) hereHex = h;
+      final reach = v.reachable != null && !here && v.reachable!(cell);
+      final on = v.reachable == null || here || reach;
+      final base0 = zoneColor(cell.zone);
+      final base = on ? base0 : Color.lerp(base0, const Color(0xFFCDD1D6), 0.7)!;
+      // le tessere dove puoi andare (e la tua) sono un po' più alte
+      final lift = (here || reach) ? 3.0 : 0.0;
+      _tile(canvas, c, base, lift: lift);
+      final top = c - Offset(0, lift);
+      final type = TableLayout.typeOf(cell.zone, cell.sector);
+      _texture(canvas, top, h, type, Colors.white.withOpacity(on ? 0.22 : 0.3));
       // bordo: spesso tra regioni diverse, sottile dentro la regione
+      const r = _size - 1.2;
       for (var i = 0; i < 6; i++) {
         final n = v.map.cellAt(h + Hex.dirs[i]);
-        if (n != null && n.zone == cell.zone) continue;
-        // il lato verso la direzione i (dirs: E, NE, NO, O, SO, SE) sta tra gli angoli i-1 e i (angoli a -30+60k)
-        final a1 = pi / 180 * (-60 * i + 30), a0 = pi / 180 * (-60 * i - 30);
+        final same = n != null && n.zone == cell.zone;
+        // il lato verso la direzione i (dirs: E, NE, NO, O, SE...) sta tra i vertici (6-i)%6 e (7-i)%6
+        final p0 = _v(top, r, (6 - i) % 6), p1 = _v(top, r, (7 - i) % 6);
         canvas.drawLine(
-          c + Offset((_size - 1.5) * cos(a0), (_size - 1.5) * sin(a0)),
-          c + Offset((_size - 1.5) * cos(a1), (_size - 1.5) * sin(a1)),
+          p0,
+          p1,
           Paint()
-            ..strokeWidth = 2.2
-            ..color = Colors.black.withOpacity(on ? 0.35 : 0.15),
+            ..strokeWidth = same ? 1 : 2.2
+            ..color = same ? Colors.white.withOpacity(0.35) : Colors.black.withOpacity(on ? 0.35 : 0.15),
         );
       }
+      if (reach) {
+        canvas.drawPath(_hex(top, r - 1.5), Paint()..style = PaintingStyle.stroke..strokeWidth = 2..color = _glow.withOpacity(0.9));
+      }
       final fg = on ? Colors.white : const Color(0xFF7A8088);
-      final type = TableLayout.typeOf(cell.zone, cell.sector);
       final isBlocked = v.blocked.contains(key);
       final icon = isBlocked
           ? Icons.block
@@ -211,34 +356,47 @@ class _HexPainter extends CustomPainter {
                   : TableLayout.gymSector(cell.zone) == cell.sector
                       ? Icons.emoji_events
                       : (type?.icon ?? Icons.place);
-      _icon(canvas, icon, c - const Offset(0, 5), 20, fg);
-      _text(canvas, '${cell.sector}', c + const Offset(0, 14), 10, fg);
-      if (here) {
-        canvas.drawPath(_hex(c, _size - 4), Paint()..style = PaintingStyle.stroke..strokeWidth = 3.5..color = Pal.accent);
-        canvas.drawCircle(c + const Offset(14, -14), 7, Paint()..color = Pal.accent);
-        _icon(canvas, Icons.person, c + const Offset(14, -14), 11, Colors.white);
-      }
+      if (!here) _icon(canvas, icon, top - const Offset(0, 3), 17, fg, shadow: on);
+      _text(canvas, '${cell.sector}', top + Offset(0, here ? 9 : 11), 9, fg);
       if (v.selected == h) {
-        canvas.drawPath(_hex(c, _size - 1.5), Paint()..style = PaintingStyle.stroke..strokeWidth = 3.5..color = ink);
+        canvas.drawPath(_hex(top, r), Paint()..style = PaintingStyle.stroke..strokeWidth = 3.5..color = ink);
       }
+    }
+    // la pedina e le frecce sopra a tutto
+    if (hereHex != null) {
+      final c = HexMapView.centerOf(hereHex) - const Offset(0, 3);
+      final sel = v.selected == null ? null : v.map.cellAt(v.selected!);
+      final selReach = sel != null && sel.at != hereHex && v.reachable != null && v.reachable!(sel);
+      if (selReach) {
+        // dove stai andando
+        _arrow(canvas, c, HexMapView.centerOf(sel.at) - const Offset(0, 3), Colors.white, width: 4);
+      } else if (v.reachable != null) {
+        // i passi possibili intorno a te
+        for (final n in hereHex.neighbors) {
+          final nc = v.map.cellAt(n);
+          if (nc != null && v.reachable!(nc)) {
+            final to = HexMapView.centerOf(n) - const Offset(0, 3);
+            _arrow(canvas, c, c + (to - c) * 0.95, Colors.white, width: 3);
+          }
+        }
+      }
+      _pawn(canvas, c + const Offset(0, 2));
     }
     // lotte sentite: ⚔ sull'esagono della lotta, oppure il lato del tuo esagono verso il rumore
     const fightColor = Color(0xFFFF7A1A);
     for (final f in v.heard) {
       if (f.tier >= 1) {
-        final pt = f.at.center(_size);
-        final c = Offset(pt.x, pt.y);
+        final c = HexMapView.centerOf(f.at);
         canvas.drawPath(_hex(c, _size - 3), Paint()..style = PaintingStyle.stroke..strokeWidth = 3..color = fightColor);
-        canvas.drawCircle(c + const Offset(-14, -14), 9, Paint()..color = fightColor);
-        _icon(canvas, Icons.sports_mma, c + const Offset(-14, -14), 12, Colors.white);
+        canvas.drawCircle(c + const Offset(-14, -10), 9, Paint()..color = fightColor);
+        _icon(canvas, Icons.sports_mma, c + const Offset(-14, -10), 12, Colors.white);
       } else {
-        final pt = f.from.center(_size);
-        final c = Offset(pt.x, pt.y);
-        final a0 = pi / 180 * (-60 * f.side - 30), a1 = pi / 180 * (-60 * f.side + 30);
+        final c = HexMapView.centerOf(f.from);
         const r = _size - 2;
+        final p0 = _v(c, r, (6 - f.side) % 6), p1 = _v(c, r, (7 - f.side) % 6);
         canvas.drawLine(
-          c + Offset(r * cos(a0), r * sin(a0)),
-          c + Offset(r * cos(a1), r * sin(a1)),
+          p0,
+          p1,
           Paint()
             ..strokeWidth = 5
             ..strokeCap = StrokeCap.round
