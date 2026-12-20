@@ -2065,8 +2065,6 @@ class PhaseIcon extends StatelessWidget {
                 width: 38,
                 height: 34,
                 alignment: Alignment.center,
-                padding: const EdgeInsets.all(3),
-                decoration: BoxDecoration(color: Pal.strip, borderRadius: BorderRadius.circular(12)),
                 child: Image.asset(phaseImage(round), fit: BoxFit.contain),
               ),
             );

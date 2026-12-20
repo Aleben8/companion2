@@ -137,16 +137,12 @@ class _TitlesCardState extends State<TitlesCard> {
             ),
           ),
           child: Container(
-            margin: const EdgeInsets.only(left: 6),
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-            decoration: BoxDecoration(
-              color: Pal.strip,
-              borderRadius: BorderRadius.circular(12),
-            ),
+            margin: const EdgeInsets.only(left: 4),
+            padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 4),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
-              Image.asset('assets/images/icons/obiettivi.png', width: 20, height: 20),
+              Image.asset('assets/images/icons/obiettivi.png', width: 26, height: 26),
               const SizedBox(width: 2),
-              Text('$done/$total', style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800)),
+              Text('$done/$total', style: TextStyle(color: Pal.ink, fontSize: 12, fontWeight: FontWeight.w800)),
             ]),
           ),
         ),

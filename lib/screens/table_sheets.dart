@@ -23,6 +23,7 @@ import 'shop_sheet.dart';
 import 'table_map.dart';
 
 int _i(dynamic v) => v is num ? v.toInt() : 0;
+int _phaseLeft(Map<String, dynamic> st, String me) => actionsLeft(st, me);
 
 /// Campi di `Users/{uid}` che servono al Tavolo e ai suoi pannelli.
 const List<String> kTableUserFields = [
@@ -164,7 +165,9 @@ class _MovementSheetState extends State<_MovementSheet> {
           final pending = user['wildEncounter'] != null || user['spotted'] != null;
           final moveBlock = tableBlock(st, user, widget.me, ActKind.move);
           final zoneBlock = tableBlock(st, user, widget.me, ActKind.zone);
-          final actionsLeft = kTableTurns ? _i(st['actionsLeft']) : 99;
+          // azioni che ti restano (a fasi: le tue di questa fase; prima qui valeva 99 e la mappa colorava regioni
+          // che non potevi raggiungere)
+          final actionsLeft = kTableTurns ? _i(st['actionsLeft']) : _phaseLeft(st, widget.me);
           final hex = TableService.hexMapOf(st);
           if (hex != null) {
             return _hexBody(hex, st, events, user, mob, pos, pending, moveBlock, zoneBlock, actionsLeft);
@@ -269,7 +272,29 @@ extension on _MovementSheetState {
           for (final e in active)
             if (e['legendary'] == true && e['defeatedBy'] == null && e['sector'] != null) '${e['zone']}#${_i(e['sector'])}',
         },
-        onTap: _pick,
+        onTap: (h) {
+          _pick(h);
+          final c = hex.cellAt(h);
+          if (c == null || _sel != h) return;
+          // settore sbiadito: il popup spiega perché non ci puoi andare
+          final why = TableService.whyNotReach(
+              state: st, events: active, pos: pos, to: c.zone, sector: c.sector, actionsLeft: actionsLeft,
+              tickets: tickets, mob: mob, freeReturn: freeReturn,
+              block: c.zone == from ? moveBlock : zoneBlock, pending: pending);
+          if (why == null || why == 'Sei già qui.') return;
+          showDialog<void>(
+            context: context,
+            builder: (ctx) => AlertDialog(
+              title: Text('Non puoi andare qui'),
+              content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(hexLabel(c), style: const TextStyle(fontWeight: FontWeight.w800)),
+                const SizedBox(height: 8),
+                Text(why),
+              ]),
+              actions: [FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('Ho capito'))],
+            ),
+          );
+        },
       )),
       const SizedBox(height: 8),
       HexLegend(zones: [for (final z in kZones) if (zones.contains(z.id)) z.id], eventZones: {for (final e in active) '${e['zone']}'}),

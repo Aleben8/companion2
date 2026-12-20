@@ -1294,6 +1294,76 @@ class TableService {
     return arrivalSector(to) == sector;
   }
 
+  /// Perché non puoi andare adesso nel settore [sector] di [to]: la spiegazione per il popup della mappa
+  /// (null = puoi andarci). Stesse regole di [canReachSector] e [moveTo], in parole per chi gioca.
+  /// [block]: perché non puoi agire (dal turno o dalla fase); [pending]: selvatico o "ti hanno notato" da risolvere.
+  static String? whyNotReach({
+    required Map<String, dynamic>? state,
+    required List<Map<String, dynamic>> events,
+    required Map? pos,
+    required String to,
+    required int sector,
+    required int actionsLeft,
+    required int tickets,
+    Mobility mob = Mobility.none,
+    String? freeReturn,
+    String? block,
+    bool pending = false,
+  }) {
+    final from = pos?['zone'] as String?;
+    final fromSector = _i(pos?['sector']);
+    final here = from == null ? '' : TableLayout.title(from, fromSector);
+    final toName = zoneSpec(to).name;
+    if (from == to && sector == fromSector) return 'Sei già qui.';
+    if (block != null) return '$block.';
+    if (pending) return 'Prima risolvi quello che ti è successo entrando (il Pokémon selvatico o chi ti ha notato).';
+    if (blockedSectors(events, to, mob: mob).contains(sector)) {
+      return 'Questo settore è bloccato da un evento o dall’abilità di qualcuno: per ora non ci si entra.';
+    }
+    final route = routeTo(state, events, from, to);
+    if (route == MoveRoute.direct) {
+      final arrive = arrivalBlock(from, to, sector, fromSector: fromSector);
+      if (arrive != null) {
+        final gates = from == null || from == to ? const <int>[] : TableLayout.hexMap?.gatewaysTo(from, to) ?? const <int>[];
+        return TableLayout.typeOf(to, sector) == SectorType.impervio
+            ? 'Nel settore impervio non si entra da un’altra regione: prima entra in $toName da un altro settore, poi '
+                'vai nell’impervio dall’interno.'
+            : gates.isEmpty
+                ? '$arrive.'
+                : 'A piedi entri in $toName solo da un settore della tua regione che la tocca sulla mappa, e arrivi '
+                    'nel settore accanto. Tu sei in $here, che non tocca questo settore. '
+                    'Spostati prima in ${gates.map((s) => TableLayout.title(from!, s)).join(' o ')} '
+                    '(dentro la tua regione ti muovi liberamente).';
+      }
+    } else {
+      final arrival = arrivalSector(to);
+      final how = route == MoveRoute.ticket ? 'con un Biglietto' : 'con il treno o il traghetto';
+      final intro = route == MoveRoute.ticket
+          ? '$toName non tocca la tua regione sulla mappa: a piedi non ci arrivi.'
+          : '$toName non tocca la tua regione, ma c’è il treno/traghetto.';
+      if (from != null && TableLayout.typeOf(from, fromSector) != SectorType.passaggio) {
+        final pass = TableLayout.firstOf(from, SectorType.passaggio);
+        return '$intro Ci vai $how, ma si parte solo dal settore di passaggio'
+            '${pass == null ? '' : ' (${TableLayout.title(from, pass)})'}: spostati prima lì.';
+      }
+      if (route == MoveRoute.ticket && tickets <= 0 && freeReturn != to) {
+        return '$intro Ci vai solo con un Biglietto e non ne hai: si compra all’emporio.';
+      }
+      if (arrival != sector) {
+        return '$intro $how arrivi solo nel suo settore di passaggio'
+            '${arrival == null ? '' : ' (${TableLayout.title(to, arrival)})'}: tocca quello.';
+      }
+    }
+    final cost = moveCost(events, from, to, mob: mob, sector: sector);
+    if (cost > actionsLeft) {
+      final what = from != to ? 'Cambiare regione costa $cost azioni' : 'Andare qui costa $cost ${cost == 1 ? 'azione' : 'azioni'}';
+      final left = actionsLeft <= 0 ? 'non te ne restano' : 'te ne ${actionsLeft == 1 ? 'resta 1' : 'restano $actionsLeft'}';
+      return '$what e in questa ${kTableTurns ? 'mossa' : 'fase'} $left. '
+          '${kTableTurns ? '' : 'Potrai farlo nella prossima fase.'}';
+    }
+    return null;
+  }
+
   /// Settori chiusi: dagli eventi (frana, marea; non per chi ne è protetto) e dalle abilità degli altri
   /// (Barricata, Sismo).
   static Set<int> blockedSectors(List<Map<String, dynamic>> events, String zone, {Mobility mob = Mobility.none}) => {
