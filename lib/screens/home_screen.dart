@@ -21,6 +21,7 @@ import '../widgets/resonance.dart';
 import '../widgets/badge_row.dart';
 import '../widgets/catches_row.dart';
 import '../widgets/common.dart';
+import '../widgets/companion_bar.dart';
 import '../widgets/drop.dart';
 import '../widgets/game_popups.dart';
 import '../widgets/game_status.dart';
@@ -81,19 +82,15 @@ class _HomeScreenState extends State<HomeScreen> {
 
     return Scaffold(
       extendBody: true, // il contenuto scorre sotto il menu (che è di vetro)
-      appBar: AppBar(
-        // a sinistra: la fase del giorno (al tavolo) e la spilla della Gilda, visibili da ogni tab
-        leadingWidth: 172,
-        leading: const Padding(
-          padding: EdgeInsets.only(left: 12),
-          child: Row(children: [
-            PhaseIcon(),
-            GuildPin(size: 30),
-            TitlesCard(pin: true), // i tuoi obiettivi: si aprono toccando il trofeo
-          ]),
-        ),
-        title: const Text('Companion', style: TextStyle(fontWeight: FontWeight.w800)),
-        actions: [
+      // in alto: fase del giorno e spilla della Gilda a sinistra, il companion al centro (con PS ed energie
+      // attorno), obiettivi e impostazioni a destra; visibile da ogni tab
+      appBar: CompanionTopBar(
+        name: name,
+        color: color,
+        onTapCompanion: () => setState(() => _tab = HomeTab.stats),
+        left: const [PhaseIcon(), GuildPin(size: 34)],
+        right: [
+          const TitlesCard(pin: true), // i tuoi obiettivi: si aprono toccando il trofeo
           IconButton(
             tooltip: 'Impostazioni',
             icon: const Icon(Icons.settings_outlined),
@@ -231,8 +228,8 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 }
 
-/// Copertina fissata in alto: grande all'inizio, scorrendo si riduce a una barra (come la fascia
-/// degli eventi, ma del colore scelto dal giocatore) con il Pokémon, il nome e i PS.
+/// Copertina fissata in alto: grande all'inizio, scorrendo sparisce (il companion resta nella barra in alto).
+/// In lotta si riduce alla barra con PS, energie, buff e debuff della battaglia.
 class _HeroHeader extends SliverPersistentHeaderDelegate {
   final Widget hero;
   final String name;
@@ -252,7 +249,8 @@ class _HeroHeader extends SliverPersistentHeaderDelegate {
   });
 
   static const double _max = 352; // copertina (340) + margine sopra
-  double get _min => battleId == null ? 64 : CombatantStrip.height + 14;
+  // fuori dalla lotta la barra con nome e PS non serve più: il companion è nella barra in alto
+  double get _min => battleId == null ? 0 : CombatantStrip.height + 14;
 
   @override
   double get maxExtent => _min + (_max - _min) * open;
@@ -274,36 +272,15 @@ class _HeroHeader extends SliverPersistentHeaderDelegate {
         height: _max,
         child: Opacity(opacity: (1 - t * 1.4).clamp(0.0, 1.0), child: hero),
       ),
-      if (bar > 0)
+      if (bar > 0 && battleId != null)
         Positioned.fill(
           child: Opacity(
             opacity: bar,
             child: ColoredBox(
               color: bg,
-              child: battleId != null
-                  ? Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 6),
-                      child: BattleSelfBar(battleId: battleId!, me: me, color: color),
-                    )
-                  : Container(
-                margin: const EdgeInsets.fromLTRB(16, 8, 16, 6),
-                padding: const EdgeInsets.symmetric(horizontal: 10),
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(colors: [color, lighten(color, 0.3)]),
-                  borderRadius: BorderRadius.circular(18),
-                  boxShadow: [BoxShadow(color: color.withOpacity(0.3), blurRadius: 10, offset: const Offset(0, 4))],
-                ),
-                child: Row(children: [
-                  PokemonImage(name, size: 36),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w800)),
-                  ),
-                  const _HpPill(),
-                ]),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 6),
+                child: BattleSelfBar(battleId: battleId!, me: me, color: color),
               ),
             ),
           ),
