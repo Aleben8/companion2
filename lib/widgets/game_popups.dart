@@ -489,7 +489,7 @@ class _GamePopupsWatcherState extends State<GamePopupsWatcher> {
     // la fase nuova sostituisce quella vecchia, anche se era fissata
     PopupCenter.instance.unpinWhere((k) => k.startsWith('phase:'));
     _later(() => showGamePopup(context,
-        key: 'phase:$r', title: '${phaseIcon(r)} ${phaseLabel(r)}', colors: Pal.gold, content: _phase(_party!, r)));
+        key: 'phase:$r', title: phaseLabel(r), colors: Pal.gold, content: _phase(_party!, r)));
   }
 
   static const _spotColors = [Color(0xFFC0563A), Color(0xFFE89A6A)];
@@ -707,6 +707,8 @@ class _GamePopupsWatcherState extends State<GamePopupsWatcher> {
               if (d.data()['status'] == 'active' || d.data()['status'] == 'announced') d.data(),
           ];
           return Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+            Center(child: Image.asset(phaseImage(round), width: 72, height: 72)),
+            const SizedBox(height: 8),
             const Text('Inizia una nuova fase del giorno. Chi è in un rifugio ha recuperato PS ed energie.'),
             const SizedBox(height: 8),
             if (events.isEmpty)

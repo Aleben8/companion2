@@ -22,7 +22,10 @@ library;
 const bool kTableTurns = false;
 
 const List<String> kPhaseNames = ['Mattina', 'Pomeriggio', 'Sera', 'Notte'];
-const List<String> kPhaseIcons = ['🌅', '☀️', '🌇', '🌙'];
+const List<String> kPhaseIcons = ['🌅', '☀️', '🌇', '🌙']; // per i testi; l'icona vera è [phaseImage]
+
+/// Icona disegnata della fase: assets/images/icons/fasi/<mattina|pomeriggio|sera|notte>.png
+const List<String> kPhaseImages = ['mattina', 'pomeriggio', 'sera', 'notte'];
 /// Cambiare regione costa sempre 2 azioni (pilot-2.md 3.1): a piedi, in treno, in traghetto o con il Biglietto. I costi
 /// extra (settore impervio, bufera, eruzione, Fiammata, Gelata) non si sommano all'arrivo: si pagano spostandosi
 /// dentro la regione. Nessun limite di cambi al giorno.
@@ -203,6 +206,7 @@ int dayOf(int round) => round < 1 ? 1 : (round - 1) ~/ kPhaseNames.length + 1;
 int phaseIndex(int round) => round < 1 ? 0 : (round - 1) % kPhaseNames.length;
 String phaseName(int round) => kPhaseNames[phaseIndex(round)];
 String phaseIcon(int round) => kPhaseIcons[phaseIndex(round)];
+String phaseImage(int round) => 'assets/images/icons/fasi/${kPhaseImages[phaseIndex(round)]}.png';
 String phaseLabel(int round) => 'Giorno ${dayOf(round)} · ${phaseName(round)}';
 
 /// Fase (giro) dopo [actions] azioni del gruppo, con [perPhase] azioni a fase.

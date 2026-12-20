@@ -32,6 +32,7 @@ flutter:
     - assets/images/icons/
     - assets/images/icons/tipi/
     - assets/images/icons/famiglie/
+    - assets/images/icons/fasi/
     - assets/images/items/
     - assets/images/settori/hub/
     - assets/images/settori/canyon/

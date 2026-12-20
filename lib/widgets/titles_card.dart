@@ -140,11 +140,11 @@ class _TitlesCardState extends State<TitlesCard> {
             margin: const EdgeInsets.only(left: 6),
             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
             decoration: BoxDecoration(
-              gradient: const LinearGradient(colors: _colors),
+              color: Pal.strip,
               borderRadius: BorderRadius.circular(12),
             ),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
-              const Icon(Icons.emoji_events, size: 18, color: Colors.white),
+              Image.asset('assets/images/icons/obiettivi.png', width: 20, height: 20),
               const SizedBox(width: 2),
               Text('$done/$total', style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800)),
             ]),
