@@ -250,8 +250,8 @@ extension on _MovementSheetState {
       _title('Movimento', 'Tocca un settore sulla mappa.'),
       Text(
         'Colorati i settori dove puoi andare adesso. Nella tua regione vai dove vuoi; in un’altra regione '
-        'entri a piedi solo da un settore che la tocca ($kRegionMoveCost azioni). Biglietto, treno e traghetto '
-        'vanno da passaggio a passaggio.'
+        'entri a piedi solo da un settore che la tocca ($kRegionMoveCost azioni). Dal tuo settore di '
+        'passaggio, con Biglietto, treno o traghetto, vai nel passaggio di qualsiasi altra regione.'
         '${gates.isEmpty ? '' : ' Dalla tua regione confini con: ${gates.join(', ')}.'}',
         style: TextStyle(color: Pal.sub, fontSize: 12),
       ),

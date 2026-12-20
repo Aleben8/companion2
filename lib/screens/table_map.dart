@@ -64,7 +64,8 @@ class _TableMapState extends State<TableMap> {
   int get _fromSector => _i(widget.pos?['sector']);
   List<Map<String, dynamic>> get _active => [for (final e in widget.events) if (e['status'] == 'active') e];
 
-  MoveRoute _route(String to) => TableService.routeTo(widget.state, _active, _from, to);
+  MoveRoute _route(String to, [int? sector]) => TableService.routeTo(widget.state, _active, _from, to,
+      fromSector: sector == null ? null : _fromSector, sector: sector);
 
   bool _reachable(String to) =>
       widget.myTurn &&
@@ -227,7 +228,8 @@ class _TableMapState extends State<TableMap> {
   // --------------------------------------------------------- pannello settori
 
   Widget _sectorPanel(ZoneSpec z) {
-    final route = _route(z.id);
+    // sulla mappa a esagoni il settore è già scelto: dal passaggio al passaggio vale anche tra regioni che si toccano
+    final route = _route(z.id, widget.onlySector);
     final travel = z.id != _from && route != MoveRoute.direct;
     final freeReturn = route == MoveRoute.ticket && widget.freeReturn == z.id;
     final useTicket = travel && route == MoveRoute.ticket && !freeReturn;
@@ -281,7 +283,7 @@ class _TableMapState extends State<TableMap> {
                 ? 'Ritorno gratis: sei arrivato qui con il Biglietto, tornare costa solo le azioni. '
                     'Arrivi nel settore di passaggio${arrival == null ? '' : ' ($arrival)'}.'
                 : route == MoveRoute.ticket
-                ? 'Non collegata: con un Biglietto arrivi nel settore di passaggio${arrival == null ? '' : ' ($arrival)'}. '
+                ? 'Con un Biglietto arrivi nel settore di passaggio${arrival == null ? '' : ' ($arrival)'}. '
                     'Il ritorno qui da là sarà gratis.'
                 : 'Con il treno/traghetto arrivi nel settore di passaggio${arrival == null ? '' : ' ($arrival)'}.',
             style: TextStyle(color: Pal.sub, fontSize: 12),

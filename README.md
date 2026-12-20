@@ -130,6 +130,7 @@ Al tavolo il mondo è **un'unica mappa a esagoni** (`lib/table/hexmap.dart`, vis
 Per andare in una zona **non collegata** (es. Neve → Canyon) non si va a piedi:
 - **Biglietto** (strumento solo tavolo) o **eventi di passaggio**: *Treno straordinario* (Hub) e *Traghetto dei relitti* (Isola); finché sono attivi, chi è in quella zona raggiunge qualsiasi zona senza Biglietto.
 - In tutti e tre i casi si parte **solo da un settore di passaggio** e si arriva **nel settore di passaggio** della zona di destinazione (il settore non si sceglie). Il costo in azioni è quello normale.
+- Dal settore di passaggio il Biglietto (o treno e traghetto) porta nel passaggio di **qualsiasi** altra regione, anche di una che tocca la tua quando da lì a piedi non ci arrivi (sulla mappa a esagoni i passaggi raggiungibili si colorano).
 - **Ritorno gratis**: chi arriva in una zona con il Biglietto può tornare alla zona di partenza senza un altro Biglietto
   (paga solo le azioni), finché resta nella zona d'arrivo; se ne esce in un altro modo il ritorno gratis si perde
   (`Users/{uid}.ticketReturn`). Sulla mappa il pulsante della zona di partenza dice "Ritorno gratis".

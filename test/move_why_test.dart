@@ -50,4 +50,30 @@ void main() {
     expect(why({'zone': 'hub', 'sector': 5}, 'neve', 3, block: 'Hai appena agito: aspetta che agisca qualcun altro'),
         'Hai appena agito: aspetta che agisca qualcun altro.');
   });
+
+  test('dal passaggio, con il Biglietto, nel passaggio di una regione che tocca la tua', () {
+    // hub 5 (passaggio) non tocca la neve; la tocca solo hub 1
+    final m2 = HexMap(const [
+      HexCell(Hex(0, 0), 'hub', 2),
+      HexCell(Hex(1, 0), 'hub', 1),
+      HexCell(Hex(-1, 0), 'hub', 5),
+      HexCell(Hex(2, 0), 'neve', 1),
+      HexCell(Hex(3, 0), 'neve', 3),
+    ]);
+    TableLayout.hexMap = m2;
+    final st2 = <String, dynamic>{'started': true, 'hexMap': m2.toJson()};
+    String? w(int tickets) => TableService.whyNotReach(
+        state: st2, events: const [], pos: const {'zone': 'hub', 'sector': 5}, to: 'neve', sector: 3,
+        actionsLeft: 2, tickets: tickets);
+    expect(TableService.routeTo(st2, const [], 'hub', 'neve', fromSector: 5, sector: 3), MoveRoute.ticket);
+    expect(w(0), contains('non ne hai'));
+    expect(w(1), isNull);
+    expect(
+        TableService.canReachSector(
+            state: st2, events: const [], pos: const {'zone': 'hub', 'sector': 5}, to: 'neve', sector: 3,
+            actionsLeft: 2, tickets: 1),
+        isTrue);
+    // a piedi resta com'era: da hub 1 si entra nella neve accanto
+    expect(TableService.routeTo(st2, const [], 'hub', 'neve', fromSector: 1, sector: 1), MoveRoute.direct);
+  });
 }

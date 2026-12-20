@@ -666,15 +666,31 @@ class TableService {
   /// Come si va da [from] a [to]: stessa zona o collegamento diretto (a piedi, settore di arrivo libero),
   /// passaggio di un evento (treno/traghetto) o solo con un Biglietto. Treno, traghetto e Biglietto
   /// partono solo da un settore di passaggio e arrivano nel settore di passaggio della zona (vedi [moveTo]).
-  static MoveRoute routeTo(Map<String, dynamic>? state, List<Map<String, dynamic>> events, String? from, String to) {
+  /// Con [fromSector] e [sector]: dal tuo settore di passaggio il passaggio di QUALSIASI altra regione si
+  /// raggiunge con Biglietto, treno o traghetto, anche se la regione tocca la tua ma a piedi da lì non ci arrivi.
+  static MoveRoute routeTo(Map<String, dynamic>? state, List<Map<String, dynamic>> events, String? from, String to,
+      {int? fromSector, int? sector}) {
     if (from == null || from == to) return MoveRoute.direct;
-    if (linksOf(state).contains(linkKey(from, to))) return MoveRoute.direct;
-    for (final e in events) {
-      if (e['status'] == 'active' && e['zone'] == from && eventDef(e['defId'] as String).passage) {
-        return MoveRoute.passage;
+    MoveRoute travel() {
+      for (final e in events) {
+        if (e['status'] == 'active' && e['zone'] == from && eventDef(e['defId'] as String).passage) {
+          return MoveRoute.passage;
+        }
       }
+      return MoveRoute.ticket;
     }
-    return MoveRoute.ticket;
+
+    if (linksOf(state).contains(linkKey(from, to))) {
+      if (fromSector != null &&
+          sector != null &&
+          TableLayout.typeOf(from, fromSector) == SectorType.passaggio &&
+          sector == arrivalSector(to) &&
+          arrivalBlock(from, to, sector, fromSector: fromSector) != null) {
+        return travel();
+      }
+      return MoveRoute.direct;
+    }
+    return travel();
   }
 
   // ------------------------------------------------------ eventi: auto / manuale
@@ -1286,7 +1302,7 @@ class TableService {
     if (from == to && sector == fromSector) return false;
     if (blockedSectors(events, to, mob: mob).contains(sector)) return false;
     if (moveCost(events, from, to, mob: mob, sector: sector) > actionsLeft) return false;
-    final route = routeTo(state, events, from, to);
+    final route = routeTo(state, events, from, to, fromSector: fromSector, sector: sector);
     if (route == MoveRoute.direct) return arrivalBlock(from, to, sector, fromSector: fromSector) == null;
     // Biglietto, treno o traghetto: dal settore di passaggio al settore di passaggio
     if (from != null && TableLayout.typeOf(from, fromSector) != SectorType.passaggio) return false;
@@ -1320,7 +1336,8 @@ class TableService {
     if (blockedSectors(events, to, mob: mob).contains(sector)) {
       return 'Questo settore è bloccato da un evento o dall’abilità di qualcuno: per ora non ci si entra.';
     }
-    final route = routeTo(state, events, from, to);
+    final route = routeTo(state, events, from, to, fromSector: fromSector, sector: sector);
+    final linked = routeTo(state, events, from, to) == MoveRoute.direct; // la regione tocca la tua
     if (route == MoveRoute.direct) {
       final arrive = arrivalBlock(from, to, sector, fromSector: fromSector);
       if (arrive != null) {
@@ -1338,9 +1355,11 @@ class TableService {
     } else {
       final arrival = arrivalSector(to);
       final how = route == MoveRoute.ticket ? 'con un Biglietto' : 'con il treno o il traghetto';
-      final intro = route == MoveRoute.ticket
-          ? '$toName non tocca la tua regione sulla mappa: a piedi non ci arrivi.'
-          : '$toName non tocca la tua regione, ma c’è il treno/traghetto.';
+      final intro = linked
+          ? 'Dal tuo settore di passaggio vai nel passaggio di $toName.'
+          : route == MoveRoute.ticket
+              ? '$toName non tocca la tua regione sulla mappa: a piedi non ci arrivi.'
+              : '$toName non tocca la tua regione, ma c’è il treno/traghetto.';
       if (from != null && TableLayout.typeOf(from, fromSector) != SectorType.passaggio) {
         final pass = TableLayout.firstOf(from, SectorType.passaggio);
         return '$intro Ci vai $how, ma si parte solo dal settore di passaggio'
@@ -1397,7 +1416,7 @@ class TableService {
     final mob = await AbilityService.mobility(party, uid, me);
     final cur = me?['pos'] as Map?;
     final from = cur?['zone'] as String?;
-    final route = routeTo(st, events, from, zone);
+    final route = routeTo(st, events, from, zone, fromSector: _i(cur?['sector']), sector: sector);
     final travel = route != MoveRoute.direct; // Biglietto, treno o traghetto
     if (travel) {
       if (from != null && TableLayout.typeOf(from, _i(cur?['sector'])) != SectorType.passaggio) {
