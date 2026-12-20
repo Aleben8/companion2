@@ -217,19 +217,34 @@ int followCd(int totalStrength) {
 }
 
 
-/// Ambientazione di un settore: l'illustrazione di sfondo della striscia "dove sei" (in alto nella tab Tavolo).
-/// Per ora solo l'Hub (Corteluce), scelta per ruolo così regge anche se il Master cambia i settori:
-/// la Gilda, la piazza del capopalestra, la stazione (passaggio), la locanda (rifugio), i canali (gli altri cittadini).
-/// null = nessuna immagine (resta lo sfondo grigio).
+/// Ambientazione di un settore: l'illustrazione di sfondo della striscia "dove sei" e dell'intestazione della tab
+/// Tavolo. Scelta per ruolo del settore (la Gilda, il capopalestra, poi il tipo), così regge anche se il Master cambia
+/// i settori. Le immagini stanno in assets/images/settori/<zona>/. null = nessuna immagine (resta lo sfondo di prima).
+/// Per ora: Corteluce (Hub) e Roccadrocra (Canyon).
+const Map<String, Map<String, String>> kSectorScenes = {
+  // Corteluce: la Gilda, la piazza della fontana (capopalestra), la stazione, la locanda, i canali
+  'hub': {
+    'gilda': 'gilda',
+    'gym': 'piazza',
+    'passaggio': 'stazione',
+    'rifugio': 'locanda',
+    'cittadino': 'canali',
+  },
+  // Roccadrocra: mercato sulla rupe, oasi, emporio di frontiera con la ferrovia, gola dei ponti di corda
+  'canyon': {
+    'cittadino': 'cittadino',
+    'rifugio': 'rifugio',
+    'passaggio': 'passaggio',
+    'impervio': 'impervio',
+  },
+};
+
 String? sectorScene(String zone, int sector) {
-  if (zone != kGuildZone) return null;
-  const dir = 'assets/images/settori/hub';
-  if (TableLayout.isGuild(zone, sector)) return '$dir/gilda.jpg';
-  if (TableLayout.gymSector(zone) == sector) return '$dir/piazza.jpg';
-  return switch (TableLayout.typeOf(zone, sector)) {
-    SectorType.passaggio => '$dir/stazione.jpg',
-    SectorType.rifugio => '$dir/locanda.jpg',
-    SectorType.cittadino => '$dir/canali.jpg',
-    _ => null,
-  };
+  final scenes = kSectorScenes[zone];
+  if (scenes == null) return null;
+  String? pick;
+  if (TableLayout.isGuild(zone, sector)) pick = scenes['gilda'];
+  if (pick == null && TableLayout.gymSector(zone) == sector) pick = scenes['gym'];
+  pick ??= scenes[TableLayout.typeOf(zone, sector)?.name];
+  return pick == null ? null : 'assets/images/settori/$zone/$pick.jpg';
 }
