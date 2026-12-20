@@ -458,7 +458,7 @@ nei testi sono **magiche** (`MoveTypo` resta `Speciale`). I capipalestra hanno s
 ## Percezione, strumenti lasciati, capopalestra sensore (pilot-2.md 4.1, 7, 8)
 
 - **Strumenti lasciati** (`Party/{code}/dropped`: owner, item, zone, sector): `ClueService.dropItem` dalla scheda
-  dello strumento in Borsa (gratis, solo tavolo), `retakeDropped` dalla lista "Lasciati nei settori" (solo chi l'ha
+  dello strumento in Borsa (gratis, solo tavolo), `retakeDropped` dal pulsante "Lasciati qui" sotto le azioni del Tavolo (scheda come l'emporio, `lib/screens/dropped_sheet.dart`; non più nella Borsa) (solo chi l'ha
   lasciato e solo se è nel settore). Cerca e Scavo li trovano al `kDroppedFindChance` (50%) prima del tiro normale
   (`takeDropped`, uno a caso tra quelli degli altri). La collezione si svuota a `startGame`.
 - **Ricerca passiva** (`ClueService.passiveFind`, chiamata in fondo a `moveTo`): probabilità = Percezione ×

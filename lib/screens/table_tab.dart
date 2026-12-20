@@ -28,6 +28,7 @@ import '../table/titles.dart';
 import '../table/victory.dart';
 import '../gyms.dart';
 import '../table/zones.dart';
+import 'dropped_sheet.dart';
 import 'shop_sheet.dart';
 import 'table_sheets.dart';
 import '../theme.dart';
@@ -1341,10 +1342,18 @@ class _TableTabState extends State<TableTab> {
   }
 
   /// Sotto le azioni: Emporio e Palestra, se sono nel tuo settore (non stanno più nella Borsa e nella Lotta).
-  Widget _placeButtons(Map? pos, String me) {
+  Widget _placeButtons(Map? pos, String me) => StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+        // i tuoi strumenti lasciati in questo settore: il pulsante "Lasciati qui" (come l'emporio)
+        stream: watchMyDropped(_party!, me),
+        builder: (context, dSnap) => _placeButtonsRow(
+            pos, me, [for (final d in dSnap.data?.docs ?? const []) if (droppedHere(d.data(), pos)) d].length),
+      );
+
+  Widget _placeButtonsRow(Map? pos, String me, int droppedHereCount) {
     final shop = pos != null && tableShopClosedReason(pos) == null;
     final gym = _gymHere(pos);
-    if (!shop && !gym) return const SizedBox.shrink();
+    final dropped = pos != null && droppedHereCount > 0;
+    if (!shop && !gym && !dropped) return const SizedBox.shrink();
     Widget btn(String label, IconData icon, VoidCallback onTap) => Expanded(
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 9),
@@ -1356,6 +1365,9 @@ class _TableTabState extends State<TableTab> {
       child: Row(children: [
         if (shop) btn('Emporio', Icons.storefront, () => showShop(context, me)),
         if (gym) btn('Palestra', Icons.military_tech, () => _openGym(me)),
+        if (dropped)
+          btn('Lasciati qui ($droppedHereCount)', Icons.inventory_2_outlined,
+              () => showDroppedSheet(context, party: _party!, uid: me, pos: pos)),
       ]),
     );
   }

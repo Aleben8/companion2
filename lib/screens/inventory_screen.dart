@@ -16,7 +16,6 @@ import '../services/location_service.dart';
 import '../services/party_service.dart';
 import '../services/session.dart';
 import '../services/table_service.dart';
-import '../table/zones.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/drop.dart';
@@ -86,7 +85,8 @@ class _InventoryTabState extends State<InventoryTab> {
       builder: (ctx) => AlertDialog(
         title: Text('Lasciare ${item.name}?'),
         content: const Text('Resta in questo settore (non costa azioni). Chi ci cerca, scava o lo nota entrando lo può '
-            'trovare; tu lo puoi riprendere finché nessuno l’ha preso. Sparisce a "Nuova partita".'),
+            'trovare; tu lo puoi riprendere finché nessuno l’ha preso, dal pulsante "Lasciati qui" sotto le azioni del Tavolo. '
+            'Sparisce a "Nuova partita".'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Annulla')),
           FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Lascialo')),
@@ -101,42 +101,6 @@ class _InventoryTabState extends State<InventoryTab> {
       if (mounted) snack(context, '$e'.replaceFirst('Exception: ', ''));
     }
   }
-
-  /// Gli strumenti che hai lasciato nei settori, con "Riprendi" (solo se sei lì).
-  Widget _myDropped() => FutureBuilder<String?>(
-        future: PartyService.actualParty(_uid),
-        builder: (context, party) => party.data == null
-            ? const SizedBox.shrink()
-            : StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-                stream: ClueService.dropped(party.data!).where('owner', isEqualTo: _uid).snapshots(),
-                builder: (context, snap) {
-                  final docs = snap.data?.docs ?? const [];
-                  if (docs.isEmpty) return const SizedBox.shrink();
-                  return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                    const SectionTitle('Lasciati nei settori'),
-                    for (final d in docs)
-                      if (itemIdOf('${d.data()['item']}') case final ItemId id)
-                        ListTile(
-                          dense: true,
-                          leading: ItemImage(itemDef(id), size: 32),
-                          title: Text(itemDef(id).name),
-                          subtitle: Text(TableLayout.title('${d.data()['zone']}', (d.data()['sector'] as num).toInt())),
-                          trailing: TextButton(
-                            onPressed: () async {
-                              try {
-                                final txt = await ClueService.retakeDropped(party.data!, _uid, d.id);
-                                if (context.mounted) snack(context, 'Hai ripreso: $txt');
-                              } catch (e) {
-                                if (context.mounted) snack(context, '$e'.replaceFirst('Exception: ', ''));
-                              }
-                            },
-                            child: const Text('Riprendi'),
-                          ),
-                        ),
-                  ]);
-                },
-              ),
-      );
 
   Future<void> _use(ItemDef item) async {
     if (_busy) return;
@@ -594,7 +558,6 @@ class _InventoryTabState extends State<InventoryTab> {
             ]),
             const SizedBox(height: 8),
             _incomingTrades(),
-            if (kTableMode) _myDropped(),
             if (visible.isEmpty)
               Padding(
                 padding: EdgeInsets.all(24),
