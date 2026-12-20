@@ -11,7 +11,7 @@ import '../services/battle_service.dart';
 import '../services/item_service.dart';
 import '../services/session.dart';
 import '../theme.dart';
-import 'common.dart';
+import 'companion_image.dart';
 
 /// Barra in alto, primo sliver fissato della home: a sinistra [left] (fase del giorno, spilla della Gilda),
 /// a destra [right] (obiettivi, impostazioni) e al centro il companion in un cerchio del colore del giocatore,
@@ -233,7 +233,7 @@ class _CompanionBarState extends State<_CompanionBar> {
                   alignment: Alignment.center,
                   child: Opacity(
                     opacity: ko ? 0.5 : 1,
-                    child: PokemonImage(widget.name, size: CompanionBarHeader.circleSize * 0.82 * scale),
+                    child: CompanionImage(widget.name, size: CompanionBarHeader.circleSize * 0.82 * scale),
                   ),
                 ),
               ),

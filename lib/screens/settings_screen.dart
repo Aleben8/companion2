@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_colorpicker/flutter_colorpicker.dart';
@@ -12,6 +14,7 @@ import '../services/theme_settings.dart';
 import '../services/table_service.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/companion_image.dart';
 
 /// "Gestione Party": cambio/ingresso party e colore del Pokémon.
 class SettingsScreen extends StatefulWidget {
@@ -152,6 +155,67 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
+  Future<void> _pickImage() async {
+    setState(() => _busy = true);
+    try {
+      if (await CompanionImageService.pickAndSave(_s.userName!, _s.pokemonId!) && mounted) {
+        snack(context, 'Immagine caricata!');
+      }
+    } catch (e) {
+      if (mounted) snack(context, 'Errore: $e', error: true);
+    }
+    if (mounted) setState(() => _busy = false);
+  }
+
+  Future<void> _removeImage() async {
+    setState(() => _busy = true);
+    try {
+      await CompanionImageService.remove(_s.userName!, _s.pokemonId!);
+      if (mounted) snack(context, 'Torni all\'immagine del Pokémon');
+    } catch (e) {
+      if (mounted) snack(context, 'Errore: $e', error: true);
+    }
+    if (mounted) setState(() => _busy = false);
+  }
+
+  /// Immagine del companion: anteprima nel cerchio, carica o torna a quella del Pokémon.
+  Widget _imageCard(String name) => Container(
+        margin: const EdgeInsets.only(top: 16),
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(color: Pal.card, borderRadius: BorderRadius.circular(18), border: Border.all(color: Pal.line, width: 2)),
+        child: Row(children: [
+          Container(
+            width: 72,
+            height: 72,
+            decoration: BoxDecoration(shape: BoxShape.circle, color: _color),
+            alignment: Alignment.center,
+            child: CompanionImage(name, size: 60),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Immagine del companion', style: TextStyle(color: Pal.ink, fontWeight: FontWeight.w700)),
+              const SizedBox(height: 2),
+              Text('Meglio quadrata, con lo sfondo trasparente (PNG)', style: TextStyle(color: Pal.sub, fontSize: 12)),
+              const SizedBox(height: 8),
+              Wrap(spacing: 8, runSpacing: 4, children: [
+                FilledButton.tonalIcon(
+                  onPressed: _busy ? null : _pickImage,
+                  icon: const Icon(Icons.upload),
+                  label: const Text('Carica'),
+                ),
+                StreamBuilder<Uint8List?>(
+                  stream: CompanionImageService.watch(_s.userName!, _s.pokemonId!),
+                  builder: (context, snap) => snap.data == null
+                      ? const SizedBox.shrink()
+                      : TextButton(onPressed: _busy ? null : _removeImage, child: const Text('Usa quella del Pokémon')),
+                ),
+              ]),
+            ]),
+          ),
+        ]),
+      );
+
   Future<void> _saveAndBack() async {
     setState(() => _busy = true);
     try {
@@ -260,6 +324,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ]),
                   ),
                 ),
+                _imageCard(name.toString()),
                 const SizedBox(height: 40),
                 SizedBox(
                   height: 64,

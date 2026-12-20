@@ -22,6 +22,7 @@ import '../widgets/badge_row.dart';
 import '../widgets/catches_row.dart';
 import '../widgets/common.dart';
 import '../widgets/companion_bar.dart';
+import '../widgets/companion_image.dart';
 import '../widgets/drop.dart';
 import '../widgets/game_popups.dart';
 import '../widgets/game_status.dart';
@@ -349,7 +350,7 @@ class _Hero extends StatelessWidget {
                 width: 200,
                 height: 200,
                 decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.white.withOpacity(0.28)),
-                child: Center(child: PokemonImage(name, size: 176)),
+                child: Center(child: CompanionImage(name, size: 176)),
               ),
             ),
           ),
