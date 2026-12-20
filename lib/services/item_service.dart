@@ -81,7 +81,11 @@ class ItemService {
     });
     // pilot-2.md 4.4: Repellente e Fune di fuga sono un solo strumento, il Cristallo di fumo (chiave `repellente`).
     // Le Funi delle borse vecchie diventano Cristalli di fumo (alla prossima scrittura della borsa).
-    final ropes = inv.remove(ItemId.fune.name) ?? 0;
+    // La Fune resta a 0 nella mappa: le scritture della borsa sono "merge", e togliendo la chiave la Fune salvata
+    // restava lì e veniva risommata al Cristallo di fumo a ogni scrittura (lasciando o usando uno strumento il
+    // Cristallo di fumo cresceva e la borsa non si svuotava).
+    final ropes = inv[ItemId.fune.name] ?? 0;
+    inv[ItemId.fune.name] = 0;
     if (ropes > 0) inv[ItemId.repellente.name] = (inv[ItemId.repellente.name] ?? 0) + ropes;
     return inv;
   }

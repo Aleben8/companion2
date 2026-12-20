@@ -11,8 +11,22 @@ void main() {
       'inventory': {'repellente': 1, 'fune': 2, 'pozione': 1},
     });
     expect(inv['repellente'], 3);
-    expect(inv.containsKey('fune'), isFalse);
+    expect(inv['fune'], 0); // resta a 0 così la scrittura (merge) azzera la Fune salvata
     expect(itemDef(ItemId.repellente).name, 'Cristallo di fumo');
+  });
+
+  test('lasciando uno strumento il Cristallo di fumo non cresce (bug della borsa)', () {
+    // borsa salvata con le Funi vecchie; si lascia 1 Pozione e la borsa viene riscritta con "merge"
+    var stored = <String, dynamic>{'repellente': 1, 'fune': 2, 'pozione': 2};
+    for (var i = 0; i < 2; i++) {
+      final inv = ItemService.readInventory({'inventory': stored});
+      inv['pozione'] = inv['pozione']! - 1;
+      stored = {...stored, ...inv}; // come Firestore con SetOptions(merge: true)
+    }
+    final after = ItemService.readInventory({'inventory': stored});
+    expect(after['pozione'], 0);
+    expect(after['repellente'], 3); // 1 + le 2 Funi, una volta sola
+    expect(ItemService.bagCount(after), 3);
     expect(itemDef(ItemId.fune).buyable || itemDef(ItemId.fune).random || itemDef(ItemId.fune).tradable, isFalse);
     expect(kStartingInventory[ItemId.repellente], 2);
   });
