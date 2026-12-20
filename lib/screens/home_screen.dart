@@ -82,30 +82,34 @@ class _HomeScreenState extends State<HomeScreen> {
 
     return Scaffold(
       extendBody: true, // il contenuto scorre sotto il menu (che è di vetro)
-      // in alto: fase del giorno e spilla della Gilda a sinistra, il companion al centro (con PS ed energie
-      // attorno), obiettivi e impostazioni a destra; visibile da ogni tab
-      appBar: CompanionTopBar(
-        name: name,
-        color: color,
-        onTapCompanion: () => setState(() => _tab = HomeTab.stats),
-        left: const [PhaseIcon(), GuildPin(size: 34)],
-        right: [
-          const TitlesCard(pin: true), // i tuoi obiettivi: si aprono toccando il trofeo
-          IconButton(
-            tooltip: 'Impostazioni',
-            icon: const Icon(Icons.settings_outlined),
-            onPressed: () async {
-              await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SettingsScreen()));
-              if (context.mounted) context.read<Session>().reload();
-            },
-          ),
-        ],
-      ),
       // copertina che si riduce scorrendo (resta una barra con nome e PS) e menu fisso in basso
       // Builder: il contesto dentro lo Scaffold conosce l'altezza del menu (extendBody), quello fuori no
       body: Builder(builder: (inner) => CustomScrollView(
         key: ValueKey(mode),
         slivers: [
+          // in alto: fase del giorno e spilla della Gilda a sinistra, il companion al centro (con PS ed energie
+          // attorno), obiettivi e impostazioni a destra; scorrendo il cerchio rientra nella barra, che resta fissa
+          SliverPersistentHeader(
+            pinned: true,
+            delegate: CompanionBarHeader(
+              name: name,
+              color: color,
+              topPadding: MediaQuery.paddingOf(context).top,
+              onTapCompanion: () => setState(() => _tab = HomeTab.stats),
+              left: const [PhaseIcon(), GuildPin(size: 34)],
+              right: [
+                const TitlesCard(pin: true), // i tuoi obiettivi: si aprono toccando il trofeo
+                IconButton(
+                  tooltip: 'Impostazioni',
+                  icon: const Icon(Icons.settings_outlined),
+                  onPressed: () async {
+                    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SettingsScreen()));
+                    if (context.mounted) context.read<Session>().reload();
+                  },
+                ),
+              ],
+            ),
+          ),
           const SliverToBoxAdapter(child: ZoneEventsStrip()),
           // al tavolo la tab Tavolo ha già in cima dove sei e le tue tracce
           if (!(kTableMode && _tab == HomeTab.map)) const SliverToBoxAdapter(child: PositionStrip()),
