@@ -189,14 +189,14 @@ class _BattleTabState extends State<BattleTab> {
           if (mine?[field] == true) {
             children.add(Padding(
               padding: const EdgeInsets.only(bottom: 6),
-              child: InfoChip('${def.name} attivo', color: def.colors.first),
+              child: InfoChip('${def.name} attivo', color: def.colors.first, leading: ItemImage(def, size: 18)),
             ));
           } else if ((inv[item.name] ?? 0) > 0) {
             children.add(Padding(
               padding: const EdgeInsets.only(bottom: 6),
               child: DropButton(
                 label: 'Usa ${def.name}  ×${inv[item.name]}',
-                icon: def.icon,
+                leading: ItemImage(def, size: 30),
                 colors: def.colors,
                 onTap: () => _run(
                   () => BattleService.declarePrefight(battleId: id, playerKey: key, uid: _s.userName!, item: item),
@@ -352,18 +352,14 @@ class _BattleTabState extends State<BattleTab> {
               : CrossFadeState.showFirst,
           firstChild: Column(children: [
             Combatant(player: opp, colors: oppColors, tag: oppLabel),
-            // tra i due Pokémon la distanza (a lotta finita resta il VS)
-            if (over)
-              Padding(
-                padding: EdgeInsets.symmetric(vertical: 2),
-                child: Text('VS', style: TextStyle(color: Pal.sub, fontWeight: FontWeight.w800, letterSpacing: 2)),
-              )
-            else
-              _DistanceBar(distance: distance),
+            Padding(
+              padding: EdgeInsets.symmetric(vertical: 2),
+              child: Text('VS', style: TextStyle(color: Pal.sub, fontWeight: FontWeight.w800, letterSpacing: 2)),
+            ),
             Combatant(player: mine, colors: myColors, tag: 'Tu'),
           ]),
-          // le strisce stanno fissate in alto nella Home (BattleStripsHeader): qui resta solo la distanza
-          secondChild: over ? const SizedBox(width: double.infinity) : _DistanceBar(distance: distance),
+          // le strisce stanno fissate in alto nella Home (BattleStripsHeader), con la distanza tra le due
+          secondChild: const SizedBox(width: double.infinity),
         ),
         _LogCard(log: (d['last_turn_log'] ?? '').toString(), turn: turn),
         if (over)
@@ -554,18 +550,21 @@ class _DistanceBar extends StatelessWidget {
   final String distance;
   const _DistanceBar({required this.distance});
 
+  static const double height = 34;
+
   @override
   Widget build(BuildContext context) {
     final near = distance == kNear;
     final c = near ? Pal.warn : Pal.sub;
     Widget line() => Expanded(child: Container(height: 2, color: c.withOpacity(0.35)));
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 24),
+    return Container(
+      height: height,
+      padding: const EdgeInsets.symmetric(horizontal: 24),
       child: Row(children: [
         line(),
         Container(
           margin: const EdgeInsets.symmetric(horizontal: 8),
-          padding: const EdgeInsets.fromLTRB(10, 4, 12, 4),
+          padding: const EdgeInsets.fromLTRB(10, 3, 12, 3),
           decoration: BoxDecoration(
             color: Pal.card,
             borderRadius: BorderRadius.circular(20),
@@ -757,7 +756,10 @@ class Combatant extends StatelessWidget {
               const SizedBox(height: 8),
               Wrap(spacing: 6, runSpacing: 6, children: [
                 if (stato != null) InfoChip(_statoText(stato), color: Pal.bad),
-                if (player['candy'] == true) InfoChip('🍬 +$kCandyBonus ai tiri', color: const Color(0xFFE56B8F)),
+                if (player['candy'] == true)
+                  InfoChip('+$kCandyBonus ai tiri',
+                      color: itemDef(ItemId.caramella).colors.first,
+                      leading: ItemImage(itemDef(ItemId.caramella), size: 18)),
               ]),
             ],
           ]),
@@ -774,7 +776,7 @@ class BattleStripsHeader extends SliverPersistentHeaderDelegate {
   final Color bg;
   BattleStripsHeader({required this.battleId, required this.me, required this.bg});
 
-  static const double height = CombatantStrip.height + 8 + 6;
+  static const double height = _DistanceBar.height + CombatantStrip.height + 6;
 
   @override
   double get maxExtent => height;
@@ -794,13 +796,18 @@ class BattleStripsHeader extends SliverPersistentHeaderDelegate {
             final myKey = (d['playerA'] as Map)['uid'] == me ? 'playerA' : 'playerB';
             final oppKey = myKey == 'playerA' ? 'playerB' : 'playerA';
             final opp = Map<String, dynamic>.from(d[oppKey] as Map);
-            // la tua è la barra del Pokémon qui sopra (BattleSelfBar): qui solo l'avversario
+            final over = (d['status'] ?? 'in_progress') != 'in_progress';
+            // la tua è la barra del Pokémon qui sopra (BattleSelfBar): qui la distanza e l'avversario
             return Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
-              child: CombatantStrip(
-                  player: opp,
-                  colors: typeColors(opp['type'] as String?),
-                  tag: d['npc'] == true ? 'Capopalestra' : 'Avversario'),
+              child: Column(children: [
+                over ? const SizedBox(height: _DistanceBar.height) : _DistanceBar(distance: battleDistance(d)),
+                CombatantStrip(
+                    player: opp,
+                    colors: typeColors(opp['type'] as String?),
+                    tag: d['npc'] == true ? 'Capopalestra' : 'Avversario',
+                    margin: EdgeInsets.zero),
+              ]),
             );
           },
         ),

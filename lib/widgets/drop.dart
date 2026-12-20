@@ -191,6 +191,7 @@ class _LeafPainter extends CustomPainter {
 class DropButton extends StatelessWidget {
   final String label;
   final IconData? icon;
+  final Widget? leading; // immagine al posto dell'icona (es. lo strumento)
   final List<Color> colors;
   final VoidCallback? onTap; // null = disattivato
   final bool busy;
@@ -200,6 +201,7 @@ class DropButton extends StatelessWidget {
     super.key,
     required this.label,
     this.icon,
+    this.leading,
     this.colors = const [Pal.accent, Color(0xFF9C7BE0)],
     this.onTap,
     this.busy = false,
@@ -227,9 +229,11 @@ class DropButton extends StatelessWidget {
       child: Row(mainAxisSize: MainAxisSize.min, children: [
         if (busy)
           const SizedBox(height: 18, width: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+        else if (leading != null)
+          leading!
         else if (icon != null)
           Icon(icon, color: Colors.white, size: 20),
-        if (busy || icon != null) const SizedBox(width: 8),
+        if (busy || icon != null || leading != null) const SizedBox(width: 8),
         Flexible(
           child: CoinText(label,
               overflow: TextOverflow.ellipsis,
