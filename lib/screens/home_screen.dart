@@ -11,6 +11,8 @@ import '../services/ability_service.dart';
 import '../services/battle_service.dart';
 import '../services/item_service.dart';
 import '../services/mode_service.dart';
+import '../services/party_service.dart';
+import '../services/table_service.dart';
 import '../services/session.dart';
 import '../theme.dart';
 import '../widgets/abilities_card.dart';
@@ -164,7 +166,10 @@ class _HomeScreenState extends State<HomeScreen> {
                 GamePopupsWatcher(onBattle: _openBattle),
                 // la tab Battaglia non è nel menu: finché la lotta è aperta, da qui ci si torna
                 if (_openBattleId != null && _tab != HomeTab.battle)
-                  _BackToBattle(battleId: _openBattleId!, onTap: () => setState(() => _tab = HomeTab.battle)),
+                  _BackToBattle(battleId: _openBattleId!, onTap: () => setState(() => _tab = HomeTab.battle))
+                // app ricaricata a lotta in corso: la lotta si ritrova dallo stato del tavolo (chi sta lottando)
+                else if (_openBattleId == null && _tab != HomeTab.battle && kTableMode)
+                  _MyTableFight(me: s.userName!, onOpen: _openBattle),
                 const PinnedPopups(),
                 const SizedBox(height: 8),
                 switch (_tab) {
@@ -652,6 +657,36 @@ class _StatsPanel extends StatelessWidget {
 }
 
 /// "Torna alla lotta": la lotta aperta (in attesa o in corso) quando sei in un'altra tab.
+/// "Torna alla lotta" per la lotta in cui sei segnato al tavolo (`state.fighting`), anche dopo aver ricaricato l'app.
+class _MyTableFight extends StatefulWidget {
+  final String me;
+  final ValueChanged<String> onOpen;
+  const _MyTableFight({required this.me, required this.onOpen});
+  @override
+  State<_MyTableFight> createState() => _MyTableFightState();
+}
+
+class _MyTableFightState extends State<_MyTableFight> {
+  late final Future<String?> _party = PartyService.actualParty(widget.me);
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<String?>(
+        future: _party,
+        builder: (context, ps) {
+          final party = ps.data;
+          if (party == null) return const SizedBox.shrink();
+          return StreamBuilder<Map<String, dynamic>?>(
+            stream: TableService.watchState(party),
+            builder: (context, snap) {
+              final id = (snap.data?['fighting'] as Map?)?[widget.me];
+              if (id is! String) return const SizedBox.shrink();
+              return _BackToBattle(battleId: id, onTap: () => widget.onOpen(id));
+            },
+          );
+        },
+      );
+}
+
 class _BackToBattle extends StatelessWidget {
   final String battleId;
   final VoidCallback onTap;
