@@ -12,6 +12,7 @@ import '../families.dart';
 import '../table/events.dart';
 import '../table/hexmap.dart';
 import '../table/phases.dart';
+import '../table/rivals.dart';
 import '../table/sectors.dart';
 import '../table/type_chart.dart';
 import '../table/titles.dart';
@@ -29,6 +30,7 @@ import 'live_service.dart';
 import 'noise_service.dart';
 import 'party_service.dart';
 import 'progress_service.dart';
+import 'rival_service.dart';
 import 'shared_stream.dart';
 import 'title_service.dart';
 
@@ -117,7 +119,9 @@ class TableService {
       int? gameDays}) async {
     final live = !kTableMode;
     final players = await PartyService.players(party).get();
-    if (players.docs.length < 2) throw Exception('Servono almeno 2 giocatori nel party');
+    // al tavolo si può giocare da soli: partita in solitario con i rivali NPC (lib/table/rivals.dart)
+    final solo = !live && players.docs.length == 1;
+    if (players.docs.length < (live ? 2 : 1)) throw Exception('Servono almeno 2 giocatori nel party');
     if (!live && players.docs.length > kMaxTablePlayers) {
       throw Exception('Al tavolo si gioca al massimo in $kMaxTablePlayers');
     }
@@ -125,7 +129,7 @@ class TableService {
     Map<String, List<SectorType>>? sectors;
     HexMap? hex; // al tavolo: la mappa a esagoni (quella del Master o la proposta) decide i collegamenti
     if (!live) {
-      inPlay = {'hub', ...(biomes ?? drawBiomes(players.docs.length))}.toList();
+      inPlay = {'hub', ...(biomes ?? drawBiomes(players.docs.length + (solo ? kSoloRivals : 0)))}.toList();
       sectors = await partySectors(party);
       TableLayout.sectors = sectors;
       TableLayout.biomes = inPlay.toSet();
@@ -184,6 +188,10 @@ class TableService {
             champion: true, statPoints: kChampionStatPoints),
       });
     }
+    // partita in solitario: i rivali NPC (nuovi a ogni partita; senza solitario si cancellano quelli di prima)
+    final rivals = live
+        ? const <String>[]
+        : await RivalService.create(batch, party, inPlay: inPlay!.toSet(), map: hex, n: solo ? kSoloRivals : 0);
     for (final d in (await trapsCol(party).get()).docs) {
       batch.delete(d.reference);
     }
@@ -217,6 +225,8 @@ class TableService {
       // titoli segreti (pilot-2.md): al tavolo sostituiscono le vie della vittoria; la durata è indicativa
       // (la partita la chiude il Master con "Fine partita")
       'titleMode': !live,
+      'solo': solo,
+      'rivals': rivals,
       'gameDays': live ? null : (gameDays ?? kDefaultGameDays),
       'lastUid': null,
       'order': order,
@@ -232,7 +242,7 @@ class TableService {
       if (sectors != null) 'sectors': TableLayout.encode(sectors),
       if (hex != null) 'hexMap': hex.toJson(),
     });
-    if (!live) TitleService.assign(batch, party, order);
+    if (!live) TitleService.assign(batch, party, order, rivals: rivals);
     if (!live) await NoiseService.clear(batch, party); // rumori delle lotte della partita prima
     for (final uid in order) {
       // Prisma: chi ne ha meno della dotazione iniziale arriva a kStartingPokeballs (chi non ha ancora un inventario
@@ -903,6 +913,7 @@ class TableService {
     final r = (await ref.get()).data()?['duelRequest'];
     if (r is! Map) throw Exception('La sfida non c’è più');
     await ref.set({'duelRequest': FieldValue.delete()}, SetOptions(merge: true));
+    if (r['npc'] == true) return RivalService.answer(party, uid, r, accept: accept); // un rivale NPC (solitario)
     final from = '${r['from']}';
     if (!accept) {
       await loseActions(party, uid, kDuelDeclineCost);
@@ -956,6 +967,7 @@ class TableService {
       await _refugeRest(party, p.id);
       await AbilityService.photosynthesis(p.id);
     }
+    await RivalService.onNewPhase(party, round); // solitario: i rivali si spostano, crescono e ti sfidano
   }
 
   /// [uid] perde [n] azioni (Trappola, eventi, Spavento, sconfitta): contano come usate in questa fase e, se non bastano
@@ -1538,6 +1550,9 @@ class TableService {
       msgs.add(await gymSensorText(party, uid, zone));
     }
     if (zoneXp != null) msgs.add('Nuova zona: $zoneXp');
+    // solitario: un rivale in questo settore ti sfida
+    final rival = await RivalService.meet(party, uid);
+    if (rival != null) msgs.add(rival);
     return msgs.isEmpty ? null : msgs.join('\n');
   }
 
@@ -1788,12 +1803,19 @@ class TableService {
   /// L'approvatore ha visto il tiro al tavolo e dice se [uid] ha superato la CD ([great]: di 5 o più). Il racconto
   /// dei locali (chi è passato nella zona di recente, eventi in arrivo, indizi nascosti) finisce su
   /// `Users/{uid}.localsInfo` e lo vede solo quel giocatore.
-  static Future<void> sendLocals(String party, String uid, {required bool success, bool great = false}) async {
+  static Future<void> sendLocals(String party, String uid,
+      {required bool success, bool great = false, Map<String, int>? roll}) async {
     final check = await localsCheck(party, uid);
     final lines = success ? await _localsLines(party, uid, great: great) : const <String>[];
     await ItemService.userRef(uid).set({
       // al giocatore si parla di zone, non di settori numerati
-      'localsInfo': {'place': zoneSpec(check.zone).name, 'success': success, 'lines': lines, 'round': TableClock.round},
+      'localsInfo': {
+        'place': zoneSpec(check.zone).name,
+        'success': success,
+        'lines': lines,
+        'round': TableClock.round,
+        if (roll != null) 'roll': roll,
+      },
     }, SetOptions(merge: true));
   }
 
@@ -1905,7 +1927,7 @@ class TableService {
     await ItemService.userRef(uid).set({'localsZones': FieldValue.arrayUnion([pos['zone']])}, SetOptions(merge: true));
     await ItemService.addTrace(party, uid, {'kind': 'locals', 'zone': pos['zone'], 'sector': pos['sector'], 'strength': kTraceBaseStrength});
     final vote = await _openVote(party, uid);
-    await localsRequests(party).add({
+    final req = await localsRequests(party).add({
       'uid': uid,
       'kind': 'locals',
       'cd': localsCd(check.type),
@@ -1913,6 +1935,7 @@ class TableService {
       'at': FieldValue.serverTimestamp(),
       ...vote,
     });
+    if (await _soloRoll(party, req.id)) return 'Il dado l’ha tirato la app: guarda cosa ti raccontano i locali';
     return vote.isNotEmpty
         ? 'Racconta in una frase cosa fai, senza dire dove sei: il tavolo vota, poi tiri il dado'
         : 'Tira il dado: un altro giocatore ti dirà se hai superato la CD';
@@ -2009,8 +2032,9 @@ class TableService {
   }
 
   /// Risposta a una richiesta ai locali: il giocatore ha superato la CD ([great]: di 5 o più)?
-  static Future<void> answerLocals(String party, String requestId, String uid, {required bool success, bool great = false}) async {
-    await sendLocals(party, uid, success: success, great: great);
+  static Future<void> answerLocals(String party, String requestId, String uid,
+      {required bool success, bool great = false, Map<String, int>? roll}) async {
+    await sendLocals(party, uid, success: success, great: great, roll: roll);
     await localsRequests(party).doc(requestId).delete();
   }
 
@@ -2264,7 +2288,7 @@ class TableService {
     final place = '${zoneSpec(zone).name}, settore $sector${type == null ? '' : ' (${type.label.toLowerCase()})'}';
     final approver = await _pickApprover(party, uid);
     final vote = await _openVote(party, uid);
-    await localsRequests(party).add({
+    final req = await localsRequests(party).add({
       'uid': uid,
       'kind': id,
       'cd': cd,
@@ -2274,6 +2298,7 @@ class TableService {
       ...vote,
     });
     final forza = strength > 0 ? ' (la tua Forza ha già abbassato la CD di $strength)' : '';
+    if (await _soloRoll(party, req.id)) return 'Il dado l’ha tirato la app$forza';
     if (vote.isNotEmpty) return 'Racconta in una frase cosa fai, senza dire dove sei: il tavolo vota, poi tiri il dado$forza';
     return 'Tira il dado: ${approver ?? 'un altro giocatore'} ti dirà se hai fatto $cd o più$forza';
   }
@@ -2281,6 +2306,24 @@ class TableService {
   /// L'approvatore risponde a una prova di settore: se è riuscita la app applica l'effetto.
   /// Il giocatore vede l'esito in una scheda (`Users/{uid}.localsInfo`, con il titolo dell'azione).
   /// L'approvatore ([by]) risponde a una prova: [success] = ha fatto la CD o più, [great] = 5 o più sopra la CD.
+  /// Partita in solitario: non c'è nessuno che approvi, il d20 lo tira la app (CD compresa, come al tavolo). Il tiro resta
+  /// sulla prova (`roll`) e finisce nella scheda dell'esito. false se non è una partita in solitario.
+  static Future<bool> _soloRoll(String party, String requestId) async {
+    if (!isSolo((await stateRef(party).get()).data())) return false;
+    final ref = localsRequests(party).doc(requestId);
+    final r = (await ref.get()).data();
+    if (r == null) return true;
+    final cd = _i(r['cd'], 10);
+    final d = 1 + _rnd.nextInt(20);
+    await ref.update({'roll': d});
+    await answerCheck(party, requestId, success: d >= cd, great: d >= cd + 5);
+    return true;
+  }
+
+  /// Il tiro della app in solitario: {d20, cd}, o null.
+  static Map<String, int>? _soloRollOf(Map<String, dynamic> r) =>
+      r['roll'] is num ? {'d20': _i(r['roll']), 'cd': _i(r['cd'], 10)} : null;
+
   static Future<void> answerCheck(String party, String requestId, {required bool success, bool great = false, String? by}) async {
     final ref = localsRequests(party).doc(requestId);
     final r = (await ref.get()).data();
@@ -2308,6 +2351,7 @@ class TableService {
     if (use) {
       await ItemService.consume(uid, ItemId.quadrifoglio);
       await ref.update({'failed': FieldValue.delete(), 'clover': true});
+      await _soloRoll(party, requestId); // in solitario il nuovo tiro lo fa subito la app
       return;
     }
     await _finishCheck(party, requestId, r, success: false);
@@ -2318,7 +2362,9 @@ class TableService {
     final ref = localsRequests(party).doc(requestId);
     final uid = '${r['uid']}';
     final kind = r['kind'] as String?;
-    if (kind == null || kind == 'locals') return answerLocals(party, requestId, uid, success: success, great: great);
+    if (kind == null || kind == 'locals') {
+      return answerLocals(party, requestId, uid, success: success, great: great, roll: _soloRollOf(r));
+    }
     if (kind == 'capture') {
       await ref.delete();
       await BattleService.resolveCatch(battleId: '${r['battleId']}', playerKey: '${r['playerKey']}', success: success);
@@ -2352,6 +2398,7 @@ class TableService {
         'lines': lines,
         'failText': 'Prova non riuscita: hai perso solo l’azione.',
         'round': round,
+        if (_soloRollOf(r) != null) 'roll': _soloRollOf(r),
       },
     }, SetOptions(merge: true));
     await ref.delete();

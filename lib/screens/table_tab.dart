@@ -16,6 +16,7 @@ import '../services/item_service.dart';
 import '../services/live_service.dart';
 import '../services/location_service.dart';
 import '../services/party_service.dart';
+import '../services/rival_service.dart';
 import '../services/shared_stream.dart';
 import '../services/session.dart';
 import '../services/table_service.dart';
@@ -23,6 +24,7 @@ import '../services/victory_service.dart';
 import '../items.dart';
 import '../table/events.dart';
 import '../table/phases.dart';
+import '../table/rivals.dart';
 import '../table/sectors.dart';
 import '../table/titles.dart';
 import '../table/victory.dart';
@@ -43,6 +45,7 @@ import 'here_sectors.dart';
 import 'hex_map_editor.dart';
 import '../widgets/resonance.dart';
 import '../widgets/race_card.dart';
+import '../widgets/rivals_card.dart';
 
 int _i(dynamic v) => v is num ? v.toInt() : 0;
 
@@ -164,7 +167,10 @@ class _TableTabState extends State<TableTab> {
       return;
     }
     final chosenMap = await TableService.partyHexMap(_party!); // regioni collegate: quelle che si toccano sulla mappa
-    var sel = TableService.drawBiomes(players).toSet();
+    // da solo: partita in solitario con i rivali NPC, che contano come giocatori per i biomi
+    final solo = players == 1;
+    final table = players + (solo ? kSoloRivals : 0);
+    var sel = TableService.drawBiomes(table).toSet();
     var perPhase = kDefaultActionsPerPlayer; // fasi del giorno: azioni di ogni giocatore per fase
     // vie della vittoria: quali sono in gioco e quante medaglie / catture servono (proposta ricalcolata sui biomi)
     final ways = {for (final w in kWinWays) w.id};
@@ -177,12 +183,14 @@ class _TableTabState extends State<TableTab> {
         final isolated = TableService.unreachableBiomes(
             sel, TableService.hexMapFor(chosenMap, TableLayout.sectors, {'hub', ...sel}).links);
         return AlertDialog(
-          title: Text(started ? 'Riavvia la partita' : 'Nuova partita'),
+          title: Text(started ? 'Riavvia la partita' : (solo ? 'Partita in solitario' : 'Nuova partita')),
           content: SizedBox(
             width: 380,
             child: ListView(shrinkWrap: true, children: [
               Text(
-                '$players giocatori: Corteluce più ${min(7, players + 1)} biomi estratti a caso. Puoi cambiarli. '
+                '${solo ? 'Partita in solitario: tu e $kSoloRivals rivali NPC, che girano per la mappa, lasciano tracce e ti '
+                    'sfidano quando vi trovate nello stesso settore. Le prove le tira la app; niente indizi né scommesse. ' : ''}'
+                '${solo ? 'Corteluce più ${min(7, table + 1)}' : '$players giocatori: Corteluce più ${min(7, players + 1)}'} biomi estratti a caso. Puoi cambiarli. '
                 '${started ? 'Giro, posizioni, trappole, eventi e indizi ripartono da zero: ognuno ridispone i suoi indizi (strumenti e badge restano). ' : ''}'
                 '${kTableTurns ? 'Tutti partono da Corteluce e l’ordine dei turni è sorteggiato.' : 'Tutti partono da Corteluce. Non ci sono turni: si gioca a fasi del giorno.'}',
                 style: TextStyle(fontSize: 12, color: Pal.sub),
@@ -211,9 +219,13 @@ class _TableTabState extends State<TableTab> {
               const SizedBox(height: 12),
               const Text('Titoli segreti', style: TextStyle(fontWeight: FontWeight.w800)),
               Text(
-                'Ognuno riceve 2 titoli segreti di gruppi diversi (Lotta, Esplorazione, Astuzia) e la missione "Trova e '
-                'sconfiggi" (giocatori precisi da battere in PvP): vince chi completa per primo tutti e tre. Fino a 5 '
-                'giocatori i titoli sono tutti diversi.',
+                solo
+                    ? 'Ricevi 2 titoli segreti di gruppi diversi (Lotta, Esplorazione, Astuzia) e la missione "Trova e '
+                        'sconfiggi" (un rivale preciso da battere): vinci completando tutti e tre. Cacciatore di tesori, '
+                        'Scommettitore e Fantasma in solitario non escono.'
+                    : 'Ognuno riceve 2 titoli segreti di gruppi diversi (Lotta, Esplorazione, Astuzia) e la missione "Trova e '
+                        'sconfiggi" (giocatori precisi da battere in PvP): vince chi completa per primo tutti e tre. Fino a 5 '
+                        'giocatori i titoli sono tutti diversi.',
                 style: TextStyle(fontSize: 12, color: Pal.sub),
               ),
               const SizedBox(height: 8),
@@ -257,7 +269,7 @@ class _TableTabState extends State<TableTab> {
             ]),
           ),
           actions: [
-            TextButton(onPressed: () => set(() => sel = TableService.drawBiomes(players).toSet()), child: const Text('Riestrai')),
+            TextButton(onPressed: () => set(() => sel = TableService.drawBiomes(table).toSet()), child: const Text('Riestrai')),
             TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Annulla')),
             FilledButton(
                 onPressed: () => Navigator.pop(ctx, sel.toList()), child: Text(started ? 'Riavvia' : 'Avvia')),
@@ -369,6 +381,13 @@ class _TableTabState extends State<TableTab> {
       labelOnTop: true,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Text('${info['place']}', style: TextStyle(color: Pal.sub, fontSize: 12)),
+        // solitario: il d20 l'ha tirato la app
+        if (info['roll'] is Map)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text('🎲 La app ha tirato ${(info['roll'] as Map)['d20']} (serviva ${(info['roll'] as Map)['cd']} o più)',
+                style: const TextStyle(fontWeight: FontWeight.w700)),
+          ),
         const SizedBox(height: 6),
         if (!ok) Text('${info['failText'] ?? 'I locali non sanno nulla (o non vogliono parlare).'}'),
         for (final l in lines) Padding(padding: const EdgeInsets.only(bottom: 4), child: Text('• $l')),
@@ -395,6 +414,8 @@ class _TableTabState extends State<TableTab> {
   /// Incontro selvatico (settore selvaggio): affrontarlo o fuggire.
   /// Sfida nella regione: scegli chi (non sai se c'è: l'azione si paga comunque), lui accetta o la evita.
   Future<void> _challengeInRegion(String me) async {
+    final st = (await TableService.stateRef(_party!).get()).data();
+    if (isSolo(st)) return _challengeRival(me, rivalsOf(st));
     final players = [for (final d in (await PartyService.players(_party!).get()).docs) if (d.id != me) d.id];
     if (!mounted) return;
     if (players.isEmpty) {
@@ -422,6 +443,34 @@ class _TableTabState extends State<TableTab> {
     await _run(() async {
       final msg = await TableService.challengeInRegion(_party!, me, target);
       if (mounted) snack(context, msg);
+    });
+  }
+
+  /// Solitario: sfida un rivale NPC nella tua regione (1 azione anche se non c'è; se c'è la lotta parte subito).
+  Future<void> _challengeRival(String me, List<String> rivals) async {
+    if (!mounted) return;
+    final target = await showDialog<String>(
+      context: context,
+      builder: (ctx) => SimpleDialog(
+        title: const Text('Quale rivale sfidi?'),
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+            child: Text(
+                'Costa $kRegionChallengeCost azione, anche se non è nella tua regione. Se c’è, la lotta parte subito, da Lontano.',
+                style: TextStyle(color: Pal.sub, fontSize: 12)),
+          ),
+          for (final r in rivals) SimpleDialogOption(onPressed: () => Navigator.pop(ctx, r), child: Text(r)),
+          SimpleDialogOption(onPressed: () => Navigator.pop(ctx), child: Text('Annulla', style: TextStyle(color: Pal.sub))),
+        ],
+      ),
+    );
+    if (target == null || !mounted) return;
+    await _run(() async {
+      final res = await RivalService.challenge(_party!, me, target, region: true);
+      if (!mounted) return;
+      snack(context, res.msg);
+      if (res.battleId != null) _goBattle(res.battleId!);
     });
   }
 
@@ -924,6 +973,20 @@ class _TableTabState extends State<TableTab> {
       const SizedBox(height: 22),
       _actionGrid(st, user, pos, me),
       _placeButtons(pos, me),
+      // solitario: i rivali NPC nel tuo settore (sfidali) e tutti i rivali con il livello
+      if (isSolo(st))
+        RivalsCard(
+          party: _party!,
+          me: me,
+          pos: pos,
+          round: max(1, _i(st['round'])),
+          onChallenge: (name) => _run(() async {
+            final res = await RivalService.challenge(_party!, me, name);
+            if (!mounted) return;
+            snack(context, res.msg);
+            if (res.battleId != null) _goBattle(res.battleId!);
+          }),
+        ),
       if (!kTableTurns) ...[
         const SizedBox(height: 22),
         // le schede hanno 9 di margine ai lati: Ho concluso si allinea con loro
@@ -1421,7 +1484,7 @@ class _TableTabState extends State<TableTab> {
               return ListView(padding: const EdgeInsets.fromLTRB(16, 0, 16, 24), children: [
                 _sheetTitle('Lotta', 'Sfida un altro giocatore o i capopalestra.'),
                 DropButton(
-                  label: 'Sfida un giocatore della regione',
+                  label: isSolo(st) ? 'Sfida un rivale della regione' : 'Sfida un giocatore della regione',
                   icon: Icons.sports_mma,
                   colors: kTableButtonColors,
                   height: 46,
@@ -1798,7 +1861,7 @@ class _TableTabState extends State<TableTab> {
             Padding(
               padding: const EdgeInsets.only(top: 8),
               child: DropButton(
-                label: 'Sfida un giocatore della regione',
+                label: isSolo(st) ? 'Sfida un rivale della regione' : 'Sfida un giocatore della regione',
                 icon: Icons.sports_mma,
                 colors: typeColors('Lotta'),
                 height: 42,

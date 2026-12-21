@@ -26,6 +26,7 @@ import 'victory_service.dart';
 import 'party_service.dart';
 import 'progress_service.dart';
 import 'resonance_service.dart';
+import 'rival_service.dart';
 import 'shared_stream.dart';
 
 int _i(dynamic v, [int def = 0]) => v is num ? v.round() : def;
@@ -534,7 +535,9 @@ class BattleService {
       'playerA': me,
       'playerB': npc,
       'last_turn_log': [
-        l['trainer'] != null
+        extra?['rival'] != null
+            ? 'Il rivale ${extra!['rival']} ti sfida con ${l['pokemon']}! Scegli la tua mossa.'
+        : l['trainer'] != null
             ? 'Il capopalestra ${l['trainer']} ti sfida con ${l['pokemon']}! Scegli la tua mossa.'
             : '${l['pokemon']} ti sfida! Scegli la tua mossa.',
         if (npcDice > 0)
@@ -545,7 +548,8 @@ class BattleService {
       ...?extra,
     });
     await TableService.setFighting(party, [uid], id);
-    await ResonanceService.start(id); // capipalestra, leggendari e Campione (i selvatici no)
+    // capipalestra, leggendari e Campione (i selvatici no; i rivali NPC nemmeno: in solitario non c'è chi scommette)
+    if (extra?['rival'] == null) await ResonanceService.start(id);
     return id;
   }
 
@@ -911,7 +915,8 @@ class BattleService {
       final loserUid = loser?['uid'] as String?;
       if (loserUid != null && !loserUid.startsWith('gym:')) {
         // pilot-2.md 6.4: al tavolo perdere contro un giocatore non manda in fase da fermo, solo al rifugio con metà PS
-        final pvpLight = kTableMode && data['npc'] != true;
+        // (in solitario perdere contro un rivale NPC vale come in PvP)
+        final pvpLight = kTableMode && (data['npc'] != true || data['rival'] != null);
         final tenacity = _has(loser!, Ab.tenacia) || pvpLight;
         if (tenacity) {
           // Tenacia: niente recupero, riparte subito con metà PS
@@ -994,7 +999,31 @@ class BattleService {
           }
         }
       }
-      if (data['npc'] == true) {
+      if (data['npc'] == true && data['rival'] != null) {
+        // rivale NPC (solitario): come una vittoria in PvP; se perde va al rifugio per una fase
+        final rParty = data['party'] as String? ?? await PartyService.actualParty(result.winnerUid!);
+        final name = '${data['rival']}';
+        if (!result.winnerUid!.startsWith('gym:')) {
+          final drop = _rnd.nextDouble() < kPvpDropChance ? [ItemService.randomDrop(rnd: _rnd)] : <ItemId>[];
+          final txt = await ItemService.grant(result.winnerUid!,
+              coins: kCoinsPvpWin, items: await ItemService.luckyDrops(result.winnerUid!, drop, rnd: _rnd));
+          final wu = (await ItemService.userRef(result.winnerUid!).get()).data();
+          pvpXp = pvpWinXp(
+            beatenBefore: ((wu?['pvpBeaten'] as List?) ?? const []).contains(name),
+            myLevel: (wu?['gameLevel'] as num?)?.toInt() ?? 1,
+            oppLevel: _i(data['rivalLevel'], 1),
+          );
+          // Duellante e missione "Trova e sconfiggi": il rivale conta come un giocatore battuto
+          await _db.collection('Users').doc(result.winnerUid!).set({
+            'pvpBeaten': FieldValue.arrayUnion([name]),
+          }, SetOptions(merge: true));
+          await ref.update({'rewardText': '$txt · $name torna al rifugio a curarsi', 'rewardFor': result.winnerUid});
+          if (rParty != null) {
+            await RivalService.onDefeated(rParty, name);
+            await VictoryService.check(rParty, result.winnerUid!);
+          }
+        }
+      } else if (data['npc'] == true) {
         if (data['wild'] == true) {
           // Pokémon selvatico (settore selvaggio): monete e, a volte, uno strumento. Niente badge.
           if (!result.winnerUid!.startsWith('gym:')) {
@@ -1154,7 +1183,7 @@ class BattleService {
       }
     } else if (loserKey != null) {
       await give((data[loserKey] as Map?)?['uid'] as String?, kXpDefeat);
-      final pe = data['npc'] != true
+      final pe = data['npc'] != true || data['rival'] != null
           ? pvpXp
           : data['wild'] == true
               ? kXpWild

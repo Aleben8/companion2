@@ -72,17 +72,27 @@ const List<TitleDef> kTitles = [
 /// `Party/{codice}/players/{uid}.huntTargets`.
 const TitleDef kHuntTitle = TitleDef(TitleKey.caccia, 'Trova e sconfiggi', TitleGroup.lotta, 'Batti in PvP i giocatori che ti sono stati assegnati');
 
+/// Duellante in solitario: si battono i rivali NPC.
+const String kSoloDuelHowTo = 'Batti $kTitlePvp rivali diversi';
+
 /// Bersagli della missione per [players] giocatori: 3-5 → 1, 6-7 → 2, 8 → 3 (mai più degli avversari).
 int huntTargetsCount(int players) => min(max(1, players ~/ 2 - 1), max(0, players - 1));
 
 /// Bersagli a rotazione: in un ordine a caso ognuno caccia i [huntTargetsCount] che lo seguono, così ognuno è cercato
 /// dallo stesso numero di avversari. Restituisce uid → bersagli.
 Map<String, List<String>> assignHunts(List<String> uids, {Random? rnd}) {
+  // (in solitario i bersagli sono i rivali NPC: vedi [assignSoloHunt])
   final order = [...uids]..shuffle(rnd ?? Random());
   final k = huntTargetsCount(order.length);
   return {
     for (var i = 0; i < order.length; i++) order[i]: [for (var j = 1; j <= k; j++) order[(i + j) % order.length]],
   };
+}
+
+/// In solitario la missione caccia i rivali NPC: [huntTargetsCount] contando il giocatore e i rivali, scelti a caso.
+List<String> assignSoloHunt(List<String> rivals, {Random? rnd}) {
+  final k = huntTargetsCount(rivals.length + 1);
+  return ([...rivals]..shuffle(rnd ?? Random())).take(k).toList();
 }
 
 TitleDef? titleDef(String key) {
@@ -97,8 +107,9 @@ TitleDef? titleDef(String key) {
 class TitleContext {
   final List<String> zonesInPlay; // regioni in gioco (Hub compreso)
   final int gymsInPlay; // capipalestra in gioco
-  final int players; // giocatori del party
-  const TitleContext({required this.zonesInPlay, required this.gymsInPlay, required this.players});
+  final int players; // giocatori del party (in solitario contano anche i rivali NPC)
+  final bool solo; // partita in solitario: gli avversari sono i rivali NPC
+  const TitleContext({required this.zonesInPlay, required this.gymsInPlay, required this.players, this.solo = false});
 }
 
 class TitleProgress {
@@ -132,11 +143,13 @@ TitleProgress titleProgress(String key, Map<String, dynamic>? user,
       final need = max(1, huntTargets.length);
       return TitleProgress(d, (got / need).clamp(0, 1).toDouble(), huntTargets.isNotEmpty && got >= huntTargets.length,
           '$got/${huntTargets.length} battuti',
-          detail: 'Trova e batti in PvP: ${[for (final t in huntTargets) beaten.contains(t) ? '$t ✓' : t].join(', ')}');
+          detail: '${ctx.solo ? 'Trova e batti i rivali' : 'Trova e batti in PvP'}: ${[for (final t in huntTargets) beaten.contains(t) ? '$t ✓' : t].join(', ')}');
     case TitleKey.campione:
       return _count(d, _set(user?['gameBadges']).length, min(kTitleBadges, max(1, ctx.gymsInPlay)), 'medaglie');
     case TitleKey.duellante:
-      return _count(d, _set(user?['pvpBeaten']).length, min(kTitlePvp, max(1, ctx.players - 1)), 'giocatori battuti');
+      final p = _count(d, _set(user?['pvpBeaten']).length, min(kTitlePvp, max(1, ctx.players - 1)),
+          ctx.solo ? 'rivali battuti' : 'giocatori battuti');
+      return ctx.solo ? TitleProgress(d, p.ratio, p.done, p.label, detail: kSoloDuelHowTo) : p;
     case TitleKey.leggende:
       final ok = user?['legendaryBeaten'] == true;
       return TitleProgress(d, ok ? 1 : 0, ok, ok ? 'leggendario battuto' : 'nessun leggendario battuto');
@@ -170,8 +183,10 @@ TitleProgress titleProgress(String key, Map<String, dynamic>? user,
 
 /// Assegna 2 titoli a testa: di gruppi diversi, al massimo uno difficile; fino a 5 giocatori tutti diversi, da 6 in su
 /// ogni titolo al massimo a 2 giocatori. Restituisce uid → [titolo, titolo].
-Map<String, List<String>> assignTitles(List<String> uids, {Random? rnd}) {
+/// [exclude]: titoli fuori gioco (in solitario: quelli che servono altri giocatori, vedi `kSoloExcludedTitles`).
+Map<String, List<String>> assignTitles(List<String> uids, {Random? rnd, Set<String> exclude = const {}}) {
   final r = rnd ?? Random();
+  final pool = [for (final t in kTitles) if (!exclude.contains(t.key)) t];
   final cap = uids.length <= 5 ? 1 : 2;
   for (var attempt = 0; attempt < 500; attempt++) {
     final used = <String, int>{};
@@ -179,9 +194,9 @@ Map<String, List<String>> assignTitles(List<String> uids, {Random? rnd}) {
     var ok = true;
     for (final u in uids) {
       final pairs = <List<TitleDef>>[];
-      for (var i = 0; i < kTitles.length; i++) {
-        for (var j = i + 1; j < kTitles.length; j++) {
-          final a = kTitles[i], b = kTitles[j];
+      for (var i = 0; i < pool.length; i++) {
+        for (var j = i + 1; j < pool.length; j++) {
+          final a = pool[i], b = pool[j];
           if (a.group == b.group || (a.hard && b.hard)) continue;
           if ((used[a.key] ?? 0) >= cap || (used[b.key] ?? 0) >= cap) continue;
           pairs.add([a, b]);

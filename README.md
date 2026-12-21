@@ -690,6 +690,30 @@ scheda "I tuoi titoli" in `lib/widgets/titles_card.dart` (in cima alla Home).
   Titolo da comprare. Le catture restano sempre possibili (servono al Domatore). Il leggendario degli eventi compare
   `kTitleLegendaries` (2) volte; con gli eventi manuali la scheda del Master avvisa finché non è comparso 2 volte.
 
+## Partita in solitario (dicembre 2026)
+
+Per i test e per far provare il gioco a chi è nuovo. Al tavolo, se nel party c'è un solo giocatore, "Nuova partita"
+diventa **Partita in solitario** (`state.solo`, `state.rivals`). Regole pure in `lib/table/rivals.dart`, servizio in
+`lib/services/rival_service.dart`, scheda `lib/widgets/rivals_card.dart`.
+
+- **Rivali NPC** (`kSoloRivals` = 3) in `Party/{codice}/rivals/{nome}`: nome da allenatore, Pokémon di tipo a caso con
+  `kStatPointsTotal` punti (come un giocatore), 2 mosse come i capipalestra, livello 1. Partono in un esagono a caso fuori
+  da Corteluce. Contano come giocatori per i biomi estratti (Hub + giocatori + rivali + 1).
+- **A ogni fase** (`RivalService.onNewPhase` in `_newPhase`): con `kRivalMoveChance` (67%) vanno in un esagono vicino della
+  mappa (regioni in gioco, settori non bloccati) e lasciano una **traccia** di movimento (`npc: true`), che si legge con Cerca
+  tracce, Seguire le tracce, i locali e la Lente. A ogni **nuovo giorno** salgono di un livello (+2 a una statistica, fino al 6).
+- **Ti sfidano sempre** quando vi trovate nello stesso settore (entrando tu o arrivando loro): `duelRequest` con `npc: true`,
+  accetti (lotta da Lontano) o la eviti perdendo `kDuelDeclineCost` azione. Non nei rifugi, non mentre lotti o sei fermo.
+  Li sfidi tu nel settore o con "Sfida un rivale della regione": `kRegionChallengeCost` azione anche se non li trovi.
+- **La lotta** è una lotta NPC (`createGymBattle`, `gymId: rival-<nome>`, `rival: nome`) che vale come PvP: monete e
+  strumento del PvP, PE di `pvpWinXp` con il livello del rivale, `pvpBeaten` (Duellante, missione); perdendo vale la
+  sconfitta del PvP (rifugio con metà PS). Niente scommesse. Il rivale sconfitto va al rifugio della sua regione e per
+  `kRivalRestPhases` fase non si sfida.
+- **Obiettivi**: 2 titoli senza Cacciatore di tesori, Scommettitore e Fantasma (`kSoloExcludedTitles`); Duellante = 3 rivali
+  diversi; la missione "Trova e sconfiggi" ha per bersagli dei rivali (`assignSoloHunt`, con 3 rivali uno).
+- **Prove**: non c'è chi approva, il d20 lo tira la app (`TableService._soloRoll`) e la scheda dell'esito mostra il tiro; il
+  Quadrifoglio ritira subito. Niente indizi, voto del tavolo e scommesse.
+
 ## Le vie della vittoria
 
 Dopo il primo pilot (`vie-della-vittoria.md`) si vince in uno di cinque modi; ognuno può cambiare via durante la partita e

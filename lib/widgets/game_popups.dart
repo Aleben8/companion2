@@ -642,8 +642,11 @@ class _GamePopupsWatcherState extends State<GamePopupsWatcher> {
 
   /// Sfida nella stessa regione (pilot-2.md 6.2): accetta (si parte da Lontano) o evitala perdendo 1 azione.
   PopupContent _duel(String party, Map dr) => (context, close) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text('${dr['from']} è nella tua regione (${zoneSpec('${dr['zone']}').name}) e ti sfida. Se accetti la lotta parte '
-            'subito, da Lontano. Se la eviti perdi $kDuelDeclineCost azione.'),
+        Text(dr['npc'] == true
+            ? 'Il rivale ${dr['from']} è nel tuo settore e ti sfida. Se accetti la lotta parte subito, da Lontano. '
+                'Se la eviti perdi $kDuelDeclineCost azione.'
+            : '${dr['from']} è nella tua regione (${zoneSpec('${dr['zone']}').name}) e ti sfida. Se accetti la lotta parte '
+                'subito, da Lontano. Se la eviti perdi $kDuelDeclineCost azione.'),
         _PopupButton(
           label: 'Accetta',
           icon: Icons.sports_mma,

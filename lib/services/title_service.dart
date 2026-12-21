@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import '../table/rivals.dart';
 import '../table/titles.dart';
 import '../table/zones.dart';
 import 'ability_service.dart';
@@ -24,12 +25,15 @@ class TitleService {
       [for (final k in (player?[field] as List? ?? const [])) '$k'];
 
   /// Il contesto della partita per le soglie (regioni e capipalestra in gioco, giocatori).
+  /// In solitario i rivali NPC contano come giocatori (Duellante, missione).
   static TitleContext contextOf(Map<String, dynamic>? st, int players) {
+    players += rivalsOf(st).length;
     final zones = [for (final z in (st?['biomes'] as List? ?? const [])) '$z'];
     return TitleContext(
       zonesInPlay: zones,
       gymsInPlay: zones.where((z) => kZoneGyms.containsKey(z)).length,
       players: players,
+      solo: isSolo(st),
     );
   }
 
@@ -53,9 +57,11 @@ class TitleService {
 
   /// Nuova partita: 2 titoli segreti a testa più la missione "Trova e sconfiggi" con i suoi bersagli (nel batch di
   /// startGame).
-  static void assign(WriteBatch batch, String party, List<String> uids) {
-    final titles = assignTitles(uids, rnd: _rnd);
-    final hunts = assignHunts(uids, rnd: _rnd);
+  /// In solitario ([rivals] non vuoto) i titoli che servono altri giocatori sono fuori e la missione caccia i rivali.
+  static void assign(WriteBatch batch, String party, List<String> uids, {List<String> rivals = const []}) {
+    final solo = rivals.isNotEmpty;
+    final titles = assignTitles(uids, rnd: _rnd, exclude: solo ? kSoloExcludedTitles : const {});
+    final hunts = solo ? {for (final u in uids) u: assignSoloHunt(rivals, rnd: _rnd)} : assignHunts(uids, rnd: _rnd);
     for (final e in titles.entries) {
       final hunt = hunts[e.key] ?? const <String>[];
       batch.set(
