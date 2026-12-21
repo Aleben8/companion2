@@ -439,6 +439,40 @@ class _InventoryTabState extends State<InventoryTab> {
     );
   }
 
+  /// Riga della Borsa, come quelle dell'emporio: al posto del prezzo il bottone "Usa" (o "In lotta").
+  Widget _row(ItemDef item, int qty) {
+    final battle = _battleOnly(item);
+    return GestureDetector(
+      onTap: () => _details(item, qty),
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 10),
+        padding: const EdgeInsets.all(10),
+        decoration: BoxDecoration(
+          color: Pal.card,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: item.colors.first, width: 2),
+        ),
+        child: Row(children: [
+          ItemImage(item, size: 48),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('${item.name}  ×$qty', style: const TextStyle(fontWeight: FontWeight.w800)),
+              Text(item.description,
+                  maxLines: 3, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: Pal.sub)),
+            ]),
+          ),
+          const SizedBox(width: 8),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: item.colors.first, visualDensity: VisualDensity.compact),
+            onPressed: battle || qty <= 0 ? null : () => _use(item),
+            child: Text(battle ? 'In lotta' : 'Usa'),
+          ),
+        ]),
+      ),
+    );
+  }
+
   /// Scheda di un oggetto: immagine, nome, descrizione, come si usa e il bottone "Usa".
   Future<void> _details(ItemDef item, int qty) => showModalBottomSheet<void>(
         context: context,
@@ -527,25 +561,25 @@ class _InventoryTabState extends State<InventoryTab> {
           return Column(children: [
             const SectionTitle('Borsa'),
             Row(children: [
-              InfoChip('🎒 $count/$limit', color: count >= limit ? Pal.bad : Pal.accent),
+              InfoChip('$count/$limit', leading: const BagIcon(size: 16), color: count >= limit ? Pal.bad : Pal.accent),
               const SizedBox(width: 8),
               InfoChip('🪙 $coins', color: const Color(0xFFD08A00)),
             ]),
             const SizedBox(height: 10),
             Row(children: [
-              Expanded(
-                child: DropButton(
-                  // al tavolo l'emporio si apre dalla tab Tavolo (bottone in "La tua posizione")
-                  label: 'Emporio',
-                  icon: Icons.storefront,
-                  height: 44,
-                  colors: Pal.gold,
-                  onTap: () => kTableMode
-                      ? snack(context, 'L’emporio si apre dalla tab Tavolo, quando sei in un settore con l’emporio.')
-                      : showShop(context, _uid),
+              // al tavolo l'emporio si apre dalla tab Tavolo, nel settore cittadino: qui solo dal vivo
+              if (!kTableMode) ...[
+                Expanded(
+                  child: DropButton(
+                    label: 'Emporio',
+                    icon: Icons.storefront,
+                    height: 44,
+                    colors: Pal.gold,
+                    onTap: () => showShop(context, _uid),
+                  ),
                 ),
-              ),
-              const SizedBox(width: 8),
+                const SizedBox(width: 8),
+              ],
               Expanded(
                 child: DropButton(
                   label: 'Scambia',
@@ -564,17 +598,13 @@ class _InventoryTabState extends State<InventoryTab> {
                 child: Text('La borsa è vuota: passa all’Emporio, cerca indizi o sfida una palestra.',
                     textAlign: TextAlign.center, style: TextStyle(color: Pal.sub)),
               ),
-            // griglia: solo l'oggetto e la quantità; toccandolo si apre la scheda con descrizione e "Usa"
+            // righe come all'emporio: immagine, nome e quantità, descrizione e "Usa"; toccando la riga si apre la scheda
+            // (con "Lascialo in questo settore")
             for (final cat in ItemCategory.values)
               if (visible.any((i) => i.category == cat)) ...[
                 SectionTitle(cat.label),
-                SizedBox(
-                  width: double.infinity, // la griglia parte da sinistra
-                  child: Wrap(spacing: 12, runSpacing: 14, children: [
-                    for (final item in visible.where((i) => i.category == cat))
-                      ItemTile(item: item, qty: inv[item.key] ?? 0, onTap: () => _details(item, inv[item.key] ?? 0)),
-                  ]),
-                ),
+                for (final item in visible.where((i) => i.category == cat))
+                  _row(item, inv[item.key] ?? 0),
               ],
           ]);
         },
