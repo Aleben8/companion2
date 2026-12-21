@@ -65,7 +65,7 @@ class _DroppedBodyState extends State<_DroppedBody> {
             return ListView(padding: const EdgeInsets.fromLTRB(16, 0, 16, 24), children: [
               Text('Strumenti lasciati', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: Pal.ink)),
               const SizedBox(height: 8),
-              Row(children: [InfoChip('🎒 ${ItemService.bagCount(inv)} nella borsa', color: Pal.accent)]),
+              Row(children: [InfoChip('${ItemService.bagCount(inv)} nella borsa', leading: const BagIcon(size: 16), color: Pal.accent)]),
               Padding(
                 padding: const EdgeInsets.only(top: 6, bottom: 12),
                 child: Text(

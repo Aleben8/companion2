@@ -165,7 +165,7 @@ class _ShopBodyState extends State<_ShopBody> {
               Row(children: [
                 InfoChip('🪙 $coins', color: const Color(0xFFD08A00)),
                 const SizedBox(width: 8),
-                InfoChip('🎒 ${ItemService.bagCount(inv)}/$limit', color: full ? Pal.bad : Pal.accent),
+                InfoChip('${ItemService.bagCount(inv)}/$limit', leading: const BagIcon(size: 16), color: full ? Pal.bad : Pal.accent),
                 if (ItemService.bargainActive(user)) ...[
                   const SizedBox(width: 8),
                   const InfoChip('🤝 Sconto attivo', color: Pal.ok),
