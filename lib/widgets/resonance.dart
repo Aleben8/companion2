@@ -9,11 +9,14 @@ import '../services/party_service.dart';
 import '../services/resonance_service.dart';
 import '../services/session.dart';
 import '../services/table_service.dart';
+import '../mode.dart';
 import '../table/bets.dart';
+import '../table/phases.dart';
 import '../table/votes.dart';
 import '../theme.dart';
 import 'common.dart';
 import 'drop.dart';
+import 'gazette_view.dart';
 
 int _i(dynamic v) => v is num ? v.toInt() : 0;
 String _err(Object e) => '$e'.replaceFirst('Exception: ', '');
@@ -323,6 +326,8 @@ Future<void> showGuildBoard(BuildContext context, String party) => showModalBott
                 if (d.data()['settled'] == true) d
             ].take(5).toList();
             return ListView(controller: scroll, padding: const EdgeInsets.fromLTRB(16, 0, 16, 24), children: [
+              // la Gazzetta di oggi, da rileggere per tutto il giorno
+              _GazetteButton(party: party),
               const Text('La lavagna della Gilda', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
               Text('Gustaf, il vecchio carovaniere, segna col gesso le lotte che fanno risuonare le spille',
                   style: TextStyle(color: Pal.sub, fontSize: 12)),
@@ -394,6 +399,9 @@ class GuildPin extends StatelessWidget {
                   .any((d) => voteOpen(d.data(), DateTime.now()));
               final te = pSnap.data?['titleEvent'];
               final titleKey = te is Map ? 'title:${te['uid']}:${te['count']}' : null;
+              // all'alba esce la Gazzetta: un lampo bianco
+              final gz = pSnap.data?['gazetteEvent'];
+              final dawnKey = gz is Map ? 'gazette:${gz['day']}' : null;
               final ap = pSnap.data?['appelloEvent'];
               final appelloKey = ap is Map ? 'appello:${ap['round']}' : null;
               final docs = snap.data?.docs ?? const <QueryDocumentSnapshot<Map<String, dynamic>>>[];
@@ -428,6 +436,7 @@ class GuildPin extends StatelessWidget {
                       count: live.length + (voting ? 1 : 0),
                       size: size,
                       flashKey: flash.isEmpty ? null : flash,
+                      dawnKey: dawnKey,
                       color: color),
                 ),
               );
@@ -445,9 +454,10 @@ class _AnimatedPin extends StatefulWidget {
   final int count;
   final double size;
   final String? flashKey;
+  final String? dawnKey; // la Gazzetta del mattino: lampo bianco
   final Color color; // colore della rosa dei venti (quello scelto dal giocatore)
   const _AnimatedPin(
-      {required this.state, required this.count, required this.size, this.flashKey, this.color = _brass});
+      {required this.state, required this.count, required this.size, this.flashKey, this.dawnKey, this.color = _brass});
   @override
   State<_AnimatedPin> createState() => _AnimatedPinState();
 }
@@ -455,7 +465,8 @@ class _AnimatedPin extends StatefulWidget {
 class _AnimatedPinState extends State<_AnimatedPin> with TickerProviderStateMixin {
   late final AnimationController _pulse = AnimationController(vsync: this);
   late final AnimationController _flash = AnimationController(vsync: this, duration: const Duration(milliseconds: 700));
-  String? _seenFlash;
+  late final AnimationController _dawn = AnimationController(vsync: this, duration: const Duration(milliseconds: 1100));
+  String? _seenFlash, _seenDawn;
   bool _first = true;
 
   @override
@@ -471,12 +482,17 @@ class _AnimatedPinState extends State<_AnimatedPin> with TickerProviderStateMixi
       if (!_first) _flash.forward(from: 0);
       _seenFlash = widget.flashKey;
     }
+    if (widget.dawnKey != null && widget.dawnKey != _seenDawn) {
+      if (!_first) _dawn.forward(from: 0);
+      _seenDawn = widget.dawnKey;
+    }
     _apply();
   }
 
   void _apply() {
     if (_first) {
       _seenFlash = widget.flashKey;
+      _seenDawn = widget.dawnKey;
       _first = false;
     }
     final still = MediaQuery.of(context).disableAnimations;
@@ -498,6 +514,7 @@ class _AnimatedPinState extends State<_AnimatedPin> with TickerProviderStateMixi
   void dispose() {
     _pulse.dispose();
     _flash.dispose();
+    _dawn.dispose();
     super.dispose();
   }
 
@@ -505,7 +522,7 @@ class _AnimatedPinState extends State<_AnimatedPin> with TickerProviderStateMixi
   Widget build(BuildContext context) {
     final s = widget.size;
     return AnimatedBuilder(
-      animation: Listenable.merge([_pulse, _flash]),
+      animation: Listenable.merge([_pulse, _flash, _dawn]),
       builder: (context, _) {
         final flash = _flash.isAnimating ? (1 - (_flash.value - 0.3).abs() / 0.7).clamp(0.0, 1.0) : 0.0;
         final weak = widget.state == _PinState.closed;
@@ -515,7 +532,8 @@ class _AnimatedPinState extends State<_AnimatedPin> with TickerProviderStateMixi
           _ => (weak ? 0.35 : 0.5) + (weak ? 0.35 : 0.5) * _pulse.value,
         };
         final glow = (level + flash).clamp(0.0, 1.0);
-        final crystal = Color.lerp(const Color(0xFF9DB3BF), kResonanceCore, glow)!;
+        final dawn = _dawn.isAnimating ? (1 - (_dawn.value - 0.3).abs() / 0.7).clamp(0.0, 1.0) : 0.0;
+        final crystal = Color.lerp(Color.lerp(const Color(0xFF9DB3BF), kResonanceCore, glow)!, Colors.white, dawn)!;
         return SizedBox(
           width: s,
           height: s,
@@ -552,4 +570,31 @@ class _AnimatedPinState extends State<_AnimatedPin> with TickerProviderStateMixi
       },
     );
   }
+}
+
+
+/// In cima alla lavagna: "La Gazzetta di oggi" (al tavolo, quando è uscita).
+class _GazetteButton extends StatelessWidget {
+  final String party;
+  const _GazetteButton({required this.party});
+
+  @override
+  Widget build(BuildContext context) => StreamBuilder<Map<String, dynamic>?>(
+        stream: TableService.watchState(party),
+        builder: (context, snap) {
+          final st = snap.data;
+          if (!kTableMode || st?['started'] != true) return const SizedBox.shrink();
+          final day = dayOf(st!['round'] is num ? (st['round'] as num).toInt() : 1);
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 14),
+            child: DropButton(
+              label: 'La Gazzetta di oggi · Giorno $day',
+              leading: Image.asset('assets/images/icons/gazzetta.png', width: 26, height: 26),
+              colors: kGazetteColors,
+              height: 46,
+              onTap: () => showGazette(context, party, context.read<Session>().userName!, day),
+            ),
+          );
+        },
+      );
 }

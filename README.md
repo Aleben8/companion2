@@ -690,6 +690,25 @@ scheda "I tuoi titoli" in `lib/widgets/titles_card.dart` (in cima alla Home).
   Titolo da comprare. Le catture restano sempre possibili (servono al Domatore). Il leggendario degli eventi compare
   `kTitleLegendaries` (2) volte; con gli eventi manuali la scheda del Master avvisa finché non è comparso 2 volte.
 
+## La Gazzetta di Zenitia (gazzetta.md)
+
+Al tavolo (anche in solitario), a ogni alba esce la Gazzetta: **3 notizie**, 2 di colore e 1 utile, da regioni diverse tra
+quelle in gioco. Regole pure in `lib/table/gazette.dart`, servizio in `lib/services/gazette_service.dart`, pagina in
+`lib/widgets/gazette_view.dart`.
+
+- **Quando**: `GazetteService.publish` in `_newPhase` quando cambia il giorno, e a "Nuova partita" per il giorno 1. Scritta
+  una volta sola (transazione) in `Party/{codice}/gazette/{giorno}`; `Party.gazetteEvent` fa fare un lampo bianco alla
+  spilla. Si apre con un popup dopo quello del cambio di fase e si rilegge dalla lavagna della Gilda ("La Gazzetta di oggi").
+- **Notizie utili, sempre vere**: Traffico (la regione con più ingressi ieri, da `state.zoneEntries`, contati in `moveTo` e,
+  in solitario, anche quelli dei rivali; si azzera all'alba), Evento in arrivo (un evento che parte entro `kGazetteSoon`
+  fasi, frase per evento in `kGazetteEventText`), Leggendario (in arrivo o comparso: solo la regione), Strumento lasciato
+  (solo la regione), Cronaca (le lotte di ieri da `Party/{codice}/chronicle`, scritte alla fine delle scommesse e delle
+  lotte con i rivali: prima chi ha battuto il favorito, più chi ha vinto di più alle scommesse). Traffico e Cronaca non
+  escono il primo giorno. Senza notizie utili esce una terza di colore.
+- **Notizie di colore**: 5 per regione (`kGazetteColorNews`), mai due volte nella stessa partita.
+- **Edizione completa**: `kGazetteFullPrice` (2) monete, una seconda notizia utile di tipo diverso, solo per chi la compra
+  (`buyers`).
+
 ## Partita in solitario (dicembre 2026)
 
 Per i test e per far provare il gioco a chi è nuovo. Al tavolo, se nel party c'è un solo giocatore, "Nuova partita"

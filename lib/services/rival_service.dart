@@ -11,6 +11,7 @@ import '../table/sectors.dart';
 import '../table/zones.dart';
 import 'ability_service.dart';
 import 'battle_service.dart';
+import 'gazette_service.dart';
 import 'gym_service.dart';
 import 'item_service.dart';
 import 'party_service.dart';
@@ -95,6 +96,7 @@ class RivalService {
         final next = rivalStep(map, zone, sector, inPlay: inPlay, blocked: blocked, rnd: _rnd);
         if (next != null) {
           patch['pos'] = {'zone': next.zone, 'sector': next.sector};
+          if (next.zone != zone) await GazetteService.countEntry(party, next.zone); // Gazzetta: Traffico
           // la traccia, come quella di un giocatore che si sposta
           await PartyService.party(party).collection('traces').add({
             'uid': r['name'] ?? d.id,

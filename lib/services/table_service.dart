@@ -24,6 +24,7 @@ import 'ability_service.dart';
 import 'battle_service.dart';
 import 'clue_service.dart';
 import 'companion_service.dart';
+import 'gazette_service.dart';
 import 'gym_service.dart';
 import 'item_service.dart';
 import 'live_service.dart';
@@ -195,7 +196,7 @@ class TableService {
     for (final d in (await trapsCol(party).get()).docs) {
       batch.delete(d.reference);
     }
-    for (final name in ['alarms', 'traces', 'trades', 'localsRequests', 'sectorEffects', 'bets', 'dropped']) {
+    for (final name in ['alarms', 'traces', 'trades', 'localsRequests', 'sectorEffects', 'bets', 'dropped', 'gazette', 'chronicle']) {
       for (final d in (await PartyService.party(party).collection(name).get()).docs) {
         batch.delete(d.reference);
       }
@@ -323,6 +324,7 @@ class TableService {
     }
     await batch.commit();
     TableClock.round = 1;
+    if (!live) await GazetteService.publish(party, 1); // la prima Gazzetta, all'alba del primo giorno
   }
 
   /// Eventi disponibili nella modalità corrente: dal vivo niente treno/traghetto
@@ -968,6 +970,8 @@ class TableService {
       await AbilityService.photosynthesis(p.id);
     }
     await RivalService.onNewPhase(party, round); // solitario: i rivali si spostano, crescono e ti sfidano
+    // all'alba di ogni giorno esce la Gazzetta di Zenitia
+    if (dayOf(round) != dayOf(round - 1)) await GazetteService.publish(party, round);
   }
 
   /// [uid] perde [n] azioni (Trappola, eventi, Spavento, sconfitta): contano come usate in questa fase e, se non bastano
@@ -1462,6 +1466,7 @@ class TableService {
     // Esploratore: le regioni in cui hai messo piede
     if (zone != from) {
       await ItemService.userRef(uid).set({'zonesVisited': FieldValue.arrayUnion([zone])}, SetOptions(merge: true));
+      await GazetteService.countEntry(party, zone); // Gazzetta: il Traffico di domani
     }
     if (discount > 0) await ItemService.userRef(uid).set({'moveDiscount': FieldValue.delete()}, SetOptions(merge: true));
     if (needTicket) {

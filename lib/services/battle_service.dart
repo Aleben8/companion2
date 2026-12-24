@@ -25,6 +25,7 @@ import 'title_service.dart';
 import 'victory_service.dart';
 import 'party_service.dart';
 import 'progress_service.dart';
+import 'gazette_service.dart';
 import 'resonance_service.dart';
 import 'rival_service.dart';
 import 'shared_stream.dart';
@@ -1003,6 +1004,15 @@ class BattleService {
         // rivale NPC (solitario): come una vittoria in PvP; se perde va al rifugio per una fase
         final rParty = data['party'] as String? ?? await PartyService.actualParty(result.winnerUid!);
         final name = '${data['rival']}';
+        // Gazzetta: le lotte con i rivali non hanno scommesse, vanno in cronaca da qui
+        final human = [
+          for (final k in ['playerA', 'playerB'])
+            if (!'${(data[k] as Map?)?['uid'] ?? 'gym:'}'.startsWith('gym:')) '${(data[k] as Map)['uid']}'
+        ].firstOrNull ?? '';
+        if (rParty != null && human.isNotEmpty) {
+          final won = !result.winnerUid!.startsWith('gym:');
+          await GazetteService.logFight(rParty, winner: won ? human : 'il rivale $name', loser: won ? 'il rivale $name' : human);
+        }
         if (!result.winnerUid!.startsWith('gym:')) {
           final drop = _rnd.nextDouble() < kPvpDropChance ? [ItemService.randomDrop(rnd: _rnd)] : <ItemId>[];
           final txt = await ItemService.grant(result.winnerUid!,

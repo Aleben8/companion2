@@ -26,6 +26,7 @@ import '../theme.dart';
 import 'abilities_card.dart';
 import 'common.dart';
 import 'drop.dart';
+import 'gazette_view.dart';
 import 'resonance.dart';
 
 int _i(dynamic v) => v is num ? v.toInt() : 0;
@@ -490,6 +491,15 @@ class _GamePopupsWatcherState extends State<GamePopupsWatcher> {
     PopupCenter.instance.unpinWhere((k) => k.startsWith('phase:'));
     _later(() => showGamePopup(context,
         key: 'phase:$r', title: phaseLabel(r), colors: Pal.gold, content: _phase(_party!, r)));
+    // all'alba: la Gazzetta di Zenitia (si rilegge dalla spilla per tutto il giorno)
+    if (dayOf(r) != dayOf(prev)) {
+      final party = _party!, day = dayOf(r);
+      _later(() => showGamePopup(context,
+          key: 'gazette:$day',
+          title: 'La Gazzetta del mattino',
+          colors: kGazetteColors,
+          content: (context, close) => GazetteView(party: party, uid: _uid, day: day)));
+    }
   }
 
   static const _spotColors = [Color(0xFFC0563A), Color(0xFFE89A6A)];

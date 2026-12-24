@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 
 import '../table/bets.dart';
+import 'gazette_service.dart';
 import 'party_service.dart';
 import 'shared_stream.dart';
 
@@ -119,6 +120,7 @@ class ResonanceService {
   /// [winnerUid] null = nessun vincitore (Cristallo di fumo, pareggio): tutti rimborsati.
   static Future<void> settle(String party, String battleId, String? winnerUid) async {
     final ref = col(party).doc(battleId);
+    Map<String, dynamic>? log; // per la Cronaca della Gazzetta
     try {
       await _db.runTransaction((tx) async {
         final d = (await tx.get(ref)).data();
@@ -145,6 +147,18 @@ class ResonanceService {
             if ((net[uid] ?? 0) != 0) 'betNet': FieldValue.increment(net[uid]!),
           }, SetOptions(merge: true));
         }
+        if (side != null) {
+          final w = d[side == 'A' ? 'a' : 'b'] as Map?, l = d[side == 'A' ? 'b' : 'a'] as Map?;
+          final best = net.entries.where((e) => e.value > 0).fold<MapEntry<String, int>?>(
+              null, (b, e) => b == null || e.value > b.value ? e : b);
+          log = {
+            'winner': _name(w),
+            'loser': _name(l),
+            'upset': d['favorite'] != null && d['favorite'] != side,
+            'bettor': best?.key,
+            'bet': best?.value ?? 0,
+          };
+        }
         tx.update(ref, {
           'open': false,
           'settled': true,
@@ -158,5 +172,21 @@ class ResonanceService {
     } catch (e) {
       debugPrint('Scommesse non pagate: $e');
     }
+    final l = log;
+    if (l != null) {
+      await GazetteService.logFight(party,
+          winner: '${l['winner']}',
+          loser: '${l['loser']}',
+          upset: l['upset'] == true,
+          bettor: l['bettor'] as String?,
+          bet: _i(l['bet']));
+    }
+  }
+
+  /// Nome per la Cronaca: il giocatore, l'allenatore dell'NPC o il Pokémon (leggendario).
+  static String _name(Map? f) {
+    final uid = '${f?['uid']}';
+    if (!uid.startsWith('gym:')) return uid;
+    return f?['trainer'] != null ? '${f!['trainer']}' : '${f?['pokemon'] ?? 'un leggendario'}';
   }
 }
