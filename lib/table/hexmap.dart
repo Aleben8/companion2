@@ -281,5 +281,5 @@ bool zoneSplit(HexMap map, String zone) {
   return seen.length != cells.length;
 }
 
-/// Testo di un settore sulla mappa: "Giungla · Rifugio 2".
+/// Testo di un settore sulla mappa: "Altafronda · Rifugio 2".
 String hexLabel(HexCell c) => '${zoneSpec(c.zone).name} · ${TableLayout.typeOf(c.zone, c.sector)?.label ?? 'settore'} ${c.sector}';

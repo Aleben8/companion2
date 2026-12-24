@@ -423,7 +423,7 @@ const List<ItemDef> kItems = [
   ItemDef(
     ItemId.biglietto,
     'Biglietto',
-    'Ti permette di raggiungere una zona NON collegata alla tua (es. dalla Regione innevata all\'Isola dei relitti). '
+    'Ti permette di raggiungere una zona NON collegata alla tua (es. da Nevalta a Calabianca). '
         'Parti dal settore di passaggio della tua zona e arrivi in quello della zona scelta; il costo in azioni è '
         'quello normale dello spostamento. Il ritorno alla zona di partenza è gratis finché resti nella zona '
         'd\'arrivo. Si compra in ogni emporio (settori cittadini).',
@@ -448,8 +448,8 @@ const List<ItemDef> kItems = [
   ItemDef(
     ItemId.bussola,
     'Bussola',
-    'Per $kShieldRounds giri ignori la nebbia della Giungla: il tuo Cristallo risonatore vede anche chi è nascosto là.',
-    'Si usa dalla borsa. Si compra nell’emporio della Giungla.',
+    'Per $kShieldRounds giri ignori la nebbia di Altafronda: il tuo Cristallo risonatore vede anche chi è nascosto là.',
+    'Si usa dalla borsa. Si compra nell’emporio di Altafronda.',
     [Color(0xFF21B823), Color(0xFF9DF29F)],
     category: ItemCategory.zona,
     price: 4,
@@ -459,8 +459,8 @@ const List<ItemDef> kItems = [
   ItemDef(
     ItemId.tutaNeve,
     'Tuta da neve',
-    'Per $kShieldRounds giri ignori la bufera nella Regione innevata (nessun costo extra per entrare).',
-    'Si usa dalla borsa. Si compra nell’emporio della Regione innevata.',
+    'Per $kShieldRounds giri ignori la bufera a Nevalta (nessun costo extra per entrare).',
+    'Si usa dalla borsa. Si compra nell’emporio di Nevalta.',
     [Color(0xFF6FB6D9), Color(0xFFBFE4F5)],
     category: ItemCategory.zona,
     price: 4,
@@ -470,8 +470,8 @@ const List<ItemDef> kItems = [
   ItemDef(
     ItemId.tutaIgnifuga,
     'Tuta ignifuga',
-    'Per $kShieldRounds giri ignori l’eruzione del Vulcano: niente costo extra, azioni perse o bonus Fuoco.',
-    'Si usa dalla borsa. Si compra nell’emporio del Vulcano.',
+    'Per $kShieldRounds giri ignori l’eruzione di Fumaria: niente costo extra, azioni perse o bonus Fuoco.',
+    'Si usa dalla borsa. Si compra nell’emporio di Fumaria.',
     [Color(0xFFE0603A), Color(0xFFF5A783)],
     category: ItemCategory.zona,
     price: 4,
@@ -481,7 +481,7 @@ const List<ItemDef> kItems = [
   ItemDef(
     ItemId.zattera,
     'Zattera',
-    'Per $kShieldRounds giri ignori l’alta marea all’Isola dei relitti: puoi entrare anche nei settori sommersi.',
+    'Per $kShieldRounds giri ignori l’alta marea a Calabianca: puoi entrare anche nei settori sommersi.',
     'Si usa dalla borsa. Si compra nell’emporio dell’Isola.',
     [Color(0xFF3C8FC9), Color(0xFF8FC8EC)],
     category: ItemCategory.zona,
@@ -492,8 +492,8 @@ const List<ItemDef> kItems = [
   ItemDef(
     ItemId.parafulmine,
     'Parafulmine',
-    'Per $kShieldRounds giri ignori la tempesta sulle Colline ventose: niente bonus di tipo negli scontri in zona.',
-    'Si usa dalla borsa. Si compra nell’emporio delle Colline.',
+    'Per $kShieldRounds giri ignori la tempesta su Girovento: niente bonus di tipo negli scontri in zona.',
+    'Si usa dalla borsa. Si compra nell’emporio di Girovento.',
     [Color(0xFFE0C23A), Color(0xFFF5E48A)],
     category: ItemCategory.zona,
     price: 4,

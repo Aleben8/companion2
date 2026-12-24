@@ -106,7 +106,7 @@ Entrambe le modalità usano lo stesso progetto Firebase (`lib/firebase_options.d
 - **Eventi di zona** (`lib/table/events.dart`). All'avvio ne vengono estratti 5 più un leggendario e sono pianificati dal giro 3, uno ogni
   2 giri, in ordine casuale. Ogni evento è **annunciato un giro prima**, poi è **in corso** per qualche giro e infine termina. La app dice
   cosa mettere sul tabellone. Effetti: Vulcano (entrata +1 azione, Fuoco +1 danno, chi è lì perde 1 azione), Canyon (2 settori bloccati),
-  Giungla (nebbia: invisibili al Cristallo risonatore), Regione innevata (entrata +1 azione), Isola (2 settori sommersi), Colline (Elettro +2, Volante +1),
+  Giungla (nebbia: invisibili al Cristallo risonatore), Nevalta (entrata +1 azione), Isola (2 settori sommersi), Colline (Elettro +2, Volante +1),
   Hub e Campi (una volta sola si prende uno strumento a caso). **Il leggendario** compare in un **settore impervio** di una zona
   in gioco (che ne abbia uno) con un Pokémon più forte dei capi: per sfidarlo bisogna essere in quel settore; il primo che lo
   batte vince 2 strumenti.
@@ -148,13 +148,13 @@ Distribuzione di partenza (30 settori):
 | Zona | Settori | Cittadino | Rifugio | Passaggio | Selvaggio | Impervio |
 |---|---|---|---|---|---|---|
 | Hub | 5 | 3 | 1 | 1 | 0 | 0 |
-| Giungla | 4 | 1 | 1 | 1 | 1 | 0 |
+| Altafronda | 4 | 1 | 1 | 1 | 1 | 0 |
 | Canyon | 4 | 1 | 1 | 1 | 0 | 1 |
-| Regione innevata | 4 | 1 | 1 | 1 | 0 | 1 |
-| Vulcano | 4 | 1 | 1 | 1 | 0 | 1 |
+| Nevalta | 4 | 1 | 1 | 1 | 0 | 1 |
+| Fumaria | 4 | 1 | 1 | 1 | 0 | 1 |
 | Campi | 3 | 1 | 1 | 1 | 0 | 0 |
 | Colline | 3 | 1 | 1 | 1 | 0 | 0 |
-| Isola dei relitti | 3 | 1 | 1 | 1 | 0 | 0 |
+| Calabianca | 3 | 1 | 1 | 1 | 0 | 0 |
 
 | Tipo | Effetti |
 |---|---|
@@ -179,12 +179,12 @@ del punto diventa il titolo di quel settore nei testi ("Ash è passato da Bordo 
 |---|---|---|---|
 | Hub centrale | Normale | Cittadino 1 | Piazza centrale |
 | Canyon | Roccia | Impervio 4 | Gola del canyon |
-| Giungla | Erba | Selvaggio 4 | Albero millenario |
-| Regione innevata | Ghiaccio | Impervio 4 | Ghiacciaio |
-| Vulcano | Fuoco | Impervio 4 | Bordo del cratere |
-| Campi e fattoria | Normale | Cittadino 1 | La fattoria |
-| Isola dei relitti | Acqua | Passaggio 3 | Relitto del porto |
-| Colline ventose | Volante | Passaggio 3 | Picco dei venti |
+| Altafronda | Erba | Selvaggio 4 | Albero millenario |
+| Nevalta | Ghiaccio | Impervio 4 | Ghiacciaio |
+| Fumaria | Fuoco | Impervio 4 | Bordo del cratere |
+| Spigadoro | Normale | Cittadino 1 | La fattoria |
+| Calabianca | Acqua | Passaggio 3 | Relitto del porto |
+| Girovento | Volante | Passaggio 3 | Picco dei venti |
 
 (Se il Master cambia i settori si usa il primo del tipo indicato, altrimenti il settore 1.) A ogni "Nuova partita" i
 capipalestra vengono generati di nuovo (Pokémon, allenatore e mosse casuali del tipo), in `Party/{codice}/zoneGyms`.
@@ -195,7 +195,7 @@ Il bottone "Sfida il capopalestra" sta nella scheda "La tua posizione". Vittoria
 
 
 **Eventi e palestre** (vie della vittoria, punto 4). Durante un evento attivo nella sua zona il capopalestra è **nel suo
-elemento: +`kGymEventDice` (2) al dado** per tutta la lotta. Con la **bufera** (Regione innevata) la palestra è **chiusa**
+elemento: +`kGymEventDice` (2) al dado** per tutta la lotta. Con la **bufera** (Nevalta) la palestra è **chiusa**
 finché dura; è chiusa anche se una **frana** o la **marea** blocca il suo settore. La **protezione di bioma** della zona
 annulla il bonus e apre la palestra; la **Chiave** apre la palestra chiusa (si consuma; se il settore era bloccato lo sblocca
 per tutti). `TableService.gymClosedReason`, `gymInElement`; il capopalestra ha `eventDice` nel combattente.
@@ -990,7 +990,7 @@ Tutte le regole numeriche sono in `lib/items.dart` (costanti `k...`).
 | Esplorazione | **Lente di ricerca** (tracce: zone già battute e direzioni degli altri), **Cristallo cercatore** (quanti indizi nascosti qui; prezzo 6, raddoppiato dopo il pilot; al massimo **zone in gioco − 3** usi per partita, almeno 1: con 5 zone 2, con 6 zone 3, con 8 zone 5; contati in `Users/{uid}.sensorUses`, azzerati a ogni nuova partita; nella Borsa la scheda dice "ancora N di M usi"; `ItemService.sensorMaxUses`), **Campanella** (come la Trappola ma avvisa in segreto, non blocca), **Cristallo del cielo** (eventi dei prossimi 2 giri), **Piuma del silenzio** (ignora Trappole/Campanelle, nessuna traccia, invisibile al Cristallo risonatore), **Cristallo del tempo** (al tavolo agisci subito una volta, anche di fila; dal vivo azzera le attese), **Chiave** (sblocca un settore chiuso da frana/marea) |
 | Battaglia | **Cristallo dell’energia** (+5 energie), **Pozione di cura maggiore** (+15 PS), **Fiore purificante** (toglie DOT e malus), **Cristallo di guardia** (blocca il primo status, da dichiarare prima del 1º turno), **Cristallo del vigore** (+2 danno per uno scontro, da dichiarare prima del 1º turno) |
 | Mosse | **Pergamena** (sovrascrive una mossa; solo premio dei capipalestra, vedi sotto) |
-| Protezioni di bioma | Corda da scalata (Canyon), Bussola (Giungla), Tuta da neve (Regione innevata), Tuta ignifuga (Vulcano), Zattera (Isola), Parafulmine (Colline): per 2 giri annullano gli effetti dell'evento di quella zona (costo extra, settori bloccati, azioni perse, nebbia per il tuo Cristallo risonatore, bonus di tipo) |
+| Protezioni di bioma | Corda da scalata (Canyon), Bussola (Giungla), Tuta da neve (Nevalta), Tuta ignifuga (Vulcano), Zattera (Isola), Parafulmine (Colline): per 2 giri annullano gli effetti dell'evento di quella zona (costo extra, settori bloccati, azioni perse, nebbia per il tuo Cristallo risonatore, bonus di tipo) |
 
 Il Cristallo del cielo sostituisce il Telescopio.
 

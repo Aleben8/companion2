@@ -2077,7 +2077,7 @@ class TableService {
   }
 
   /// Sfida il capopalestra della tua zona: battaglia contro un NPC (vittoria: monete e medaglia).
-  /// La palestra della zona è chiusa per un evento? Bufera (Regione innevata): chiusa finché dura, a meno della protezione
+  /// La palestra della zona è chiusa per un evento? Bufera (Nevalta): chiusa finché dura, a meno della protezione
   /// di bioma. (Frana e marea chiudono la palestra bloccando il suo settore: non ci si entra senza protezione o Chiave.)
   static String? gymClosedReason(List<Map<String, dynamic>> events, String zone, {Mobility mob = Mobility.none}) {
     if (mob.shielded(zone)) return null;

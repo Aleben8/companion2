@@ -21,11 +21,11 @@ const List<ZoneSpec> kZones = [
   ZoneSpec('hub', 'Corteluce', 'Normale', ['Mewtwo']),
   ZoneSpec('canyon', 'Rocca D’Ocra', 'Roccia', ['Regirock', 'Landorus']),
   ZoneSpec('giungla', 'Giungla', 'Erba', ['Celebi', 'Virizion']),
-  ZoneSpec('neve', 'Regione innevata', 'Ghiaccio', ['Articuno', 'Regice']),
-  ZoneSpec('vulcano', 'Vulcano', 'Fuoco', ['Moltres', 'Entei', 'Reshiram']),
-  ZoneSpec('campi', 'Campi e fattoria', 'Normale', ['Mew', 'Shaymin']),
-  ZoneSpec('isola', 'Isola dei relitti', 'Acqua', ['Kyogre', 'Suicune']),
-  ZoneSpec('colline', 'Colline ventose', 'Volante', ['Zapdos', 'Lugia', 'Rayquaza']),
+  ZoneSpec('neve', 'Nevalta', 'Ghiaccio', ['Articuno', 'Regice']),
+  ZoneSpec('vulcano', 'Fumaria', 'Fuoco', ['Moltres', 'Entei', 'Reshiram']),
+  ZoneSpec('campi', 'Spigadoro', 'Normale', ['Mew', 'Shaymin']),
+  ZoneSpec('isola', 'Calabianca', 'Acqua', ['Kyogre', 'Suicune']),
+  ZoneSpec('colline', 'Girovento', 'Volante', ['Zapdos', 'Lugia', 'Rayquaza']),
 ];
 
 /// Collegamenti PROPOSTI tra le zone (letti dalla mappa). Il Master li può cambiare dal riquadro

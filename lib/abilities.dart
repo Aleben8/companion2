@@ -116,10 +116,10 @@ const List<AbilityDef> kAbilities = [
   AbilityDef(Ab.fiammata, 'Fuoco', 'Fiammata',
       'Per 1 giro la tua zona è "rovente": chi ci entra paga +1 azione (non chi ha la Tuta ignifuga).',
       cooldown: 8, duration: 1),
-  AbilityDef(Ab.ardore, 'Fuoco', 'Ardore', 'Per 2 giri le tue mosse di tipo Fuoco fanno +1 danno (come l’evento Vulcano).',
+  AbilityDef(Ab.ardore, 'Fuoco', 'Ardore', 'Per 2 giri le tue mosse di tipo Fuoco fanno +1 danno (come l’eruzione di Fumaria).',
       cooldown: 4, duration: 2),
   AbilityDef.passive(Ab.sangueCaldo, 'Fuoco', 'Sangue caldo',
-      'Gli effetti dell’evento Vulcano non ti toccano; in lotta il tuo Danno nel tempo dura 1 turno in più.'),
+      'Gli effetti dell’eruzione di Fumaria non ti toccano; in lotta il tuo Danno nel tempo dura 1 turno in più.'),
   // ---- Acqua
   AbilityDef(Ab.pioggia, 'Acqua', 'Pioggia',
       'Tutte le tracce della tua zona tornano a forza 1 e per 1 giro il bonus Fuoco degli eventi lì è annullato.',
@@ -133,7 +133,7 @@ const List<AbilityDef> kAbilities = [
       'Per 2 giri nel tuo settore: chi entra perde 2 PS (mai sotto 1) e lascia una traccia evidente (forza 3).',
       cooldown: 8, duration: 2),
   AbilityDef.passive(Ab.fotosintesi, 'Erba', 'Fotosintesi',
-      'A ogni nuovo giro +2 PS ovunque (si somma al rifugio); la nebbia della Giungla non acceca il tuo Cristallo risonatore.'),
+      'A ogni nuovo giro +2 PS ovunque (si somma al rifugio); la nebbia di Altafronda non acceca il tuo Cristallo risonatore.'),
   // ---- Elettro
   AbilityDef(Ab.impulso, 'Elettro', 'Impulso', 'Come un Cristallo risonatore, ma solo sulla tua zona e senza consumare strumenti.',
       cooldown: 4),
@@ -141,7 +141,7 @@ const List<AbilityDef> kAbilities = [
       'Nella prossima lotta entro 2 giri la tua prima Schiva riesce anche contro un attacco imbloccabile.',
       cooldown: 4, nextBattle: true),
   AbilityDef.passive(Ab.statico, 'Elettro', 'Statico',
-      'Gli effetti dell’evento Colline non ti toccano; chi lotta contro di te parte con −2 energie.'),
+      'Gli effetti della tempesta di Girovento non ti toccano; chi lotta contro di te parte con −2 energie.'),
   // ---- Ghiaccio
   AbilityDef(Ab.gelata, 'Ghiaccio', 'Gelata',
       'Per 2 giri il tuo settore è ghiacciato: chi ci entra paga +1 azione e tu ricevi un avviso segreto (come la Campanella).',
@@ -150,7 +150,7 @@ const List<AbilityDef> kAbilities = [
       'Per 1 giro nessuno può sfidarti (né tu puoi sfidare) e recuperi $kHibernateHp PS, come in un rifugio.',
       cooldown: 4, duration: 1),
   AbilityDef.passive(Ab.pelleSpessa, 'Ghiaccio', 'Pelle spessa',
-      'La bufera della Regione innevata non ti tocca; in lotta il Rallentamento non ti colpisce.'),
+      'La bufera di Nevalta non ti tocca; in lotta il Rallentamento non ti colpisce.'),
   // ---- Lotta
   AbilityDef(Ab.pugnoDiFerro, 'Lotta', 'Pugno di ferro',
       'Nella prossima lotta entro 2 giri il primo attacco andato a segno conta almeno come Forte.',
@@ -183,7 +183,7 @@ const List<AbilityDef> kAbilities = [
       'Per 2 giri ricevi un avviso segreto (con il nome) quando qualcuno entra nella tua zona.',
       cooldown: 2, duration: 2),
   AbilityDef.passive(Ab.correnti, 'Volante', 'Correnti ascensionali',
-      'Gli effetti dell’evento Colline non ti toccano; il primo ingresso in una zona a ogni giro non lascia traccia.'),
+      'Gli effetti della tempesta di Girovento non ti toccano; il primo ingresso in una zona a ogni giro non lascia traccia.'),
   // ---- Psico
   AbilityDef(Ab.preveggenza, 'Psico', 'Preveggenza', 'Come un Cristallo del cielo (eventi dei prossimi 2 giri), senza consumarlo.',
       cooldown: 2),
