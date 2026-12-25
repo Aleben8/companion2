@@ -33,18 +33,65 @@ class _GazetteViewState extends State<GazetteView> {
     if (mounted) setState(() => _busy = false);
   }
 
-  Widget _item(GazetteNews n) => Padding(
-        padding: const EdgeInsets.only(bottom: 12),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(
-            [
-              if (n.zone != null) zoneSpec(n.zone!).name.toUpperCase(),
-              if (n.kind != GazetteKind.color) GazetteKind.label(n.kind).toUpperCase(),
-            ].join(' · ').ifEmpty(GazetteKind.label(n.kind).toUpperCase()),
-            style: TextStyle(color: kGazetteColors.first, fontSize: 10.5, fontWeight: FontWeight.w800, letterSpacing: 0.8),
+  /// Icona della notizia utile (provvisoria, finché non arrivano quelle disegnate).
+  static IconData _icon(String kind) => switch (kind) {
+        GazetteKind.traffic => Icons.directions_walk,
+        GazetteKind.event => Icons.thunderstorm_outlined,
+        GazetteKind.legendary => Icons.auto_awesome,
+        GazetteKind.dropped => Icons.search,
+        GazetteKind.chronicle => Icons.emoji_events_outlined,
+        _ => Icons.pets,
+      };
+
+  static Widget _section(String title) => Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: Text(title.toUpperCase(),
+            style: TextStyle(color: kGazetteColors.first, fontSize: 11, fontWeight: FontWeight.w900, letterSpacing: 1.4)),
+      );
+
+  /// "Dalla Gilda": icona, regione, titolo in evidenza e, sotto, una riga piccola che dice cosa farne.
+  Widget _useful(GazetteNews n) => Container(
+        margin: const EdgeInsets.only(bottom: 10),
+        padding: const EdgeInsets.fromLTRB(12, 12, 14, 12),
+        decoration: BoxDecoration(
+          color: Pal.tint(const Color(0xFFFFF6E6)),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: kGazetteColors.last.withOpacity(0.6)),
+        ),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Container(
+            width: 38,
+            height: 38,
+            decoration: BoxDecoration(shape: BoxShape.circle, color: kGazetteColors.first.withOpacity(0.14)),
+            child: Icon(_icon(n.kind), color: kGazetteColors.first, size: 22),
           ),
-          const SizedBox(height: 2),
-          Text(n.text, style: TextStyle(color: Pal.ink, fontSize: 15, height: 1.3, fontWeight: FontWeight.w600)),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(
+                [if (n.zone != null) zoneSpec(n.zone!).name, GazetteKind.label(n.kind)].join(' · ').toUpperCase(),
+                style: TextStyle(color: kGazetteColors.first, fontSize: 10.5, fontWeight: FontWeight.w800, letterSpacing: 0.8),
+              ),
+              const SizedBox(height: 3),
+              Text(n.text, style: TextStyle(color: Pal.ink, fontSize: 16.5, height: 1.25, fontWeight: FontWeight.w800)),
+              if (n.hint != null) ...[
+                const SizedBox(height: 4),
+                Text(n.hint!, style: TextStyle(color: Pal.sub, fontSize: 12.5, height: 1.3)),
+              ],
+            ]),
+          ),
+        ]),
+      );
+
+  /// "Voci e curiosità": più piccole e meno marcate, senza icona.
+  Widget _color(GazetteNews n) => Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          if (n.zone != null)
+            Text(zoneSpec(n.zone!).name.toUpperCase(),
+                style: TextStyle(color: Pal.sub, fontSize: 10, fontWeight: FontWeight.w700, letterSpacing: 0.8)),
+          const SizedBox(height: 1),
+          Text(n.text, style: TextStyle(color: Pal.ink.withOpacity(0.8), fontSize: 13.5, height: 1.3)),
         ]),
       );
 
@@ -76,23 +123,24 @@ class _GazetteViewState extends State<GazetteView> {
                 child: Text('I corrieri non sono ancora passati.', style: TextStyle(color: Pal.sub)),
               )
             else ...[
-              for (final n in news) _item(n),
-              if (extra != null && bought) ...[
-                Text('EDIZIONE COMPLETA',
-                    style: TextStyle(color: kGazetteColors.first, fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 1.2)),
-                const SizedBox(height: 6),
-                _item(extra),
-              ] else if (extra != null)
-                DropButton(
-                  label: 'Edizione completa · $kGazetteFullPrice 🪙',
-                  icon: Icons.auto_stories,
-                  colors: kGazetteColors,
-                  height: 44,
-                  busy: _busy,
-                  onTap: _busy ? null : _buy,
-                )
-              else
-                Text('Oggi l’edizione completa non ha altro da raccontare.', style: TextStyle(color: Pal.sub, fontSize: 12)),
+              _section('Dalla Gilda'),
+              for (final n in news.where((n) => GazetteKind.isUseful(n.kind))) _useful(n),
+              if (extra != null && bought) _useful(extra),
+              if (extra != null && !bought)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: DropButton(
+                    label: 'Edizione completa · $kGazetteFullPrice 🪙',
+                    icon: Icons.auto_stories,
+                    colors: kGazetteColors,
+                    height: 44,
+                    busy: _busy,
+                    onTap: _busy ? null : _buy,
+                  ),
+                ),
+              const SizedBox(height: 14),
+              _section('Voci e curiosità'),
+              for (final n in news.where((n) => !GazetteKind.isUseful(n.kind))) _color(n),
             ],
           ]);
         },
@@ -111,7 +159,3 @@ Future<void> showGazette(BuildContext context, String party, String uid, int day
         ),
       ),
     );
-
-extension on String {
-  String ifEmpty(String other) => isEmpty ? other : this;
-}

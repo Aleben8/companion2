@@ -235,6 +235,7 @@ class TableService {
       'actionsPerTurn': per,
       'actionsLeft': per,
       'eventMode': manualEvents ? 'manual' : 'auto',
+      'zoneEntries': <String, int>{}, // Gazzetta: ingressi per regione nel giorno (il Traffico)
       'links': links.toList(),
       'roundMinutes': minutes,
       'roundStartedAt': Timestamp.now(),

@@ -692,22 +692,35 @@ scheda "I tuoi titoli" in `lib/widgets/titles_card.dart` (in cima alla Home).
 
 ## La Gazzetta di Zenitia (gazzetta.md)
 
-Al tavolo (anche in solitario), a ogni alba esce la Gazzetta: **3 notizie**, 2 di colore e 1 utile, da regioni diverse tra
-quelle in gioco. Regole pure in `lib/table/gazette.dart`, servizio in `lib/services/gazette_service.dart`, pagina in
-`lib/widgets/gazette_view.dart`.
+Al tavolo (anche in solitario), a ogni alba esce la Gazzetta: **1 notizia utile** ("Dalla Gilda") e **2 di colore**
+("Voci e curiosità"), da regioni diverse tra quelle in gioco quando si può. Regole pure in `lib/table/gazette.dart`, servizio
+in `lib/services/gazette_service.dart`, pagina in `lib/widgets/gazette_view.dart`.
 
 - **Quando**: `GazetteService.publish` in `_newPhase` quando cambia il giorno, e a "Nuova partita" per il giorno 1. Scritta
-  una volta sola (transazione) in `Party/{codice}/gazette/{giorno}`; `Party.gazetteEvent` fa fare un lampo bianco alla
-  spilla. Si apre con un popup dopo quello del cambio di fase e si rilegge dalla lavagna della Gilda ("La Gazzetta di oggi").
-- **Notizie utili, sempre vere**: Traffico (la regione con più ingressi ieri, da `state.zoneEntries`, contati in `moveTo` e,
-  in solitario, anche quelli dei rivali; si azzera all'alba), Evento in arrivo (un evento che parte entro `kGazetteSoon`
-  fasi, frase per evento in `kGazetteEventText`), Leggendario (in arrivo o comparso: solo la regione), Strumento lasciato
-  (solo la regione), Cronaca (le lotte di ieri da `Party/{codice}/chronicle`, scritte alla fine delle scommesse e delle
-  lotte con i rivali: prima chi ha battuto il favorito, più chi ha vinto di più alle scommesse). Traffico e Cronaca non
-  escono il primo giorno. Senza notizie utili esce una terza di colore.
-- **Notizie di colore**: 5 per regione (`kGazetteColorNews`), mai due volte nella stessa partita.
+  una volta sola (transazione) in `Party/{codice}/gazette/{giorno}`, uguale per tutti; `Party.gazetteEvent` fa fare un lampo
+  bianco alla spilla. Si apre con un popup dopo quello del cambio di fase e si rilegge dalla lavagna della Gilda ("La
+  Gazzetta di oggi") e dalla pill "La Gazzetta" del menu del Tavolo.
+- **Pagina**: due sezioni con titolo. "Dalla Gilda" in alto: icona, regione, titolo in evidenza e una riga piccola (`hint`)
+  che dice cosa farne. "Voci e curiosità" sotto: più piccole, senza icona.
+- **Notizie utili, sempre vere** (un tipo senza dati veri non esce; a caso tra quelli disponibili, evitando il tipo di ieri
+  se ce n'è un altro):
+  - *Traffico* (dal secondo giorno): la regione con più ingressi ieri, a pari merito una a caso. Gli ingressi da un'altra
+    regione si contano in `state.zoneEntries` (in `moveTo` e, in solitario, anche quelli dei rivali), si leggono e si
+    azzerano all'alba. Mai nomi, numeri o settori.
+  - *Evento in arrivo*: un evento automatico che parte entro `kGazetteSoon` fasi o uno manuale già annunciato dal Master.
+    Titolo per evento in `kGazetteEventTitle`, riga dagli effetti veri della scheda (`eventHint`).
+  - *Leggendario*: solo se già annunciato a tutti o già comparso (e non ancora battuto). Solo la regione.
+  - *Strumento lasciato*: solo la regione, mai il settore né chi l'ha lasciato.
+  - *Cronaca* (dal secondo giorno): le lotte di ieri da `Party/{codice}/chronicle` (fine delle scommesse e lotte con i
+    rivali): prima chi ha battuto il favorito; sotto chi ha vinto di più alle scommesse. Mai il luogo.
+  - *Selvatici* (ripiego): la famiglia più probabile dei selvatici di una regione (`kWildFamilyOdds`). Esce solo se non c'è
+    nessun altro tipo, così ogni giorno ha una notizia utile (il primo giorno quasi sempre).
+  - *Capopalestra*: non c'è, perché i capipalestra non cambiano settore.
+- **Notizie di colore**: 3 per regione (`kGazetteColorNews`), mai due volte nella stessa partita.
 - **Edizione completa**: `kGazetteFullPrice` (2) monete, una seconda notizia utile di tipo diverso, solo per chi la compra
-  (`buyers`).
+  (`buyers`, in transazione: comprando due volte si paga una volta). I Selvatici non si vendono; se non c'è una seconda
+  notizia il bottone non compare.
+- **Nuova partita** cancella le Gazzette e la cronaca (le notizie già uscite si leggono da lì) e azzera `zoneEntries`.
 
 ## Partita in solitario (dicembre 2026)
 

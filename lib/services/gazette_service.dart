@@ -61,48 +61,53 @@ class GazetteService {
       if ((await ref.get()).exists) return;
       final st = (await TableService.stateRef(party).get()).data();
       final zones = [for (final z in (st?['biomes'] as List? ?? const [])) '$z'];
+      if (zones.isEmpty) zones.addAll([for (final z in kZones) z.id]); // partite senza regioni scelte: tutte
       final inPlay = zones.toSet();
       String name(String z) => zoneSpec(z).name;
       final useful = <GazetteNews>[];
 
-      // Traffico: la regione con più ingressi ieri (il primo giorno no)
+      // Traffico (dal secondo giorno): la regione con più ingressi da un'altra regione ieri
       final entries = {
         for (final e in ((st?['zoneEntries'] as Map?) ?? const {}).entries)
           if (inPlay.contains('${e.key}')) '${e.key}': _i(e.value)
       };
       final busy = day > 1 ? busiestZone(entries, rnd: _rnd) : null;
-      if (busy != null) useful.add(GazetteNews(GazetteKind.traffic, trafficText(name(busy)), zone: busy));
+      if (busy != null) useful.add(trafficNews(busy, name(busy)));
 
       // eventi in arrivo e leggendario
       final events = [for (final d in (await TableService.eventsCol(party).get()).docs) d.data()];
-      final soon = <GazetteNews>[];
+      final soon = <GazetteNews>[], legends = <GazetteNews>[];
       for (final e in events) {
         final z = '${e['zone']}';
         if (!inPlay.contains(z)) continue;
         final status = '${e['status']}';
         final start = _i(e['startRound']);
-        final coming = (status == 'scheduled' || status == 'announced') && start > round && start <= round + kGazetteSoon;
         if (e['legendary'] == true) {
-          if (status == 'active' || coming) {
-            useful.add(GazetteNews(GazetteKind.legendary, legendaryText(name(z), active: status == 'active'), zone: z));
+          // solo se la app l'ha già annunciato a tutti (o è già comparso) e nessuno l'ha ancora battuto
+          if ((status == 'announced' || status == 'active') && e['defeatedBy'] == null) {
+            legends.add(legendaryNews(z, name(z), active: status == 'active'));
           }
-        } else if (coming) {
-          soon.add(GazetteNews(GazetteKind.event, eventText('${e['defId']}', name(z)), zone: z));
+        } else if (e['manual'] == true
+            ? status == 'announced' // eventi manuali: solo se il Master l'ha già annunciato
+            : (status == 'scheduled' || status == 'announced') && start > round && start <= round + kGazetteSoon) {
+          soon.add(eventNews('${e['defId']}', z, name(z)));
         }
       }
       if (soon.isNotEmpty) useful.add(soon[_rnd.nextInt(soon.length)]);
+      if (legends.isNotEmpty) useful.add(legends[_rnd.nextInt(legends.length)]);
 
-      // strumenti lasciati: solo la regione
+      // strumenti lasciati: solo la regione (mai il settore né chi l'ha lasciato)
       final dropped = {
         for (final d in (await ClueService.dropped(party).get()).docs)
           if (inPlay.contains('${d.data()['zone']}')) '${d.data()['zone']}'
       }.toList();
       if (dropped.isNotEmpty) {
         final z = dropped[_rnd.nextInt(dropped.length)];
-        useful.add(GazetteNews(GazetteKind.dropped, droppedText(name(z)), zone: z));
+        useful.add(droppedNews(z, name(z)));
       }
 
-      // Cronaca: le lotte di ieri (prima chi ha battuto il favorito) e chi ha vinto di più alle scommesse
+      // Cronaca (dal secondo giorno): le lotte di ieri (prima chi ha battuto il favorito) e chi ha vinto di più alle
+      // scommesse
       if (day > 1) {
         final fights = [
           for (final d in (await chronicle(party).get()).docs)
@@ -110,28 +115,46 @@ class GazetteService {
         ];
         if (fights.isNotEmpty) {
           final upset = fights.where((f) => f['upset'] == true).toList();
-          final f = (upset.isNotEmpty ? upset : fights)[_rnd.nextInt((upset.isNotEmpty ? upset : fights).length)];
+          final from = upset.isNotEmpty ? upset : fights;
+          final f = from[_rnd.nextInt(from.length)];
           Map<String, dynamic>? best;
           for (final x in fights) {
             if (_i(x['bet']) > _i(best?['bet'])) best = x;
           }
-          useful.add(GazetteNews(
-              GazetteKind.chronicle,
-              chronicleText(
-                  winner: '${f['winner']}',
-                  loser: '${f['loser']}',
-                  upset: f['upset'] == true,
-                  bettor: best?['bettor'] as String?,
-                  bet: _i(best?['bet']))));
+          useful.add(chronicleNews(
+              winner: '${f['winner']}',
+              loser: '${f['loser']}',
+              upset: f['upset'] == true,
+              bettor: best?['bettor'] as String?,
+              bet: _i(best?['bet']),
+              fights: fights.length));
         }
       }
 
+      // ripiego: i Selvatici di una regione in gioco (solo se non c'è nient'altro)
+      final wildZone = zones.isEmpty ? null : zones[_rnd.nextInt(zones.length)];
+
+      // le edizioni già uscite: notizie di colore da non ripetere e il tipo della notizia utile di ieri
+      final past = (await col(party).get()).docs;
       final used = <String>{
-        for (final d in (await col(party).get()).docs)
+        for (final d in past)
           for (final n in (d.data()['news'] as List? ?? const []))
             if (n is Map && n['key'] != null) '${n['key']}'
       };
-      final ed = pickGazette(zonesInPlay: zones, useful: useful, usedKeys: used, rnd: _rnd);
+      String? yesterday;
+      for (final d in past) {
+        if (_i(d.data()['day']) != day - 1) continue;
+        for (final n in (d.data()['news'] as List? ?? const [])) {
+          if (n is Map && n['kind'] != GazetteKind.color) yesterday = '${n['kind']}';
+        }
+      }
+      final ed = pickGazette(
+          zonesInPlay: zones,
+          useful: useful,
+          wild: wildZone == null ? null : wildNews(wildZone, name(wildZone)),
+          yesterday: yesterday,
+          usedKeys: used,
+          rnd: _rnd);
       final created = await _db.runTransaction<bool>((tx) async {
         if ((await tx.get(ref)).exists) return false;
         tx.set(ref, {

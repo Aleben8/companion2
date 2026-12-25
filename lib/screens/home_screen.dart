@@ -14,6 +14,7 @@ import '../services/mode_service.dart';
 import '../services/party_service.dart';
 import '../services/table_service.dart';
 import '../services/session.dart';
+import '../table/phases.dart';
 import '../theme.dart';
 import '../widgets/abilities_card.dart';
 import '../widgets/level_card.dart';
@@ -25,6 +26,7 @@ import '../widgets/companion_bar.dart';
 import '../widgets/companion_image.dart';
 import '../widgets/drop.dart';
 import '../widgets/game_manual.dart';
+import '../widgets/gazette_view.dart';
 import '../widgets/game_popups.dart';
 import '../widgets/game_status.dart';
 import '../widgets/titles_card.dart';
@@ -68,7 +70,8 @@ class _HomeScreenState extends State<HomeScreen> {
     super.dispose();
   }
 
-  /// Una pill di accesso rapido: le schede del Tavolo, il Party, la Borsa, la spilla della Gilda, il manuale.
+  /// Una pill di accesso rapido: le schede del Tavolo, il Party, la Borsa, la spilla della Gilda, la Gazzetta di oggi
+  /// (al tavolo), il manuale.
   Future<void> _pick(_Quick q) async {
     setState(() => _menu = false);
     switch (q) {
@@ -83,6 +86,17 @@ class _HomeScreenState extends State<HomeScreen> {
         if (party != null && mounted) await showGuildBoard(context, party);
       case _Quick.manual:
         await showGameManual(context, live: !kTableMode);
+      case _Quick.gazette:
+        final uid = context.read<Session>().userName!;
+        final party = await PartyService.actualParty(uid);
+        final st = party == null ? null : (await TableService.stateRef(party).get()).data();
+        if (!mounted) return;
+        if (party == null || st?['started'] != true) {
+          snack(context, 'La Gazzetta esce all’alba, a partita iniziata');
+          return;
+        }
+        final round = st!['round'];
+        await showGazette(context, party, uid, dayOf(round is num ? round.toInt() : 1));
     }
   }
 
@@ -573,7 +587,7 @@ class _Tabs extends StatelessWidget {
       ]);
 }
 
-enum _Quick { explore, party, bag, pin, manual }
+enum _Quick { explore, party, bag, pin, manual, gazette }
 
 /// Le pills di accesso rapido sopra il bottone Tavolo.
 class _QuickPills extends StatelessWidget {
@@ -610,6 +624,8 @@ class _QuickPills extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.end, mainAxisSize: MainAxisSize.min, children: [
         _pill(_Quick.manual, 'Come si gioca', Icon(Icons.menu_book, color: color)), // icona provvisoria
+        if (kTableMode)
+          _pill(_Quick.gazette, 'La Gazzetta', Image.asset('assets/images/icons/gazzetta.png', width: 30, height: 30)),
         _pill(_Quick.pin, 'La spilla', const IgnorePointer(child: GuildPin(size: 30))),
         _pill(_Quick.party, 'Party', Image.asset('assets/images/party.png', width: 26, height: 26, color: Pal.ink)),
         _pill(_Quick.bag, 'Borsa', Image.asset('assets/images/icons/borsa.png', width: 28, height: 28, color: Pal.ink)),
