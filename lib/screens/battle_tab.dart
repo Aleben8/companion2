@@ -1,3 +1,5 @@
+import 'dart:math' show min;
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -96,7 +98,9 @@ class _BattleTabState extends State<BattleTab> {
 
   @override
   Widget build(BuildContext context) {
-    if (_battleId == null) return _lobby();
+    // in orizzontale la tab ha un'altezza fissa (lo spazio che resta): quello che non è la lotta scorre
+    Widget scroll(Widget w) => battleWide(context) ? SingleChildScrollView(child: w) : w;
+    if (_battleId == null) return scroll(_lobby());
     return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
       stream: BattleService.watch(_battleId!),
       builder: (context, snap) {
@@ -105,15 +109,15 @@ class _BattleTabState extends State<BattleTab> {
         }
         final data = snap.data!.data();
         if (data == null) {
-          return DropCard(
+          return scroll(DropCard(
             child: Column(children: [
               const Text('Battaglia non trovata'),
               TextButton(onPressed: _leave, child: const Text('Indietro')),
             ]),
-          );
+          ));
         }
         final status = data['status'] as String? ?? 'pending';
-        if (status == 'pending') return _waiting(_battleId!, data);
+        if (status == 'pending') return scroll(_waiting(_battleId!, data));
         _maybeProcess(data);
         return _arena(data);
       },
@@ -331,17 +335,280 @@ class _BattleTabState extends State<BattleTab> {
     final myColors = typeColors(mine['type'] as String?);
     final oppColors = typeColors(opp['type'] as String?);
 
+    final wide = battleWide(context);
+    final header = _TurnHeader(
+      turn: turn + 1,
+      over: over,
+      resolving: resolving,
+      mineReady: mineReady || _sending,
+      oppReady: oppReady,
+      oppLabel: oppLabel,
+    );
+    final board = d['wild'] != true ? BoardLine(battleId: _battleId!, me: me) : null; // "Sulla lavagna: 5 su di te, 2 contro"
+    final log = _LogCard(log: (d['last_turn_log'] ?? '').toString(), turn: turn);
+
+    final Widget choices;
+    if (over) {
+      choices = _ResultCard(data: d, me: me, onNew: _leave, onExit: widget.onExit);
+    } else if (mine['cloverAsk'] != null) {
+      choices = _CloverAsk(battleId: _battleId!, playerKey: myKey, me: me, roll: (mine['cloverAsk'] as num).toInt());
+    } else if (d['catchPending'] is Map) {
+      choices = _CatchWait(pending: Map<String, dynamic>.from(d['catchPending'] as Map), me: me);
+    } else {
+      choices = StreamBuilder<Map<String, dynamic>>(
+        stream: ItemService.watchUserFields(me, const ['inventory']),
+        builder: (context, snap) {
+          final inv = ItemService.readInventory(snap.data);
+          final energy = (mine['current_energies'] as num?)?.round() ?? 0;
+          final hp = (mine['current_hp'] as num?)?.round() ?? 0;
+          final maxHp = (mine['max_hp'] as num?)?.round() ?? kBaseHp;
+
+          bool isSel(String a, [String? m]) => chosenAction == a && chosenMove == m;
+
+          // Sezione che si apre sotto l'opzione selezionata: Conferma / stato dell'invio.
+          // Boost: una volta per lotta, solo sulle mosse (costo doppio, danno doppio)
+          final boostUsed = mine['used_boost'] == true;
+          Widget? footer(bool sel, List<Color> cs, {int? moveCost, ({String value, ValueChanged<String>? set})? dodge}) =>
+              sel
+                  ? _ChoiceFooter(
+                      dodge: dodge,
+                      key: _confirmKey,
+                      locked: locked,
+                      sending: _sending && !mineReady,
+                      resolving: resolving,
+                      oppReady: oppReady,
+                      oppLabel: oppLabel,
+                      colors: cs,
+                      onConfirm: () => _confirm(myKey, me),
+                      boost: moveCost == null
+                          ? null
+                          : (
+                              on: locked ? mine['boost'] == true : _boost,
+                              cost: moveCost * kBoostCostFactor,
+                              why: boostUsed
+                                  ? 'già usato in questa lotta'
+                                  : energy < moveCost * kBoostCostFactor
+                                      ? 'servono ${moveCost * kBoostCostFactor} energie, ne hai $energy'
+                                      : null,
+                              toggle: (v) => setState(() => _boost = v),
+                            ),
+                    )
+                  : null;
+
+          // mosse, Difesa, Schiva e (contro un selvatico) il Prisma
+          final actions = <Widget>[
+            for (final e in moves.entries)
+              Builder(builder: (_) {
+                final dmg = (e.value['Dmg'] as num?)?.round() ?? 1;
+                final cost = energyCostForDmg(dmg);
+                final act = e.value['MoveTypo'] == 'Speciale' ? 'attackSpec' : 'attack';
+                final sel = isSel(act, e.key);
+                final noEnergy = energy < cost;
+                return MoveCard(
+                  move: e.value,
+                  suggested: (act == 'attackSpec') == (distance != kNear),
+                  selected: sel,
+                  dimmed: locked && !sel,
+                  disabledReason: noEnergy ? 'Energia insufficiente (hai $energy, servono $cost)' : null,
+                  expanded: footer(sel, typeColors(e.value['MoveType'] as String?), moveCost: cost),
+                  onTap: locked
+                      ? null
+                      : () => noEnergy ? snack(context, 'Energia insufficiente per usare questa mossa') : _select(act, move: e.key),
+                );
+              }),
+            _ActionTile(
+              title: 'Difesa',
+              subtitle: 'Danno dimezzato, +3 energie',
+              icon: Icons.shield,
+              colors: const [Color(0xFF5BC236), Color(0xFFA6E08C)],
+              selected: isSel('defense'),
+              dimmed: locked && !isSel('defense'),
+              expanded: footer(isSel('defense'), const [Color(0xFF5BC236), Color(0xFFA6E08C)]),
+              onTap: locked ? null : () => _select('defense'),
+            ),
+            _ActionTile(
+              title: 'Schiva',
+              subtitle: 'Evita i colpi non imbloccabili, +$kDodgeEnergy energia; se riesce scegli la distanza',
+              icon: Icons.speed,
+              colors: const [Color(0xFF757575), Color(0xFFBDBDBD)],
+              selected: isSel('dodge'),
+              dimmed: locked && !isSel('dodge'),
+              expanded: footer(isSel('dodge'), const [
+                Color(0xFF757575),
+                Color(0xFFBDBDBD)
+              ], dodge: (
+                value: mineReady ? '${mine['dodge_move'] ?? 'stay'}' : _dodgeMove,
+                set: locked ? null : (v) => setState(() => _dodgeMove = v),
+              )),
+              onTap: locked ? null : () => _select('dodge'),
+            ),
+            // cattura: contro un selvatico, in qualsiasi momento; la CD sono i suoi PS attuali
+            if (d['wild'] == true && (inv[ItemId.pokeball.name] ?? 0) > 0 && ((opp['current_hp'] as num?)?.round() ?? 0) > 0)
+              Builder(builder: (_) {
+                final def = itemDef(ItemId.pokeball);
+                final sel = isSel('item', ItemId.pokeball.name);
+                return _ActionTile(
+                  title: 'Lancia il Prisma: serve ${catchCd(opp)}  ×${inv[ItemId.pokeball.name]}',
+                  subtitle: 'Cattura con d20 ≥ ${catchCd(opp)} (i suoi PS); se fallisce il Prisma è perso e il selvatico agisce',
+                  icon: def.icon,
+                  image: ItemImage(def, size: 40),
+                  colors: def.colors,
+                  selected: sel,
+                  dimmed: locked && !sel,
+                  expanded: footer(sel, def.colors),
+                  onTap: locked ? null : () => _select('item', move: ItemId.pokeball.name),
+                );
+              }),
+          ];
+
+          // gli strumenti da usare in lotta (richiedono il turno); [onPick] al posto della selezione (pannello Oggetti)
+          final usable = [for (final it in BattleService.kBattleConsumables) if ((inv[it.name] ?? 0) > 0) it];
+          Widget itemTile(ItemId it, {VoidCallback? onPick}) {
+            final def = itemDef(it);
+            final qty = inv[it.name] ?? 0;
+            final sel = isSel('item', it.name);
+            final String? why = switch (it) {
+              ItemId.pozione => hp >= maxHp ? 'I PS sono già al massimo' : null,
+              ItemId.superPozione => hp >= maxHp ? 'I PS sono già al massimo' : null,
+              ItemId.elisir =>
+                energy >= ((mine['max_energies'] as num?)?.round() ?? energy) ? "L'energia è già al massimo" : null,
+              ItemId.antidoto => mine['stato'] == null ? 'Nessuno status da rimuovere' : null,
+              _ => null,
+            };
+            final sub = switch (it) {
+              ItemId.pozione => '+$kPotionHeal PS, richiede il turno',
+              ItemId.superPozione => '+$kSuperPotionHeal PS, richiede il turno',
+              ItemId.elisir => '+$kEnergyElixir energie, richiede il turno',
+              _ => 'Rimuove DOT e malus, richiede il turno',
+            };
+            return _ActionTile(
+              title: '${def.name}  ×$qty',
+              subtitle: sub,
+              icon: def.icon,
+              image: ItemImage(def, size: 40),
+              colors: def.colors,
+              selected: sel && onPick == null,
+              dimmed: (locked && !sel) || why != null,
+              expanded: onPick == null ? footer(sel, def.colors) : null,
+              onTap: locked
+                  ? null
+                  : () => why != null
+                      ? snack(context, why)
+                      : (onPick ?? () => _select('item', move: it.name))(),
+            );
+          }
+
+          final smoke = inv['repellente'] ?? 0;
+          Widget smokeTile({VoidCallback? before}) => _ActionTile(
+                title: 'Cristallo di fumo  ×$smoke',
+                subtitle: 'Termina subito lo scontro',
+                icon: Icons.logout,
+                image: ItemImage(itemDef(ItemId.repellente), size: 40),
+                colors: itemDef(ItemId.repellente).colors,
+                dimmed: smoke <= 0,
+                onTap: smoke <= 0
+                    ? null
+                    : () {
+                        before?.call();
+                        _flee(myKey);
+                      },
+              );
+
+          if (!wide) {
+            return Column(children: [
+              const SectionTitle('Scegli la tua azione'),
+              Padding(
+                padding: EdgeInsets.only(left: 4, bottom: 2),
+                child: Text("Tocca un'azione: sotto si apre il pulsante Conferma.", style: TextStyle(color: Pal.sub, fontSize: 12)),
+              ),
+              _SuggestedKind(distance: distance),
+              ...actions,
+              for (final it in usable) itemTile(it),
+              const SectionTitle('Uso immediato'),
+              if (turn == 0) _prefight(_battleId!, myKey, mine),
+              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(child: smokeTile())]),
+            ]);
+          }
+
+          // in orizzontale gli strumenti stanno dietro il bottone Oggetti (con quanti ce ne sono)
+          const crystals = {ItemId.caramella: 'candy', ItemId.amuleto: 'amulet', ItemId.guanto: 'glove'};
+          final prefightCount = turn == 0
+              ? crystals.entries.where((e) => mine[e.value] != true).fold<int>(0, (n, e) => n + (inv[e.key.name] ?? 0))
+              : 0;
+          final count = usable.fold<int>(0, (n, it) => n + (inv[it.name] ?? 0)) + smoke + prefightCount;
+          final pickedItem = chosenAction == 'item' && chosenMove != ItemId.pokeball.name && chosenMove != null
+              ? ItemId.values.where((i) => i.name == chosenMove).firstOrNull
+              : null;
+          void openItems() => showModalBottomSheet<void>(
+                context: context,
+                isScrollControlled: true,
+                showDragHandle: true,
+                builder: (sheet) => SafeArea(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+                      Text('Oggetti', style: TextStyle(color: Pal.ink, fontSize: 20, fontWeight: FontWeight.w800)),
+                      const SizedBox(height: 8),
+                      if (usable.isEmpty)
+                        Text('Nessuno strumento da usare in lotta', style: TextStyle(color: Pal.sub))
+                      else
+                        for (final it in usable)
+                          itemTile(it, onPick: () {
+                            Navigator.of(sheet).pop();
+                            if (!isSel('item', it.name)) _select('item', move: it.name);
+                          }),
+                      const SectionTitle('Uso immediato'),
+                      if (turn == 0) _prefight(_battleId!, myKey, mine),
+                      smokeTile(before: () => Navigator.of(sheet).pop()),
+                    ]),
+                  ),
+                ),
+              );
+          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            const SectionTitle('Scegli la tua azione'),
+            _SuggestedKind(distance: distance),
+            ...actions,
+            // lo strumento scelto dal pannello: qui con il suo Conferma
+            if (pickedItem != null && usable.contains(pickedItem)) itemTile(pickedItem),
+            const SizedBox(height: 6),
+            _ItemsButton(count: count, onTap: locked ? null : openItems),
+          ]);
+        },
+      );
+    }
+
+    if (wide) {
+      // in orizzontale: a sinistra le schede dei combattenti (fisse), a destra le azioni (scorrono)
+      final bottom = MediaQuery.of(context).padding.bottom + 16;
+      return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        SizedBox(
+          width: min(400.0, MediaQuery.sizeOf(context).width * 0.42),
+          child: SingleChildScrollView(
+            padding: EdgeInsets.only(bottom: bottom),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              header,
+              if (board != null) board,
+              if (!over) _DistanceBar(distance: distance),
+              CombatantStrip(player: opp, colors: oppColors, tag: oppLabel),
+              CombatantStrip(player: mine, colors: myColors, tag: 'Tu', showEnergy: true),
+              log,
+            ]),
+          ),
+        ),
+        const SizedBox(width: 16),
+        Expanded(
+          child: SingleChildScrollView(
+            padding: EdgeInsets.only(bottom: bottom),
+            child: choices,
+          ),
+        ),
+      ]);
+    }
+
     return Column(
       children: [
-        _TurnHeader(
-          turn: turn + 1,
-          over: over,
-          resolving: resolving,
-          mineReady: mineReady || _sending,
-          oppReady: oppReady,
-          oppLabel: oppLabel,
-        ),
-        if (d['wild'] != true) BoardLine(battleId: _battleId!, me: me), // "Sulla lavagna: 5 su di te, 2 contro"
+        header,
+        if (board != null) board,
         // mentre scegli l'azione i due combattenti si riducono a strisce (come la barra del Pokémon nella home);
         // a ogni nuovo turno tornano grandi per vedere com'è andata
         AnimatedCrossFade(
@@ -361,183 +628,48 @@ class _BattleTabState extends State<BattleTab> {
           // le strisce stanno fissate in alto nella Home (BattleStripsHeader), con la distanza tra le due
           secondChild: const SizedBox(width: double.infinity),
         ),
-        _LogCard(log: (d['last_turn_log'] ?? '').toString(), turn: turn),
-        if (over)
-          _ResultCard(data: d, me: me, onNew: _leave, onExit: widget.onExit)
-        else if (mine['cloverAsk'] != null)
-          _CloverAsk(battleId: _battleId!, playerKey: myKey, me: me, roll: (mine['cloverAsk'] as num).toInt())
-        else if (d['catchPending'] is Map)
-          _CatchWait(pending: Map<String, dynamic>.from(d['catchPending'] as Map), me: me)
-        else
-          StreamBuilder<Map<String, dynamic>>(
-            stream: ItemService.watchUserFields(me, const ['inventory']),
-            builder: (context, snap) {
-              final inv = ItemService.readInventory(snap.data);
-              final energy = (mine['current_energies'] as num?)?.round() ?? 0;
-              final hp = (mine['current_hp'] as num?)?.round() ?? 0;
-              final maxHp = (mine['max_hp'] as num?)?.round() ?? kBaseHp;
-
-              bool isSel(String a, [String? m]) => chosenAction == a && chosenMove == m;
-
-              // Sezione che si apre sotto l'opzione selezionata: Conferma / stato dell'invio.
-              // Boost: una volta per lotta, solo sulle mosse (costo doppio, danno doppio)
-              final boostUsed = mine['used_boost'] == true;
-              Widget? footer(bool sel, List<Color> cs,
-                      {int? moveCost, ({String value, ValueChanged<String>? set})? dodge}) =>
-                  sel
-                      ? _ChoiceFooter(
-                          dodge: dodge,
-                          key: _confirmKey,
-                          locked: locked,
-                          sending: _sending && !mineReady,
-                          resolving: resolving,
-                          oppReady: oppReady,
-                          oppLabel: oppLabel,
-                          colors: cs,
-                          onConfirm: () => _confirm(myKey, me),
-                          boost: moveCost == null
-                              ? null
-                              : (
-                                  on: locked ? mine['boost'] == true : _boost,
-                                  cost: moveCost * kBoostCostFactor,
-                                  why: boostUsed
-                                      ? 'già usato in questa lotta'
-                                      : energy < moveCost * kBoostCostFactor
-                                          ? 'servono ${moveCost * kBoostCostFactor} energie, ne hai $energy'
-                                          : null,
-                                  toggle: (v) => setState(() => _boost = v),
-                                ),
-                        )
-                      : null;
-
-              return Column(children: [
-                const SectionTitle('Scegli la tua azione'),
-                Padding(
-                  padding: EdgeInsets.only(left: 4, bottom: 2),
-                  child: Text("Tocca un'azione: sotto si apre il pulsante Conferma.",
-                      style: TextStyle(color: Pal.sub, fontSize: 12)),
-                ),
-                _SuggestedKind(distance: distance),
-                for (final e in moves.entries)
-                  Builder(builder: (_) {
-                    final dmg = (e.value['Dmg'] as num?)?.round() ?? 1;
-                    final cost = energyCostForDmg(dmg);
-                    final act = e.value['MoveTypo'] == 'Speciale' ? 'attackSpec' : 'attack';
-                    final sel = isSel(act, e.key);
-                    final noEnergy = energy < cost;
-                    return MoveCard(
-                      move: e.value,
-                      suggested: (act == 'attackSpec') == (distance != kNear),
-                      selected: sel,
-                      dimmed: locked && !sel,
-                      disabledReason: noEnergy ? 'Energia insufficiente (hai $energy, servono $cost)' : null,
-                      expanded: footer(sel, typeColors(e.value['MoveType'] as String?), moveCost: cost),
-                      onTap: locked
-                          ? null
-                          : () => noEnergy
-                              ? snack(context, 'Energia insufficiente per usare questa mossa')
-                              : _select(act, move: e.key),
-                    );
-                  }),
-                _ActionTile(
-                  title: 'Difesa',
-                  subtitle: 'Danno dimezzato, +3 energie',
-                  icon: Icons.shield,
-                  colors: const [Color(0xFF5BC236), Color(0xFFA6E08C)],
-                  selected: isSel('defense'),
-                  dimmed: locked && !isSel('defense'),
-                  expanded: footer(isSel('defense'), const [Color(0xFF5BC236), Color(0xFFA6E08C)]),
-                  onTap: locked ? null : () => _select('defense'),
-                ),
-                _ActionTile(
-                  title: 'Schiva',
-                  subtitle: 'Evita i colpi non imbloccabili, +$kDodgeEnergy energia; se riesce scegli la distanza',
-                  icon: Icons.speed,
-                  colors: const [Color(0xFF757575), Color(0xFFBDBDBD)],
-                  selected: isSel('dodge'),
-                  dimmed: locked && !isSel('dodge'),
-                  expanded: footer(isSel('dodge'), const [
-                    Color(0xFF757575),
-                    Color(0xFFBDBDBD)
-                  ], dodge: (
-                    value: mineReady ? '${mine['dodge_move'] ?? 'stay'}' : _dodgeMove,
-                    set: locked ? null : (v) => setState(() => _dodgeMove = v),
-                  )),
-                  onTap: locked ? null : () => _select('dodge'),
-                ),
-                // cattura: contro un selvatico, in qualsiasi momento; la CD sono i suoi PS attuali
-                if (d['wild'] == true &&
-                    (inv[ItemId.pokeball.name] ?? 0) > 0 &&
-                    ((opp['current_hp'] as num?)?.round() ?? 0) > 0)
-                  Builder(builder: (_) {
-                    final def = itemDef(ItemId.pokeball);
-                    final sel = isSel('item', ItemId.pokeball.name);
-                    return _ActionTile(
-                      title: 'Lancia il Prisma: serve ${catchCd(opp)}  ×${inv[ItemId.pokeball.name]}',
-                      subtitle: 'Cattura con d20 ≥ ${catchCd(opp)} (i suoi PS); se fallisce il Prisma è perso e il selvatico agisce',
-                      icon: def.icon,
-                      image: ItemImage(def, size: 40),
-                      colors: def.colors,
-                      selected: sel,
-                      dimmed: locked && !sel,
-                      expanded: footer(sel, def.colors),
-                      onTap: locked ? null : () => _select('item', move: ItemId.pokeball.name),
-                    );
-                  }),
-                for (final it in BattleService.kBattleConsumables)
-                  if ((inv[it.name] ?? 0) > 0)
-                    Builder(builder: (_) {
-                      final def = itemDef(it);
-                      final qty = inv[it.name] ?? 0;
-                      final sel = isSel('item', it.name);
-                      final String? why = switch (it) {
-                        ItemId.pozione => hp >= maxHp ? 'I PS sono già al massimo' : null,
-                        ItemId.superPozione => hp >= maxHp ? 'I PS sono già al massimo' : null,
-                        ItemId.elisir => energy >= ((mine['max_energies'] as num?)?.round() ?? energy)
-                            ? "L'energia è già al massimo"
-                            : null,
-                        ItemId.antidoto => mine['stato'] == null ? 'Nessuno status da rimuovere' : null,
-                        _ => null,
-                      };
-                      final sub = switch (it) {
-                        ItemId.pozione => '+$kPotionHeal PS, richiede il turno',
-                        ItemId.superPozione => '+$kSuperPotionHeal PS, richiede il turno',
-                        ItemId.elisir => '+$kEnergyElixir energie, richiede il turno',
-                        _ => 'Rimuove DOT e malus, richiede il turno',
-                      };
-                      return _ActionTile(
-                        title: '${def.name}  ×$qty',
-                        subtitle: sub,
-                        icon: def.icon,
-                        image: ItemImage(def, size: 40),
-                        colors: def.colors,
-                        selected: sel,
-                        dimmed: (locked && !sel) || why != null,
-                        expanded: footer(sel, def.colors),
-                        onTap: locked ? null : () => why != null ? snack(context, why) : _select('item', move: it.name),
-                      );
-                    }),
-                const SectionTitle('Uso immediato'),
-                if (turn == 0) _prefight(_battleId!, myKey, mine),
-                Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Expanded(
-                    child: _ActionTile(
-                      title: 'Cristallo di fumo  ×${inv['repellente'] ?? 0}',
-                      subtitle: 'Termina subito lo scontro',
-                      icon: Icons.logout,
-                      image: ItemImage(itemDef(ItemId.repellente), size: 40),
-                      colors: itemDef(ItemId.repellente).colors,
-                      dimmed: (inv['repellente'] ?? 0) <= 0,
-                      onTap: (inv['repellente'] ?? 0) <= 0 ? null : () => _flee(myKey),
-                    ),
-                  ),
-                ]),
-              ]);
-            },
-          ),
+        log,
+        choices,
       ],
     );
   }
+}
+
+/// Lotta in orizzontale: schermo più largo che alto (e almeno 600 punti). A sinistra le schede dei combattenti,
+/// a destra le azioni; gli strumenti dietro il bottone Oggetti.
+bool battleWide(BuildContext context) {
+  final s = MediaQuery.sizeOf(context);
+  return s.width > s.height && s.width >= 600;
+}
+
+/// "Oggetti" con quanti strumenti si possono usare (lotta in orizzontale).
+class _ItemsButton extends StatelessWidget {
+  final int count;
+  final VoidCallback? onTap;
+  const _ItemsButton({required this.count, this.onTap});
+
+  @override
+  Widget build(BuildContext context) => Stack(clipBehavior: Clip.none, children: [
+        DropButton(
+          label: 'Oggetti',
+          leading: Image.asset('assets/images/icons/borsa.png', width: 28, height: 28, color: Colors.white),
+          colors: const [Color(0xFF8D6E63), Color(0xFFBCAAA4)],
+          onTap: onTap,
+        ),
+        Positioned(
+          right: 10,
+          top: -6,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+            decoration: BoxDecoration(
+              color: count > 0 ? Pal.bad : Pal.neutral.first,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: Colors.white, width: 2),
+            ),
+            child: Text('$count', style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w900)),
+          ),
+        ),
+      ]);
 }
 
 // ======================================================================
