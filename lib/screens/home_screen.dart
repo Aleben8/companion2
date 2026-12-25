@@ -24,6 +24,7 @@ import '../widgets/common.dart';
 import '../widgets/companion_bar.dart';
 import '../widgets/companion_image.dart';
 import '../widgets/drop.dart';
+import '../widgets/game_manual.dart';
 import '../widgets/game_popups.dart';
 import '../widgets/game_status.dart';
 import '../widgets/titles_card.dart';
@@ -45,6 +46,7 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   HomeTab _tab = HomeTab.stats;
+  bool _menu = false; // le pills di accesso rapido sopra il bottone Tavolo
   String? _openBattleId; // battaglia aperta dalla sfida a un capopalestra
   late final ModeService _modes;
 
@@ -66,6 +68,24 @@ class _HomeScreenState extends State<HomeScreen> {
     super.dispose();
   }
 
+  /// Una pill di accesso rapido: le schede del Tavolo, il Party, la Borsa, la spilla della Gilda, il manuale.
+  Future<void> _pick(_Quick q) async {
+    setState(() => _menu = false);
+    switch (q) {
+      case _Quick.explore:
+        setState(() => _tab = HomeTab.map);
+      case _Quick.party:
+        setState(() => _tab = HomeTab.party);
+      case _Quick.bag:
+        setState(() => _tab = HomeTab.bag);
+      case _Quick.pin:
+        final party = await PartyService.actualParty(context.read<Session>().userName!);
+        if (party != null && mounted) await showGuildBoard(context, party);
+      case _Quick.manual:
+        await showGameManual(context, live: !kTableMode);
+    }
+  }
+
   void _openBattle(String id) => setState(() {
         _openBattleId = id;
         _tab = HomeTab.battle;
@@ -85,7 +105,8 @@ class _HomeScreenState extends State<HomeScreen> {
       extendBody: true, // il contenuto scorre sotto il menu (che è di vetro)
       // copertina che si riduce scorrendo (resta una barra con nome e PS) e menu fisso in basso
       // Builder: il contesto dentro lo Scaffold conosce l'altezza del menu (extendBody), quello fuori no
-      body: Builder(builder: (inner) => CustomScrollView(
+      body: Stack(children: [
+        Builder(builder: (inner) => CustomScrollView(
         key: ValueKey(mode),
         slivers: [
           // in alto: fase del giorno e spilla della Gilda a sinistra, il companion al centro (con PS ed energie
@@ -202,6 +223,32 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ],
       )),
+        // pills di accesso rapido: un velo che le chiude toccando fuori, e le pills sopra il bottone Tavolo
+        if (_menu)
+          Positioned.fill(
+            child: GestureDetector(
+              onTap: () => setState(() => _menu = false),
+              child: ColoredBox(color: Colors.black.withOpacity(0.18)),
+            ),
+          ),
+        Positioned(
+          right: 18,
+          bottom: 92 + MediaQuery.of(context).padding.bottom,
+          child: IgnorePointer(
+            ignoring: !_menu,
+            child: AnimatedSlide(
+              offset: _menu ? Offset.zero : const Offset(0, 0.08),
+              duration: const Duration(milliseconds: 200),
+              curve: Curves.easeOut,
+              child: AnimatedOpacity(
+                opacity: _menu ? 1 : 0,
+                duration: const Duration(milliseconds: 180),
+                child: _QuickPills(color: color, onPick: _pick),
+              ),
+            ),
+          ),
+        ),
+      ]),
       // menu fisso in basso con effetto vetro: sfoca e schiarisce quello che ci scorre sotto
       bottomNavigationBar: SafeArea(
         top: false,
@@ -223,7 +270,16 @@ class _HomeScreenState extends State<HomeScreen> {
                   borderRadius: BorderRadius.circular(26),
                   border: Border.all(color: Colors.white.withOpacity(0.7), width: 1.2),
                 ),
-                child: _Tabs(color: color, tab: _tab, onTab: (t) => setState(() => _tab = t)),
+                child: _Tabs(
+                  color: color,
+                  tab: _tab,
+                  menuOpen: _menu,
+                  onTab: (t) => setState(() {
+                    _tab = t;
+                    _menu = false;
+                  }),
+                  onMenu: () => setState(() => _menu = !_menu),
+                ),
               ),
             ),
           ),
@@ -458,16 +514,18 @@ class _HpPillState extends State<_HpPill> {
 class _Tabs extends StatelessWidget {
   final Color color;
   final HomeTab tab;
+  final bool menuOpen;
   final ValueChanged<HomeTab> onTab;
-  const _Tabs({required this.color, required this.tab, required this.onTab});
+  final VoidCallback onMenu;
+  const _Tabs(
+      {required this.color, required this.tab, required this.menuOpen, required this.onTab, required this.onMenu});
 
-  /// [asset] per le icone dell'originale, [icon] per quelle Material.
-  Widget _btn(HomeTab t, String label, {String? asset, IconData? icon}) {
-    final sel = tab == t;
+  /// [asset] per le icone dell'originale, [icon] per quelle Material. [sel] acceso, [onTap] cosa fa.
+  Widget _btn(String label, {required bool sel, required VoidCallback onTap, String? asset, IconData? icon}) {
     final fg = sel ? Colors.white : Pal.ink;
     return Expanded(
       child: GestureDetector(
-        onTap: () => onTab(t),
+        onTap: onTap,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 220),
           margin: const EdgeInsets.symmetric(horizontal: 3, vertical: 6),
@@ -505,12 +563,58 @@ class _Tabs extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Row(children: [
-        _btn(HomeTab.stats, 'Statistiche', asset: 'assets/images/stats.png'),
-        _btn(HomeTab.party, 'Party', asset: 'assets/images/party.png'),
-        _btn(HomeTab.bag, 'Borsa', asset: 'assets/images/borsa.png'),
-        kTableMode
-            ? _btn(HomeTab.map, 'Tavolo', icon: Icons.casino_outlined)
-            : _btn(HomeTab.map, 'Mappa', icon: Icons.map_outlined),
+        _btn('Statistiche', sel: tab == HomeTab.stats && !menuOpen, onTap: () => onTab(HomeTab.stats), asset: 'assets/images/stats.png'),
+        _btn('Borsa', sel: tab == HomeTab.bag && !menuOpen, onTap: () => onTab(HomeTab.bag), asset: 'assets/images/icons/borsa.png'),
+        // il Tavolo è un menu: apre le pills (Esplorazione, Party, Borsa, spilla, manuale)
+        _btn(kTableMode ? 'Tavolo' : 'Mappa',
+            sel: menuOpen || tab == HomeTab.map || tab == HomeTab.party,
+            onTap: onMenu,
+            icon: menuOpen ? Icons.close : (kTableMode ? Icons.casino_outlined : Icons.map_outlined)),
+      ]);
+}
+
+enum _Quick { explore, party, bag, pin, manual }
+
+/// Le pills di accesso rapido sopra il bottone Tavolo.
+class _QuickPills extends StatelessWidget {
+  final Color color;
+  final ValueChanged<_Quick> onPick;
+  const _QuickPills({required this.color, required this.onPick});
+
+  Widget _pill(_Quick q, String label, Widget icon) => Padding(
+        padding: const EdgeInsets.only(top: 10),
+        child: Material(
+          color: Pal.card,
+          elevation: 6,
+          shadowColor: color.withOpacity(0.4),
+          borderRadius: BorderRadius.circular(26),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(26),
+            onTap: () => onPick(q),
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(10, 8, 18, 8),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(26),
+                border: Border.all(color: color.withOpacity(0.55), width: 1.6),
+              ),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                SizedBox(width: 30, height: 30, child: Center(child: icon)),
+                const SizedBox(width: 10),
+                Text(label, style: TextStyle(color: Pal.ink, fontSize: 15, fontWeight: FontWeight.w800)),
+              ]),
+            ),
+          ),
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.end, mainAxisSize: MainAxisSize.min, children: [
+        _pill(_Quick.manual, 'Come si gioca', Icon(Icons.menu_book, color: color)), // icona provvisoria
+        _pill(_Quick.pin, 'La spilla', const IgnorePointer(child: GuildPin(size: 30))),
+        _pill(_Quick.party, 'Party', Image.asset('assets/images/party.png', width: 26, height: 26, color: Pal.ink)),
+        _pill(_Quick.bag, 'Borsa', Image.asset('assets/images/icons/borsa.png', width: 28, height: 28, color: Pal.ink)),
+        _pill(_Quick.explore, kTableMode ? 'Esplorazione' : 'Mappa',
+            Icon(kTableMode ? Icons.casino_outlined : Icons.map_outlined, color: color)), // icona provvisoria
       ]);
 }
 
