@@ -22,6 +22,7 @@ import '../services/session.dart';
 import '../services/table_service.dart';
 import '../services/victory_service.dart';
 import '../items.dart';
+import '../table/council.dart';
 import '../table/events.dart';
 import '../table/phases.dart';
 import '../table/rivals.dart';
@@ -34,6 +35,7 @@ import 'dropped_sheet.dart';
 import 'shop_sheet.dart';
 import 'table_sheets.dart';
 import '../theme.dart';
+import '../widgets/council_view.dart';
 import '../widgets/abilities_card.dart';
 import '../widgets/clues_card.dart';
 import '../widgets/common.dart';
@@ -115,6 +117,7 @@ class _TableTabState extends State<TableTab> {
         itemShield: _shield,
         passives: _passives,
         effects: [for (final e in _effects) if (AbilityService.effectLive(e, TableClock.round)) e],
+        roadFree: councilRoadFree(TableClock.state, _s.userName),
       );
 
   Future<void> _run(Future<void> Function() f, {String? ok}) async {
@@ -964,6 +967,7 @@ class _TableTabState extends State<TableTab> {
       if (wild != null) _wildCard(wild),
       if (locals != null) _localsCard(locals, me),
       _localsRequests(),
+      CouncilBanner(state: st), // Consiglio della Gilda: l'effetto di oggi
       _placeHeader(pos, st, me),
       const SizedBox(height: 18),
       if (kTableTurns)

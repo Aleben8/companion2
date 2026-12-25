@@ -441,7 +441,8 @@ class Mobility {
   final String? itemShield; // protezione di bioma attiva (strumento)
   final Set<String> passives;
   final List<Map<String, dynamic>> effects; // Party/{codice}/sectorEffects in corso
-  const Mobility({this.uid, this.itemShield, this.passives = const {}, this.effects = const []});
+  final bool roadFree; // Consiglio della Gilda, Strade sgombre: il primo cambio di regione di oggi costa meno
+  const Mobility({this.uid, this.itemShield, this.passives = const {}, this.effects = const [], this.roadFree = false});
 
   static const none = Mobility();
 

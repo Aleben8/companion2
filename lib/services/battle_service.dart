@@ -10,6 +10,7 @@ import '../items.dart';
 import '../mode.dart';
 import '../progress.dart';
 import '../table/phases.dart';
+import '../table/council.dart';
 import '../table/noise.dart';
 import '../table/sectors.dart';
 import '../table/type_chart.dart';
@@ -582,16 +583,19 @@ class BattleService {
     final party = d['party'] as String?;
     await ItemService.consume(uid, ItemId.pokeball);
     if (kTableMode && party != null) {
+      // Consiglio della Gilda, Caccia aperta: +kCouncilCatchBonus al lancio, cioè una difficoltà più bassa (minimo 1)
+      final hunt = councilIs((await TableService.stateRef(party).get()).data(), Council.caccia);
+      final cd = hunt ? max(1, catchCd(opp) - kCouncilCatchBonus) : catchCd(opp);
       // al tavolo il giocatore tira il d20 e un altro giocatore approva (come le prove dei locali)
       final approver = await TableService.requestCatch(party,
           uid: uid,
           battleId: battleId,
           playerKey: playerKey,
           wild: '${opp?['pokemon_name'] ?? 'il selvatico'}',
-          cd: catchCd(opp));
+          cd: cd);
       if (approver != null) {
         await battleRef(battleId).update({
-          'catchPending': {'by': uid, 'approver': approver, 'cd': catchCd(opp)}
+          'catchPending': {'by': uid, 'approver': approver, 'cd': cd}
         });
         return;
       }
@@ -953,10 +957,19 @@ class BattleService {
       if (data['npc'] != true && !result.winnerUid!.startsWith('gym:')) {
         // Vittoria PvP: monete e, a volte, uno strumento.
         final drop = _rnd.nextDouble() < kPvpDropChance ? [ItemService.randomDrop(rnd: _rnd)] : <ItemId>[];
-        var txt = await ItemService.grant(result.winnerUid!,
-            coins: kCoinsPvpWin, items: await ItemService.luckyDrops(result.winnerUid!, drop, rnd: _rnd)); // Fortuna
-        // indizi: chi vince prende un indizio destinato a lui, se l'avversario ne ha
         final loserUid = loserKey == null ? null : (data[loserKey] as Map?)?['uid'] as String?;
+        // Consiglio della Gilda, Arena: monete in più a chi batte un altro giocatore nella regione scelta
+        var arena = 0;
+        final bParty = data['party'] as String?;
+        if (kTableMode && bParty != null && loserUid != null && !loserUid.startsWith('gym:')) {
+          final e = councilEffect((await TableService.stateRef(bParty).get()).data());
+          final wz = ((await ItemService.userRef(result.winnerUid!).get()).data()?['pos'] as Map?)?['zone'];
+          if (e?['key'] == Council.arena && wz != null && wz == e?['zone']) arena = kCouncilArenaCoins;
+        }
+        var txt = await ItemService.grant(result.winnerUid!,
+            coins: kCoinsPvpWin + arena,
+            items: await ItemService.luckyDrops(result.winnerUid!, drop, rnd: _rnd)); // Fortuna
+        // indizi: chi vince prende un indizio destinato a lui, se l'avversario ne ha
         // Magnate: chi vince prende anche il 25% delle monete dell'avversario (per difetto, al massimo 5)
         if (loserUid != null && !loserUid.startsWith('gym:')) {
           final taken = await ItemService.takeCoins(

@@ -7,6 +7,7 @@ import '../constants.dart';
 import '../items.dart';
 import '../mode.dart';
 import '../progress.dart';
+import '../table/council.dart';
 import '../table/phases.dart';
 import '../table/zones.dart';
 import 'battle_service.dart';
@@ -537,6 +538,13 @@ class AbilityService {
     });
   }
 
+  /// Consiglio della Gilda, Guaritori in viaggio: +[hp] PS ovunque (non da esausto).
+  static Future<void> heal(String uid, int hp) async {
+    final u = (await ItemService.userRef(uid).get()).data();
+    if (ItemService.isActive(u?['koUntil'])) return;
+    await _heal(uid, hp: hp);
+  }
+
   /// Fotosintesi: +2 PS a ogni nuovo giro, ovunque (non da esausto).
   static Future<void> photosynthesis(String uid) async {
     final u = (await ItemService.userRef(uid).get()).data();
@@ -746,6 +754,7 @@ class AbilityService {
       itemShield: ItemService.shieldZone(u),
       passives: await passives(uid, u),
       effects: await activeEffects(party),
+      roadFree: kTableMode && councilRoadFree((await TableService.stateRef(party).get()).data(), uid),
     );
   }
 
@@ -792,6 +801,7 @@ class AbilityService {
     final fx = await activeEffects(party);
     if (personal(fx, Ab.ibernazione, uid)) throw Exception('Sei in Ibernazione: non puoi sfidare');
     if (personal(fx, Ab.ibernazione, target)) throw Exception('$target è in Ibernazione: non può essere sfidato');
+    if (kTableMode) await TableService.assertNoTruce(party, [uid, target]);
   }
 
   /// Lotta obbligata tra [uid] e [target] (Sfida, Imboscata): parte subito e il bersaglio non può rifiutare.

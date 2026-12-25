@@ -8,6 +8,8 @@ import '../table/votes.dart';
 import '../table/type_chart.dart';
 import '../mode.dart';
 import '../services/clue_service.dart';
+import '../table/council.dart';
+import '../table/gazette.dart' show kGazetteFullPrice;
 import '../table/phases.dart';
 import '../table/sectors.dart';
 import '../table/titles.dart';
@@ -321,6 +323,19 @@ final List<(String, List<String>)> _sections = [
           'lo stesso settore). Costa $kRegionChallengeCost azione anche se non lo trovi (chi ha il Cristallo di fumo attivo '
           'non si trova; nei rifugi non si combatte). Lui può accettare, e la lotta parte da Lontano, o evitarla perdendo '
           '$kDuelDeclineCost azione.',
+    ],
+  ),
+  (
+    'La Gazzetta e il Consiglio della Gilda',
+    [
+      'A ogni alba esce la Gazzetta di Zenitia: in alto "Dalla Gilda", una notizia utile e sempre vera, con sotto cosa '
+          'farne; in basso "Voci e curiosità", storie del mondo senza indizi. L’edizione completa ($kGazetteFullPrice '
+          'monete) aggiunge una seconda notizia utile, quando c’è. Si rilegge dalla spilla o dal menu del Tavolo.',
+      'Dopo la Gazzetta, con almeno $kCouncilMinPlayers giocatori, si riunisce il Consiglio della Gilda: 3 proposte, una '
+          'per gruppo (Aiuti, Viaggi, Sfide). Discutete ad alta voce e votate con un tocco: non costa azioni né monete e '
+          'il voto si cambia finché il Consiglio non decide. Si chiude quando hanno votato tutti (o lo chiude qualcuno '
+          'quando ha votato almeno la metà). Vince la proposta con più voti (a pari merito decide la app) e vale per tutti '
+          'fino all’alba dopo; alla fine si vede chi ha votato cosa. Durante il voto la spilla pulsa in ambra.',
     ],
   ),
   (

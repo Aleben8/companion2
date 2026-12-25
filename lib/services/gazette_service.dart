@@ -7,6 +7,7 @@ import '../table/gazette.dart';
 import '../table/phases.dart';
 import '../table/zones.dart';
 import 'clue_service.dart';
+import 'council_service.dart';
 import 'party_service.dart';
 import 'shared_stream.dart';
 import 'table_service.dart';
@@ -167,6 +168,8 @@ class GazetteService {
         return true;
       });
       if (!created) return;
+      // dopo la Gazzetta, il Consiglio della Gilda (con gli ingressi di ieri, prima di azzerarli)
+      await CouncilService.open(party, day, zones: zones, entries: entries);
       // il Traffico di domani riparte da zero
       await TableService.stateRef(party).update({'zoneEntries': <String, int>{}});
       // la spilla fa un lampo bianco

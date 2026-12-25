@@ -722,6 +722,34 @@ in `lib/services/gazette_service.dart`, pagina in `lib/widgets/gazette_view.dart
   notizia il bottone non compare.
 - **Nuova partita** cancella le Gazzette e la cronaca (le notizie già uscite si leggono da lì) e azzera `zoneEntries`.
 
+## Consiglio della Gilda (consiglio-gilda.md, 25 dicembre)
+
+Al tavolo, con almeno `kCouncilMinPlayers` (3) giocatori, a ogni alba (dal primo giorno) dopo la Gazzetta il tavolo vota
+**una cosa sola che vale per tutti** fino all'alba dopo. Regole pure in `lib/table/council.dart`, servizio in
+`lib/services/council_service.dart`, popup, banner e pannello in `lib/widgets/council_view.dart`. Non in solitario né dal vivo.
+
+- **Apertura**: `CouncilService.open` dentro `GazetteService.publish` (stessa alba, con gli ingressi di ieri prima di
+  azzerarli). Scrive `Party/{codice}/council/{giorno}` in transazione: `options` (3, una per gruppo, mai quella vinta ieri),
+  `voters` (i giocatori del party), `votes` {uid: indice}, `closed`, `winner`. `Party.councilOpen` = giorno: la spilla
+  pulsa in ambra e, chiusa la Gazzetta, si apre il popup. Si rivede dalla lavagna della Gilda.
+- **Voto**: un tocco, senza azioni né monete né tempo; si cambia finché è aperto. Durante il voto si vede solo quanti hanno
+  votato. Si chiude da solo quando hanno votato tutti, a mano ("Chiudi il voto") quando ha votato almeno la metà, o
+  all'alba dopo (senza effetto). Vince la proposta con più voti, a pari merito a caso; senza voti non cambia nulla.
+  Alla fine `Party.councilDecided` fa vedere a tutti l'esito con chi ha votato cosa.
+- **Effetto**: `state.councilEffect` = {key, zone?, day, used}; vale solo se `day` è il giorno in corso (`councilEffect`),
+  si toglie all'alba e a "Nuova partita" (che cancella anche `council`). In cima alla tab Tavolo ("Oggi: ...") e un segno
+  🏛️ accanto alla regione nella legenda della mappa.
+- **Proposte in gioco** (le altre 5 del documento sono rimandate):
+  - *Aiuti*: `guaritori` (+`kCouncilHeal` PS a ogni nuova fase, `_newPhase`), `mercato` (−`kCouncilMarketDiscount` in
+    `ItemService.priceFor`, minimo 1, si somma a Contrattare e Cliente abituale).
+  - *Viaggi*: `strade` (il primo cambio di regione costa `kCouncilRoadCost`: `Mobility.roadFree` in `moveCost`, poi
+    `councilEffect.used`), `tregua` (nella regione niente sfide tra giocatori: `assertCanChallenge` e `challengeInRegion`,
+    quindi anche Sfida, priorità e imboscata; capipalestra, selvatici e leggendario restano).
+  - *Sfide*: `arena` (+`kCouncilArenaCoins` a chi batte un giocatore nella regione), `appello` (nel pomeriggio, o subito se
+    il voto si chiude più tardi, l'appello della regione di ognuno; chi ha il Cristallo di fumo risulta "Nascosto"),
+    `caccia` (+`kCouncilCatchBonus` al lancio del Prisma: la difficoltà scende, minimo 1).
+  - Tregua e Arena prendono la regione più visitata ieri (a pari merito una a caso), senza dire perché.
+
 ## Partita in solitario (dicembre 2026)
 
 Per i test e per far provare il gioco a chi è nuovo. Al tavolo, se nel party c'è un solo giocatore, "Nuova partita"

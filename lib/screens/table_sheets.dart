@@ -8,6 +8,7 @@ import '../services/item_service.dart';
 import '../services/noise_service.dart';
 import '../services/session.dart';
 import '../services/table_service.dart';
+import '../table/council.dart';
 import '../table/hexmap.dart';
 import '../table/phases.dart';
 import '../table/sectors.dart';
@@ -98,6 +99,7 @@ class _TableLive extends StatelessWidget {
                       for (final d in fxSnap.data?.docs ?? const <QueryDocumentSnapshot<Map<String, dynamic>>>[])
                         if (AbilityService.effectLive(d.data(), round)) {...d.data(), 'id': d.id},
                     ],
+                    roadFree: councilRoadFree(st, me),
                   );
                   return builder(context, st, events, uSnap.data!, mob);
                 },

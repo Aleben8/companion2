@@ -25,6 +25,7 @@ import '../table/zones.dart';
 import '../theme.dart';
 import 'abilities_card.dart';
 import 'common.dart';
+import 'council_view.dart';
 import 'drop.dart';
 import 'gazette_view.dart';
 import 'resonance.dart';
@@ -282,6 +283,36 @@ class _GamePopupsWatcherState extends State<GamePopupsWatcher> {
   String? _party;
   int? _lastRound;
   late final String _uid;
+  // Consiglio della Gilda: il popup del voto arriva dopo quello della Gazzetta
+  int? _councilOpen, _councilDecided;
+  bool _gazetteShowing = false, _councilShowing = false;
+
+  void _maybeCouncil() {
+    final party = _party, day = _councilOpen;
+    if (party == null || day == null || _gazetteShowing || _councilShowing) return;
+    _later(() async {
+      _councilShowing = true;
+      await showGamePopup(context,
+          key: 'council:$day',
+          title: 'Consiglio della Gilda',
+          colors: kCouncilColors,
+          content: (context, close) => CouncilView(party: party, uid: _uid, day: day));
+      _councilShowing = false;
+      _maybeCouncilEnd();
+    });
+  }
+
+  /// L'esito, a tutti (chi aveva il voto aperto l'ha già visto lì).
+  void _maybeCouncilEnd() {
+    final party = _party, day = _councilDecided;
+    if (party == null || day == null || _gazetteShowing || _councilShowing) return;
+    _later(() => showGamePopup(context,
+        key: 'councilEnd:$day',
+        title: 'Il Consiglio ha deciso',
+        colors: kCouncilColors,
+        content: (context, close) => CouncilView(party: party, uid: _uid, day: day)));
+  }
+
 
   @override
   void initState() {
@@ -372,6 +403,17 @@ class _GamePopupsWatcherState extends State<GamePopupsWatcher> {
         _partySub = PartyService.watchParty(party).listen((p) {
           _cluePhase = p?['cluePhase'] as String?;
           _checkAllReady(party);
+          if (kTableMode) {
+            _councilOpen = p?['councilOpen'] is num ? (p!['councilOpen'] as num).toInt() : null;
+            final cd = p?['councilDecided'];
+            final decided = cd is Map && cd['day'] is num ? (cd['day'] as num).toInt() : null;
+            if (decided != null && decided != _councilDecided && _councilShowing) {
+              PopupCenter.instance.firstTime('councilEnd:$decided'); // l'esito si vede già nel popup aperto
+            }
+            _councilDecided = decided;
+            _maybeCouncil();
+            _maybeCouncilEnd();
+          }
           final go = p?['gameOver'];
           if (go is! Map) return;
           _later(() => showGamePopup(context,
@@ -464,6 +506,7 @@ class _GamePopupsWatcherState extends State<GamePopupsWatcher> {
 
   void _onState(Map<String, dynamic>? st) {
     if (!kTableMode || kTableTurns || st?['started'] != true) return;
+    TableClock.state = st; // per i prezzi (Consiglio della Gilda: Giorno di mercato) anche fuori dalla tab Tavolo
     // Appello della Gilda (pilot-2.md 5): la regione di ogni giocatore
     final ap = st!['appello'];
     if (ap is Map && _i(ap['round']) == _i(st['round'])) {
@@ -494,11 +537,16 @@ class _GamePopupsWatcherState extends State<GamePopupsWatcher> {
     // all'alba: la Gazzetta di Zenitia (si rilegge dalla spilla per tutto il giorno)
     if (dayOf(r) != dayOf(prev)) {
       final party = _party!, day = dayOf(r);
-      _later(() => showGamePopup(context,
-          key: 'gazette:$day',
-          title: 'La Gazzetta del mattino',
-          colors: kGazetteColors,
-          content: (context, close) => GazetteView(party: party, uid: _uid, day: day)));
+      _gazetteShowing = true;
+      _later(() async {
+        await showGamePopup(context,
+            key: 'gazette:$day',
+            title: 'La Gazzetta del mattino',
+            colors: kGazetteColors,
+            content: (context, close) => GazetteView(party: party, uid: _uid, day: day));
+        _gazetteShowing = false;
+        _maybeCouncil(); // poi il Consiglio della Gilda
+      });
     }
   }
 

@@ -9,6 +9,7 @@ import '../mode.dart';
 import '../progress.dart';
 import '../constants.dart';
 import '../families.dart';
+import '../table/council.dart';
 import '../table/events.dart';
 import '../table/hexmap.dart';
 import '../table/phases.dart';
@@ -196,11 +197,14 @@ class TableService {
     for (final d in (await trapsCol(party).get()).docs) {
       batch.delete(d.reference);
     }
-    for (final name in ['alarms', 'traces', 'trades', 'localsRequests', 'sectorEffects', 'bets', 'dropped', 'gazette', 'chronicle']) {
+    for (final name in ['alarms', 'traces', 'trades', 'localsRequests', 'sectorEffects', 'bets', 'dropped', 'gazette', 'chronicle', 'council']) {
       for (final d in (await PartyService.party(party).collection(name).get()).docs) {
         batch.delete(d.reference);
       }
     }
+    // Consiglio della Gilda: niente voto aperto né esito della partita di prima
+    batch.set(PartyService.party(party), {'councilOpen': FieldValue.delete(), 'councilDecided': FieldValue.delete()},
+        SetOptions(merge: true));
     // tracce vecchie degli indizi già nascosti (primo avvio con il piazzamento già chiuso): si rifanno
     if (!wasStarted && (await PartyService.party(party).get()).data()?['cluePhase'] == 'playing') {
       await ClueService.addOldTraces(batch, party);
@@ -888,6 +892,9 @@ class TableService {
     if (await AbilityService.hasPersonal(party, Ab.ibernazione, uid)) throw Exception('Sei in Ibernazione: non puoi sfidare');
     final pos = me?['pos'] as Map?;
     if (pos == null) throw Exception('Non sei ancora sulla mappa');
+    if (councilIs(st, Council.tregua, zone: '${pos['zone']}')) {
+      throw Exception('Oggi a ${zoneSpec('${pos['zone']}').name} c’è la tregua del Consiglio: niente sfide tra giocatori');
+    }
     await _spend(party, uid, kRegionChallengeCost, kind: ActKind.challenge);
     final region = zoneSpec('${pos['zone']}').name;
     final t = (await ItemService.userRef(target).get()).data();
@@ -950,6 +957,11 @@ class TableService {
       await stateRef(party).set({'appelloPlan': plan}, SetOptions(merge: true));
     }
     if (_i(plan['round']) != round) return;
+    await councilRollCall(party, round);
+  }
+
+  /// L'appello: la regione di ogni giocatore (Appello della Gilda dal vivo, Appello generale del Consiglio al tavolo).
+  static Future<void> councilRollCall(String party, int round) async {
     final regions = <String, String>{};
     for (final p in (await PartyService.players(party).get()).docs) {
       final u = (await ItemService.userRef(p.id).get()).data();
@@ -971,6 +983,15 @@ class TableService {
       await AbilityService.photosynthesis(p.id);
     }
     await RivalService.onNewPhase(party, round); // solitario: i rivali si spostano, crescono e ti sfidano
+    // Consiglio della Gilda: Guaritori in viaggio (a ogni nuova fase) e Appello generale (nel pomeriggio). All'alba
+    // l'effetto di ieri non vale più (councilEffect guarda il giorno).
+    final cst = (await stateRef(party).get()).data();
+    if (councilIs(cst, Council.guaritori)) {
+      for (final p in (await PartyService.players(party).get()).docs) {
+        await AbilityService.heal(p.id, kCouncilHeal);
+      }
+    }
+    if (councilIs(cst, Council.appello) && phaseIndex(round) == kCouncilRollCallPhase) await councilRollCall(party, round);
     // all'alba di ogni giorno esce la Gazzetta di Zenitia
     if (dayOf(round) != dayOf(round - 1)) await GazetteService.publish(party, round);
   }
@@ -1227,7 +1248,8 @@ class TableService {
       {Mobility mob = Mobility.none, int? sector}) {
     if (kTableMode) {
       // pilot-2.md 3.1: cambiare regione costa sempre 2; dentro la regione 1 più i costi extra della regione
-      if (fromZone != null && fromZone != zone) return kRegionMoveCost;
+      // Consiglio della Gilda, Strade sgombre: il primo cambio di regione di oggi costa meno
+      if (fromZone != null && fromZone != zone) return mob.roadFree ? kCouncilRoadCost : kRegionMoveCost;
       var c = kMoveActionCost;
       if (!mob.shielded(zone)) {
         for (final e in events) {
@@ -1466,6 +1488,9 @@ class TableService {
     final zoneXp = zone != from ? await ProgressService.addXp(uid, kXpExploreQ) : null;
     // Esploratore: le regioni in cui hai messo piede
     if (zone != from) {
+      if (mob.roadFree) {
+        await stateRef(party).update({'councilEffect.used': FieldValue.arrayUnion([uid])}); // Strade sgombre: usata
+      }
       await ItemService.userRef(uid).set({'zonesVisited': FieldValue.arrayUnion([zone])}, SetOptions(merge: true));
       await GazetteService.countEntry(party, zone); // Gazzetta: il Traffico di domani
     }
@@ -2530,6 +2555,20 @@ class TableService {
   }
 
   // ------------------------------------------------------------- rifugi
+
+  /// Consiglio della Gilda, Tregua: nella regione scelta i giocatori non possono sfidarsi (né con Sfida, priorità o
+  /// imboscata). Capipalestra, selvatici e leggendario restano.
+  static Future<void> assertNoTruce(String party, List<String> uids) async {
+    final st = (await stateRef(party).get()).data();
+    final e = councilEffect(st);
+    if (e == null || e['key'] != Council.tregua) return;
+    for (final u in uids) {
+      final z = ((await ItemService.userRef(u).get()).data()?['pos'] as Map?)?['zone'];
+      if (z != null && z == e['zone']) {
+        throw Exception('Oggi a ${zoneSpec('$z').name} c’è la tregua del Consiglio: niente sfide tra giocatori');
+      }
+    }
+  }
 
   /// Nessuno può sfidare chi è in un settore rifugio (solo tavolo; i capipalestra e i selvatici sì).
   static Future<void> assertNotInRefuge(String uid, {bool me = true}) async {

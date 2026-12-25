@@ -2,6 +2,8 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
+import '../mode.dart';
+import '../table/council.dart';
 import '../table/hexmap.dart';
 import '../table/sectors.dart';
 import '../table/zones.dart';
@@ -408,11 +410,13 @@ class HexLegend extends StatelessWidget {
           Text(t, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
         ]);
     Widget ic(IconData i) => Icon(i, size: 14, color: Pal.sub);
+    // Consiglio della Gilda: la regione dell'effetto di oggi ha un piccolo segno
+    final councilZone = kTableMode ? (councilEffect(TableClock.state)?['zone']) : null;
     return Wrap(spacing: 10, runSpacing: 4, children: [
       for (final z in zones)
         item(
           Container(width: 12, height: 12, decoration: BoxDecoration(color: zoneColor(z), shape: BoxShape.circle)),
-          '${eventZones.contains(z) ? '⚠️ ' : ''}${zoneSpec(z).name}',
+          '${eventZones.contains(z) ? '⚠️ ' : ''}${zoneSpec(z).name}${z == councilZone ? ' 🏛️' : ''}',
         ),
       if (markers) ...[
         item(const Icon(Icons.person, size: 14, color: Pal.accent), 'tu'),

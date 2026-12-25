@@ -16,6 +16,8 @@ import '../table/votes.dart';
 import '../theme.dart';
 import 'common.dart';
 import 'drop.dart';
+import '../services/council_service.dart';
+import 'council_view.dart';
 import 'gazette_view.dart';
 
 int _i(dynamic v) => v is num ? v.toInt() : 0;
@@ -328,6 +330,7 @@ Future<void> showGuildBoard(BuildContext context, String party) => showModalBott
             return ListView(controller: scroll, padding: const EdgeInsets.fromLTRB(16, 0, 16, 24), children: [
               // la Gazzetta di oggi, da rileggere per tutto il giorno
               _GazetteButton(party: party),
+              _CouncilButton(party: party), // il Consiglio della Gilda di oggi (voto o esito)
               const Text('La lavagna della Gilda', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
               Text('Gustaf, il vecchio carovaniere, segna col gesso le lotte che fanno risuonare le spille',
                   style: TextStyle(color: Pal.sub, fontSize: 12)),
@@ -402,6 +405,8 @@ class GuildPin extends StatelessWidget {
               // all'alba esce la Gazzetta: un lampo bianco
               final gz = pSnap.data?['gazetteEvent'];
               final dawnKey = gz is Map ? 'gazette:${gz['day']}' : null;
+              // Consiglio della Gilda: durante il voto la spilla pulsa in ambra
+              final council = kTableMode && pSnap.data?['councilOpen'] != null;
               final ap = pSnap.data?['appelloEvent'];
               final appelloKey = ap is Map ? 'appello:${ap['round']}' : null;
               final docs = snap.data?.docs ?? const <QueryDocumentSnapshot<Map<String, dynamic>>>[];
@@ -412,7 +417,7 @@ class GuildPin extends StatelessWidget {
               bool mineIn(Map d) => (d['a'] as Map?)?['uid'] == uid || (d['b'] as Map?)?['uid'] == uid;
               final state = live.any(mineIn)
                   ? _PinState.fighting
-                  : live.any((d) => d['open'] == true) || voting
+                  : live.any((d) => d['open'] == true) || voting || council
                       ? _PinState.open
                       : live.isNotEmpty
                           ? _PinState.closed
@@ -437,6 +442,7 @@ class GuildPin extends StatelessWidget {
                       size: size,
                       flashKey: flash.isEmpty ? null : flash,
                       dawnKey: dawnKey,
+                      amber: council && !live.any(mineIn),
                       color: color),
                 ),
               );
@@ -455,9 +461,16 @@ class _AnimatedPin extends StatefulWidget {
   final double size;
   final String? flashKey;
   final String? dawnKey; // la Gazzetta del mattino: lampo bianco
+  final bool amber; // Consiglio della Gilda: voto aperto, il cristallo pulsa in ambra
   final Color color; // colore della rosa dei venti (quello scelto dal giocatore)
   const _AnimatedPin(
-      {required this.state, required this.count, required this.size, this.flashKey, this.dawnKey, this.color = _brass});
+      {required this.state,
+      required this.count,
+      required this.size,
+      this.flashKey,
+      this.dawnKey,
+      this.amber = false,
+      this.color = _brass});
   @override
   State<_AnimatedPin> createState() => _AnimatedPinState();
 }
@@ -533,7 +546,9 @@ class _AnimatedPinState extends State<_AnimatedPin> with TickerProviderStateMixi
         };
         final glow = (level + flash).clamp(0.0, 1.0);
         final dawn = _dawn.isAnimating ? (1 - (_dawn.value - 0.3).abs() / 0.7).clamp(0.0, 1.0) : 0.0;
-        final crystal = Color.lerp(Color.lerp(const Color(0xFF9DB3BF), kResonanceCore, glow)!, Colors.white, dawn)!;
+        final core = widget.amber ? kCouncilColors.last : kResonanceCore;
+        final halo = widget.amber ? kCouncilColors.first : kResonanceGlow;
+        final crystal = Color.lerp(Color.lerp(const Color(0xFF9DB3BF), core, glow)!, Colors.white, dawn)!;
         return SizedBox(
           width: s,
           height: s,
@@ -545,7 +560,7 @@ class _AnimatedPinState extends State<_AnimatedPin> with TickerProviderStateMixi
               decoration: BoxDecoration(shape: BoxShape.circle, boxShadow: [
                 if (glow > 0)
                   BoxShadow(
-                      color: kResonanceGlow.withOpacity(0.75 * glow),
+                      color: halo.withOpacity(0.75 * glow),
                       blurRadius: 4 + 12 * glow,
                       spreadRadius: 1 + 4 * glow),
               ]),
@@ -594,6 +609,39 @@ class _GazetteButton extends StatelessWidget {
               height: 46,
               onTap: () => showGazette(context, party, context.read<Session>().userName!, day),
             ),
+          );
+        },
+      );
+}
+
+/// Sotto la Gazzetta: il Consiglio della Gilda di oggi (al tavolo, se si è riunito): il voto o l'esito.
+class _CouncilButton extends StatelessWidget {
+  final String party;
+  const _CouncilButton({required this.party});
+
+  @override
+  Widget build(BuildContext context) => StreamBuilder<Map<String, dynamic>?>(
+        stream: TableService.watchState(party),
+        builder: (context, snap) {
+          final st = snap.data;
+          if (!kTableMode || st?['started'] != true) return const SizedBox.shrink();
+          final day = dayOf(st!['round'] is num ? (st['round'] as num).toInt() : 1);
+          return StreamBuilder<Map<String, dynamic>?>(
+            stream: CouncilService.watchDay(party, day),
+            builder: (context, cSnap) {
+              final c = cSnap.data;
+              if (c == null) return const SizedBox.shrink();
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 14),
+                child: DropButton(
+                  label: c['closed'] == true ? 'Il Consiglio di oggi' : 'Consiglio della Gilda · vota',
+                  icon: Icons.how_to_vote,
+                  colors: kCouncilColors,
+                  height: 46,
+                  onTap: () => showCouncil(context, party, context.read<Session>().userName!, day),
+                ),
+              );
+            },
           );
         },
       );

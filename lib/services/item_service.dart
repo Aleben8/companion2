@@ -8,6 +8,7 @@ import '../abilities.dart';
 import '../geo.dart';
 import '../items.dart';
 import '../mode.dart';
+import '../table/council.dart';
 import '../table/phases.dart';
 import '../table/sectors.dart';
 import '../table/zones.dart';
@@ -514,6 +515,8 @@ class ItemService {
     var p = def.price;
     if (bargainActive(u)) p -= kBargainDiscount;
     if (passives.contains(Ab.clienteAbituale)) p -= 1;
+    // Consiglio della Gilda, Giorno di mercato (si somma agli altri sconti, minimo 1)
+    if (kTableMode && councilIs(TableClock.state, Council.mercato)) p -= kCouncilMarketDiscount;
     return max(1, p);
   }
 
