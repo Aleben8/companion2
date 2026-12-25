@@ -32,7 +32,10 @@ class BattleTab extends StatefulWidget {
 
   /// Lotta finita: si torna al Tavolo (dal vivo alla mappa).
   final VoidCallback? onExit;
-  const BattleTab({super.key, this.initialBattleId, this.onExit});
+
+  /// In orizzontale (a tutto schermo): torna al Tavolo lasciando la lotta aperta.
+  final VoidCallback? onHide;
+  const BattleTab({super.key, this.initialBattleId, this.onExit, this.onHide});
   @override
   State<BattleTab> createState() => _BattleTabState();
 }
@@ -530,13 +533,14 @@ class _BattleTabState extends State<BattleTab> {
             ]);
           }
 
-          // in orizzontale gli strumenti stanno dietro il bottone Oggetti (con quanti ce ne sono)
+          // in orizzontale: tutto in una schermata. Le azioni in una griglia di schede compatte, gli strumenti dietro
+          // il bottone Oggetti (con quanti ce ne sono), un solo Conferma in fondo
           const crystals = {ItemId.caramella: 'candy', ItemId.amuleto: 'amulet', ItemId.guanto: 'glove'};
           final prefightCount = turn == 0
               ? crystals.entries.where((e) => mine[e.value] != true).fold<int>(0, (n, e) => n + (inv[e.key.name] ?? 0))
               : 0;
           final count = usable.fold<int>(0, (n, it) => n + (inv[it.name] ?? 0)) + smoke + prefightCount;
-          final pickedItem = chosenAction == 'item' && chosenMove != ItemId.pokeball.name && chosenMove != null
+          final pickedItem = chosenAction == 'item' && chosenMove != null && chosenMove != ItemId.pokeball.name
               ? ItemId.values.where((i) => i.name == chosenMove).firstOrNull
               : null;
           void openItems() => showModalBottomSheet<void>(
@@ -564,44 +568,184 @@ class _BattleTabState extends State<BattleTab> {
                   ),
                 ),
               );
-          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            const SectionTitle('Scegli la tua azione'),
-            _SuggestedKind(distance: distance),
-            ...actions,
-            // lo strumento scelto dal pannello: qui con il suo Conferma
-            if (pickedItem != null && usable.contains(pickedItem)) itemTile(pickedItem),
-            const SizedBox(height: 6),
-            _ItemsButton(count: count, onTap: locked ? null : openItems),
-          ]);
+
+          final tiles = <Widget>[
+            for (final e in moves.entries)
+              Builder(builder: (_) {
+                final dmg = (e.value['Dmg'] as num?)?.round() ?? 1;
+                final cost = energyCostForDmg(dmg);
+                final act = e.value['MoveTypo'] == 'Speciale' ? 'attackSpec' : 'attack';
+                final type = cap((e.value['MoveType'] ?? 'Normale').toString());
+                final fam = familyOfType(type);
+                final sel = isSel(act, e.key);
+                final noEnergy = energy < cost;
+                final suggested = (act == 'attackSpec') == (distance != kNear);
+                return _CompactTile(
+                  title: (e.value['MoveName'] ?? e.key).toString(),
+                  subtitle: '${act == 'attackSpec' ? 'Magica' : 'Fisica'} · danno $dmg${suggested ? ' · suggerita' : ''}',
+                  colors: typeColors(type),
+                  leading: fam != null ? FamilyIcon(fam, size: 26) : TypeIcon(type, size: 26),
+                  trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                    EnergyGlyph(height: 14, color: Colors.white),
+                    const SizedBox(width: 2),
+                    Text('$cost', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900)),
+                  ]),
+                  selected: sel,
+                  dimmed: (locked && !sel) || noEnergy,
+                  onTap: locked
+                      ? null
+                      : () => noEnergy ? snack(context, 'Energia insufficiente (hai $energy, servono $cost)') : _select(act, move: e.key),
+                );
+              }),
+            _CompactTile(
+              title: 'Difesa',
+              subtitle: 'Danno dimezzato, +3 energie',
+              colors: const [Color(0xFF5BC236), Color(0xFFA6E08C)],
+              leading: const Icon(Icons.shield, color: Colors.white, size: 24),
+              selected: isSel('defense'),
+              dimmed: locked && !isSel('defense'),
+              onTap: locked ? null : () => _select('defense'),
+            ),
+            _CompactTile(
+              title: 'Schiva',
+              subtitle: 'Evita i colpi non imbloccabili, +$kDodgeEnergy energia',
+              colors: const [Color(0xFF757575), Color(0xFFBDBDBD)],
+              leading: const Icon(Icons.speed, color: Colors.white, size: 24),
+              selected: isSel('dodge'),
+              dimmed: locked && !isSel('dodge'),
+              onTap: locked ? null : () => _select('dodge'),
+            ),
+            if (d['wild'] == true && (inv[ItemId.pokeball.name] ?? 0) > 0 && ((opp['current_hp'] as num?)?.round() ?? 0) > 0)
+              _CompactTile(
+                title: 'Prisma ×${inv[ItemId.pokeball.name]}',
+                subtitle: 'Cattura con d20 ≥ ${catchCd(opp)}',
+                colors: itemDef(ItemId.pokeball).colors,
+                leading: ItemImage(itemDef(ItemId.pokeball), size: 28),
+                selected: isSel('item', ItemId.pokeball.name),
+                dimmed: locked && !isSel('item', ItemId.pokeball.name),
+                onTap: locked ? null : () => _select('item', move: ItemId.pokeball.name),
+              ),
+            _CompactTile(
+              title: pickedItem != null ? itemDef(pickedItem).name : 'Oggetti',
+              subtitle: pickedItem != null ? 'Tocca per cambiare strumento' : 'Strumenti e Cristallo di fumo',
+              colors: const [Color(0xFF8D6E63), Color(0xFFBCAAA4)],
+              leading: pickedItem != null
+                  ? ItemImage(itemDef(pickedItem), size: 28)
+                  : Image.asset('assets/images/icons/borsa.png', width: 26, height: 26, color: Colors.white),
+              badge: count,
+              selected: pickedItem != null,
+              dimmed: locked && pickedItem == null,
+              onTap: locked ? null : openItems,
+            ),
+          ];
+
+          // la barra in fondo: Conferma (con boost o direzione della Schiva) o lo stato della scelta
+          final selMove = (chosenAction == 'attack' || chosenAction == 'attackSpec') ? moves[chosenMove] : null;
+          final moveCost = selMove == null ? null : energyCostForDmg((selMove['Dmg'] as num?)?.round() ?? 1);
+          final Widget bar;
+          if (resolving) {
+            bar = const _BarNote(text: '⚔️  Risoluzione del turno…', progress: true);
+          } else if (locked) {
+            bar = _BarNote(
+                text: '${_sending && !mineReady ? 'Invio della scelta…' : 'Scelta inviata'} · '
+                    '${oppReady ? '$oppLabel ha scelto' : '$oppLabel sta ancora scegliendo…'}',
+                progress: true);
+          } else if (chosenAction == null) {
+            bar = _BarNote(text: 'Scegli una mossa o un’azione, poi conferma', hint: _suggestText(distance));
+          } else {
+            final boostWhy = moveCost == null
+                ? null
+                : boostUsed
+                    ? 'già usato'
+                    : energy < moveCost * kBoostCostFactor
+                        ? 'servono ${moveCost * kBoostCostFactor}'
+                        : null;
+            bar = Row(children: [
+              if (moveCost != null)
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: FilterChip(
+                    avatar: Icon(Icons.bolt, size: 18, color: _boost ? Pal.warn : Pal.sub),
+                    label: Text(boostWhy == null ? 'Boost ×$kBoostDamageFactor (${moveCost * kBoostCostFactor})' : 'Boost: $boostWhy'),
+                    selected: _boost && boostWhy == null,
+                    onSelected: boostWhy == null ? (v) => setState(() => _boost = v) : null,
+                  ),
+                ),
+              if (chosenAction == 'dodge')
+                for (final o in const [('away', 'Via'), ('closer', 'Vicino'), ('stay', 'Resta')])
+                  Padding(
+                    padding: const EdgeInsets.only(right: 6),
+                    child: ChoiceChip(
+                      label: Text(o.$2),
+                      selected: _dodgeMove == o.$1,
+                      onSelected: (_) => setState(() => _dodgeMove = o.$1),
+                    ),
+                  ),
+              Expanded(
+                child: DropButton(
+                  label: _boost && moveCost != null ? 'Conferma ×$kBoostDamageFactor' : 'Conferma',
+                  icon: _boost && moveCost != null ? Icons.bolt : Icons.check,
+                  height: 46,
+                  onTap: () => _confirm(myKey, me),
+                ),
+              ),
+            ]);
+          }
+
+          return LayoutBuilder(builder: (context, box) {
+            const barH = 54.0, gap = 8.0;
+            final rows = (tiles.length / 2).ceil();
+            final rowH = min(80.0, (box.maxHeight - barH - gap * rows) / rows).clamp(44.0, 80.0);
+            return Column(children: [
+              for (var r = 0; r < rows; r++)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: gap),
+                  child: SizedBox(
+                    height: rowH,
+                    child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                      Expanded(child: tiles[r * 2]),
+                      const SizedBox(width: gap),
+                      Expanded(child: r * 2 + 1 < tiles.length ? tiles[r * 2 + 1] : const SizedBox.shrink()),
+                    ]),
+                  ),
+                ),
+              const Spacer(),
+              SizedBox(height: barH, child: Center(child: bar)),
+            ]);
+          });
         },
       );
     }
 
     if (wide) {
-      // in orizzontale: a sinistra le schede dei combattenti (fisse), a destra le azioni (scorrono)
-      final bottom = MediaQuery.of(context).padding.bottom + 16;
-      return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      // in orizzontale, tutto in una schermata: a sinistra turno, distanza, i due combattenti (la scheda si illumina
+      // quando ha scelto) e il racconto del turno (si apre toccandolo); a destra le azioni
+      final special = over || mine['cloverAsk'] != null || d['catchPending'] is Map;
+      return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         SizedBox(
-          width: min(400.0, MediaQuery.sizeOf(context).width * 0.42),
-          child: SingleChildScrollView(
-            padding: EdgeInsets.only(bottom: bottom),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              header,
-              if (board != null) board,
-              if (!over) _DistanceBar(distance: distance),
-              CombatantStrip(player: opp, colors: oppColors, tag: oppLabel),
-              CombatantStrip(player: mine, colors: myColors, tag: 'Tu', showEnergy: true),
-              log,
+          width: min(380.0, MediaQuery.sizeOf(context).width * 0.4),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Row(children: [
+              if (widget.onHide != null)
+                IconButton(
+                  tooltip: 'Torna al Tavolo (la lotta resta aperta)',
+                  visualDensity: VisualDensity.compact,
+                  icon: const Icon(Icons.arrow_back),
+                  onPressed: widget.onHide,
+                ),
+              Text(over ? 'Lotta finita' : 'Turno ${turn + 1}',
+                  style: TextStyle(color: Pal.ink, fontSize: 16, fontWeight: FontWeight.w800)),
+              if (!over) Expanded(child: _DistanceBar(distance: distance)) else const Spacer(),
             ]),
-          ),
+            if (board != null) board,
+            CombatantStrip(player: opp, colors: oppColors, tag: oppLabel, glow: !over && oppReady),
+            CombatantStrip(player: mine, colors: myColors, tag: 'Tu', showEnergy: true, glow: !over && (mineReady || _sending)),
+            const SizedBox(height: 4),
+            Expanded(child: _LogFold(log: (d['last_turn_log'] ?? '').toString(), turn: turn)),
+          ]),
         ),
-        const SizedBox(width: 16),
-        Expanded(
-          child: SingleChildScrollView(
-            padding: EdgeInsets.only(bottom: bottom),
-            child: choices,
-          ),
-        ),
+        const SizedBox(width: 14),
+        Expanded(child: special ? SingleChildScrollView(child: choices) : choices),
       ]);
     }
 
@@ -635,6 +779,158 @@ class _BattleTabState extends State<BattleTab> {
   }
 }
 
+/// "Fisiche da Vicino, magiche da Lontano" (per la barra in fondo, in orizzontale).
+String _suggestText(String distance) =>
+    distance == kNear ? 'Da Vicino conviene una mossa fisica' : 'Da Lontano conviene una mossa magica';
+
+/// Scheda compatta della lotta in orizzontale (mossa, Difesa, Schiva, Prisma, Oggetti).
+class _CompactTile extends StatelessWidget {
+  final String title, subtitle;
+  final List<Color> colors;
+  final Widget leading;
+  final Widget? trailing;
+  final int? badge;
+  final bool selected, dimmed;
+  final VoidCallback? onTap;
+  const _CompactTile({
+    required this.title,
+    required this.subtitle,
+    required this.colors,
+    required this.leading,
+    this.trailing,
+    this.badge,
+    this.selected = false,
+    this.dimmed = false,
+    this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) => Opacity(
+        opacity: dimmed ? 0.45 : 1,
+        child: Stack(clipBehavior: Clip.none, children: [
+          Positioned.fill(
+            child: Material(
+              color: Colors.transparent,
+              child: InkWell(
+                borderRadius: BorderRadius.circular(16),
+                onTap: onTap,
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 180),
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(colors: [colors.first, lighten(colors.last, 0.15)]),
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: selected ? Colors.white : Colors.transparent, width: 3),
+                    boxShadow: [
+                      if (selected) BoxShadow(color: colors.first.withOpacity(0.6), blurRadius: 14, spreadRadius: 1),
+                    ],
+                  ),
+                  child: Row(children: [
+                    SizedBox(width: 30, child: Center(child: leading)),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text(title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w800)),
+                        Text(subtitle,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(color: Colors.white.withOpacity(0.9), fontSize: 11.5)),
+                      ]),
+                    ),
+                    if (trailing != null) trailing!,
+                  ]),
+                ),
+              ),
+            ),
+          ),
+          if (badge != null)
+            Positioned(
+              right: -4,
+              top: -6,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                decoration: BoxDecoration(
+                  color: badge! > 0 ? Pal.bad : Pal.neutral.first,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: Colors.white, width: 2),
+                ),
+                child: Text('$badge', style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w900)),
+              ),
+            ),
+        ]),
+      );
+}
+
+/// Una riga di stato al posto del Conferma (in orizzontale).
+class _BarNote extends StatelessWidget {
+  final String text;
+  final String? hint;
+  final bool progress;
+  const _BarNote({required this.text, this.hint, this.progress = false});
+
+  @override
+  Widget build(BuildContext context) => Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text(text, textAlign: TextAlign.center, style: TextStyle(color: Pal.ink, fontWeight: FontWeight.w800)),
+        if (hint != null) Text(hint!, textAlign: TextAlign.center, style: TextStyle(color: Pal.sub, fontSize: 12)),
+        if (progress) ...[const SizedBox(height: 6), const LinearProgressIndicator(minHeight: 4)],
+      ]);
+}
+
+/// Il racconto del turno in orizzontale: chiuso mostra la prima riga, toccandolo si apre (e scorre se è lungo).
+class _LogFold extends StatefulWidget {
+  final String log;
+  final int turn;
+  const _LogFold({required this.log, required this.turn});
+  @override
+  State<_LogFold> createState() => _LogFoldState();
+}
+
+class _LogFoldState extends State<_LogFold> {
+  bool _open = false;
+
+  @override
+  Widget build(BuildContext context) {
+    if (widget.log.trim().isEmpty) return const SizedBox.shrink();
+    final first = widget.log.trim().split('\n').first;
+    return Align(
+      alignment: Alignment.topCenter,
+      child: Material(
+        color: Pal.card,
+        borderRadius: BorderRadius.circular(14),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: () => setState(() => _open = !_open),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Row(children: [
+                Text(widget.turn == 0 ? 'INIZIO' : 'TURNO ${widget.turn}',
+                    style: const TextStyle(color: Pal.accent, fontSize: 11, fontWeight: FontWeight.w900, letterSpacing: 1)),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: _open
+                      ? const SizedBox.shrink()
+                      : Text(first, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13)),
+                ),
+                Icon(_open ? Icons.expand_less : Icons.expand_more, color: Pal.sub),
+              ]),
+              if (_open)
+                Flexible(
+                  child: SingleChildScrollView(
+                    child: Text(widget.log.trim(), style: const TextStyle(fontSize: 13, height: 1.4)),
+                  ),
+                ),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// Lotta in orizzontale: schermo più largo che alto (e almeno 600 punti). A sinistra le schede dei combattenti,
 /// a destra le azioni; gli strumenti dietro il bottone Oggetti.
 bool battleWide(BuildContext context) {
@@ -642,35 +938,6 @@ bool battleWide(BuildContext context) {
   return s.width > s.height && s.width >= 600;
 }
 
-/// "Oggetti" con quanti strumenti si possono usare (lotta in orizzontale).
-class _ItemsButton extends StatelessWidget {
-  final int count;
-  final VoidCallback? onTap;
-  const _ItemsButton({required this.count, this.onTap});
-
-  @override
-  Widget build(BuildContext context) => Stack(clipBehavior: Clip.none, children: [
-        DropButton(
-          label: 'Oggetti',
-          leading: Image.asset('assets/images/icons/borsa.png', width: 28, height: 28, color: Colors.white),
-          colors: const [Color(0xFF8D6E63), Color(0xFFBCAAA4)],
-          onTap: onTap,
-        ),
-        Positioned(
-          right: 10,
-          top: -6,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-            decoration: BoxDecoration(
-              color: count > 0 ? Pal.bad : Pal.neutral.first,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: Colors.white, width: 2),
-            ),
-            child: Text('$count', style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w900)),
-          ),
-        ),
-      ]);
-}
 
 // ======================================================================
 //  Widget di supporto
@@ -965,6 +1232,7 @@ class CombatantStrip extends StatelessWidget {
   final List<Color> colors;
   final String tag;
   final bool showEnergy;
+  final bool glow; // ha già scelto l'azione del turno: la scheda si illumina
   final EdgeInsets margin;
   const CombatantStrip({
     super.key,
@@ -972,6 +1240,7 @@ class CombatantStrip extends StatelessWidget {
     required this.colors,
     required this.tag,
     this.showEnergy = false,
+    this.glow = false,
     this.margin = const EdgeInsets.symmetric(vertical: 4),
   });
 
@@ -1021,14 +1290,19 @@ class CombatantStrip extends StatelessWidget {
       if (stato != null) _effect(false, Combatant._statoText(stato), Combatant._statoText(stato)),
       for (final b in buffs) _effect(true, b.split(':').first, b),
     ];
-    return Container(
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 250),
       margin: margin,
       height: height,
       padding: const EdgeInsets.fromLTRB(10, 6, 10, 6),
       decoration: BoxDecoration(
         gradient: LinearGradient(colors: [colors.first, lighten(colors.last, 0.2)]),
         borderRadius: BorderRadius.circular(18),
-        boxShadow: [BoxShadow(color: colors.first.withOpacity(0.3), blurRadius: 10, offset: const Offset(0, 4))],
+        border: Border.all(color: glow ? const Color(0xFFFFF3B0) : Colors.transparent, width: 3),
+        boxShadow: [
+          BoxShadow(color: colors.first.withOpacity(0.3), blurRadius: 10, offset: const Offset(0, 4)),
+          if (glow) const BoxShadow(color: Color(0xCCFFD54F), blurRadius: 18, spreadRadius: 2),
+        ],
       ),
       child: Column(children: [
         Expanded(
@@ -1040,7 +1314,7 @@ class CombatantStrip extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.center,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(tag.toUpperCase(),
+                    Text(glow ? '${tag.toUpperCase()} · HA SCELTO' : tag.toUpperCase(),
                         style: TextStyle(
                             color: Colors.white.withOpacity(0.8),
                             fontSize: 10,

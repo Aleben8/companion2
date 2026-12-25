@@ -126,7 +126,29 @@ class _HomeScreenState extends State<HomeScreen> {
           _tab = HomeTab.map;
         });
       },
+      onHide: () => setState(() => _tab = HomeTab.map),
     );
+
+    // in orizzontale la lotta sta tutta in una schermata: niente barra in alto né menu in basso
+    if (wideBattle) {
+      return Scaffold(
+        body: SafeArea(
+          child: Stack(children: [
+            // i controlli di gioco restano attivi (popup, turni, fasi) ma non si vedono
+            Offstage(
+              child: Column(children: [
+                const GameWatcher(),
+                const TableWatcher(),
+                const TurnBar(),
+                const StatusBanner(),
+                GamePopupsWatcher(onBattle: _openBattle),
+              ]),
+            ),
+            Padding(padding: const EdgeInsets.fromLTRB(14, 6, 14, 8), child: battleTab),
+          ]),
+        ),
+      );
+    }
 
     return Scaffold(
       extendBody: true, // il contenuto scorre sotto il menu (che è di vetro)
@@ -161,7 +183,7 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
           const SliverToBoxAdapter(child: ZoneEventsStrip()),
           // al tavolo la tab Tavolo ha già in cima dove sei e le tue tracce
-          if (!(kTableMode && _tab == HomeTab.map) && !wideBattle) const SliverToBoxAdapter(child: PositionStrip()),
+          if (!(kTableMode && _tab == HomeTab.map)) const SliverToBoxAdapter(child: PositionStrip()),
           // copertina aperta solo in Statistiche: nelle altre sezioni si ritira (animata) come scorrendo
           ValueListenableBuilder<String?>(
             // in battaglia la barra del Pokémon mostra i valori della lotta (più spessa, con buff e debuff)
@@ -178,14 +200,14 @@ class _HomeScreenState extends State<HomeScreen> {
                   color: color,
                   bg: Theme.of(context).scaffoldBackgroundColor,
                   open: open,
-                  battleId: _tab == HomeTab.battle && !wideBattle ? battle : null,
+                  battleId: _tab == HomeTab.battle ? battle : null,
                   me: s.userName!,
                 ),
               ),
             ),
           ),
           // in battaglia: le strisce dei due combattenti restano fisse in alto
-          if (_tab == HomeTab.battle && !wideBattle)
+          if (_tab == HomeTab.battle)
             ValueListenableBuilder<String?>(
               valueListenable: kActiveBattle,
               builder: (context, id, _) => id == null
@@ -203,7 +225,7 @@ class _HomeScreenState extends State<HomeScreen> {
             child: Padding(
               // spazio sotto per non finire coperti dal menu di vetro
               // spazio in fondo = altezza del menu di vetro + margine: l'ultimo contenuto resta visibile
-              padding: EdgeInsets.fromLTRB(16, 8, 16, wideBattle ? 0 : 24 + MediaQuery.of(inner).padding.bottom),
+              padding: EdgeInsets.fromLTRB(16, 8, 16, 24 + MediaQuery.of(inner).padding.bottom),
               child: Column(children: [
                 const GameWatcher(),
                 const TableWatcher(), // turni al tavolo; orologio dei giri e zona GPS dal vivo
@@ -225,7 +247,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 switch (_tab) {
                   HomeTab.stats => _StatsPanel(pk: pk, color: color, onBattle: _openBattle),
                   HomeTab.party => PartyTab(onBattle: _openBattle),
-                  HomeTab.battle => wideBattle ? const SizedBox.shrink() : battleTab,
+                  HomeTab.battle => battleTab,
                   HomeTab.bag => const InventoryTab(),
                   HomeTab.map => kTableMode
                       ? TableTab(onBattle: _openBattle)
@@ -238,12 +260,6 @@ class _HomeScreenState extends State<HomeScreen> {
               ]),
             ),
           ),
-          // in orizzontale la lotta riempie lo spazio che resta: le due colonne scorrono ognuna per conto suo
-          if (wideBattle)
-            SliverFillRemaining(
-              hasScrollBody: true,
-              child: Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: battleTab),
-            ),
         ],
       )),
         // pills di accesso rapido: un velo che le chiude toccando fuori, e le pills sopra il bottone Tavolo
