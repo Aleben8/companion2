@@ -15,6 +15,7 @@ import '../table/hexmap.dart';
 import '../table/phases.dart';
 import '../table/rivals.dart';
 import '../table/sectors.dart';
+import '../table/signs.dart';
 import '../table/type_chart.dart';
 import '../table/titles.dart';
 import '../table/victory.dart';
@@ -197,7 +198,7 @@ class TableService {
     for (final d in (await trapsCol(party).get()).docs) {
       batch.delete(d.reference);
     }
-    for (final name in ['alarms', 'traces', 'trades', 'localsRequests', 'sectorEffects', 'bets', 'dropped', 'gazette', 'chronicle', 'council']) {
+    for (final name in ['alarms', 'traces', 'trades', 'localsRequests', 'sectorEffects', 'bets', 'dropped', 'gazette', 'chronicle', 'council', 'battleMarks']) {
       for (final d in (await PartyService.party(party).collection(name).get()).docs) {
         batch.delete(d.reference);
       }
@@ -278,6 +279,8 @@ class TableService {
           'moveDiscount': FieldValue.delete(),
           'refugeRound': FieldValue.delete(),
           'localsInfo': FieldValue.delete(),
+          'sectorSign': FieldValue.delete(), // segni nel settore: niente frase né fatti già visti della partita di prima
+          'signsSeen': FieldValue.delete(),
           'trappedSkip': 0,
           'actionPenalty': 0,
           // effetti di partite precedenti (i giri ripartono da 1)
@@ -1584,8 +1587,59 @@ class TableService {
     // solitario: un rivale in questo settore ti sfida
     final rival = await RivalService.meet(party, uid);
     if (rival != null) msgs.add(rival);
+    // segni nel settore: la frase nella scheda "La tua posizione" (non un messaggio)
+    try {
+      await sectorSign(party, uid, zone, sector, perception: await perception(uid, me));
+    } catch (e) {
+      debugPrint('segno nel settore: $e');
+    }
     return msgs.isEmpty ? null : msgs.join('\n');
   }
+
+  // ------------------------------------------------------- segni nel settore
+
+  static CollectionReference<Map<String, dynamic>> battleMarks(String party) =>
+      PartyService.party(party).collection('battleMarks');
+
+  static Future<List<Map<String, dynamic>>> _marks(String party) async =>
+      [for (final d in (await battleMarks(party).get()).docs) {...d.data(), 'id': d.id}];
+
+  /// Segni nel settore (segni-settore.md, lib/table/signs.dart): chi entra in [zone]/[sector] può leggere una frase su
+  /// cosa è successo lì da poco. Il risultato va in `Users/{uid}.sectorSign` (o si svuota) e il fatto in `signsSeen`.
+  static Future<Map<String, dynamic>?> sectorSign(String party, String uid, String zone, int sector,
+      {int? perception}) async {
+    final uref = ItemService.userRef(uid);
+    if (!kTableMode) return null;
+    final me = (await uref.get()).data();
+    final traces = [
+      for (final d in (await PartyService.party(party).collection('traces').where('zone', isEqualTo: zone).get()).docs)
+        {...d.data(), 'id': d.id},
+    ];
+    final sign = pickSectorSign(
+      uid: uid,
+      zone: zone,
+      sector: sector,
+      round: TableClock.round,
+      perception: perception ?? await TableService.perception(uid, me),
+      traces: traces,
+      marks: (await _marks(party)).where((m) => m['zone'] == zone).toList(),
+      seen: {for (final f in (me?['signsSeen'] as List?) ?? const []) '$f'},
+    );
+    if (sign == null) {
+      await uref.set({'sectorSign': FieldValue.delete()}, SetOptions(merge: true));
+      return null;
+    }
+    final map = sign.toMap(zone, sector);
+    await uref.set({
+      'sectorSign': map,
+      'signsSeen': FieldValue.arrayUnion([sign.factId]),
+    }, SetOptions(merge: true));
+    return map;
+  }
+
+  /// Il giocatore ha usato il bottone sotto la frase (o un'azione che la sostituisce): la riga sparisce.
+  static Future<void> clearSectorSign(String uid) =>
+      ItemService.userRef(uid).set({'sectorSign': FieldValue.delete()}, SetOptions(merge: true));
 
   // ------------------------------------------------------------- furtività
 
@@ -1837,7 +1891,10 @@ class TableService {
   static Future<void> sendLocals(String party, String uid,
       {required bool success, bool great = false, Map<String, int>? roll}) async {
     final check = await localsCheck(party, uid);
-    final lines = success ? await _localsLines(party, uid, great: great) : const <String>[];
+    final lines = [
+      ...await _localsFight(party, uid, check.zone, success: success, great: great),
+      if (success) ...await _localsLines(party, uid, great: great),
+    ];
     await ItemService.userRef(uid).set({
       // al giocatore si parla di zone, non di settori numerati
       'localsInfo': {
@@ -1926,6 +1983,11 @@ class TableService {
         out.add('👣 ${t['uid']} è partito da qui verso ${zoneSpec('${t['zone']}').name} ($when)');
       }
     }
+    // segni nel settore: la lotta finita qui da poco (senza nomi), e la frase nella scheda sparisce
+    final fights = (await _marks(party)).where((m) => here(m['zone'], m['sector']) && fightCounts(m, uid, round)).toList()
+      ..sort((a, b) => _i(b['round']).compareTo(_i(a['round'])));
+    if (fights.isNotEmpty) out.insert(0, searchFightLine(fights.first, round));
+    await clearSectorSign(uid);
     // Quadrifoglio: si trova solo cercando indizi e tracce
     final clover = await ItemService.tryClover(uid, rnd: _rnd);
     if (clover != null) out.add('🍀 Tra le tracce hai trovato: $clover');
@@ -1950,6 +2012,7 @@ class TableService {
     if (pending.docs.isNotEmpty) throw Exception('Hai già una prova in attesa: aspetta la risposta');
     final check = await localsCheck(party, uid);
     await _spend(party, uid, kLocalsActionCost, kind: ActKind.locals);
+    await clearSectorSign(uid); // segni nel settore: hai seguito le voci
     // PE dell'esplorazione: una volta per zona al giorno, anche se la prova fallisce
     await ProgressService.addXp(uid, kXpExploreQ, exploreKey: 'locals:${(me?['pos'] as Map?)?['zone']}');
     // chi fa domande si fa notare: traccia normale (forza 1)
@@ -2497,6 +2560,25 @@ class TableService {
   /// Il giocatore chiude il messaggio dei locali.
   static Future<void> dismissLocals(String uid) =>
       ItemService.userRef(uid).update({'localsInfo': FieldValue.delete()});
+
+  /// I locali raccontano l'ultima lotta della regione (segni-settore.md 4): anche con la prova fallita confermano
+  /// che c'è stata; riuscita dicono dove e quando, riuscita di 5 o più anche il tipo di uno dei Pokémon. Mai i nomi.
+  static Future<List<String>> _localsFight(String party, String uid, String zone,
+      {required bool success, bool great = false}) async {
+    if (!kTableMode) return const [];
+    final round = TableClock.round;
+    final fights = (await _marks(party)).where((m) => m['zone'] == zone && fightCounts(m, uid, round)).toList()
+      ..sort((a, b) => _i(b['round']).compareTo(_i(a['round'])));
+    if (fights.isEmpty) return const [];
+    final m = fights.first;
+    final types = [for (final t in (m['types'] as List?) ?? const []) '$t'];
+    return [
+      localsFightLine(m, round,
+          success: success,
+          place: TableLayout.title(zone, _i(m['sector'])),
+          type: great && types.isNotEmpty ? types[_rnd.nextInt(types.length)] : null),
+    ];
+  }
 
   static Future<List<String>> _localsLines(String party, String uid, {bool great = false}) async {
     final pos = (await ItemService.userRef(uid).get()).data()?['pos'] as Map?;

@@ -854,6 +854,26 @@ class BattleService {
     // al tavolo una lotta lascia una traccia (anche con la Piuma del silenzio o Svanire): forte quanto l'attacco più
     // forte lanciato, visibile almeno un giorno. Contro un altro giocatore si legge anche contro chi.
     if (!kTableMode || party == null) return;
+    // segni nel settore (segni-settore.md): dove, quando, chi, i tipi e il rumore della lotta finita
+    try {
+      final pos = (await ItemService.userRef(real.first).get()).data()?['pos'] as Map?;
+      if (pos != null) {
+        await PartyService.party(party).collection('battleMarks').doc(battleId).set({
+          'zone': pos['zone'],
+          'sector': _i(pos['sector']),
+          'round': TableClock.round,
+          'uids': real,
+          'types': [
+            for (final k in ['playerA', 'playerB'])
+              for (final f in ['type', 'type2'])
+                if ((data[k] as Map?)?[f] case final String t when t.isNotEmpty) t,
+          ],
+          'noise': max(1, _i(data['noise'])),
+        });
+      }
+    } catch (e) {
+      debugPrint('segno della lotta: $e');
+    }
     final strength = fightTraceStrength(_i(data['maxAtkCat']));
     for (final u in real) {
       final pos = (await ItemService.userRef(u).get()).data()?['pos'] as Map?;
@@ -953,7 +973,12 @@ class BattleService {
     }
 
     if (result.status != 'in_progress') {
-      await _fightOver(battleId, {...data, 'maxAtkCat': result.updates['maxAtkCat'], 'winnerUid': result.winnerUid});
+      await _fightOver(battleId, {
+        ...data,
+        'maxAtkCat': result.updates['maxAtkCat'],
+        'winnerUid': result.winnerUid,
+        if (result.updates['noise'] != null) 'noise': result.updates['noise'],
+      });
     }
 
     // Sconfitta: il Pokémon perdente è esausto per qualche minuto (al tavolo: rifugio e una fase da fermo).

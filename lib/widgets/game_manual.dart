@@ -4,6 +4,7 @@ import '../constants.dart';
 import '../abilities.dart';
 import '../gyms.dart';
 import '../items.dart';
+import '../table/signs.dart';
 import '../table/votes.dart';
 import '../table/type_chart.dart';
 import '../mode.dart';
@@ -248,7 +249,14 @@ final List<(String, List<String>)> _sections = [
       'Cerca tracce (1 azione): chi è passato di qui. Le tracce vecchie, lasciate da chi ha nascosto i tuoi indizi, le vedi '
           'solo tu.',
       'Parla con i locali (1 azione): tiri il dado al tavolo; se superi la CD ti raccontano chi è passato, gli eventi in '
-          'arrivo e se hanno visto il simbolo dei tuoi indizi in zona.',
+          'arrivo e se hanno visto il simbolo dei tuoi indizi in zona. Parlano anche dell’ultima battaglia della '
+          'regione: se fallisci confermano solo che c’è stata, se riesci dicono dove e quando, di 5 o più anche il tipo di '
+          'uno dei Pokémon. Mai chi ha combattuto.',
+      'Segni nel settore: entrando, nella scheda "La tua posizione" può comparire una frase su cosa è successo lì nell’ultimo '
+          'giorno: scompiglio (una lotta qui), impronte (un altro giocatore è passato: le evidenti le notano tutti, le '
+          'chiare con Percezione $kSignPerClear, le deboli con $kSignPerFaint; la Lente aiuta) o voci (una lotta altrove nella '
+          'regione). Sotto c’è il bottone per saperne di più: Cerca tracce o Parla con i locali. Lo stesso fatto non te lo '
+          'ripete, e i tuoi non contano.',
       'Lasciare uno strumento: dalla Borsa (scheda dello strumento) lo lasci nel settore dove sei, senza spendere azioni. '
           'Chi ci cerca o scava lo trova al 50% (prima del tiro normale), o lo nota entrando con la Percezione. Tu lo '
           'riprendi dalla Borsa quando sei lì. Sparisce a "Nuova partita".',

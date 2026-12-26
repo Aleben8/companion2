@@ -33,6 +33,8 @@ import 'dropped_sheet.dart';
 import 'shop_sheet.dart';
 import 'table_sheets.dart';
 import '../theme.dart';
+import '../table/signs.dart';
+import '../widgets/sector_sign.dart';
 import '../widgets/wild_popup.dart' show WildPopupCard;
 import '../widgets/phase_transition.dart';
 import '../widgets/council_view.dart';
@@ -959,7 +961,7 @@ class _TableTabState extends State<TableTab> {
       if (locals != null) _localsCard(locals, me),
       _localsRequests(),
       CouncilBanner(state: st), // Consiglio della Gilda: l'effetto di oggi
-      _placeHeader(pos, st, me),
+      _placeHeader(pos, st, me, user),
       const SizedBox(height: 18),
       if (kTableTurns)
         (st['order'] is List ? _turnCard(st, me) : const SizedBox.shrink())
@@ -1002,7 +1004,7 @@ class _TableTabState extends State<TableTab> {
   }
 
   /// In cima: la regione, il posto in cui sei e le tue tracce qui. Toccandola: regole del settore e tracce nella zona.
-  Widget _placeHeader(Map? pos, Map<String, dynamic> st, String me) {
+  Widget _placeHeader(Map? pos, Map<String, dynamic> st, String me, [Map<String, dynamic>? user]) {
     if (pos == null) {
       return Container(
         margin: const EdgeInsets.only(top: 10),
@@ -1064,6 +1066,8 @@ class _TableTabState extends State<TableTab> {
                   ? 'Settore $sector'
                   : 'Settore $sector · giorno ${dayOf(round)}, ${phaseName(round).toLowerCase()}',
               style: soft),
+          // segni nel settore: cosa è successo qui da poco, con il bottone dell'azione che porta alla risposta
+          if (_signRow(pos, st, me, user) case final Widget row) row,
           const SizedBox(height: 10),
           Text('Le tue tracce qui', style: soft.copyWith(fontSize: 13, color: Colors.white)),
           const SizedBox(height: 4),
@@ -1072,6 +1076,47 @@ class _TableTabState extends State<TableTab> {
       ),
     );
   }
+
+  /// La riga del segno nel settore (segni-settore.md), se il giocatore è ancora dove l'ha letto.
+  Widget? _signRow(Map pos, Map<String, dynamic> st, String me, Map<String, dynamic>? user) {
+    final sign = user?['sectorSign'] as Map?;
+    if (!signStillHere(sign, pos)) return null;
+    final kind = signKindOf(sign!['kind']);
+    if (kind == null) return null;
+    final pending = user?['wildEncounter'] is Map || user?['spotted'] is Map;
+    final act = kind == SignKind.voci ? ActKind.locals : ActKind.tracks;
+    final block = pending ? 'Prima risolvi quello che ti è successo' : tableBlock(st, user, me, act);
+    return SectorSignRow(
+      key: ValueKey(sign['factId']),
+      kind: kind,
+      text: signText(kind, '${pos['zone']}', _i(sign['strength'])),
+      block: block,
+      busy: _busy,
+      onTap: () => kind == SignKind.voci ? _signLocals(me) : _signTracks(me),
+    );
+  }
+
+  Future<void> _signTracks(String me) => _run(() async {
+        final lines = await TableService.searchTracks(_party!, me);
+        if (!mounted) return;
+        await showDialog<void>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: Text(lines.isEmpty ? 'Nessuna traccia qui' : 'Tracce nel tuo settore'),
+            content: lines.isEmpty
+                ? const Text('Non si vedono tracce recenti di altri giocatori.')
+                : Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    for (final l in lines) Padding(padding: const EdgeInsets.only(bottom: 6), child: Text(l)),
+                  ]),
+            actions: [FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('Ok'))],
+          ),
+        );
+      });
+
+  Future<void> _signLocals(String me) => _run(() async {
+        final msg = await TableService.requestLocals(_party!, me);
+        if (mounted) snack(context, msg);
+      });
 
   /// Dettagli del posto: regole del settore, emporio più vicino e le tue tracce nella zona.
   Future<void> _placeInfo(Map pos, Map<String, dynamic> st, String me) {

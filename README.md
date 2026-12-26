@@ -279,10 +279,29 @@ Tavolo): non puoi muoverti né cercare finché non decidi. **Decidi tu per primo
   viene spostato resta nel settore di partenza (nel nuovo resta la traccia normale di chi l'ha spostato); se un altro lo prende,
   resta e la Lente di ricerca dice che l'indizio non c'è più. Dati: `Party/{codice}/traces` con `old: true`, `clueId`, `to`, `symbol`,
   zona e settore; si creano alla chiusura del piazzamento e si cancellano a ogni nuova partita.
+- **Segni nel settore** (`segni-settore.md`, `lib/table/signs.dart`, solo al tavolo). Entrando in un settore
+  (`TableService.sectorSign`, alla fine di `moveTo`) può comparire **una riga nella scheda "La tua posizione"**, sotto il
+  nome del settore, con icona, frase e bottone (`SectorSignRow`, dissolvenza breve; non è un popup). Una sola frase per
+  ingresso, la prima in quest'ordine:
+  - **Scompiglio**: una lotta finita in questo settore → **Cerca tracce**;
+  - **Impronte**: la traccia più forte di un altro giocatore in questo settore (non di lotta) che noti: evidente tutti,
+    chiara con Percezione **6**, debole con **10** (`kSignPerClear`, `kSignPerFaint`; la Lente di ricerca +3 vale) → **Cerca tracce**;
+  - **Voci**: una lotta in un altro settore della stessa regione → **Parla con i locali**.
+  Contano i fatti della fase in corso e delle 3 prima (`kSignRounds` = 4, un giorno); le lotte con rumore **2 o più**
+  (selvatici, capipalestra, leggendario e fughe compresi); mai i propri fatti né le tracce vecchie degli indizi; chi
+  non lascia tracce (Piuma del silenzio, Correnti ascensionali) non lascia impronte. La frase non ha mai nomi, luoghi
+  o numeri; la vede solo chi entra, resta finché non lasci il settore o usi il bottone (Cerca tracce o Parla con i
+  locali la tolgono). Lo stesso fatto non si ripete: `Users/{uid}.signsSeen` (id `m:`/`t:`/`v:` + documento). Dati:
+  `Users/{uid}.sectorSign` = `{kind, strength?, factId, zone, sector}`; alla fine di ogni lotta
+  `Party/{codice}/battleMarks/{battleId}` = `{zone, sector, round, uids, types, noise}` (`BattleService._fightOver`).
+  `sectorSign`, `signsSeen` e `battleMarks` si cancellano a "Nuova partita". Testi per regione in `kSignTexts`.
+  *Cerca tracce* aggiunge "⚔️ Qui si è combattuto stamattina" (e ": è stato uno scontro violento" con rumore 3).
 - **Parla con i locali** (Esplorazione, 1 azione, in **qualsiasi** settore). La CD dipende dal settore (`kLocalsBaseCd` più
   cittadino −2, rifugio −1, selvaggio 0, impervio +2, passaggio 0); il tiro si fa al tavolo e l'approvatore di turno risponde
   **No**, **Sì** o **Sì, di 5 o più**. Il racconto dei locali lo vede **solo il giocatore**, in una scheda nella sua tab
-  Tavolo: chi è passato nella zona di recente con la forza della traccia, gli eventi in arrivo e, sugli indizi (nascosti prima
+  Tavolo: l'ultima battaglia della regione nell'ultimo giorno (`_localsFight`: con la prova fallita "Sì, c'è stata una
+  battaglia, ma non so dirti dove"; riuscita anche settore e fase; di 5 o più anche il tipo di uno dei Pokémon; mai i
+  nomi, a chiunque chieda), chi è passato nella zona di recente con la forza della traccia, gli eventi in arrivo e, sugli indizi (nascosti prima
   dell'inizio, quindi i locali ricordano chi è passato): per ogni indizio **destinato a te** nascosto nella zona "Qualche giorno
   fa ho visto qualcuno con il simbolo ▲ da queste parti" (con **5 o più** sopra la CD anche il tipo di settore: "si è fermato
   vicino a un settore rifugio"; se è stato spostato, "… e poi ho visto ■ portarlo via"), altrimenti "Non ho visto nessuno di
