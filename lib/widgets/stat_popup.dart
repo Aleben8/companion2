@@ -131,6 +131,58 @@ List<StatPhase> xpPhases(int xp0, int xp1) {
   return out;
 }
 
+const Color kTitleBarColor = Color(0xFFD08A00);
+
+/// Un obiettivo (titolo o missione) che avanza: la barra va da [from] a [to] (0..1); sotto il valore di prima e, a
+/// barra piena, quello nuovo ("3/4 medaglie"). Se è [completed], dopo arriva "Titolo completato!" (o "Missione
+/// completata!") con la barra piena.
+List<StatPhase> titlePhases({
+  required String name,
+  required double from,
+  required double to,
+  required String oldLabel,
+  required String newLabel,
+  required bool completed,
+  bool mission = false,
+}) =>
+    [
+      [
+        StatBar(
+            title: name,
+            color: kTitleBarColor,
+            from: from,
+            to: completed ? 1 : to,
+            max: 1,
+            label: (v) => v >= (completed ? 1 : to) - 1e-9 ? newLabel : oldLabel),
+      ],
+      if (completed)
+        [
+          StatBar(
+              title: mission ? 'Missione completata!' : 'Titolo completato!',
+              color: kTitleBarColor,
+              from: 1,
+              to: 1,
+              max: 1,
+              label: (_) => name),
+        ],
+    ];
+
+/// Come [showStatPopup], ma aspetta che non ci siano lotte in corso né altri popup aperti sopra [context].
+void showStatPopupWhenFree(BuildContext context, List<StatPhase> phases) {
+  if (phases.isEmpty) return;
+  void attempt() {
+    if (!context.mounted) return;
+    final route = ModalRoute.of(context);
+    if (kActiveBattle.value != null || (route != null && !route.isCurrent)) {
+      Timer(const Duration(milliseconds: 700), attempt);
+      return;
+    }
+    showStatPopup(context, phases);
+  }
+
+  attempt();
+}
+
 /// Mostra il popup: le fasi una dopo l'altra, poi resta [kStatPopupHold] e si chiude.
 Future<void> showStatPopup(BuildContext context, List<StatPhase> phases) {
   if (phases.isEmpty) return Future.value();

@@ -66,6 +66,25 @@ void main() {
     test('nessun PE in più: nessuna fase', () => expect(xpPhases(8, 8), isEmpty));
   });
 
+  group('titlePhases', () {
+    test('un obiettivo che avanza: una barra, il valore nuovo a barra piena', () {
+      final p = titlePhases(name: 'Campione', from: 0.25, to: 0.5, oldLabel: '1/4 medaglie', newLabel: '2/4 medaglie', completed: false);
+      final b = p.single.single;
+      expect(b.title, 'Campione');
+      expect(b.label(0.3), '1/4 medaglie');
+      expect(b.label(0.5), '2/4 medaglie');
+    });
+    test('completato: barra fino in fondo, poi "Titolo completato!"', () {
+      final p = titlePhases(name: 'Campione', from: 0.75, to: 1, oldLabel: '3/4', newLabel: '4/4', completed: true);
+      expect(p.map((f) => f.single.title), ['Campione', 'Titolo completato!']);
+      expect(p.last.single.label(1), 'Campione');
+    });
+    test('la missione: "Missione completata!"', () {
+      final p = titlePhases(name: 'Trova e sconfiggi', from: 0.5, to: 1, oldLabel: '1/2', newLabel: '2/2', completed: true, mission: true);
+      expect(p.last.single.title, 'Missione completata!');
+    });
+  });
+
   for (final w in [320.0, 400.0, 800.0]) {
     testWidgets('il popup sta nello schermo largo $w (due barre, poi si chiude da solo)', (t) async {
       t.view.physicalSize = Size(w, 640);
@@ -77,6 +96,8 @@ void main() {
           body: Center(
             child: StatPopupCard(
               phases: [
+                ...titlePhases(
+                    name: 'Cacciatore di leggende', from: 0, to: 1, oldLabel: '0/1', newLabel: '1/1', completed: true),
                 ...xpPhases(4 * 10, 4 * 14),
                 recoveryPhase(pk(hp: 3, en: 1), pk(hp: 30, en: 15))!,
               ],
@@ -85,7 +106,7 @@ void main() {
           ),
         ),
       ));
-      for (var i = 0; i < 40; i++) {
+      for (var i = 0; i < 70; i++) {
         await t.pump(const Duration(milliseconds: 100));
         expect(t.takeException(), isNull);
       }

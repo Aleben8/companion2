@@ -14,6 +14,7 @@ import '../table/phases.dart';
 import '../table/titles.dart';
 import '../theme.dart';
 import 'drop.dart';
+import 'stat_popup.dart';
 
 /// "I tuoi titoli" (pilot-2.md, sezione 0): l'icona con il trofeo nella barra in alto (come la spilla) che apre la scheda. I tuoi 2 titoli segreti con
 /// l'avanzamento; sotto, degli altri si vede solo quanti titoli hanno completato e quelli svelati (vincendo in PvP).
@@ -88,7 +89,11 @@ class _TitlesCardState extends State<TitlesCard> {
     final days = (st['gameDays'] as num?)?.toInt();
     final day = dayOf((st['round'] as num?)?.toInt() ?? 1);
     final others = [for (final p in players.keys) if (p != me) p]..sort();
-    if (widget.pin) return _pinIcon(done.length, prog.length);
+    if (widget.pin) {
+      // solo con tutti i dati arrivati (altrimenti l'avanzamento sembra salire da 0)
+      if (ps != null && us != null && cs != null) _track('$party/$me/${st['startedAt']}', prog);
+      return _pinIcon(done.length, prog.length);
+    }
     return DropCard(
       colors: _colors,
       label: 'I tuoi obiettivi · ${done.length}/${prog.length}',
@@ -116,6 +121,39 @@ class _TitlesCardState extends State<TitlesCard> {
         ],
       ]),
     );
+  }
+
+  /// L'avanzamento già visto di ogni obiettivo (partita/giocatore/titolo): resta anche se l'icona si smonta (lotta a
+  /// tutto schermo), così al ritorno arriva il popup di quello che è cambiato. Conta solo il massimo raggiunto: le
+  /// monete che scendono e risalgono (Magnate) non ripetono il popup.
+  static final Map<String, ({double ratio, String label, bool done})> _seen = {};
+
+  /// Un obiettivo è avanzato (o completato): popup a barra, come PS, energie e PE.
+  void _track(String game, List<TitleProgress> prog) {
+    final phases = <StatPhase>[];
+    for (final t in prog) {
+      final k = '$game/${t.def.key}';
+      final old = _seen[k];
+      if (old == null) {
+        _seen[k] = (ratio: t.ratio, label: t.label, done: t.done); // il primo sguardo è la base
+        continue;
+      }
+      if (old.done || !(t.ratio > old.ratio + 1e-9 || t.done)) continue;
+      phases.addAll(titlePhases(
+        name: t.def.name,
+        from: old.ratio,
+        to: t.ratio,
+        oldLabel: old.label,
+        newLabel: t.label,
+        completed: t.done,
+        mission: t.def.key == TitleKey.caccia,
+      ));
+      _seen[k] = (ratio: t.ratio, label: t.label, done: t.done);
+    }
+    if (phases.isEmpty) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) showStatPopupWhenFree(context, phases);
+    });
   }
 
   /// Icona nella barra in alto: trofeo dorato con quanti obiettivi hai completato.
