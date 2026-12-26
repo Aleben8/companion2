@@ -697,7 +697,7 @@ class _StatsPanel extends StatelessWidget {
             ),
             if (v > 0)
               Positioned(
-                left: (w - 8).clamp(0.0, cons.maxWidth - 16).toDouble(),
+                left: (w - 8).clamp(0.0, cons.maxWidth < 16 ? 0.0 : cons.maxWidth - 16).toDouble(), // larghezza < 16 (durante un'animazione): niente errore
                 top: 0,
                 child: Container(
                   width: 16,
