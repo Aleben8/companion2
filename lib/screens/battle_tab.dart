@@ -1,4 +1,4 @@
-import 'dart:math' show min;
+import 'dart:math' show max, min, pi;
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
@@ -569,122 +569,162 @@ class _BattleTabState extends State<BattleTab> {
                 ),
               );
 
-          final tiles = <Widget>[
-            for (final e in moves.entries)
-              Builder(builder: (_) {
-                final dmg = (e.value['Dmg'] as num?)?.round() ?? 1;
-                final cost = energyCostForDmg(dmg);
-                final act = e.value['MoveTypo'] == 'Speciale' ? 'attackSpec' : 'attack';
-                final type = cap((e.value['MoveType'] ?? 'Normale').toString());
-                final fam = familyOfType(type);
-                final sel = isSel(act, e.key);
-                final noEnergy = energy < cost;
-                final suggested = (act == 'attackSpec') == (distance != kNear);
-                return _CompactTile(
-                  title: (e.value['MoveName'] ?? e.key).toString(),
-                  subtitle: '${act == 'attackSpec' ? 'Magica' : 'Fisica'} · danno $dmg${suggested ? ' · suggerita' : ''}',
-                  colors: typeColors(type),
-                  leading: fam != null ? FamilyIcon(fam, size: 26) : TypeIcon(type, size: 26),
-                  trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                    EnergyGlyph(height: 14, color: Colors.white),
-                    const SizedBox(width: 2),
-                    Text('$cost', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900)),
-                  ]),
-                  selected: sel,
-                  dimmed: (locked && !sel) || noEnergy,
-                  onTap: locked
-                      ? null
-                      : () => noEnergy ? snack(context, 'Energia insufficiente (hai $energy, servono $cost)') : _select(act, move: e.key),
-                );
-              }),
-            _CompactTile(
-              title: 'Difesa',
-              subtitle: 'Danno dimezzato, +3 energie',
-              colors: const [Color(0xFF5BC236), Color(0xFFA6E08C)],
-              leading: const Icon(Icons.shield, color: Colors.white, size: 24),
-              selected: isSel('defense'),
-              dimmed: locked && !isSel('defense'),
-              onTap: locked ? null : () => _select('defense'),
-            ),
-            _CompactTile(
-              title: 'Schiva',
-              subtitle: 'Evita i colpi non imbloccabili, +$kDodgeEnergy energia',
-              colors: const [Color(0xFF757575), Color(0xFFBDBDBD)],
-              leading: const Icon(Icons.speed, color: Colors.white, size: 24),
-              selected: isSel('dodge'),
-              dimmed: locked && !isSel('dodge'),
-              onTap: locked ? null : () => _select('dodge'),
-            ),
-            if (d['wild'] == true && (inv[ItemId.pokeball.name] ?? 0) > 0 && ((opp['current_hp'] as num?)?.round() ?? 0) > 0)
-              _CompactTile(
-                title: 'Prisma ×${inv[ItemId.pokeball.name]}',
-                subtitle: 'Cattura con d20 ≥ ${catchCd(opp)}',
-                colors: itemDef(ItemId.pokeball).colors,
-                leading: ItemImage(itemDef(ItemId.pokeball), size: 28),
-                selected: isSel('item', ItemId.pokeball.name),
-                dimmed: locked && !isSel('item', ItemId.pokeball.name),
-                onTap: locked ? null : () => _select('item', move: ItemId.pokeball.name),
-              ),
-            _CompactTile(
-              title: pickedItem != null ? itemDef(pickedItem).name : 'Oggetti',
-              subtitle: pickedItem != null ? 'Tocca per cambiare strumento' : 'Strumenti e Cristallo di fumo',
-              colors: const [Color(0xFF8D6E63), Color(0xFFBCAAA4)],
-              leading: pickedItem != null
-                  ? ItemImage(itemDef(pickedItem), size: 28)
-                  : Image.asset('assets/images/icons/borsa.png', width: 26, height: 26, color: Colors.white),
-              badge: count,
-              selected: pickedItem != null,
-              dimmed: locked && pickedItem == null,
-              onTap: locked ? null : openItems,
-            ),
-          ];
+          // le scelte possibili: in griglia finché non scegli; poi la scelta si apre al centro e le altre diventano
+          // rombi con la sola icona sul lato
+          final opts = <_WideOpt>[];
+          for (final e in moves.entries) {
+            final dmg = (e.value['Dmg'] as num?)?.round() ?? 1;
+            final cost = energyCostForDmg(dmg);
+            final act = e.value['MoveTypo'] == 'Speciale' ? 'attackSpec' : 'attack';
+            final type = cap((e.value['MoveType'] ?? 'Normale').toString());
+            final fam = familyOfType(type);
+            final noEnergy = energy < cost;
+            final suggested = (act == 'attackSpec') == (distance != kNear);
+            final effect = e.value['AltEffect'] as String?;
+            final perc = (e.value['AltStatusPerc'] as num?)?.toDouble() ?? 0;
+            opts.add(_WideOpt(
+              selected: isSel(act, e.key),
+              title: (e.value['MoveName'] ?? e.key).toString(),
+              subtitle: '${act == 'attackSpec' ? 'Magica' : 'Fisica'} · danno $dmg${suggested ? ' · suggerita' : ''}',
+              colors: typeColors(type),
+              icon: fam != null ? FamilyIcon(fam, size: 26) : TypeIcon(type, size: 26),
+              trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                EnergyGlyph(height: 14, color: Colors.white),
+                const SizedBox(width: 2),
+                Text('$cost', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900)),
+              ]),
+              dimmed: noEnergy,
+              moveCost: cost,
+              details: [
+                Wrap(spacing: 6, runSpacing: 6, children: [
+                  InfoChip(type, color: Colors.white),
+                  InfoChip('Danno $dmg', color: Colors.white),
+                  InfoChip(act == 'attackSpec' ? 'Magica' : 'Fisica', color: Colors.white),
+                  if (suggested) const InfoChip('Suggerita', color: Colors.white),
+                  InfoChip('$cost', color: Colors.white, leading: EnergyGlyph(height: 14, color: Colors.white)),
+                ]),
+                const SizedBox(height: 8),
+                Text(
+                  act == 'attackSpec'
+                      ? 'Mossa magica: rende di più da Lontano.'
+                      : 'Mossa fisica: rende di più da Vicino.',
+                  style: const TextStyle(color: Colors.white, fontSize: 13),
+                ),
+                if (effect != null)
+                  Text(
+                    'Effetto: $effect · probabilità ${(perc * 100).round()}%'
+                    '${e.value['targetStat'] != null ? ' · ${e.value['targetStat']}' : ''}',
+                    style: const TextStyle(color: Colors.white, fontSize: 13),
+                  ),
+              ],
+              onTap: () => noEnergy ? snack(context, 'Energia insufficiente (hai $energy, servono $cost)') : _select(act, move: e.key),
+            ));
+          }
+          opts.add(_WideOpt(
+            selected: isSel('defense'),
+            title: 'Difesa',
+            subtitle: 'Danno dimezzato, +3 energie',
+            colors: const [Color(0xFF5BC236), Color(0xFFA6E08C)],
+            icon: const Icon(Icons.shield, color: Colors.white, size: 24),
+            details: const [
+              Text('Questo turno prendi metà del danno e recuperi 3 energie.', style: TextStyle(color: Colors.white, fontSize: 13)),
+            ],
+            onTap: () => _select('defense'),
+          ));
+          opts.add(_WideOpt(
+            selected: isSel('dodge'),
+            title: 'Schiva',
+            subtitle: 'Evita i colpi non imbloccabili, +$kDodgeEnergy energia',
+            colors: const [Color(0xFF757575), Color(0xFFBDBDBD)],
+            icon: const Icon(Icons.speed, color: Colors.white, size: 24),
+            details: [
+              Text('Eviti i colpi che non sono imbloccabili e recuperi $kDodgeEnergy energia. Se riesce, scegli la distanza:',
+                  style: const TextStyle(color: Colors.white, fontSize: 13)),
+              const SizedBox(height: 6),
+              Wrap(spacing: 6, runSpacing: 6, children: [
+                for (final o in const [('away', 'Allontanati'), ('closer', 'Avvicinati'), ('stay', 'Resta')])
+                  ChoiceChip(
+                    label: Text(o.$2),
+                    selected: (mineReady ? '${mine['dodge_move'] ?? 'stay'}' : _dodgeMove) == o.$1,
+                    onSelected: locked ? null : (_) => setState(() => _dodgeMove = o.$1),
+                  ),
+              ]),
+            ],
+            onTap: () => _select('dodge'),
+          ));
+          if (d['wild'] == true && (inv[ItemId.pokeball.name] ?? 0) > 0 && ((opp['current_hp'] as num?)?.round() ?? 0) > 0) {
+            opts.add(_WideOpt(
+              selected: isSel('item', ItemId.pokeball.name),
+              title: 'Prisma ×${inv[ItemId.pokeball.name]}',
+              subtitle: 'Cattura con d20 ≥ ${catchCd(opp)}',
+              colors: itemDef(ItemId.pokeball).colors,
+              icon: ItemImage(itemDef(ItemId.pokeball), size: 28),
+              details: [
+                Text(
+                    'Cattura con d20 ≥ ${catchCd(opp)} (i suoi PS attuali). Se fallisce il Prisma è perso e il selvatico agisce.',
+                    style: const TextStyle(color: Colors.white, fontSize: 13)),
+              ],
+              onTap: () => _select('item', move: ItemId.pokeball.name),
+            ));
+          }
+          // Oggetti: apre il pannello; lo strumento scelto lì si apre al centro come le altre scelte
+          opts.add(_WideOpt(
+            selected: pickedItem != null,
+            title: pickedItem != null ? itemDef(pickedItem).name : 'Oggetti',
+            subtitle: pickedItem != null ? 'Tocca il rombo della borsa per cambiarlo' : 'Strumenti e Cristallo di fumo',
+            colors: pickedItem != null ? itemDef(pickedItem).colors : const [Color(0xFF8D6E63), Color(0xFFBCAAA4)],
+            icon: Image.asset('assets/images/icons/borsa.png', width: 26, height: 26, color: Colors.white),
+            badge: count,
+            details: [
+              if (pickedItem != null)
+                Text(
+                    switch (pickedItem) {
+                      ItemId.pozione => '+$kPotionHeal PS. Usarla richiede il turno.',
+                      ItemId.superPozione => '+$kSuperPotionHeal PS. Usarla richiede il turno.',
+                      ItemId.elisir => '+$kEnergyElixir energie. Usarlo richiede il turno.',
+                      _ => 'Rimuove DOT e malus. Usarlo richiede il turno.',
+                    },
+                    style: const TextStyle(color: Colors.white, fontSize: 13)),
+            ],
+            onTap: openItems,
+          ));
 
-          // la barra in fondo: Conferma (con boost o direzione della Schiva) o lo stato della scelta
-          final selMove = (chosenAction == 'attack' || chosenAction == 'attackSpec') ? moves[chosenMove] : null;
-          final moveCost = selMove == null ? null : energyCostForDmg((selMove['Dmg'] as num?)?.round() ?? 1);
+          // la barra in fondo alla scheda aperta: boost, Conferma o lo stato della scelta
+          final sel = opts.where((o) => o.selected).firstOrNull;
           final Widget bar;
           if (resolving) {
-            bar = const _BarNote(text: '⚔️  Risoluzione del turno…', progress: true);
+            bar = const _BarNote(text: '⚔️  Risoluzione del turno…', progress: true, light: true);
           } else if (locked) {
             bar = _BarNote(
                 text: '${_sending && !mineReady ? 'Invio della scelta…' : 'Scelta inviata'} · '
                     '${oppReady ? '$oppLabel ha scelto' : '$oppLabel sta ancora scegliendo…'}',
-                progress: true);
-          } else if (chosenAction == null) {
-            bar = _BarNote(text: 'Scegli una mossa o un’azione, poi conferma', hint: _suggestText(distance));
+                progress: true,
+                light: true);
           } else {
-            final boostWhy = moveCost == null
+            final mc = sel?.moveCost;
+            final boostWhy = mc == null
                 ? null
                 : boostUsed
-                    ? 'già usato'
-                    : energy < moveCost * kBoostCostFactor
-                        ? 'servono ${moveCost * kBoostCostFactor}'
+                    ? 'già usato in questa lotta'
+                    : energy < mc * kBoostCostFactor
+                        ? 'servono ${mc * kBoostCostFactor} energie'
                         : null;
             bar = Row(children: [
-              if (moveCost != null)
+              if (mc != null)
                 Padding(
                   padding: const EdgeInsets.only(right: 8),
                   child: FilterChip(
                     avatar: Icon(Icons.bolt, size: 18, color: _boost ? Pal.warn : Pal.sub),
-                    label: Text(boostWhy == null ? 'Boost ×$kBoostDamageFactor (${moveCost * kBoostCostFactor})' : 'Boost: $boostWhy'),
+                    label: Text(boostWhy == null ? 'Boost ×$kBoostDamageFactor (${mc * kBoostCostFactor})' : 'Boost: $boostWhy'),
                     selected: _boost && boostWhy == null,
                     onSelected: boostWhy == null ? (v) => setState(() => _boost = v) : null,
                   ),
                 ),
-              if (chosenAction == 'dodge')
-                for (final o in const [('away', 'Via'), ('closer', 'Vicino'), ('stay', 'Resta')])
-                  Padding(
-                    padding: const EdgeInsets.only(right: 6),
-                    child: ChoiceChip(
-                      label: Text(o.$2),
-                      selected: _dodgeMove == o.$1,
-                      onSelected: (_) => setState(() => _dodgeMove = o.$1),
-                    ),
-                  ),
               Expanded(
                 child: DropButton(
-                  label: _boost && moveCost != null ? 'Conferma ×$kBoostDamageFactor' : 'Conferma',
-                  icon: _boost && moveCost != null ? Icons.bolt : Icons.check,
+                  label: _boost && mc != null ? 'Conferma ×$kBoostDamageFactor' : 'Conferma',
+                  icon: _boost && mc != null ? Icons.bolt : Icons.check,
+                  colors: const [Color(0xFF2B2B3A), Color(0xFF55556A)],
                   height: 46,
                   onTap: () => _confirm(myKey, me),
                 ),
@@ -693,24 +733,85 @@ class _BattleTabState extends State<BattleTab> {
           }
 
           return LayoutBuilder(builder: (context, box) {
-            const barH = 54.0, gap = 8.0;
-            final rows = (tiles.length / 2).ceil();
-            final rowH = min(80.0, (box.maxHeight - barH - gap * rows) / rows).clamp(44.0, 80.0);
-            return Column(children: [
-              for (var r = 0; r < rows; r++)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: gap),
-                  child: SizedBox(
-                    height: rowH,
-                    child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                      Expanded(child: tiles[r * 2]),
-                      const SizedBox(width: gap),
-                      Expanded(child: r * 2 + 1 < tiles.length ? tiles[r * 2 + 1] : const SizedBox.shrink()),
-                    ]),
+            const gap = 8.0;
+            if (sel == null) {
+              // nessuna scelta: tutte le schede in griglia, sotto il suggerimento
+              const noteH = 44.0;
+              final rows = (opts.length / 2).ceil();
+              final rowH = min(80.0, (box.maxHeight - noteH - gap * rows) / rows).clamp(40.0, 80.0);
+              Widget tile(_WideOpt o) => _CompactTile(
+                    title: o.title,
+                    subtitle: o.subtitle,
+                    colors: o.colors,
+                    leading: o.icon,
+                    trailing: o.trailing,
+                    badge: o.badge,
+                    dimmed: locked || o.dimmed,
+                    onTap: locked ? null : o.onTap,
+                  );
+              return Column(children: [
+                for (var r = 0; r < rows; r++)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: gap),
+                    child: SizedBox(
+                      height: rowH,
+                      child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                        Expanded(child: tile(opts[r * 2])),
+                        const SizedBox(width: gap),
+                        Expanded(child: r * 2 + 1 < opts.length ? tile(opts[r * 2 + 1]) : const SizedBox.shrink()),
+                      ]),
+                    ),
+                  ),
+                const Spacer(),
+                SizedBox(
+                  height: noteH,
+                  child: Center(
+                    child: locked
+                        ? bar
+                        : _BarNote(text: 'Scegli una mossa o un’azione', hint: _suggestText(distance)),
                   ),
                 ),
-              const Spacer(),
-              SizedBox(height: barH, child: Center(child: bar)),
+              ]);
+            }
+            // scelta fatta: al centro la scheda aperta, a lato le altre come rombi
+            final others = [for (final o in opts) if (!identical(o, sel)) o];
+            final slot = (box.maxHeight / max(1, others.length)).clamp(30.0, 72.0);
+            final dia = (slot / 1.5).clamp(22.0, 44.0);
+            return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Expanded(
+                child: _ChoiceCard(
+                  opt: sel,
+                  bar: bar,
+                  onClose: locked
+                      ? null
+                      : () => setState(() {
+                            _selAction = null;
+                            _selMove = null;
+                            _boost = false;
+                          }),
+                ),
+              ),
+              const SizedBox(width: 10),
+              SizedBox(
+                width: dia * 1.5,
+                child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                  for (final o in others)
+                    SizedBox(
+                      height: slot,
+                      child: Center(
+                        child: _Diamond(
+                          size: dia,
+                          colors: o.colors,
+                          icon: o.icon,
+                          badge: o.badge,
+                          tooltip: o.title,
+                          dimmed: locked || o.dimmed,
+                          onTap: locked ? null : o.onTap,
+                        ),
+                      ),
+                    ),
+                ]),
+              ),
             ]);
           });
         },
@@ -790,7 +891,7 @@ class _CompactTile extends StatelessWidget {
   final Widget leading;
   final Widget? trailing;
   final int? badge;
-  final bool selected, dimmed;
+  final bool dimmed;
   final VoidCallback? onTap;
   const _CompactTile({
     required this.title,
@@ -799,10 +900,11 @@ class _CompactTile extends StatelessWidget {
     required this.leading,
     this.trailing,
     this.badge,
-    this.selected = false,
     this.dimmed = false,
     this.onTap,
   });
+
+  bool get selected => false;
 
   @override
   Widget build(BuildContext context) => Opacity(
@@ -864,12 +966,159 @@ class _CompactTile extends StatelessWidget {
       );
 }
 
+/// Una scelta della lotta in orizzontale: scheda in griglia, scheda aperta al centro o rombo a lato.
+class _WideOpt {
+  final bool selected, dimmed;
+  final String title, subtitle;
+  final List<Color> colors;
+  final Widget icon;
+  final Widget? trailing;
+  final int? badge;
+  final int? moveCost; // solo le mosse (per il boost)
+  final List<Widget> details;
+  final VoidCallback onTap;
+  const _WideOpt({
+    required this.selected,
+    required this.title,
+    required this.subtitle,
+    required this.colors,
+    required this.icon,
+    required this.onTap,
+    this.details = const [],
+    this.trailing,
+    this.badge,
+    this.moveCost,
+    this.dimmed = false,
+  });
+}
+
+/// La scelta aperta al centro: titolo, descrizione, opzioni e in fondo Conferma (o lo stato).
+class _ChoiceCard extends StatelessWidget {
+  final _WideOpt opt;
+  final Widget bar;
+  final VoidCallback? onClose; // torna alla griglia (deseleziona)
+  const _ChoiceCard({required this.opt, required this.bar, this.onClose});
+
+  @override
+  Widget build(BuildContext context) => AnimatedContainer(
+        duration: const Duration(milliseconds: 220),
+        padding: const EdgeInsets.fromLTRB(14, 10, 10, 12),
+        decoration: BoxDecoration(
+          gradient: LinearGradient(colors: [opt.colors.first, lighten(opt.colors.last, 0.15)]),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: Colors.white, width: 3),
+          boxShadow: [BoxShadow(color: opt.colors.first.withOpacity(0.45), blurRadius: 16, spreadRadius: 1)],
+        ),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(children: [
+            SizedBox(width: 34, child: Center(child: opt.icon)),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(opt.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w900)),
+            ),
+            if (opt.trailing != null) opt.trailing!,
+            if (onClose != null)
+              IconButton(
+                tooltip: 'Torna alle scelte',
+                visualDensity: VisualDensity.compact,
+                icon: const Icon(Icons.close, color: Colors.white),
+                onPressed: onClose,
+              ),
+          ]),
+          const SizedBox(height: 6),
+          Expanded(
+            child: SingleChildScrollView(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(opt.subtitle, style: TextStyle(color: Colors.white.withOpacity(0.9), fontSize: 12.5)),
+                const SizedBox(height: 8),
+                ...opt.details,
+              ]),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Container(
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(color: Pal.card, borderRadius: BorderRadius.circular(14)),
+            child: bar,
+          ),
+        ]),
+      );
+}
+
+/// Una scelta ridotta a rombo con la sola icona (a lato della scelta aperta).
+class _Diamond extends StatelessWidget {
+  final double size;
+  final List<Color> colors;
+  final Widget icon;
+  final int? badge;
+  final String tooltip;
+  final bool dimmed;
+  final VoidCallback? onTap;
+  const _Diamond({
+    required this.size,
+    required this.colors,
+    required this.icon,
+    required this.tooltip,
+    this.badge,
+    this.dimmed = false,
+    this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) => Tooltip(
+        message: tooltip,
+        child: Opacity(
+          opacity: dimmed ? 0.45 : 1,
+          child: GestureDetector(
+            onTap: onTap,
+            child: SizedBox(
+              width: size * 1.42,
+              height: size * 1.42,
+              child: Stack(clipBehavior: Clip.none, alignment: Alignment.center, children: [
+                Transform.rotate(
+                  angle: pi / 4,
+                  child: Container(
+                    width: size,
+                    height: size,
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(colors: [colors.first, lighten(colors.last, 0.15)]),
+                      borderRadius: BorderRadius.circular(size * 0.18),
+                      boxShadow: [BoxShadow(color: colors.first.withOpacity(0.35), blurRadius: 6, offset: const Offset(0, 2))],
+                    ),
+                  ),
+                ),
+                SizedBox(width: size * 0.62, height: size * 0.62, child: FittedBox(child: icon)),
+                if (badge != null)
+                  Positioned(
+                    right: 0,
+                    top: 0,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                      decoration: BoxDecoration(
+                        color: badge! > 0 ? Pal.bad : Pal.neutral.first,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: Colors.white, width: 1.5),
+                      ),
+                      child: Text('$badge', style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w900)),
+                    ),
+                  ),
+              ]),
+            ),
+          ),
+        ),
+      );
+}
+
 /// Una riga di stato al posto del Conferma (in orizzontale).
 class _BarNote extends StatelessWidget {
   final String text;
   final String? hint;
   final bool progress;
-  const _BarNote({required this.text, this.hint, this.progress = false});
+  final bool light; // dentro la scheda aperta (fondo chiaro)
+  const _BarNote({required this.text, this.hint, this.progress = false, this.light = false});
 
   @override
   Widget build(BuildContext context) => Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
