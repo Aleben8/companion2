@@ -799,10 +799,24 @@ class _BattleTabState extends State<BattleTab> {
             final others = opts; // anche la scelta fatta resta tra i rombi (un po' più grande)
             final slot = (box.maxHeight / max(1, others.length)).clamp(30.0, 72.0);
             final dia = (slot / 1.6).clamp(22.0, 40.0);
+            // la scheda aperta cresce dal punto della griglia dov'era la scelta toccata (solo all'apertura:
+            // passando da un rombo all'altro la Row resta e l'animazione non riparte)
+            final idx = opts.indexOf(sel);
+            final rowsN = (opts.length / 2).ceil();
+            final origin = Alignment(idx.isEven ? -0.6 : 0.6, rowsN <= 1 ? 0 : -1 + 2 * (idx ~/ 2) / (rowsN - 1));
             return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Expanded(
-                child: _ChoiceCard(
+                child: TweenAnimationBuilder<double>(
+                  tween: Tween(begin: 0, end: 1),
+                  duration: const Duration(milliseconds: 300),
+                  curve: Curves.easeOutCubic,
+                  builder: (context, v, child) => Opacity(
+                    opacity: v.clamp(0.0, 1.0),
+                    child: Transform.scale(scale: 0.4 + 0.6 * v, alignment: origin, child: child),
+                  ),
+                  child: _ChoiceCard(
                   opt: sel,
+                  sealed: locked,
                   bar: bar,
                   onClose: locked
                       ? null
@@ -811,27 +825,29 @@ class _BattleTabState extends State<BattleTab> {
                             _selMove = null;
                             _boost = false;
                           }),
+                  ),
                 ),
               ),
               const SizedBox(width: 10),
               SizedBox(
                 width: dia * 1.25 * 1.5,
                 child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                  for (final o in others)
+                  for (var i = 0; i < others.length; i++)
                     SizedBox(
                       height: slot,
                       child: Center(
-                        child: _Diamond(
-                          size: identical(o, sel) ? dia * 1.25 : dia,
-                          colors: o.colors,
-                          icon: o.icon,
-                          badge: o.badge,
-                          tooltip: o.title,
-                          chosen: identical(o, sel),
-                          suggested: o.suggested && !locked,
-                          dimmed: (locked && !identical(o, sel) && !o.info) || o.dimmed,
-                          onTap: locked && !o.info ? null : o.onTap,
-                        ),
+                        child: _SlideIn(index: i, child: _Diamond(
+                          size: identical(others[i], sel) ? dia * 1.25 : dia,
+                          colors: others[i].colors,
+                          icon: others[i].icon,
+                          badge: others[i].badge,
+                          tooltip: others[i].title,
+                          chosen: identical(others[i], sel),
+                          sealed: locked,
+                          suggested: others[i].suggested && !locked,
+                          dimmed: (locked && !identical(others[i], sel) && !others[i].info) || others[i].dimmed,
+                          onTap: locked && !others[i].info ? null : others[i].onTap,
+                        )),
                       ),
                     ),
                 ]),
@@ -1022,59 +1038,159 @@ class _WideOpt {
 }
 
 /// La scelta aperta al centro: titolo, descrizione, opzioni e in fondo Conferma (o lo stato).
-class _ChoiceCard extends StatelessWidget {
+/// Cambiando scelta il contenuto sfuma nel nuovo; alla conferma ([sealed]) lampo bianco e bordo dorato.
+class _ChoiceCard extends StatefulWidget {
   final _WideOpt opt;
   final Widget bar;
+  final bool sealed; // scelta confermata (o in invio)
   final VoidCallback? onClose; // torna alla griglia (deseleziona)
-  const _ChoiceCard({required this.opt, required this.bar, this.onClose});
+  const _ChoiceCard({required this.opt, required this.bar, this.sealed = false, this.onClose});
 
   @override
-  Widget build(BuildContext context) => AnimatedContainer(
-        duration: const Duration(milliseconds: 220),
-        padding: const EdgeInsets.fromLTRB(14, 10, 10, 12),
-        decoration: BoxDecoration(
-          gradient: LinearGradient(colors: [opt.colors.first, lighten(opt.colors.last, 0.15)]),
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: Colors.white, width: 3),
-          boxShadow: [BoxShadow(color: opt.colors.first.withOpacity(0.45), blurRadius: 16, spreadRadius: 1)],
-        ),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Row(children: [
-            SizedBox(width: 34, child: Center(child: opt.icon)),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(opt.title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w900)),
-            ),
-            if (opt.trailing != null) opt.trailing!,
-            if (onClose != null)
-              IconButton(
-                tooltip: 'Torna alle scelte',
-                visualDensity: VisualDensity.compact,
-                icon: const Icon(Icons.close, color: Colors.white),
-                onPressed: onClose,
-              ),
-          ]),
-          const SizedBox(height: 6),
+  State<_ChoiceCard> createState() => _ChoiceCardState();
+}
+
+class _ChoiceCardState extends State<_ChoiceCard> with SingleTickerProviderStateMixin {
+  late final AnimationController _flash =
+      AnimationController(vsync: this, duration: const Duration(milliseconds: 350), value: 1);
+
+  @override
+  void didUpdateWidget(_ChoiceCard old) {
+    super.didUpdateWidget(old);
+    if (widget.sealed && !old.sealed) _flash.forward(from: 0);
+  }
+
+  @override
+  void dispose() {
+    _flash.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final opt = widget.opt;
+    const gold = Color(0xFFFFD54F);
+    final content = Column(
+      key: ValueKey(opt.title),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(children: [
+          SizedBox(width: 34, child: Center(child: opt.icon)),
+          const SizedBox(width: 8),
           Expanded(
-            child: SingleChildScrollView(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(opt.subtitle, style: TextStyle(color: Colors.white.withOpacity(0.9), fontSize: 12.5)),
-                const SizedBox(height: 8),
-                ...opt.details,
-              ]),
+            child: Text(opt.title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w900)),
+          ),
+          if (opt.trailing != null) opt.trailing!,
+          if (widget.onClose != null)
+            IconButton(
+              tooltip: 'Torna alle scelte',
+              visualDensity: VisualDensity.compact,
+              icon: const Icon(Icons.close, color: Colors.white),
+              onPressed: widget.onClose,
             ),
-          ),
-          const SizedBox(height: 8),
-          Container(
-            padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(color: Pal.card, borderRadius: BorderRadius.circular(14)),
-            child: bar,
-          ),
         ]),
-      );
+        const SizedBox(height: 6),
+        Expanded(
+          child: SingleChildScrollView(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(opt.subtitle, style: TextStyle(color: Colors.white.withOpacity(0.9), fontSize: 12.5)),
+              const SizedBox(height: 8),
+              ...opt.details,
+            ]),
+          ),
+        ),
+      ],
+    );
+    return Stack(children: [
+      Positioned.fill(
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 220),
+          padding: const EdgeInsets.fromLTRB(14, 10, 10, 12),
+          decoration: BoxDecoration(
+            gradient: LinearGradient(colors: [opt.colors.first, lighten(opt.colors.last, 0.15)]),
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: widget.sealed ? gold : Colors.white, width: 3),
+            boxShadow: [
+              BoxShadow(
+                color: widget.sealed ? gold.withOpacity(0.55) : opt.colors.first.withOpacity(0.45),
+                blurRadius: 16,
+                spreadRadius: 1,
+              ),
+            ],
+          ),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Expanded(
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 220),
+                switchInCurve: Curves.easeOut,
+                switchOutCurve: Curves.easeIn,
+                layoutBuilder: (current, previous) =>
+                    Stack(fit: StackFit.expand, children: [...previous, if (current != null) current]),
+                transitionBuilder: (child, a) => FadeTransition(
+                  opacity: a,
+                  child: SlideTransition(
+                    position: Tween(begin: const Offset(0, 0.04), end: Offset.zero).animate(a),
+                    child: child,
+                  ),
+                ),
+                child: content,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(color: Pal.card, borderRadius: BorderRadius.circular(14)),
+              child: widget.bar,
+            ),
+          ]),
+        ),
+      ),
+      // il lampo della conferma
+      Positioned.fill(
+        child: IgnorePointer(
+          child: AnimatedBuilder(
+            animation: _flash,
+            builder: (context, _) => _flash.value >= 1
+                ? const SizedBox.shrink()
+                : DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: Colors.white.withOpacity(0.7 * (1 - Curves.easeOut.transform(_flash.value))),
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                  ),
+          ),
+        ),
+      ),
+    ]);
+  }
+}
+
+/// Entrata di un rombo: scivola da destra crescendo, un poco dopo quello sopra (solo la prima volta).
+class _SlideIn extends StatelessWidget {
+  final int index;
+  final Widget child;
+  const _SlideIn({required this.index, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    final start = min(0.45, index * 0.06);
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: const Duration(milliseconds: 340),
+      curve: Interval(start, start + 0.55, curve: Curves.easeOutBack),
+      builder: (context, v, child) => Opacity(
+        opacity: v.clamp(0.0, 1.0),
+        child: Transform.translate(
+          offset: Offset(40 * (1 - v), 0),
+          child: Transform.scale(scale: 0.5 + 0.5 * v, child: child),
+        ),
+      ),
+      child: child,
+    );
+  }
 }
 
 /// Una scelta ridotta a rombo con la sola icona (a lato della scelta aperta).
@@ -1094,15 +1210,24 @@ class _Diamond extends StatelessWidget {
     this.badge,
     this.dimmed = false,
     this.chosen = false,
+    this.sealed = false,
     this.suggested = false,
     this.onTap,
   });
 
+  final bool sealed; // scelta confermata: il bordo della scelta fatta diventa dorato
   final bool chosen; // la scelta fatta: bordo bianco
   final bool suggested; // consigliata: luce gialla che pulsa
 
   @override
-  Widget build(BuildContext context) => Tooltip(
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+        tween: Tween<double>(end: size),
+        duration: const Duration(milliseconds: 260),
+        curve: Curves.easeOutBack,
+        builder: (context, s, _) => _build(s),
+      );
+
+  Widget _build(double size) => Tooltip(
         message: tooltip,
         child: Opacity(
           opacity: dimmed ? 0.45 : 1,
@@ -1117,13 +1242,15 @@ class _Diamond extends StatelessWidget {
                   child: Stack(clipBehavior: Clip.none, children: [
                     if (suggested)
                       Positioned.fill(child: _PulseGlow(radius: BorderRadius.circular(size * 0.18))),
-                    Container(
+                    AnimatedContainer(
+                      duration: const Duration(milliseconds: 220),
                       width: size,
                       height: size,
                       decoration: BoxDecoration(
                         gradient: LinearGradient(colors: [colors.first, lighten(colors.last, 0.15)]),
                         borderRadius: BorderRadius.circular(size * 0.18),
-                        border: Border.all(color: chosen ? Colors.white : Colors.transparent, width: 3),
+                        border: Border.all(
+                            color: chosen ? (sealed ? const Color(0xFFFFD54F) : Colors.white) : Colors.transparent, width: 3),
                         boxShadow: [
                           BoxShadow(color: colors.first.withOpacity(chosen ? 0.6 : 0.35), blurRadius: chosen ? 12 : 6, offset: const Offset(0, 2)),
                         ],
