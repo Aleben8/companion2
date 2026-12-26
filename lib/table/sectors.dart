@@ -74,6 +74,7 @@ const Map<SectorType, double> kWildChanceBySector = {
   SectorType.rifugio: 0,
 };
 const int kWildFleeCost = 1; // fuggire dall'incontro costa 1 azione
+const int kWildDecideSeconds = 30; // tempo per scegliere: poi la lotta parte da sola e il selvatico attacca per primo
 const double kWildDropChance = 0.25; // (non più usata: il selvatico dà solo monete, salvo Nido)
 const int kWildStatMalus = 2; // il selvatico ha qualche punto statistica in meno del tuo Pokémon
 const int kImperviousExtraCost = 1; // entrare in un settore impervio

@@ -2600,6 +2600,7 @@ class TableService {
         'family': w.family,
         'name': leader['pokemon'],
         'leader': leader,
+        'at': FieldValue.serverTimestamp(), // da qui partono i [kWildDecideSeconds] secondi per scegliere
       },
     }, SetOptions(merge: true));
     return '${leader['pokemon']}';
@@ -2637,10 +2638,31 @@ class TableService {
   }
 
   /// Affronta il Pokémon selvatico: battaglia contro un NPC, come con i capipalestra.
-  static Future<String> fightWild({required String party, required String uid, required String pk}) async {
+  /// Con [ambush] (non hai scelto in tempo) il selvatico attacca per primo: nel primo turno subisci il suo colpo senza agire.
+  static Future<String> fightWild({required String party, required String uid, required String pk, bool ambush = false}) async {
     final uref = ItemService.userRef(uid);
     final w = (await uref.get()).data()?['wildEncounter'];
     if (w is! Map) throw Exception('Non c’è nessun Pokémon selvatico');
+    // niente due lotte se due schermi scadono insieme
+    if (_wildStarting.contains(uid)) throw Exception('La lotta sta già partendo');
+    _wildStarting.add(uid);
+    try {
+      return await _fightWild(party, uid, pk, w, ambush);
+    } finally {
+      _wildStarting.remove(uid);
+    }
+  }
+
+  static final Set<String> _wildStarting = {};
+
+  /// Quando scade il tempo per scegliere davanti al selvatico (null se non c'è un incontro o non ha l'ora d'inizio).
+  static DateTime? wildDeadline(Map? wild) {
+    final at = wild?['at'];
+    return at is Timestamp ? at.toDate().add(const Duration(seconds: kWildDecideSeconds)) : null;
+  }
+
+  static Future<String> _fightWild(String party, String uid, String pk, Map w, bool ambush) async {
+    final uref = ItemService.userRef(uid);
     final id = await BattleService.createGymBattle(
       party: party,
       gymId: 'wild-$uid',
@@ -2651,6 +2673,7 @@ class TableService {
       npcHp: kWildHp,
     );
     await uref.set({'wildEncounter': FieldValue.delete()}, SetOptions(merge: true));
+    if (ambush) await BattleService.ambushOpening(id);
     return id;
   }
 

@@ -28,6 +28,7 @@ import 'council_view.dart';
 import 'drop.dart';
 import 'gazette_view.dart';
 import 'phase_transition.dart';
+import 'wild_popup.dart';
 import 'resonance.dart';
 
 int _i(dynamic v) => v is num ? v.toInt() : 0;
@@ -324,6 +325,7 @@ class _GamePopupsWatcherState extends State<GamePopupsWatcher> {
   @override
   void dispose() {
     _userSub?.cancel();
+    _wildTimer?.cancel();
     _stateSub?.cancel();
     _checksSub?.cancel();
     _partySub?.cancel();
@@ -351,7 +353,71 @@ class _GamePopupsWatcherState extends State<GamePopupsWatcher> {
         if (mounted) f();
       });
 
+  // ---- incontro selvatico: il popup (una volta per incontro) e, allo scadere del tempo, la lotta che parte da sola
+  Timer? _wildTimer;
+  DateTime? _wildDeadline;
+  String? _wildShownFor;
+  BuildContext? _wildPopupCtx;
+
+  void _onWild(Map? w) {
+    final party = _party;
+    if (w == null || party == null) {
+      _wildTimer?.cancel();
+      _wildTimer = null;
+      _wildDeadline = null;
+      _wildShownFor = null;
+      closeWildPopup(_wildPopupCtx);
+      _wildPopupCtx = null;
+      return;
+    }
+    // il tempo parte dall'ora dell'incontro scritta dal server (al primo istante può non esserci ancora)
+    final deadline = TableService.wildDeadline(w);
+    if (deadline != null && deadline != _wildDeadline) {
+      _wildDeadline = deadline;
+      _wildTimer?.cancel();
+      final left = deadline.difference(DateTime.now());
+      _wildTimer = Timer(left.isNegative ? Duration.zero : left, () => _wildFight(party, ambush: true));
+    }
+    final id = '${w['zone']}:${w['sector']}:${w['name']}';
+    if (_wildShownFor == id) return;
+    _wildShownFor = id;
+    showWildPopup(
+      context,
+      name: '${w['name']}',
+      deadline: deadline,
+      onOpen: (c) => _wildPopupCtx = c,
+      onFight: () => _wildFight(party),
+      onFlee: () => _wildFlee(party),
+    );
+  }
+
+  Future<void> _wildFight(String party, {bool ambush = false}) async {
+    final pk = context.read<Session>().pokemonId;
+    if (!mounted || pk == null) return;
+    _wildTimer?.cancel();
+    closeWildPopup(_wildPopupCtx);
+    try {
+      final id = await TableService.fightWild(party: party, uid: _uid, pk: pk, ambush: ambush);
+      if (!mounted) return;
+      if (ambush) snack(context, 'Non hai scelto in tempo: il selvatico ti ha attaccato per primo!');
+      widget.onBattle(id);
+    } catch (e) {
+      if (mounted && !ambush) snack(context, '$e'.replaceFirst('Exception: ', ''), error: true);
+    }
+  }
+
+  Future<void> _wildFlee(String party) async {
+    try {
+      await TableService.fleeWild(party, _uid);
+      if (mounted) snack(context, 'Sei scappato (−$kWildFleeCost azione)');
+    } catch (e) {
+      if (mounted) snack(context, '$e'.replaceFirst('Exception: ', ''), error: true);
+    }
+  }
+
   void _onUser(Map<String, dynamic>? u) {
+    final wild = u?['wildEncounter'];
+    _later(() => _onWild(kTableMode && wild is Map ? wild : null));
     final p = u?['actualParty'];
     final party = p is String && p.isNotEmpty ? p : null;
     if (party != _party) {

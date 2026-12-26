@@ -33,6 +33,10 @@ flutter:
     - family: GrenzeGotisch
       fonts:
         - asset: assets/fonts/GrenzeGotisch.ttf
+    # titolo del popup del selvatico: Berkshire Swash, SIL Open Font License (assets/fonts/BerkshireSwash-OFL.txt)
+    - family: BerkshireSwash
+      fonts:
+        - asset: assets/fonts/BerkshireSwash.ttf
   assets:
     - assets/images/
     - assets/images/icons/

@@ -35,6 +35,7 @@ import 'dropped_sheet.dart';
 import 'shop_sheet.dart';
 import 'table_sheets.dart';
 import '../theme.dart';
+import '../widgets/wild_popup.dart' show WildCountdown;
 import '../widgets/phase_transition.dart';
 import '../widgets/council_view.dart';
 import '../widgets/abilities_card.dart';
@@ -484,7 +485,7 @@ class _TableTabState extends State<TableTab> {
           if (mounted) _goBattle(id);
         } else {
           await TableService.fleeWild(_party!, _s.userName!);
-          if (mounted) snack(context, 'Sei fuggito (−$kWildFleeCost azione)');
+          if (mounted) snack(context, 'Sei scappato (−$kWildFleeCost azione)');
         }
       });
 
@@ -853,12 +854,17 @@ class _TableTabState extends State<TableTab> {
         const SizedBox(height: 6),
         CoinText('Ha $kWildHp PS. Se lo abbatti prendi $kXpWild PE (niente monete). In lotta puoi lanciare un Prisma quando vuoi: '
             'serve un d20 pari ai suoi PS (più lo indebolisci, più è facile). Catturandolo: +$kCoinsWild 🪙 e un’abilità della sua famiglia. '
-            'Fuggire costa $kWildFleeCost azione.', style: const TextStyle(fontSize: 12)),
+            'Scappare costa $kWildFleeCost azione.', style: const TextStyle(fontSize: 12)),
+        // allo scadere la lotta parte da sola e il selvatico attacca per primo (lo fa partire GamePopupsWatcher)
+        if (TableService.wildDeadline(wild) case final dl?) ...[
+          const SizedBox(height: 8),
+          WildCountdown(deadline: dl, compact: true),
+        ],
         const SizedBox(height: 10),
         Row(children: [
           Expanded(child: DropButton(label: 'Affronta', icon: Icons.bolt, height: 44, onTap: _busy ? null : () => _wild(true))),
           const SizedBox(width: 10),
-          Expanded(child: DropButton(label: 'Fuggi', colors: Pal.neutral, height: 44, onTap: _busy ? null : () => _wild(false))),
+          Expanded(child: DropButton(label: 'Scappa', colors: Pal.neutral, height: 44, onTap: _busy ? null : () => _wild(false))),
         ]),
       ]),
     );

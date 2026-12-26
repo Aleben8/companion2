@@ -504,6 +504,41 @@ class BattleService {
     return (action: act(chosen), move: chosen['MoveName'] as String, dodgeMove: style);
   }
 
+  /// Selvatico non affrontato in tempo: attacca per primo. Il primo turno il giocatore (playerA) non agisce e subisce
+  /// il colpo più forte che il selvatico (playerB) può pagare; poi la lotta va avanti normalmente.
+  static Future<void> ambushOpening(String battleId) async {
+    final ref = battleRef(battleId);
+    final d = (await ref.get()).data();
+    final npc = d?['playerB'] as Map?;
+    if (d == null || npc == null || d['status'] != 'in_progress') return;
+    final move = ambushMove(Map<String, dynamic>.from(npc));
+    if (move == null) return;
+    await ref.update({
+      'playerA.last_action': 'none',
+      'playerA.turn_ready': true,
+      'playerB.last_action': move.action,
+      'playerB.last_move_used': move.name,
+      'playerB.turn_ready': true,
+      'ambushed': true,
+    });
+    await processTurn(battleId);
+  }
+
+  /// La mossa del selvatico che attacca per primo: la più forte tra quelle che può pagare (null: nessuna).
+  static ({String action, String name})? ambushMove(Map<String, dynamic> npc) {
+    final energy = _i(npc['current_energies']);
+    ({String action, String name})? best;
+    var bestDmg = -1;
+    for (final e in ((npc['moveset_data'] as Map?) ?? const {}).entries) {
+      final m = e.value as Map;
+      final dmg = _i(m['Dmg'], 1);
+      if (energyCostForDmg(dmg) > energy || dmg <= bestDmg) continue;
+      bestDmg = dmg;
+      best = (action: m['MoveTypo'] == 'Speciale' ? 'attackSpec' : 'attack', name: '${e.key}');
+    }
+    return best;
+  }
+
   /// Sfida a un capopalestra: la battaglia parte subito, contro un combattente NPC.
   static Future<String> createGymBattle({
     required String party,
