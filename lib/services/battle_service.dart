@@ -221,8 +221,14 @@ class BattleService {
       'Def': d['Def'] ?? 0,
       'DefSpec': d['DefSpec'] ?? 0,
       'Vel': d['Vel'] ?? 0,
+      // le abilità da usare durante la lotta (una volta ciascuna)
+      'battle_abilities': inBattleAbilities(d),
     };
   }
+
+  /// Lotta contro un altro giocatore (non capopalestra, selvatico, leggendario o Campione).
+  static bool isPvp(Map<String, dynamic> data) =>
+      data['npc'] != true && data['wild'] != true && data['legendary'] != true && data['champion'] != true;
 
   /// Abilità in lotta: salva sui combattenti i modificatori attivi ([modsA], [modsB]) e applica quelli di partenza
   /// (Statico e Aura del drago: l'avversario parte con −2 energie; Immunità, Pelle spessa e Lega tolgono lo status
@@ -399,6 +405,7 @@ class BattleService {
     String? itemKey,
     bool boost = false,
     String? dodgeMove, // con la Schiva: away | closer | stay
+    String? abilityKey, // con action 'ability': quale abilità
   }) async {
     final ref = battleRef(battleId);
     // Quadrifoglio: chi ne ha uno tira subito il dado dell'attacco; sotto il 10 la app chiede se ritirarlo
@@ -412,6 +419,7 @@ class BattleService {
       '$playerKey.cloverUsed': FieldValue.delete(),
       '$playerKey.boost': boost && (action == 'attack' || action == 'attackSpec'),
       '$playerKey.last_item': action == 'item' ? itemKey : null,
+      '$playerKey.last_ability': action == 'ability' ? abilityKey : null,
       '$playerKey.last_action': action,
       '$playerKey.dodge_move': action == 'dodge' ? (dodgeMove ?? 'stay') : FieldValue.delete(),
       '$playerKey.last_move_used': (action == 'attack' || action == 'attackSpec') ? moveName : null,
@@ -1290,6 +1298,49 @@ class BattleService {
       }
     }
 
+    // Abilità usate in lotta: il turno se ne va come con uno strumento (l'attacco avversario prende pieno). Le cure e
+    // l'Aura del drago arrivano subito; gli effetti "da ora" si aggiungono a fine turno, così valgono dal turno dopo.
+    final lateMods = <(Map<String, dynamic>, String)>[];
+    for (final p in [a, b]) {
+      if (p['last_action'] != 'ability') continue;
+      final key = '${p['last_ability']}';
+      final opp = identical(p, a) ? b : a;
+      final name = p['pokemon_name'];
+      final abName = abilityDef(key)?.name ?? key;
+      final why = inBattleAbilityBlock(key, p, pvp: isPvp(data));
+      if (why != null) {
+        log.write('$name prova a usare $abName, ma non può ($why).\n');
+        continue;
+      }
+      p['abilities_used'] = [...((p['abilities_used'] as List?) ?? const []), key];
+      int heal(int n) {
+        final h = max(0, min(n, _i(p['max_hp']) - _i(p['current_hp'])));
+        p['current_hp'] = _i(p['current_hp']) + h;
+        return h;
+      }
+
+      switch (key) {
+        case Ab.idratazione || Ab.benedizione:
+          final h = heal(key == Ab.idratazione ? kHydrateHp : kBlessingHp);
+          final cured = p.remove('stato') != null;
+          log.write('$name usa $abName: +$h PS${cured ? ' e gli status alterati sono rimossi' : ''}.\n');
+        case Ab.ibernazione:
+          log.write('$name usa $abName: +${heal(kHibernateHp)} PS.\n');
+        case Ab.sintesi:
+          final h = heal(kSynthesisHp);
+          final e = max(0, min(kSynthesisEnergy, _i(p['max_energies']) - _i(p['current_energies'])));
+          p['current_energies'] = _i(p['current_energies']) + e;
+          log.write('$name usa $abName: +$h PS e +$e energie.\n');
+        case Ab.auraDrago:
+          final lost = min(kDragonAuraMalus, _i(opp['current_energies']));
+          opp['current_energies'] = _i(opp['current_energies']) - lost;
+          log.write('$name usa $abName: ${opp['pokemon_name']} perde $lost energie.\n');
+        default:
+          lateMods.add((p, key));
+          log.write('$name usa $abName: ${kInBattleAbilityText[key]}\n');
+      }
+    }
+
     final zoneBonus =
         (data['zoneBonus'] as Map?)?.map((k, v) => MapEntry(k.toString().toLowerCase(), (v as num).toInt())) ??
             <String, int>{};
@@ -1501,6 +1552,11 @@ class BattleService {
       log.write(newDist == kNear ? 'La lotta è ora in mischia (Vicino).\n' : 'Ora sono lontani (Lontano).\n');
     }
 
+    // le abilità "da ora" usate in questo turno valgono dal prossimo
+    for (final (p, key) in lateMods) {
+      p['mods'] = [...((p['mods'] as List?) ?? const []), key];
+    }
+
     // Effetti di stato a fine turno
     void tick(Map<String, dynamic> p) {
       final s = p['stato'];
@@ -1582,6 +1638,10 @@ class BattleService {
         if (p[f] == true) updates['$k.$f'] = true;
       }
       if (p['boost'] == true) updates['$k.boost'] = false; // il boost vale per un solo turno
+      if (p['last_action'] == 'ability') {
+        updates['$k.mods'] = p['mods'] ?? const <String>[];
+        updates['$k.abilities_used'] = p['abilities_used'] ?? const <String>[];
+      }
       if (p.containsKey('dodge_move')) updates['$k.dodge_move'] = FieldValue.delete();
       for (final f in const ['preDice', 'cloverAsk', 'cloverUsed']) {
         if (p.containsKey(f)) updates['$k.$f'] = FieldValue.delete();

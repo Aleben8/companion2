@@ -486,3 +486,47 @@ const int kAncientBloodDice = 2; // Sangue antico: +2 al dado contro il leggenda
 const int kAncientBloodCoins = 2; // Sangue antico: +2 monete a ogni vittoria su un capopalestra
 const int kArmorDefenseEnergy = 2; // Corazza: Difesa dà +2 energie in più
 const int kArdorFireBonus = 1; // Ardore: +1 danno alle mosse Fuoco
+
+// ---- abilità usate durante la lotta --------------------------------------------
+// Usarne una richiede il turno (come uno strumento: niente Difesa né Schiva, l'attacco dell'avversario ti prende
+// pieno). Ognuna una volta per lotta, senza toccare la ricarica fuori. Le cure e l'Aura del drago arrivano subito;
+// gli effetti "da ora" valgono dal turno dopo, fino alla fine dello scontro.
+
+/// Le attive che si possono usare in lotta, con cosa fanno lì.
+const Map<String, String> kInBattleAbilityText = {
+  Ab.idratazione: '+$kHydrateHp PS e via il tuo status alterato.',
+  Ab.sintesi: '+$kSynthesisHp PS e +$kSynthesisEnergy energie.',
+  Ab.benedizione: '+$kBlessingHp PS e via il tuo status alterato.',
+  Ab.ibernazione: '+$kHibernateHp PS.',
+  Ab.auraDrago: 'L’avversario perde subito $kDragonAuraMalus energie (solo contro un altro giocatore).',
+  Ab.ardore: 'Dal turno dopo, fino alla fine dello scontro, le tue mosse di tipo Fuoco fanno +$kArdorFireBonus danno.',
+  Ab.danzaDrago: 'Dal turno dopo, fino alla fine dello scontro, +$kDragonDanceDice al dado.',
+  Ab.pugnoDiFerro: 'Dal turno dopo, il tuo primo attacco a segno conta almeno come Forte.',
+  Ab.secrezione: 'Dal turno dopo, il tuo primo attacco a segno avvelena sempre (Danno nel tempo).',
+  Ab.riflessi: 'Dal turno dopo, la tua prima Schiva riesce anche contro un attacco imbloccabile.',
+  Ab.rinforzo: 'Dal turno dopo, il primo colpo che subisci è dimezzato.',
+  Ab.incanto: 'Dal turno dopo, il primo status alterato che ricevi torna all’avversario.',
+};
+
+/// Le abilità da lotta che il Pokémon ha sbloccato (si salvano sul combattente quando la lotta parte).
+List<String> inBattleAbilities(Map<String, dynamic>? pokemon) =>
+    [for (final k in unlockedAbilities(pokemon)) if (kInBattleAbilityText.containsKey(k)) k];
+
+/// Perché [key] non si può usare adesso in lotta (null = si può). [me]: il combattente; [pvp]: contro un altro giocatore.
+String? inBattleAbilityBlock(String key, Map me, {required bool pvp}) {
+  if (!kInBattleAbilityText.containsKey(key)) return 'Non si usa in lotta';
+  if (!((me['battle_abilities'] as List?) ?? const []).contains(key)) return 'Non l’hai sbloccata';
+  if (((me['abilities_used'] as List?) ?? const []).contains(key)) return 'Già usata in questa lotta';
+  if (((me['mods'] as List?) ?? const []).contains(key)) return 'Già attiva in questa lotta';
+  if (key == Ab.auraDrago && !pvp) return 'Solo contro un altro giocatore';
+  final hp = (me['current_hp'] as num?)?.toInt() ?? 0, maxHp = (me['max_hp'] as num?)?.toInt() ?? hp;
+  final hasStatus = me['stato'] != null;
+  return switch (key) {
+    Ab.idratazione || Ab.benedizione => hp >= maxHp && !hasStatus ? 'PS al massimo e nessuno status' : null,
+    Ab.ibernazione => hp >= maxHp ? 'I PS sono già al massimo' : null,
+    Ab.sintesi => hp >= maxHp && ((me['current_energies'] as num?)?.toInt() ?? 0) >= ((me['max_energies'] as num?)?.toInt() ?? 0)
+        ? 'PS ed energie già al massimo'
+        : null,
+    _ => null,
+  };
+}

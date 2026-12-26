@@ -23,7 +23,7 @@ void main() {
   for (final e in screens.entries) {
     final panel = panelFor(e.value);
     for (final prisma in [true, false]) {
-      final n = 4 + 4 + (prisma ? 1 : 0);
+      final n = 4 + 5 + (prisma ? 1 : 0); // mosse, Difesa, Schiva, Oggetti, Abilità, racconto (e il Prisma)
       for (final selected in <int?>[null, 0, 3, 5, n - 1]) {
         for (final locked in [false, true]) {
           testWidgets('${e.key}: prisma=$prisma scelta=$selected bloccata=$locked', (t) async {

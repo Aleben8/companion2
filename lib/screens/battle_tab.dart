@@ -252,6 +252,8 @@ class _BattleTabState extends State<BattleTab> {
     try {
       if (_selAction == 'item' && _selMove == ItemId.pokeball.name) {
         await BattleService.throwBall(battleId: _battleId!, playerKey: myKey, uid: me);
+      } else if (_selAction == 'ability') {
+        await BattleService.chooseAction(battleId: _battleId!, playerKey: myKey, action: 'ability', abilityKey: _selMove);
       } else if (_selAction == 'item') {
         await BattleService.useBattleItem(
             battleId: _battleId!, playerKey: myKey, uid: me, item: ItemId.values.byName(_selMove!));
@@ -517,6 +519,33 @@ class _BattleTabState extends State<BattleTab> {
                       },
               );
 
+          // le abilità da lotta che hai sbloccato: una volta per lotta, richiedono il turno (ti lasciano allo scoperto)
+          final myAbilities = [for (final k in ((mine['battle_abilities'] as List?) ?? const [])) '$k'];
+          final pvp = BattleService.isPvp(d);
+          Widget abilityTile(String key, {VoidCallback? onPick}) {
+            final def = abilityDef(key)!;
+            final why = inBattleAbilityBlock(key, mine, pvp: pvp);
+            final sel = isSel('ability', key);
+            final cs = typeColors(def.type);
+            final fam = familyOfType(def.type);
+            return _ActionTile(
+              title: why == null ? def.name : '${def.name} · $why',
+              subtitle: '${kInBattleAbilityText[key]} Richiede il turno.',
+              icon: Icons.auto_awesome,
+              image: fam != null ? FamilyIcon(fam, size: 34) : TypeIcon(def.type, size: 34),
+              colors: cs,
+              selected: sel && onPick == null,
+              dimmed: (locked && !sel) || why != null,
+              expanded: onPick == null ? footer(sel, cs) : null,
+              onTap: locked
+                  ? null
+                  : () => why != null ? snack(context, why) : (onPick ?? () => _select('ability', move: key))(),
+            );
+          }
+
+          const exposedNote = 'Usarla richiede il turno: niente Difesa né Schiva, l’attacco dell’avversario ti prende pieno. '
+              'Ognuna una volta per lotta.';
+
           if (!wide) {
             return Column(children: [
               const SectionTitle('Scegli la tua azione'),
@@ -527,6 +556,14 @@ class _BattleTabState extends State<BattleTab> {
               _SuggestedKind(distance: distance),
               ...actions,
               for (final it in usable) itemTile(it),
+              if (myAbilities.isNotEmpty) ...[
+                const SectionTitle('Abilità'),
+                Padding(
+                  padding: const EdgeInsets.only(left: 4, bottom: 4),
+                  child: Text(exposedNote, style: TextStyle(color: Pal.sub, fontSize: 12)),
+                ),
+                for (final k in myAbilities) abilityTile(k),
+              ],
               const SectionTitle('Uso immediato'),
               if (turn == 0) _prefight(_battleId!, myKey, mine),
               Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(child: smokeTile())]),
@@ -689,6 +726,48 @@ class _BattleTabState extends State<BattleTab> {
             ],
             onTap: openItems,
           ));
+          // Abilità: come gli Oggetti, un pannello con quelle da lotta; la scelta si apre al centro
+          if (myAbilities.isNotEmpty) {
+            final picked = chosenAction == 'ability' ? chosenMove : null;
+            final pdef = picked == null ? null : abilityDef(picked);
+            void openAbilities() => showModalBottomSheet<void>(
+                  context: context,
+                  isScrollControlled: true,
+                  showDragHandle: true,
+                  builder: (sheet) => SafeArea(
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+                        Text('Abilità', style: TextStyle(color: Pal.ink, fontSize: 20, fontWeight: FontWeight.w800)),
+                        const SizedBox(height: 4),
+                        Text(exposedNote, style: TextStyle(color: Pal.sub, fontSize: 12)),
+                        const SizedBox(height: 8),
+                        for (final k in myAbilities)
+                          abilityTile(k, onPick: () {
+                            Navigator.of(sheet).pop();
+                            if (!isSel('ability', k)) _select('ability', move: k);
+                          }),
+                      ]),
+                    ),
+                  ),
+                );
+            opts.add(_WideOpt(
+              selected: pdef != null,
+              title: pdef?.name ?? 'Abilità',
+              subtitle: pdef != null ? 'Tocca il rombo per cambiarla' : 'Una volta per lotta, richiede il turno',
+              colors: pdef != null ? typeColors(pdef.type) : const [Color(0xFF5E35B1), Color(0xFF9575CD)],
+              icon: const Icon(Icons.auto_awesome, color: Colors.white, size: 24),
+              badge: myAbilities.where((k) => inBattleAbilityBlock(k, mine, pvp: pvp) == null).length,
+              details: [
+                if (picked != null) ...[
+                  Text(kInBattleAbilityText[picked] ?? '', style: const TextStyle(color: Colors.white, fontSize: 13)),
+                  const SizedBox(height: 6),
+                ],
+                const Text(exposedNote, style: TextStyle(color: Colors.white, fontSize: 13)),
+              ],
+              onTap: openAbilities,
+            ));
+          }
           // il racconto del turno: una scelta tra le altre (si legge in un popup), per lasciare spazio a sinistra
           final logText = (d['last_turn_log'] ?? '').toString().trim();
           if (logText.isNotEmpty) {
@@ -954,7 +1033,7 @@ class _WideChoicePanel extends StatelessWidget {
 /// Il pannello delle scelte con [moves] mosse finte più Difesa, Schiva, Oggetti e il racconto (per i test degli
 /// overflow): [selected] è l'indice della scelta aperta (null: la griglia).
 @visibleForTesting
-Widget debugWideChoicePanel({int moves = 4, int? selected, bool locked = false, bool prisma = true}) {
+Widget debugWideChoicePanel({int moves = 4, int? selected, bool locked = false, bool prisma = true, bool abilities = true}) {
   final opts = <_WideOpt>[];
   void add(String title, String sub, {bool suggested = false, bool info = false, int? badge, int? cost}) => opts.add(_WideOpt(
         selected: opts.length == selected,
@@ -977,6 +1056,7 @@ Widget debugWideChoicePanel({int moves = 4, int? selected, bool locked = false, 
   add('Schiva', 'Prova a evitare il colpo');
   if (prisma) add('Prisma', 'Lancia la sfera');
   add('Oggetti', 'Strumenti della borsa', badge: 12);
+  if (abilities) add('Abilità', 'Una volta per lotta, richiede il turno', badge: 2);
   add('Racconto del turno 12', 'Machamp usa Sottomissione…', info: true);
   return _WideChoicePanel(
     opts: opts,

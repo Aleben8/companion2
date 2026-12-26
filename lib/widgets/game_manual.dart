@@ -389,6 +389,11 @@ final List<(String, List<String>)> _sections = [
           'partita.',
       'Le attive sono nella scheda Abilità della tab Tavolo: "Pronta" o "Tra 2 giri". '
           'Tieni premuto un bottone per leggere cosa fa. Vale sempre: un’attiva per giro, ricarica, 1 azione.',
+      'In lotta: le attive che contano nello scontro (Idratazione, Sintesi, Benedizione, Ibernazione, Aura del drago, '
+          'Ardore, Danza del drago, Pugno di ferro, Secrezione, Riflessi, Rinforzo, Incanto) si usano anche durante la '
+          'lotta, dalla scelta Abilità. Usarne una richiede il turno e ti lascia allo scoperto: niente Difesa né Schiva, '
+          'l’attacco dell’avversario ti prende pieno. Le cure e l’Aura arrivano subito, gli altri effetti valgono dal '
+          'turno dopo fino alla fine dello scontro. Ognuna una volta per lotta; la ricarica fuori non cambia.',
       'Anima Zenit: vale una Nuova abilità. Si trova di rado cercando o scavando nei settori impervi ($kAnimaSearchPct%) '
           'e vincendo in PvP contro un giocatore di livello più alto ($kAnimaPvpPct%). Si usa dalla borsa (1 azione).',
       'Quadrifoglio: ritiri un dado dopo un fallimento. In lotta, se il dado del tuo attacco esce sotto il $kCloverBelow, '
