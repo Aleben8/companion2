@@ -193,7 +193,9 @@ class _HomeScreenState extends State<HomeScreen> {
               duration: const Duration(milliseconds: 320),
               curve: Curves.easeInOut,
               builder: (context, open, _) => SliverPersistentHeader(
-                pinned: true,
+                // fissata solo in lotta (dove ha altezza fissa): una copertina fissata che si accorcia, sotto la barra
+                // in alto che a sua volta si accorcia, verrebbe disegnata sopra i contenuti (e ne ruberebbe i tocchi)
+                pinned: _tab == HomeTab.battle && battle != null,
                 delegate: _HeroHeader(
                   hero: _Hero(color: color, name: name, prim: prim),
                   name: name,
