@@ -731,14 +731,18 @@ class _BattleTabState extends State<BattleTab> {
                         ? 'servono ${mc * kBoostCostFactor} energie'
                         : null;
             bar = Row(children: [
+              // il boost al massimo metà della barra (il testo si taglia): Conferma resta sempre premibile
               if (mc != null)
-                Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: FilterChip(
-                    avatar: Icon(Icons.bolt, size: 18, color: _boost ? Pal.warn : Pal.sub),
-                    label: Text(boostWhy == null ? 'Boost ×$kBoostDamageFactor (${mc * kBoostCostFactor})' : 'Boost: $boostWhy'),
-                    selected: _boost && boostWhy == null,
-                    onSelected: boostWhy == null ? (v) => setState(() => _boost = v) : null,
+                Flexible(
+                  child: Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: FilterChip(
+                      avatar: Icon(Icons.bolt, size: 18, color: _boost ? Pal.warn : Pal.sub),
+                      label: Text(boostWhy == null ? 'Boost ×$kBoostDamageFactor (${mc * kBoostCostFactor})' : 'Boost: $boostWhy',
+                          maxLines: 1, overflow: TextOverflow.ellipsis),
+                      selected: _boost && boostWhy == null,
+                      onSelected: boostWhy == null ? (v) => setState(() => _boost = v) : null,
+                    ),
                   ),
                 ),
               Expanded(
@@ -753,107 +757,17 @@ class _BattleTabState extends State<BattleTab> {
             ]);
           }
 
-          return LayoutBuilder(builder: (context, box) {
-            const gap = 8.0;
-            if (sel == null) {
-              // nessuna scelta: tutte le schede in griglia, sotto il suggerimento
-              const noteH = 44.0;
-              final rows = (opts.length / 2).ceil();
-              final rowH = min(80.0, (box.maxHeight - noteH - gap * rows) / rows).clamp(40.0, 80.0);
-              Widget tile(_WideOpt o) => _CompactTile(
-                    title: o.title,
-                    subtitle: o.subtitle,
-                    colors: o.colors,
-                    leading: o.icon,
-                    trailing: o.trailing,
-                    badge: o.badge,
-                    suggested: o.suggested && !locked,
-                    dimmed: (locked && !o.info) || o.dimmed,
-                    onTap: locked && !o.info ? null : o.onTap,
-                  );
-              return Column(children: [
-                for (var r = 0; r < rows; r++)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: gap),
-                    child: SizedBox(
-                      height: rowH,
-                      child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                        Expanded(child: tile(opts[r * 2])),
-                        const SizedBox(width: gap),
-                        Expanded(child: r * 2 + 1 < opts.length ? tile(opts[r * 2 + 1]) : const SizedBox.shrink()),
-                      ]),
-                    ),
-                  ),
-                const Spacer(),
-                SizedBox(
-                  height: noteH,
-                  child: Center(
-                    child: locked
-                        ? bar
-                        : _BarNote(text: 'Scegli una mossa o un’azione', hint: _suggestText(distance)),
-                  ),
-                ),
-              ]);
-            }
-            // scelta fatta: al centro la scheda aperta, a lato le altre come rombi
-            final others = opts; // anche la scelta fatta resta tra i rombi (un po' più grande)
-            final slot = (box.maxHeight / max(1, others.length)).clamp(30.0, 72.0);
-            final dia = (slot / 1.6).clamp(22.0, 40.0);
-            // la scheda aperta cresce dal punto della griglia dov'era la scelta toccata (solo all'apertura:
-            // passando da un rombo all'altro la Row resta e l'animazione non riparte)
-            final idx = opts.indexOf(sel);
-            final rowsN = (opts.length / 2).ceil();
-            final origin = Alignment(idx.isEven ? -0.6 : 0.6, rowsN <= 1 ? 0 : -1 + 2 * (idx ~/ 2) / (rowsN - 1));
-            return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Expanded(
-                child: TweenAnimationBuilder<double>(
-                  tween: Tween(begin: 0, end: 1),
-                  duration: const Duration(milliseconds: 300),
-                  curve: Curves.easeOutCubic,
-                  builder: (context, v, child) => Opacity(
-                    opacity: v.clamp(0.0, 1.0),
-                    child: Transform.scale(scale: 0.4 + 0.6 * v, alignment: origin, child: child),
-                  ),
-                  child: _ChoiceCard(
-                  opt: sel,
-                  sealed: locked,
-                  bar: bar,
-                  onClose: locked
-                      ? null
-                      : () => setState(() {
-                            _selAction = null;
-                            _selMove = null;
-                            _boost = false;
-                          }),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 10),
-              SizedBox(
-                width: dia * 1.25 * 1.5,
-                child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                  for (var i = 0; i < others.length; i++)
-                    SizedBox(
-                      height: slot,
-                      child: Center(
-                        child: _SlideIn(index: i, child: _Diamond(
-                          size: identical(others[i], sel) ? dia * 1.25 : dia,
-                          colors: others[i].colors,
-                          icon: others[i].icon,
-                          badge: others[i].badge,
-                          tooltip: others[i].title,
-                          chosen: identical(others[i], sel),
-                          sealed: locked,
-                          suggested: others[i].suggested && !locked,
-                          dimmed: (locked && !identical(others[i], sel) && !others[i].info) || others[i].dimmed,
-                          onTap: locked && !others[i].info ? null : others[i].onTap,
-                        )),
-                      ),
-                    ),
-                ]),
-              ),
-            ]);
-          });
+          return _WideChoicePanel(
+            opts: opts,
+            bar: bar,
+            locked: locked,
+            hint: _suggestText(distance),
+            onClose: () => setState(() {
+              _selAction = null;
+              _selMove = null;
+              _boost = false;
+            }),
+          );
         },
       );
     }
@@ -865,7 +779,9 @@ class _BattleTabState extends State<BattleTab> {
       return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         SizedBox(
           width: min(380.0, MediaQuery.sizeOf(context).width * 0.4),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          // di solito ci sta tutto; scorre solo sugli schermi più bassi (o se la lavagna va a capo)
+          child: SingleChildScrollView(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Row(children: [
               if (widget.onHide != null)
                 IconButton(
@@ -881,7 +797,8 @@ class _BattleTabState extends State<BattleTab> {
             if (board != null) board,
             CombatantStrip(player: opp, colors: oppColors, tag: oppLabel, glow: !over && oppReady),
             CombatantStrip(player: mine, colors: myColors, tag: 'Tu', showEnergy: true, glow: !over && (mineReady || _sending)),
-          ]),
+            ]),
+          ),
         ),
         const SizedBox(width: 14),
         Expanded(child: special ? SingleChildScrollView(child: choices) : choices),
@@ -916,6 +833,173 @@ class _BattleTabState extends State<BattleTab> {
       ],
     );
   }
+}
+
+/// Il pannello delle scelte in orizzontale: senza scelta tutte in griglia; con la scelta, al centro la scheda aperta
+/// e a lato tutte le scelte come rombi (quella fatta più grande).
+class _WideChoicePanel extends StatelessWidget {
+  final List<_WideOpt> opts;
+  final Widget bar;
+  final bool locked;
+  final String hint;
+  final VoidCallback onClose;
+  const _WideChoicePanel({required this.opts, required this.bar, required this.locked, required this.hint, required this.onClose});
+
+  @override
+  Widget build(BuildContext context) {
+    final sel = opts.where((o) => o.selected).firstOrNull;
+    return LayoutBuilder(builder: (context, box) {
+      const gap = 8.0;
+      if (sel == null) {
+        // nessuna scelta: tutte le schede in griglia, sotto il suggerimento
+        const noteH = 48.0;
+        final rows = (opts.length / 2).ceil();
+        final rowH = min(80.0, (box.maxHeight - noteH - gap * rows) / rows).clamp(40.0, 80.0);
+        Widget tile(_WideOpt o) => _CompactTile(
+              title: o.title,
+              subtitle: o.subtitle,
+              colors: o.colors,
+              leading: o.icon,
+              trailing: o.trailing,
+              badge: o.badge,
+              suggested: o.suggested && !locked,
+              dimmed: (locked && !o.info) || o.dimmed,
+              onTap: locked && !o.info ? null : o.onTap,
+            );
+        return Column(children: [
+          for (var r = 0; r < rows; r++)
+            Padding(
+              padding: const EdgeInsets.only(bottom: gap),
+              child: SizedBox(
+                height: rowH,
+                child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  Expanded(child: tile(opts[r * 2])),
+                  const SizedBox(width: gap),
+                  Expanded(child: r * 2 + 1 < opts.length ? tile(opts[r * 2 + 1]) : const SizedBox.shrink()),
+                ]),
+              ),
+            ),
+          // la nota in fondo prende lo spazio che resta: se il testo va a capo e non ci sta, si rimpicciolisce
+          Expanded(
+            child: Align(
+              alignment: Alignment.bottomCenter,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: SizedBox(
+                  width: box.maxWidth,
+                  child: locked ? bar : _BarNote(text: 'Scegli una mossa o un’azione', hint: hint),
+                ),
+              ),
+            ),
+          ),
+        ]);
+      }
+      // scelta fatta: al centro la scheda aperta, a lato le altre come rombi
+      final others = opts; // anche la scelta fatta resta tra i rombi (un po' più grande)
+      // ogni rombo ha la sua fascia; quello scelto (1,25 volte, ruotato: lato × 1,42) ci deve stare intero
+      final slot = min(72.0, box.maxHeight / max(1, others.length));
+      final dia = min(40.0, slot / (1.25 * 1.42 * 1.04));
+      // la scheda aperta cresce dal punto della griglia dov'era la scelta toccata (solo all'apertura:
+      // passando da un rombo all'altro la Row resta e l'animazione non riparte)
+      final idx = opts.indexOf(sel);
+      final rowsN = (opts.length / 2).ceil();
+      final origin = Alignment(idx.isEven ? -0.6 : 0.6, rowsN <= 1 ? 0 : -1 + 2 * (idx ~/ 2) / (rowsN - 1));
+      return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Expanded(
+          child: TweenAnimationBuilder<double>(
+            tween: Tween(begin: 0, end: 1),
+            duration: const Duration(milliseconds: 300),
+            curve: Curves.easeOutCubic,
+            builder: (context, v, child) => Opacity(
+              opacity: v.clamp(0.0, 1.0),
+              child: Transform.scale(scale: 0.4 + 0.6 * v, alignment: origin, child: child),
+            ),
+            child: _ChoiceCard(
+            opt: sel,
+            sealed: locked,
+            bar: bar,
+            onClose: locked ? null : onClose,
+            ),
+          ),
+        ),
+        const SizedBox(width: 10),
+        SizedBox(
+          width: dia * 1.25 * 1.5,
+          child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+            for (var i = 0; i < others.length; i++)
+              SizedBox(
+                height: slot,
+                child: Center(
+                  child: _SlideIn(index: i, child: _Diamond(
+                    size: identical(others[i], sel) ? dia * 1.25 : dia,
+                    colors: others[i].colors,
+                    icon: others[i].icon,
+                    badge: others[i].badge,
+                    tooltip: others[i].title,
+                    chosen: identical(others[i], sel),
+                    sealed: locked,
+                    suggested: others[i].suggested && !locked,
+                    dimmed: (locked && !identical(others[i], sel) && !others[i].info) || others[i].dimmed,
+                    onTap: locked && !others[i].info ? null : others[i].onTap,
+                  )),
+                ),
+              ),
+          ]),
+        ),
+      ]);
+    });
+  }
+}
+
+/// Il pannello delle scelte con [moves] mosse finte più Difesa, Schiva, Oggetti e il racconto (per i test degli
+/// overflow): [selected] è l'indice della scelta aperta (null: la griglia).
+@visibleForTesting
+Widget debugWideChoicePanel({int moves = 4, int? selected, bool locked = false, bool prisma = true}) {
+  final opts = <_WideOpt>[];
+  void add(String title, String sub, {bool suggested = false, bool info = false, int? badge, int? cost}) => opts.add(_WideOpt(
+        selected: opts.length == selected,
+        title: title,
+        subtitle: sub,
+        colors: typeColors('Lotta'),
+        icon: const Icon(Icons.flash_on, color: Colors.white),
+        trailing: cost == null ? null : Text('$cost⚡', style: const TextStyle(color: Colors.white)),
+        details: [Text('Una descrizione lunga della scelta, ' * 6, style: const TextStyle(color: Colors.white))],
+        suggested: suggested,
+        info: info,
+        badge: badge,
+        moveCost: cost,
+        onTap: () {},
+      ));
+  for (var i = 0; i < moves; i++) {
+    add('Mossa dal nome molto lungo numero ${i + 1}', 'Lotta · 18 danni · Fisica', suggested: i.isEven, cost: 3);
+  }
+  add('Difesa', 'Dimezza il danno');
+  add('Schiva', 'Prova a evitare il colpo');
+  if (prisma) add('Prisma', 'Lancia la sfera');
+  add('Oggetti', 'Strumenti della borsa', badge: 12);
+  add('Racconto del turno 12', 'Machamp usa Sottomissione…', info: true);
+  return _WideChoicePanel(
+    opts: opts,
+    locked: locked,
+    hint: _suggestText(kNear),
+    onClose: () {},
+    bar: locked
+        ? const _BarNote(text: 'Scelta inviata · Capopalestra sta ancora scegliendo…', progress: true, light: true)
+        : Row(children: [
+            Flexible(
+              child: Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: FilterChip(
+                  avatar: const Icon(Icons.bolt, size: 18),
+                  label: const Text('Boost: servono 6 energie', maxLines: 1, overflow: TextOverflow.ellipsis),
+                  selected: false,
+                  onSelected: (_) {},
+                ),
+              ),
+            ),
+            Expanded(child: DropButton(label: 'Conferma', icon: Icons.check, colors: const [Color(0xFF2B2B3A), Color(0xFF55556A)], height: 46, onTap: () {})),
+          ]),
+  );
 }
 
 /// "Fisiche da Vicino, magiche da Lontano" (per la barra in fondo, in orizzontale).
@@ -968,7 +1052,7 @@ class _CompactTile extends StatelessWidget {
                       if (selected) BoxShadow(color: colors.first.withOpacity(0.6), blurRadius: 14, spreadRadius: 1),
                     ],
                   ),
-                  child: Row(children: [
+                  child: LayoutBuilder(builder: (context, c) => Row(children: [
                     SizedBox(width: 30, child: Center(child: leading)),
                     const SizedBox(width: 8),
                     Expanded(
@@ -977,14 +1061,16 @@ class _CompactTile extends StatelessWidget {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w800)),
-                        Text(subtitle,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(color: Colors.white.withOpacity(0.9), fontSize: 11.5)),
+                        // schede basse (schermi piccoli): solo il titolo
+                        if (c.maxHeight >= 36)
+                          Text(subtitle,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(color: Colors.white.withOpacity(0.9), fontSize: 11.5)),
                       ]),
                     ),
                     if (trailing != null) trailing!,
-                  ]),
+                  ])),
                 ),
               ),
             ),
