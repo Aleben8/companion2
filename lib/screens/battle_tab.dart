@@ -19,6 +19,7 @@ import '../widgets/common.dart';
 import '../widgets/drop.dart';
 import '../widgets/resonance.dart';
 import '../widgets/game_popups.dart';
+import '../widgets/popup_queue.dart';
 
 /// Tab "Battaglia".
 ///
@@ -2245,6 +2246,7 @@ Future<void> showBattleResultPopup(BuildContext context, String battleId, String
   await showGamePopup(
     context,
     key: 'result:$battleId',
+    priority: PopupPriority.result,
     title: '${r.emoji} ${r.title}',
     colors: r.colors,
     content: (context, close) => StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(

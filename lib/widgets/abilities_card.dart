@@ -15,6 +15,7 @@ import '../table/zones.dart';
 import '../theme.dart';
 import 'common.dart';
 import 'drop.dart';
+import 'popup_queue.dart';
 
 int _i(dynamic v, [int d = 0]) => v is num ? v.toInt() : d;
 
@@ -99,7 +100,7 @@ class _AbilityOfferCardState extends State<AbilityOfferCard> {
       final key = offer.isNotEmpty ? 'o:${offer.join(',')}' : 'n:${notice.join(',')}';
       if (key == _shown || _open) return;
       _shown = key;
-      WidgetsBinding.instance.addPostFrameCallback((_) => _popup(s.userName!, offer, notice));
+      PopupQueue.instance.add(PopupPriority.choice, () => _popup(s.userName!, offer, notice), valid: () => mounted);
     });
   }
 

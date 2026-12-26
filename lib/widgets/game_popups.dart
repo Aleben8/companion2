@@ -28,6 +28,7 @@ import 'council_view.dart';
 import 'drop.dart';
 import 'gazette_view.dart';
 import 'phase_transition.dart';
+import 'popup_queue.dart';
 import 'wild_popup.dart';
 import 'resonance.dart';
 
@@ -77,7 +78,8 @@ class PopupCenter extends ChangeNotifier {
 }
 
 /// Apre il popup [key] (una volta sola, salvo [force]): titolo, contenuto con le azioni e, in fondo,
-/// "📌 Fissa sullo schermo" e "Chiudi".
+/// "📌 Fissa sullo schermo" e "Chiudi". Passa dalla coda ([PopupQueue]): compare quando tocca a lui secondo
+/// [priority]; il Future finisce quando è stato chiuso.
 Future<void> showGamePopup(
   BuildContext context, {
   required String key,
@@ -85,10 +87,26 @@ Future<void> showGamePopup(
   required List<Color> colors,
   required PopupContent content,
   bool force = false,
+  int priority = PopupPriority.game,
 }) async {
   final center = PopupCenter.instance;
   if (!force && !center.firstTime(key)) return;
   if (center.isPinned(key)) return;
+  await PopupQueue.instance.add(
+    priority,
+    () => _gameDialog(context, key: key, title: title, colors: colors, content: content),
+    valid: () => context.mounted && !center.isPinned(key),
+  );
+}
+
+Future<void> _gameDialog(
+  BuildContext context, {
+  required String key,
+  required String title,
+  required List<Color> colors,
+  required PopupContent content,
+}) async {
+  final center = PopupCenter.instance;
   await showDialog<void>(
     context: context,
     builder: (ctx) => AlertDialog(
@@ -295,6 +313,7 @@ class _GamePopupsWatcherState extends State<GamePopupsWatcher> {
       _councilShowing = true;
       await showGamePopup(context,
           key: 'council:$day',
+          priority: PopupPriority.council,
           title: 'Consiglio della Gilda',
           colors: kCouncilColors,
           content: (context, close) => CouncilView(party: party, uid: _uid, day: day));
@@ -309,6 +328,7 @@ class _GamePopupsWatcherState extends State<GamePopupsWatcher> {
     if (party == null || day == null || _gazetteShowing || _councilShowing) return;
     _later(() => showGamePopup(context,
         key: 'councilEnd:$day',
+        priority: PopupPriority.councilEnd,
         title: 'Il Consiglio ha deciso',
         colors: kCouncilColors,
         content: (context, close) => CouncilView(party: party, uid: _uid, day: day)));
@@ -371,28 +391,34 @@ class _GamePopupsWatcherState extends State<GamePopupsWatcher> {
       _wildPopupCtx = null;
       return;
     }
-    // il tempo parte dall'ora dell'incontro scritta dal server; al primo istante non c'è ancora (e gli incontri di prima
-    // non ce l'hanno): intanto si conta da adesso
-    final deadline = TableService.wildDeadline(w) ??
-        _wildDeadline ??
-        DateTime.now().add(const Duration(seconds: kWildDecideSeconds));
-    if (deadline != _wildDeadline) {
-      _wildDeadline = deadline;
-      kWildDeadline.value = deadline;
-      _wildTimer?.cancel();
-      final left = deadline.difference(DateTime.now());
-      _wildTimer = Timer(left.isNegative ? Duration.zero : left, () => _wildFight(party, ambush: true));
-    }
     final id = '${w['zone']}:${w['sector']}:${w['name']}';
     if (_wildShownFor == id) return;
     _wildShownFor = id;
-    showWildPopup(
-      context,
-      name: '${w['name']}',
-      onOpen: (c) => _wildPopupCtx = c,
-      onFight: () => _wildFight(party),
-      onFlee: () => _wildFlee(party),
+    // in fila dopo cambio di fase, Gazzetta e Consiglio: i [kWildDecideSeconds] secondi partono quando compare
+    PopupQueue.instance.add(
+      PopupPriority.wild,
+      () {
+        _startWildClock(party);
+        return showWildPopup(
+          context,
+          name: '${w['name']}',
+          onOpen: (c) => _wildPopupCtx = c,
+          onFight: () => _wildFight(party),
+          onFlee: () => _wildFlee(party),
+        );
+      },
+      valid: () => mounted && _wildShownFor == id,
     );
+  }
+
+  /// Parte il tempo per scegliere: allo scadere la lotta comincia da sola e il selvatico attacca per primo.
+  void _startWildClock(String party) {
+    if (_wildDeadline != null) return;
+    final deadline = DateTime.now().add(const Duration(seconds: kWildDecideSeconds));
+    _wildDeadline = deadline;
+    kWildDeadline.value = deadline;
+    _wildTimer?.cancel();
+    _wildTimer = Timer(const Duration(seconds: kWildDecideSeconds), () => _wildFight(party, ambush: true));
   }
 
   Future<void> _wildFight(String party, {bool ambush = false}) async {
@@ -602,21 +628,19 @@ class _GamePopupsWatcherState extends State<GamePopupsWatcher> {
     if (prev == null || r <= prev) return;
     // la fase nuova sostituisce quella vecchia, anche se era fissata
     PopupCenter.instance.unpinWhere((k) => k.startsWith('phase:'));
-    // il cerchio delle fasi (una volta per fase); la Gazzetta aspetta che sia volato via
-    final phaseShown = Completer<void>();
-    _later(() async {
-      if (PopupCenter.instance.firstTime('phase:$r')) await showPhaseTransition(context, round: r, fromRound: r - 1);
-      phaseShown.complete();
-    });
+    // in fila: prima il cerchio delle fasi (una volta per fase), poi all'alba la Gazzetta, il Consiglio, il selvatico...
+    if (PopupCenter.instance.firstTime('phase:$r')) {
+      PopupQueue.instance.add(PopupPriority.phase, () => showPhaseTransition(context, round: r, fromRound: r - 1),
+          valid: () => mounted);
+    }
     // all'alba: la Gazzetta di Zenitia (si rilegge dalla spilla per tutto il giorno)
     if (dayOf(r) != dayOf(prev)) {
       final party = _party!, day = dayOf(r);
       _gazetteShowing = true;
       _later(() async {
-        await phaseShown.future;
-        if (!mounted) return;
         await showGamePopup(context,
             key: 'gazette:$day',
+            priority: PopupPriority.gazette,
             title: 'La Gazzetta del mattino',
             colors: kGazetteColors,
             content: (context, close) => GazetteView(party: party, uid: _uid, day: day));

@@ -6,6 +6,7 @@ import '../constants.dart';
 import '../progress.dart';
 import '../services/ability_service.dart';
 import '../screens/battle_tab.dart' show kActiveBattle;
+import 'popup_queue.dart';
 
 /// Popup a barra dei Punti Salute, delle Energie e dei PE: al centro, la barra si riempie da prima a dopo, resta
 /// [kStatPopupHold] e il popup si chiude da solo (o con un tocco).
@@ -167,20 +168,11 @@ List<StatPhase> titlePhases({
         ],
     ];
 
-/// Come [showStatPopup], ma aspetta che non ci siano lotte in corso né altri popup aperti sopra [context].
+/// Come [showStatPopup], ma in fila con gli altri popup ([PopupQueue], per ultimi) e non durante una lotta.
 void showStatPopupWhenFree(BuildContext context, List<StatPhase> phases) {
   if (phases.isEmpty) return;
-  void attempt() {
-    if (!context.mounted) return;
-    final route = ModalRoute.of(context);
-    if (kActiveBattle.value != null || (route != null && !route.isCurrent)) {
-      Timer(const Duration(milliseconds: 700), attempt);
-      return;
-    }
-    showStatPopup(context, phases);
-  }
-
-  attempt();
+  PopupQueue.instance.add(PopupPriority.stats, () => showStatPopup(context, phases),
+      valid: () => context.mounted, ready: () => kActiveBattle.value == null);
 }
 
 /// Mostra il popup: le fasi una dopo l'altra, poi resta [kStatPopupHold] e si chiude.
@@ -404,16 +396,19 @@ class _StatPopupsWatcherState extends State<StatPopupsWatcher> {
       _shown = next;
       return;
     }
-    // in lotta, o con un altro popup aperto: si riprova tra poco (i cambiamenti si sommano)
-    final route = ModalRoute.of(context);
-    if (kActiveBattle.value != null || (route != null && !route.isCurrent)) {
+    // in lotta: si riprova tra poco (i cambiamenti si sommano)
+    if (kActiveBattle.value != null) {
       _retry?.cancel();
       _retry = Timer(const Duration(milliseconds: 700), _maybeShow);
       return;
     }
     _shown = next;
     _showing = true;
-    showStatPopup(context, phases).whenComplete(() {
+    // in fila con gli altri popup, per ultimi
+    PopupQueue.instance
+        .add(PopupPriority.stats, () => showStatPopup(context, phases),
+            valid: () => mounted, ready: () => kActiveBattle.value == null)
+        .whenComplete(() {
       _showing = false;
       _maybeShow();
     });

@@ -13,6 +13,7 @@ import '../services/session.dart';
 import '../theme.dart';
 import 'common.dart';
 import 'drop.dart';
+import 'popup_queue.dart';
 
 const _levelColors = [Color(0xFF3E8ED0), Color(0xFF8CC7F0)];
 
@@ -43,7 +44,7 @@ class _LevelUpCardState extends State<LevelUpCard> {
       final key = '${levelOf(pk)}:$n';
       if (key == _shown || _open) return;
       _shown = key;
-      WidgetsBinding.instance.addPostFrameCallback((_) => _popup());
+      PopupQueue.instance.add(PopupPriority.choice, _popup, valid: () => mounted); // dopo la barra dei PE
     });
   }
 
