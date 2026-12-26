@@ -35,6 +35,7 @@ import 'dropped_sheet.dart';
 import 'shop_sheet.dart';
 import 'table_sheets.dart';
 import '../theme.dart';
+import '../widgets/phase_transition.dart';
 import '../widgets/council_view.dart';
 import '../widgets/abilities_card.dart';
 import '../widgets/clues_card.dart';
@@ -2132,7 +2133,11 @@ class PhaseIcon extends StatelessWidget {
                 width: 38,
                 height: 34,
                 alignment: Alignment.center,
-                child: Image.asset(phaseImage(round), fit: BoxFit.contain),
+                // il cerchio del cambio di fase vola fin qui
+                child: Builder(builder: (c) {
+                  PhaseAnchor.context = c;
+                  return Image.asset(phaseImage(round), fit: BoxFit.contain);
+                }),
               ),
             );
           },

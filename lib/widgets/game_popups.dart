@@ -17,7 +17,6 @@ import '../services/party_service.dart';
 import '../services/resonance_service.dart';
 import '../services/session.dart';
 import '../services/table_service.dart';
-import '../table/events.dart';
 import '../table/phases.dart';
 import '../table/sectors.dart';
 import '../table/votes.dart';
@@ -28,6 +27,7 @@ import 'common.dart';
 import 'council_view.dart';
 import 'drop.dart';
 import 'gazette_view.dart';
+import 'phase_transition.dart';
 import 'resonance.dart';
 
 int _i(dynamic v) => v is num ? v.toInt() : 0;
@@ -532,13 +532,19 @@ class _GamePopupsWatcherState extends State<GamePopupsWatcher> {
     if (prev == null || r <= prev) return;
     // la fase nuova sostituisce quella vecchia, anche se era fissata
     PopupCenter.instance.unpinWhere((k) => k.startsWith('phase:'));
-    _later(() => showGamePopup(context,
-        key: 'phase:$r', title: phaseLabel(r), colors: Pal.gold, content: _phase(_party!, r)));
+    // il cerchio delle fasi (una volta per fase); la Gazzetta aspetta che sia volato via
+    final phaseShown = Completer<void>();
+    _later(() async {
+      if (PopupCenter.instance.firstTime('phase:$r')) await showPhaseTransition(context, round: r, fromRound: r - 1);
+      phaseShown.complete();
+    });
     // all'alba: la Gazzetta di Zenitia (si rilegge dalla spilla per tutto il giorno)
     if (dayOf(r) != dayOf(prev)) {
       final party = _party!, day = dayOf(r);
       _gazetteShowing = true;
       _later(() async {
+        await phaseShown.future;
+        if (!mounted) return;
         await showGamePopup(context,
             key: 'gazette:$day',
             title: 'La Gazzetta del mattino',
@@ -758,35 +764,6 @@ class _GamePopupsWatcherState extends State<GamePopupsWatcher> {
           action: () => AbilityService.dismissAmbush(_uid),
         ),
       ]);
-
-  /// Nuova fase del giorno: gli eventi di zona in corso e in arrivo.
-  PopupContent _phase(String party, int round) => (context, close) => StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-        stream: TableService.watchEvents(party),
-        builder: (context, snap) {
-          final events = [
-            for (final d in snap.data?.docs ?? const <QueryDocumentSnapshot<Map<String, dynamic>>>[])
-              if (d.data()['status'] == 'active' || d.data()['status'] == 'announced') d.data(),
-          ];
-          return Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-            Center(child: Image.asset(phaseImage(round), width: 72, height: 72)),
-            const SizedBox(height: 8),
-            const Text('Inizia una nuova fase del giorno. Chi è in un rifugio ha recuperato PS ed energie.'),
-            const SizedBox(height: 8),
-            if (events.isEmpty)
-              Text('Nessun evento di zona in corso o in arrivo.', style: TextStyle(color: Pal.sub))
-            else
-              for (final e in events)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 4),
-                  child: Text(
-                    '${e['status'] == 'active' ? '⚠️' : '🔜'} ${eventDef('${e['defId']}').name} · '
-                    '${zoneSpec('${e['zone']}').name} · '
-                    '${e['status'] == 'active' ? untilLabel(_i(e['endRound']), round) : (_i(e['startRound']) >= TableService.kManualStart ? 'in arrivo' : whenLabel(_i(e['startRound']), round))}',
-                  ),
-                ),
-          ]);
-        },
-      );
 
   @override
   Widget build(BuildContext context) => const SizedBox.shrink();
