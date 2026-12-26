@@ -594,6 +594,7 @@ class _BattleTabState extends State<BattleTab> {
                 Text('$cost', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900)),
               ]),
               dimmed: noEnergy,
+              suggested: suggested,
               moveCost: cost,
               details: [
                 Wrap(spacing: 6, runSpacing: 6, children: [
@@ -688,6 +689,26 @@ class _BattleTabState extends State<BattleTab> {
             ],
             onTap: openItems,
           ));
+          // il racconto del turno: una scelta tra le altre (si legge in un popup), per lasciare spazio a sinistra
+          final logText = (d['last_turn_log'] ?? '').toString().trim();
+          if (logText.isNotEmpty) {
+            opts.add(_WideOpt(
+              selected: false,
+              title: turn == 0 ? 'Inizio della lotta' : 'Racconto del turno $turn',
+              subtitle: logText.split('\n').first,
+              colors: const [Pal.accent, Color(0xFF9C7BE0)],
+              icon: const Icon(Icons.notes, color: Colors.white, size: 24),
+              info: true,
+              onTap: () => showDialog<void>(
+                context: context,
+                builder: (ctx) => AlertDialog(
+                  title: Text(turn == 0 ? 'Inizio della lotta' : 'Turno $turn'),
+                  content: SingleChildScrollView(child: Text(logText, style: const TextStyle(height: 1.4))),
+                  actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Chiudi'))],
+                ),
+              ),
+            ));
+          }
 
           // la barra in fondo alla scheda aperta: boost, Conferma o lo stato della scelta
           final sel = opts.where((o) => o.selected).firstOrNull;
@@ -746,8 +767,9 @@ class _BattleTabState extends State<BattleTab> {
                     leading: o.icon,
                     trailing: o.trailing,
                     badge: o.badge,
-                    dimmed: locked || o.dimmed,
-                    onTap: locked ? null : o.onTap,
+                    suggested: o.suggested && !locked,
+                    dimmed: (locked && !o.info) || o.dimmed,
+                    onTap: locked && !o.info ? null : o.onTap,
                   );
               return Column(children: [
                 for (var r = 0; r < rows; r++)
@@ -774,9 +796,9 @@ class _BattleTabState extends State<BattleTab> {
               ]);
             }
             // scelta fatta: al centro la scheda aperta, a lato le altre come rombi
-            final others = [for (final o in opts) if (!identical(o, sel)) o];
+            final others = opts; // anche la scelta fatta resta tra i rombi (un po' più grande)
             final slot = (box.maxHeight / max(1, others.length)).clamp(30.0, 72.0);
-            final dia = (slot / 1.5).clamp(22.0, 44.0);
+            final dia = (slot / 1.6).clamp(22.0, 40.0);
             return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Expanded(
                 child: _ChoiceCard(
@@ -793,20 +815,22 @@ class _BattleTabState extends State<BattleTab> {
               ),
               const SizedBox(width: 10),
               SizedBox(
-                width: dia * 1.5,
+                width: dia * 1.25 * 1.5,
                 child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
                   for (final o in others)
                     SizedBox(
                       height: slot,
                       child: Center(
                         child: _Diamond(
-                          size: dia,
+                          size: identical(o, sel) ? dia * 1.25 : dia,
                           colors: o.colors,
                           icon: o.icon,
                           badge: o.badge,
                           tooltip: o.title,
-                          dimmed: locked || o.dimmed,
-                          onTap: locked ? null : o.onTap,
+                          chosen: identical(o, sel),
+                          suggested: o.suggested && !locked,
+                          dimmed: (locked && !identical(o, sel) && !o.info) || o.dimmed,
+                          onTap: locked && !o.info ? null : o.onTap,
                         ),
                       ),
                     ),
@@ -841,8 +865,6 @@ class _BattleTabState extends State<BattleTab> {
             if (board != null) board,
             CombatantStrip(player: opp, colors: oppColors, tag: oppLabel, glow: !over && oppReady),
             CombatantStrip(player: mine, colors: myColors, tag: 'Tu', showEnergy: true, glow: !over && (mineReady || _sending)),
-            const SizedBox(height: 4),
-            Expanded(child: _LogFold(log: (d['last_turn_log'] ?? '').toString(), turn: turn)),
           ]),
         ),
         const SizedBox(width: 14),
@@ -901,15 +923,18 @@ class _CompactTile extends StatelessWidget {
     this.trailing,
     this.badge,
     this.dimmed = false,
+    this.suggested = false,
     this.onTap,
   });
 
+  final bool suggested;
   bool get selected => false;
 
   @override
   Widget build(BuildContext context) => Opacity(
         opacity: dimmed ? 0.45 : 1,
         child: Stack(clipBehavior: Clip.none, children: [
+          if (suggested) Positioned.fill(child: _PulseGlow(radius: BorderRadius.circular(16))),
           Positioned.fill(
             child: Material(
               color: Colors.transparent,
@@ -975,9 +1000,13 @@ class _WideOpt {
   final Widget? trailing;
   final int? badge;
   final int? moveCost; // solo le mosse (per il boost)
+  final bool suggested; // consigliata alla distanza attuale: luce gialla che pulsa
+  final bool info; // non è un'azione (il racconto del turno): si apre anche dopo la conferma
   final List<Widget> details;
   final VoidCallback onTap;
   const _WideOpt({
+    this.suggested = false,
+    this.info = false,
     required this.selected,
     required this.title,
     required this.subtitle,
@@ -1064,8 +1093,13 @@ class _Diamond extends StatelessWidget {
     required this.tooltip,
     this.badge,
     this.dimmed = false,
+    this.chosen = false,
+    this.suggested = false,
     this.onTap,
   });
+
+  final bool chosen; // la scelta fatta: bordo bianco
+  final bool suggested; // consigliata: luce gialla che pulsa
 
   @override
   Widget build(BuildContext context) => Tooltip(
@@ -1080,15 +1114,22 @@ class _Diamond extends StatelessWidget {
               child: Stack(clipBehavior: Clip.none, alignment: Alignment.center, children: [
                 Transform.rotate(
                   angle: pi / 4,
-                  child: Container(
-                    width: size,
-                    height: size,
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(colors: [colors.first, lighten(colors.last, 0.15)]),
-                      borderRadius: BorderRadius.circular(size * 0.18),
-                      boxShadow: [BoxShadow(color: colors.first.withOpacity(0.35), blurRadius: 6, offset: const Offset(0, 2))],
+                  child: Stack(clipBehavior: Clip.none, children: [
+                    if (suggested)
+                      Positioned.fill(child: _PulseGlow(radius: BorderRadius.circular(size * 0.18))),
+                    Container(
+                      width: size,
+                      height: size,
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(colors: [colors.first, lighten(colors.last, 0.15)]),
+                        borderRadius: BorderRadius.circular(size * 0.18),
+                        border: Border.all(color: chosen ? Colors.white : Colors.transparent, width: 3),
+                        boxShadow: [
+                          BoxShadow(color: colors.first.withOpacity(chosen ? 0.6 : 0.35), blurRadius: chosen ? 12 : 6, offset: const Offset(0, 2)),
+                        ],
+                      ),
                     ),
-                  ),
+                  ]),
                 ),
                 SizedBox(width: size * 0.62, height: size * 0.62, child: FittedBox(child: icon)),
                 if (badge != null)
@@ -1128,56 +1169,40 @@ class _BarNote extends StatelessWidget {
       ]);
 }
 
-/// Il racconto del turno in orizzontale: chiuso mostra la prima riga, toccandolo si apre (e scorre se è lungo).
-class _LogFold extends StatefulWidget {
-  final String log;
-  final int turn;
-  const _LogFold({required this.log, required this.turn});
+/// Luce gialla che pulsa dietro una scelta consigliata (fisica da Vicino, magica da Lontano).
+class _PulseGlow extends StatefulWidget {
+  final BorderRadius radius;
+  const _PulseGlow({required this.radius});
   @override
-  State<_LogFold> createState() => _LogFoldState();
+  State<_PulseGlow> createState() => _PulseGlowState();
 }
 
-class _LogFoldState extends State<_LogFold> {
-  bool _open = false;
+class _PulseGlowState extends State<_PulseGlow> with SingleTickerProviderStateMixin {
+  late final AnimationController _c =
+      AnimationController(vsync: this, duration: const Duration(milliseconds: 900))..repeat(reverse: true);
 
   @override
-  Widget build(BuildContext context) {
-    if (widget.log.trim().isEmpty) return const SizedBox.shrink();
-    final first = widget.log.trim().split('\n').first;
-    return Align(
-      alignment: Alignment.topCenter,
-      child: Material(
-        color: Pal.card,
-        borderRadius: BorderRadius.circular(14),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(14),
-          onTap: () => setState(() => _open = !_open),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
-            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Row(children: [
-                Text(widget.turn == 0 ? 'INIZIO' : 'TURNO ${widget.turn}',
-                    style: const TextStyle(color: Pal.accent, fontSize: 11, fontWeight: FontWeight.w900, letterSpacing: 1)),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: _open
-                      ? const SizedBox.shrink()
-                      : Text(first, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13)),
-                ),
-                Icon(_open ? Icons.expand_less : Icons.expand_more, color: Pal.sub),
-              ]),
-              if (_open)
-                Flexible(
-                  child: SingleChildScrollView(
-                    child: Text(widget.log.trim(), style: const TextStyle(fontSize: 13, height: 1.4)),
-                  ),
-                ),
-            ]),
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+        animation: _c,
+        builder: (context, _) => DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: widget.radius,
+            boxShadow: [
+              BoxShadow(
+                color: const Color(0xFFFFD54F).withOpacity(0.35 + 0.5 * _c.value),
+                blurRadius: 8 + 12 * _c.value,
+                spreadRadius: 1 + 4 * _c.value,
+              ),
+            ],
           ),
         ),
-      ),
-    );
-  }
+      );
 }
 
 /// Lotta in orizzontale: schermo più largo che alto (e almeno 600 punti). A sinistra le schede dei combattenti,
@@ -1553,7 +1578,10 @@ class CombatantStrip extends StatelessWidget {
           if (glow) const BoxShadow(color: Color(0xCCFFD54F), blurRadius: 18, spreadRadius: 2),
         ],
       ),
-      child: Column(children: [
+      child: LayoutBuilder(builder: (context, box) {
+        // scheda stretta (lotta in orizzontale): niente barretta dei PS, più spazio al nome
+        final narrow = box.maxWidth < 330;
+        return Column(children: [
         Expanded(
           child: Row(children: [
             PokemonImage(name, size: 40),
@@ -1564,6 +1592,8 @@ class CombatantStrip extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(glow ? '${tag.toUpperCase()} · HA SCELTO' : tag.toUpperCase(),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                             color: Colors.white.withOpacity(0.8),
                             fontSize: 10,
@@ -1575,6 +1605,12 @@ class CombatantStrip extends StatelessWidget {
                         style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w800)),
                   ]),
             ),
+            // energie e PS: se non c'è spazio si rimpiccioliscono (niente overflow nelle schede strette)
+            Flexible(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerRight,
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
             if (showEnergy)
               _pill([
                 EnergyGlyph(height: 16, color: colors.first),
@@ -1585,17 +1621,22 @@ class CombatantStrip extends StatelessWidget {
               Icon(Icons.favorite, size: 15, color: hpColor),
               const SizedBox(width: 4),
               Text('$hp/$maxHp', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
-              const SizedBox(width: 6),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(4),
-                child: SizedBox(
-                  width: 34,
-                  height: 6,
-                  child:
-                      LinearProgressIndicator(value: frac.clamp(0.0, 1.0), color: hpColor, backgroundColor: Pal.line),
+              if (!narrow) ...[
+                const SizedBox(width: 6),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(4),
+                  child: SizedBox(
+                    width: 34,
+                    height: 6,
+                    child:
+                        LinearProgressIndicator(value: frac.clamp(0.0, 1.0), color: hpColor, backgroundColor: Pal.line),
+                  ),
                 ),
-              ),
+              ],
             ]),
+                ]),
+              ),
+            ),
           ]),
         ),
         // buff e debuff attivi
@@ -1610,7 +1651,8 @@ class CombatantStrip extends StatelessWidget {
                 )
               : ListView(scrollDirection: Axis.horizontal, children: effects),
         ),
-      ]),
+      ]);
+      }),
     );
   }
 }
