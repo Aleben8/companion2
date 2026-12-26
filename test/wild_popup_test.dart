@@ -63,6 +63,15 @@ void main() {
     await t.pump();
   });
 
+  testWidgets('i secondi scendono da soli', (t) async {
+    await t.pumpWidget(MaterialApp(home: Scaffold(body: WildCountdown(deadline: DateTime.now().add(const Duration(seconds: 20))))));
+    final before = (t.widget(find.textContaining('ti attacca tra')) as Text).data;
+    await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 1300)));
+    await t.pump(const Duration(milliseconds: 300));
+    final after = (t.widget(find.textContaining('ti attacca tra')) as Text).data;
+    expect(after, isNot(before));
+  });
+
   testWidgets('allo scadere: "Ti attacca!"', (t) async {
     await t.pumpWidget(MaterialApp(home: Scaffold(body: WildCountdown(deadline: DateTime.now().subtract(const Duration(seconds: 1))))));
     expect(find.text('Ti attacca!'), findsOneWidget);

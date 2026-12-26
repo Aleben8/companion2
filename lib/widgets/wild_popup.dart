@@ -125,13 +125,14 @@ class WildPopupCard extends StatelessWidget {
               const SizedBox(height: 16),
               Row(children: [
                 Expanded(child: _PillButton(label: 'Affronta', onTap: onFight)),
-                if (onLater != null) ...[
-                  SizedBox(width: gap),
-                  Expanded(child: _PillButton(label: 'Ci penso', onTap: onLater)),
-                ],
                 SizedBox(width: gap),
                 Expanded(child: _PillButton(label: 'Scappa', onTap: onFlee)),
               ]),
+              // "Ci penso" sotto, al centro, largo come un bottone
+              if (onLater != null) ...[
+                const SizedBox(height: 14),
+                FractionallySizedBox(widthFactor: 0.5, child: _PillButton(label: 'Ci penso', onTap: onLater)),
+              ],
             ]),
           ),
         ]),
@@ -151,11 +152,20 @@ class WildCountdown extends StatefulWidget {
 }
 
 class _WildCountdownState extends State<WildCountdown> {
-  late final Timer _t = Timer.periodic(const Duration(milliseconds: 250), (_) => setState(() {}));
+  // creato subito (non "late": un campo late nascerebbe solo al primo uso, cioè mai, e i secondi resterebbero fermi)
+  Timer? _t;
+
+  @override
+  void initState() {
+    super.initState();
+    _t = Timer.periodic(const Duration(milliseconds: 250), (_) {
+      if (mounted) setState(() {});
+    });
+  }
 
   @override
   void dispose() {
-    _t.cancel();
+    _t?.cancel();
     super.dispose();
   }
 
