@@ -35,6 +35,7 @@ void main() {
               name: 'Corviknight dal nome lungo',
               deadline: DateTime.now().add(const Duration(seconds: 30)),
               onFight: () => fought = true,
+              onLater: () {},
               onFlee: () {},
             ),
           ),
@@ -45,8 +46,22 @@ void main() {
       expect(find.textContaining('ti attacca tra'), findsOneWidget);
       await t.tap(find.text('Affronta'));
       expect(fought, isTrue);
+      expect(find.text('Ci penso'), findsOneWidget);
     });
   }
+
+  testWidgets('la scadenza condivisa: il conto alla rovescia compare appena arriva', (t) async {
+    kWildDeadline.value = null;
+    addTearDown(() => kWildDeadline.value = null);
+    await t.pumpWidget(MaterialApp(home: Scaffold(body: Center(child: WildPopupCard(name: 'Eevee', width: 400, onFight: () {}, onFlee: () {})))));
+    expect(find.textContaining('ti attacca tra'), findsNothing);
+    expect(find.text('Ci penso'), findsNothing); // nella scheda del Tavolo
+    kWildDeadline.value = DateTime.now().add(const Duration(seconds: 20));
+    await t.pump();
+    expect(find.textContaining('ti attacca tra'), findsOneWidget);
+    kWildDeadline.value = null;
+    await t.pump();
+  });
 
   testWidgets('allo scadere: "Ti attacca!"', (t) async {
     await t.pumpWidget(MaterialApp(home: Scaffold(body: WildCountdown(deadline: DateTime.now().subtract(const Duration(seconds: 1))))));

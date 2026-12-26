@@ -6,14 +6,17 @@ import '../gyms.dart' show kWildHp;
 import '../items.dart' show kCoinsWild;
 import '../table/sectors.dart' show kWildDecideSeconds, kWildFleeCost;
 
+/// Quando scade il tempo per scegliere davanti al selvatico: lo aggiorna GamePopupsWatcher (appena il server scrive
+/// l'ora dell'incontro; per gli incontri senza ora, da quando la app li vede). Popup e scheda del Tavolo lo ascoltano.
+final ValueNotifier<DateTime?> kWildDeadline = ValueNotifier<DateTime?>(null);
+
 /// Il popup dell'incontro con un Pokémon selvatico: scheda bianca, titolo "Selvatico" (Berkshire Swash), chi hai
-/// incontrato, un riassunto, il conto alla rovescia e i due bottoni Affronta / Scappa. L'impronta a destra, tagliata
-/// dal bordo. Si chiude toccando fuori: la scheda nella tab Tavolo resta, e allo scadere del tempo la lotta parte da
-/// sola (il selvatico attacca per primo).
+/// incontrato, un riassunto, il conto alla rovescia e i bottoni Affronta / Ci penso / Scappa. L'impronta a destra,
+/// tagliata a metà dal bordo. "Ci penso" (o un tocco fuori) chiude il popup: resta la scheda nella tab Tavolo, e allo
+/// scadere del tempo la lotta parte da sola (il selvatico attacca per primo).
 Future<void> showWildPopup(
   BuildContext context, {
   required String name,
-  required DateTime? deadline,
   required Future<void> Function() onFight,
   required Future<void> Function() onFlee,
   void Function(BuildContext popupContext)? onOpen,
@@ -33,11 +36,11 @@ Future<void> showWildPopup(
         return Center(
           child: WildPopupCard(
             name: name,
-            deadline: deadline,
             onFight: () async {
               _closeOwn(ctx);
               await onFight();
             },
+            onLater: () => _closeOwn(ctx),
             onFlee: () async {
               _closeOwn(ctx);
               await onFlee();
@@ -61,16 +64,20 @@ void closeWildPopup(BuildContext? ctx) {
 
 const Color _ink = Color(0xFF444444);
 
+/// La scheda del selvatico: nel popup e, uguale, nella tab Tavolo (lì senza "Ci penso").
 class WildPopupCard extends StatelessWidget {
   final String name;
-  final DateTime? deadline;
-  final VoidCallback? onFight, onFlee;
-  const WildPopupCard({super.key, required this.name, this.deadline, this.onFight, this.onFlee});
+  final DateTime? deadline; // se manca, quella di [kWildDeadline]
+  final double? width; // se manca, il 90% dello schermo (al massimo 560)
+  final VoidCallback? onFight, onFlee, onLater;
+  const WildPopupCard({super.key, required this.name, this.deadline, this.width, this.onFight, this.onFlee, this.onLater});
 
   @override
   Widget build(BuildContext context) {
-    final w = (MediaQuery.sizeOf(context).width * 0.9).clamp(260.0, 560.0).toDouble();
+    final w = width ?? (MediaQuery.sizeOf(context).width * 0.9).clamp(260.0, 560.0).toDouble();
+    final icon = w * 0.32;
     const spaced = TextStyle(color: _ink, letterSpacing: 1.6, height: 1.35);
+    final gap = w * 0.035;
     return Material(
       color: Colors.transparent,
       child: Container(
@@ -82,15 +89,15 @@ class WildPopupCard extends StatelessWidget {
           boxShadow: const [BoxShadow(color: Color(0x55000000), blurRadius: 18, offset: Offset(0, 6))],
         ),
         child: Stack(children: [
-          // l'impronta a destra, tagliata dal bordo
+          // l'impronta: la sua metà verticale coincide con il bordo destro
           Positioned(
-            right: -w * 0.1,
+            right: -icon / 2,
             top: 0,
             bottom: 0,
-            child: Center(child: Image.asset('assets/images/icons/selvatico.png', width: w * 0.36, height: w * 0.36)),
+            child: Center(child: Image.asset('assets/images/icons/selvatico.png', width: icon, height: icon)),
           ),
           Padding(
-            padding: EdgeInsets.fromLTRB(w * 0.08, 18, w * 0.08, 22),
+            padding: EdgeInsets.fromLTRB(w * 0.07, 18, w * 0.07, 22),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               const FittedBox(
                 fit: BoxFit.scaleDown,
@@ -106,14 +113,23 @@ class WildPopupCard extends StatelessWidget {
               const SizedBox(height: 2),
               Text('Catturalo con un Prisma: +$kCoinsWild monete e un’abilità della sua famiglia',
                   textAlign: TextAlign.center, style: spaced.copyWith(fontSize: 12, color: const Color(0xFF777777))),
-              if (deadline != null) ...[
-                const SizedBox(height: 12),
-                WildCountdown(deadline: deadline!),
-              ],
+              ValueListenableBuilder<DateTime?>(
+                valueListenable: kWildDeadline,
+                builder: (context, shared, _) {
+                  final dl = deadline ?? shared;
+                  return dl == null
+                      ? const SizedBox(height: 4)
+                      : Padding(padding: const EdgeInsets.only(top: 12), child: WildCountdown(deadline: dl));
+                },
+              ),
               const SizedBox(height: 16),
               Row(children: [
                 Expanded(child: _PillButton(label: 'Affronta', onTap: onFight)),
-                SizedBox(width: w * 0.05),
+                if (onLater != null) ...[
+                  SizedBox(width: gap),
+                  Expanded(child: _PillButton(label: 'Ci penso', onTap: onLater)),
+                ],
+                SizedBox(width: gap),
                 Expanded(child: _PillButton(label: 'Scappa', onTap: onFlee)),
               ]),
             ]),

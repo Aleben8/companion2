@@ -8,7 +8,6 @@ import 'package:provider/provider.dart';
 
 import '../abilities.dart';
 import '../mode.dart';
-import '../progress.dart';
 import '../services/ability_service.dart';
 import '../services/battle_service.dart';
 import '../services/clue_service.dart';
@@ -21,7 +20,6 @@ import '../services/shared_stream.dart';
 import '../services/session.dart';
 import '../services/table_service.dart';
 import '../services/victory_service.dart';
-import '../items.dart';
 import '../table/council.dart';
 import '../table/events.dart';
 import '../table/phases.dart';
@@ -35,7 +33,7 @@ import 'dropped_sheet.dart';
 import 'shop_sheet.dart';
 import 'table_sheets.dart';
 import '../theme.dart';
-import '../widgets/wild_popup.dart' show WildCountdown;
+import '../widgets/wild_popup.dart' show WildPopupCard;
 import '../widgets/phase_transition.dart';
 import '../widgets/council_view.dart';
 import '../widgets/abilities_card.dart';
@@ -842,33 +840,19 @@ class _TableTabState extends State<TableTab> {
   }
 
   /// Pokémon selvatico che ti sbarra la strada (resta finché non scegli).
-  Widget _wildCard(Map wild) {
-    final z = zoneSpec('${wild['zone']}');
-    return DropCard(
-      colors: typeColors('${wild['type']}'),
-      label: 'Incontro selvatico',
-      labelOnTop: true,
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text('Un ${wild['name']} selvatico!', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
-        Text('${z.name}, settore ${wild['sector']}', style: TextStyle(color: Pal.sub, fontSize: 12)),
-        const SizedBox(height: 6),
-        CoinText('Ha $kWildHp PS. Se lo abbatti prendi $kXpWild PE (niente monete). In lotta puoi lanciare un Prisma quando vuoi: '
-            'serve un d20 pari ai suoi PS (più lo indebolisci, più è facile). Catturandolo: +$kCoinsWild 🪙 e un’abilità della sua famiglia. '
-            'Scappare costa $kWildFleeCost azione.', style: const TextStyle(fontSize: 12)),
-        // allo scadere la lotta parte da sola e il selvatico attacca per primo (lo fa partire GamePopupsWatcher)
-        if (TableService.wildDeadline(wild) case final dl?) ...[
-          const SizedBox(height: 8),
-          WildCountdown(deadline: dl, compact: true),
-        ],
-        const SizedBox(height: 10),
-        Row(children: [
-          Expanded(child: DropButton(label: 'Affronta', icon: Icons.bolt, height: 44, onTap: _busy ? null : () => _wild(true))),
-          const SizedBox(width: 10),
-          Expanded(child: DropButton(label: 'Scappa', colors: Pal.neutral, height: 44, onTap: _busy ? null : () => _wild(false))),
-        ]),
-      ]),
-    );
-  }
+  /// L'incontro selvatico nella tab Tavolo: la stessa scheda del popup (senza "Ci penso"), con il conto alla rovescia.
+  /// Allo scadere la lotta parte da sola e il selvatico attacca per primo (lo fa partire GamePopupsWatcher).
+  Widget _wildCard(Map wild) => Padding(
+        padding: const EdgeInsets.fromLTRB(9, 4, 9, 14),
+        child: LayoutBuilder(
+          builder: (context, c) => WildPopupCard(
+            name: '${wild['name']}',
+            width: c.maxWidth,
+            onFight: _busy ? null : () => _wild(true),
+            onFlee: _busy ? null : () => _wild(false),
+          ),
+        ),
+      );
 
   /// Master dal vivo: durata del giro e posizione delle zone sulla mappa.
   Widget _liveMasterTools(Map<String, dynamic>? st) {

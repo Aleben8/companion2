@@ -365,15 +365,20 @@ class _GamePopupsWatcherState extends State<GamePopupsWatcher> {
       _wildTimer?.cancel();
       _wildTimer = null;
       _wildDeadline = null;
+      kWildDeadline.value = null;
       _wildShownFor = null;
       closeWildPopup(_wildPopupCtx);
       _wildPopupCtx = null;
       return;
     }
-    // il tempo parte dall'ora dell'incontro scritta dal server (al primo istante può non esserci ancora)
-    final deadline = TableService.wildDeadline(w);
-    if (deadline != null && deadline != _wildDeadline) {
+    // il tempo parte dall'ora dell'incontro scritta dal server; al primo istante non c'è ancora (e gli incontri di prima
+    // non ce l'hanno): intanto si conta da adesso
+    final deadline = TableService.wildDeadline(w) ??
+        _wildDeadline ??
+        DateTime.now().add(const Duration(seconds: kWildDecideSeconds));
+    if (deadline != _wildDeadline) {
       _wildDeadline = deadline;
+      kWildDeadline.value = deadline;
       _wildTimer?.cancel();
       final left = deadline.difference(DateTime.now());
       _wildTimer = Timer(left.isNegative ? Duration.zero : left, () => _wildFight(party, ambush: true));
@@ -384,7 +389,6 @@ class _GamePopupsWatcherState extends State<GamePopupsWatcher> {
     showWildPopup(
       context,
       name: '${w['name']}',
-      deadline: deadline,
       onOpen: (c) => _wildPopupCtx = c,
       onFight: () => _wildFight(party),
       onFlee: () => _wildFlee(party),
