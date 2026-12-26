@@ -28,6 +28,11 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  # titoli dei popup a barra (PS, energie, PE): Grenze Gotisch, SIL Open Font License (assets/fonts/GrenzeGotisch-OFL.txt)
+  fonts:
+    - family: GrenzeGotisch
+      fonts:
+        - asset: assets/fonts/GrenzeGotisch.ttf
   assets:
     - assets/images/
     - assets/images/icons/

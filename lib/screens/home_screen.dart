@@ -16,6 +16,7 @@ import '../services/table_service.dart';
 import '../services/session.dart';
 import '../table/phases.dart';
 import '../theme.dart';
+import '../widgets/stat_popup.dart';
 import '../widgets/abilities_card.dart';
 import '../widgets/level_card.dart';
 import '../widgets/resonance.dart';
@@ -142,6 +143,9 @@ class _HomeScreenState extends State<HomeScreen> {
                 const TurnBar(),
                 const StatusBanner(),
                 GamePopupsWatcher(onBattle: _openBattle),
+                // PS, energie e PE che salgono: popup a barra
+                if (context.read<Session>().pokemonId != null)
+                  StatPopupsWatcher(uid: context.read<Session>().userName!, pokemonId: context.read<Session>().pokemonId!),
               ]),
             ),
             Padding(padding: const EdgeInsets.fromLTRB(14, 6, 14, 8), child: battleTab),
@@ -238,6 +242,9 @@ class _HomeScreenState extends State<HomeScreen> {
                 const AbilityOfferCard(),
                 // eventi di gioco come popup (avvistamenti, sfide, fasi del giorno) e le schede che hai fissato
                 GamePopupsWatcher(onBattle: _openBattle),
+                // PS, energie e PE che salgono: popup a barra
+                if (context.read<Session>().pokemonId != null)
+                  StatPopupsWatcher(uid: context.read<Session>().userName!, pokemonId: context.read<Session>().pokemonId!),
                 // la tab Battaglia non è nel menu: finché la lotta è aperta, da qui ci si torna
                 if (_openBattleId != null && _tab != HomeTab.battle)
                   _BackToBattle(battleId: _openBattleId!, onTap: () => setState(() => _tab = HomeTab.battle))
