@@ -1207,3 +1207,19 @@ schede delle mosse a parte.
 - Icone in `assets/images/icons/scheda/`, ritagliate dal mockup: `stat_forza.png` (pugno), `energia_filigrana.png`,
   `vita_filigrana.png`. **Provvisorie**: le altre 5 statistiche mostrano l'iniziale finché non arrivano le loro icone
   (`_statIcons`).
+
+## Estrazione (giocare sulla carta, anche senza rete)
+
+Pill **Estrazione** nel menu del Tavolo (solo al tavolo; icona provvisoria). Apre `DrawSheet` (`lib/widgets/draw_sheet.dart`)
+con tre estrazioni; le regole sono pure in `lib/table/draws.dart` (test in `test/draws_test.dart`) e non leggono né scrivono
+nulla su Firestore, quindi funzionano anche offline (con l'app già aperta).
+
+- **Un giocatore cerca**: si imposta la sua Percezione e se il settore è impervio; la app tira il d20 e trova qualcosa con
+  il risultato fino a 3 + metà Percezione (6 + metà negli impervi, `paperSearchTarget`, come sulla scheda da stampare). Se
+  trova, estrae lo strumento tra quelli del gioco di carta (`kPaperFindable`) con i pesi di rarità della app. Gli indizi si
+  controllano sul tavolo.
+- **Un giocatore incontra un selvatico**: si scelgono regione e settore; la app estrae famiglia e tipo con le probabilità
+  della regione (`pickWild`) e un Pokémon di quel tipo (`kTypeProfiles`). Solo il Pokémon: il resto dalle carte.
+- **Nuova abilità**: si scelgono la famiglia (o le due famiglie) del giocatore e si spuntano le abilità che ha già; la app
+  pesca 2 carte (`kAbilityChoices`) tra le abilità del gioco di carta (`kPaperAbilityText`), il giocatore ne tiene una.
+

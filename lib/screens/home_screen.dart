@@ -32,6 +32,7 @@ import '../widgets/game_popups.dart';
 import '../widgets/game_status.dart';
 import '../widgets/titles_card.dart';
 import '../widgets/paper_sheet_card.dart';
+import '../widgets/draw_sheet.dart';
 import 'battle_tab.dart';
 import 'gyms_screen.dart';
 import 'inventory_screen.dart';
@@ -88,6 +89,8 @@ class _HomeScreenState extends State<HomeScreen> {
         if (party != null && mounted) await showGuildBoard(context, party);
       case _Quick.manual:
         await showGameManual(context, live: !kTableMode);
+      case _Quick.draw:
+        await showDrawSheet(context); // estrazioni per giocare sulla carta, anche senza rete
       case _Quick.gazette:
         final uid = context.read<Session>().userName!;
         final party = await PartyService.actualParty(uid);
@@ -622,7 +625,7 @@ class _Tabs extends StatelessWidget {
       ]);
 }
 
-enum _Quick { explore, party, bag, pin, manual, gazette }
+enum _Quick { explore, party, bag, pin, manual, gazette, draw }
 
 /// Le pills di accesso rapido sopra il bottone Tavolo.
 class _QuickPills extends StatelessWidget {
@@ -659,6 +662,7 @@ class _QuickPills extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.end, mainAxisSize: MainAxisSize.min, children: [
         _pill(_Quick.manual, 'Come si gioca', Icon(Icons.menu_book, color: color)), // icona provvisoria
+        if (kTableMode) _pill(_Quick.draw, 'Estrazione', Icon(Icons.shuffle, color: color)), // icona provvisoria
         if (kTableMode)
           _pill(_Quick.gazette, 'La Gazzetta', Image.asset('assets/images/icons/gazzetta.png', width: 30, height: 30)),
         _pill(_Quick.pin, 'La spilla', const IgnorePointer(child: GuildPin(size: 30))),
