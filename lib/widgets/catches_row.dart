@@ -38,8 +38,8 @@ class CatchesRow extends StatelessWidget {
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               if (list.isEmpty)
                 Text(
-                    'Nessuna cattura in questa partita. Catturando un selvatico ottieni subito un’abilità attiva della sua '
-                    'famiglia (al massimo $kMaxCatchAbilities, oltre al tuo kit).',
+                    'Nessuna cattura in questa partita. Catturando un selvatico ti offre un’abilità attiva della sua '
+                    'famiglia: puoi tenerne una sola, oltre al tuo kit.',
                     style: TextStyle(color: Pal.sub, fontSize: 12))
               else
                 Wrap(spacing: 8, runSpacing: 8, children: [
@@ -47,7 +47,7 @@ class CatchesRow extends StatelessWidget {
                 ]),
               if (got.isNotEmpty) ...[
                 const SizedBox(height: 10),
-                Text('Abilità delle catture (${got.length}/$kMaxCatchAbilities)',
+                Text('Abilità della cattura',
                     style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
                 for (final d in got) Padding(padding: const EdgeInsets.only(top: 6), child: AbilityTile(d, dense: true)),
               ],

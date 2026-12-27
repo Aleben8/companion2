@@ -266,7 +266,7 @@ class _CluesCardState extends State<CluesCard> {
       ] else ...[
         // Babbo Natale segreto: scegli tu per chi sono (ognuno riceve da una sola persona), e resta segreto
         Text(
-          'Scegli a chi sono destinati i tuoi indizi: sarai il suo Babbo Natale segreto. Scrivili e nascondili sulla mappa; '
+          'Scegli a chi sono destinati i tuoi indizi: sarai il suo Babbo Natale segreto. Nascondili sulla mappa (il testo è facoltativo); '
           'ogni indizio deve aiutare a trovare il successivo ($symbol' '1 → $symbol' '2 → $symbol' '3 → $symbol' '1). '
           'Non li vede nessun altro.',
           style: TextStyle(color: Pal.sub, fontSize: 12, height: 1.35),
@@ -299,7 +299,7 @@ class _CluesCardState extends State<CluesCard> {
             maxLength: 90,
             onChanged: (_) => setState(() {}),
             decoration: InputDecoration(
-              labelText: 'Indizio $symbol${i + 1}',
+              labelText: 'Indizio $symbol${i + 1} (testo facoltativo)',
               filled: true,
               fillColor: Pal.bg,
               counterText: '',
@@ -327,7 +327,7 @@ class _CluesCardState extends State<CluesCard> {
           icon: Icons.check,
           colors: _cluesColors,
           busy: _busy,
-          onTap: (target == null || _ctrls.any((c) => c.text.trim().isEmpty) || _places.any((p) => p == null)) ? null : _save,
+          onTap: (target == null || _places.any((p) => p == null)) ? null : _save, // il testo è facoltativo
         ),
       ],
       if (_master) ...[
@@ -348,7 +348,7 @@ class _CluesCardState extends State<CluesCard> {
 
   /// Un tuo indizio: testo, per chi è e dove l'hai nascosto (lo vedi solo tu).
   Widget _myClue(String symbol, Map<String, dynamic> c) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('$symbol${c['number']} · ${c['text']}', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+        Text('$symbol${c['number']}${'${c['text'] ?? ''}'.trim().isEmpty ? '' : ' · ${c['text']}'}', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
         if (c['nextHint'] != null) Text('${c['nextHint']}', style: const TextStyle(fontSize: 12, fontStyle: FontStyle.italic)),
         Text('📍 ${_placeLabel(c['place'] as Map?)}${c['moved'] == true ? ' (spostato da ${c['movedBy']})' : ''}  ·  per ${c['targetUid']}',
             style: TextStyle(fontSize: 12, color: Pal.sub)),
@@ -396,7 +396,7 @@ class _CluesCardState extends State<CluesCard> {
           decoration: BoxDecoration(color: Pal.bg, borderRadius: BorderRadius.circular(14)),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text('${c['symbol']}${c['number']}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-            Text('${c['text']}', style: const TextStyle(fontStyle: FontStyle.italic)),
+            if ('${c['text'] ?? ''}'.trim().isNotEmpty) Text('${c['text']}', style: const TextStyle(fontStyle: FontStyle.italic)),
             if (c['nextHint'] != null) Text('${c['nextHint']}', style: TextStyle(color: Pal.sub, fontSize: 12)),
           ]),
         ),

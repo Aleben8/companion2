@@ -47,7 +47,7 @@ void main() {
     expect(badgeReward(pk).unlock, isEmpty);
   });
 
-  test('catture: un\'attiva della famiglia, fuori dal kit, al massimo 2; il vecchio compagno conta come cattura', () {
+  test('catture: un\'attiva della famiglia, fuori dal kit, una sola; il vecchio compagno conta come cattura', () {
     final pk = <String, dynamic>{'PkmTypePrim': 'Drago', 'abilities': <String>[]};
     final got = catchAbilityFor(pk, Fam.fiamma, rnd: Random(3))!;
     expect(abilityDef(got)!.active, isTrue);
@@ -66,12 +66,12 @@ void main() {
     expect(kit.where((a) => !a.active).length, kMaxPassives);
     // tutte le attive della famiglia già prese: nessuna abilità
     final fireActives = [for (final a in abilitiesOfFamily(Fam.fiamma)) if (a.active) a.key];
-    expect(catchAbilityFor({'catchAbilities': fireActives}, Fam.fiamma), isNull);
+    expect(catchAbilityFor({'abilities': fireActives.skip(1).toList(), 'catchAbilities': [fireActives.first]}, Fam.fiamma), isNull);
     // vecchio compagno: la sua abilità è una delle catture, non del kit
     final old = {'PkmTypePrim': 'Drago', 'abilities': [Ab.ardore, Ab.benedizione], 'companionAbility': Ab.ardore};
     expect(catchAbilitiesOf(old), [Ab.ardore]);
     expect(kitAbilities(old), [Ab.benedizione]);
-    expect(catchAbilitiesOf({'catchAbilities': [Ab.ardore, Ab.fiammata, Ab.pioggia]}).length, kMaxCatchAbilities);
+    expect(catchAbilitiesOf({'catchAbilities': [Ab.ardore, Ab.fiammata, Ab.pioggia]}), [Ab.ardore]); // una sola
   });
 
   test('cattura: la CD è uguale ai PS del selvatico', () {

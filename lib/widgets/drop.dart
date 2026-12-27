@@ -10,7 +10,7 @@ List<Color> typeColors(String? type) {
   return kTypeGradients[cap(type.trim())] ?? Pal.neutral;
 }
 
-/// Scheda "a goccia": bordo sfumato, etichetta verticale a sinistra e
+/// Scheda "a goccia": bordo sfumato, etichetta verticale a sinistra (o la banda del titolo in alto) e
 /// foglia/goccia all'angolo in alto a destra (stile delle schede degli strumenti).
 class DropCard extends StatelessWidget {
   final Widget child;
@@ -52,11 +52,8 @@ class DropCard extends StatelessWidget {
     final topLabel = label != null && labelOnTop;
     final sideLabel = label != null && !labelOnTop;
     final body = Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      if (topLabel)
-        Padding(
-          padding: EdgeInsets.fromLTRB(padding.left, padding.top, padding.right, 0),
-          child: Align(alignment: Alignment.centerLeft, child: _TopLabel(label!, colors)),
-        ),
+      // la banda del titolo, attaccata all'angolo in alto a sinistra (come le schede di carta)
+      if (topLabel) Align(alignment: Alignment.centerLeft, child: _TopLabel(label!, colors)),
       Padding(padding: topLabel ? padding.copyWith(top: 12) : padding, child: child),
       AnimatedSize(
         duration: const Duration(milliseconds: 220),
@@ -117,25 +114,58 @@ class DropCard extends StatelessWidget {
   }
 }
 
+/// Banda del titolo (dalle schede da stampare): parte dall'angolo della scheda, angolo in basso a destra arrotondato,
+/// colore della scheda, titolo in Berkshire Swash.
 class _TopLabel extends StatelessWidget {
   final String text;
   final List<Color> colors;
   const _TopLabel(this.text, this.colors);
 
   @override
-  Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-        decoration: BoxDecoration(
-          gradient: LinearGradient(colors: colors),
-          borderRadius: const BorderRadius.only(
-            topLeft: Radius.circular(16),
-            bottomRight: Radius.circular(16),
-            topRight: Radius.circular(5),
-            bottomLeft: Radius.circular(5),
+  Widget build(BuildContext context) => LayoutBuilder(
+        builder: (context, c) => ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: c.maxWidth * 0.82),
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(18, 7, 22, 7),
+            decoration: BoxDecoration(
+              gradient: LinearGradient(colors: colors),
+              borderRadius: const BorderRadius.only(bottomRight: Radius.circular(18)),
+            ),
+            child: Text(text,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontFamily: 'BerkshireSwash', color: Colors.white, fontSize: 19, height: 1.15)),
           ),
         ),
-        child: Text(text, style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w800)),
       );
+}
+
+/// Ricarica di un'abilità attiva (come il riquadro della scheda da stampare): un quadratino per giro, pieni quelli già
+/// passati. Tutti pieni = pronta.
+class RechargeBoxes extends StatelessWidget {
+  final int total; // giri di ricarica
+  final int left; // giri che mancano
+  final Color color;
+  final double size;
+  const RechargeBoxes({super.key, required this.total, required this.left, required this.color, this.size = 10});
+
+  @override
+  Widget build(BuildContext context) {
+    final done = (total - left).clamp(0, total);
+    return Wrap(spacing: 3, runSpacing: 3, children: [
+      for (var i = 0; i < total; i++)
+        AnimatedContainer(
+          duration: const Duration(milliseconds: 300),
+          width: size,
+          height: size,
+          decoration: BoxDecoration(
+            color: i < done ? color : Colors.transparent,
+            borderRadius: BorderRadius.circular(3),
+            border: Border.all(color: color, width: 1.5),
+          ),
+        ),
+    ]);
+  }
 }
 
 class _SideLabel extends StatelessWidget {

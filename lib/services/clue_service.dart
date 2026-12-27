@@ -207,7 +207,7 @@ class ClueService {
     if (texts.length != kCluesPerPlayer || places.length != kCluesPerPlayer) {
       throw Exception('Servono esattamente $kCluesPerPlayer indizi');
     }
-    if (texts.any((t) => t.trim().isEmpty)) throw Exception('Scrivi il testo di tutti gli indizi');
+    // il testo è facoltativo: basta il posto (la carta dell'indizio la scrive chi gioca al tavolo)
     for (final pl in places) {
       final ok = kTableMode ? pl['zone'] != null && pl['sector'] != null : pl['lat'] != null && pl['lng'] != null;
       if (!ok) throw Exception('Scegli dove piazzare tutti gli indizi');

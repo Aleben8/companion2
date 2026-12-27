@@ -181,9 +181,9 @@ class AbilityService {
     });
   }
 
-  /// Cattura (pilot-2.md 2): un'attiva a caso della famiglia del catturato, tra quelle che non hai. Se hai già
-  /// [kMaxCatchAbilities] abilità delle catture, resta in sospeso (`pendingCatchAbility`) finché non scegli quale lasciare.
-  /// Restituisce l'abilità ottenuta (null = le avevi già tutte).
+  /// Cattura (pilot-2.md 2): un'attiva a caso della famiglia del catturato, tra quelle che non hai. Resta in sospeso
+  /// (`pendingCatchAbility`) finché il giocatore non sceglie se tenerla (al posto di quella che aveva) o scartarla.
+  /// Restituisce l'abilità proposta (null = le avevi già tutte).
   static Future<String?> grantCatchAbility(String uid, String? family) async {
     final ref = await pokemonRef(uid);
     if (ref == null) return null;
@@ -191,17 +191,13 @@ class AbilityService {
       final p = (await tx.get(ref)).data() ?? {};
       final key = catchAbilityFor(p, family, rnd: _rnd);
       if (key == null) return null;
-      final have = catchAbilitiesOf(p);
-      if (have.length < kMaxCatchAbilities) {
-        tx.set(ref, {'catchAbilities': [...have, key]}, SetOptions(merge: true));
-      } else {
-        tx.set(ref, {'pendingCatchAbility': key}, SetOptions(merge: true));
-      }
+      tx.set(ref, {'pendingCatchAbility': key}, SetOptions(merge: true));
       return key;
     });
   }
 
-  /// Alla terza abilità delle catture: [drop] è quella da lasciare (anche la nuova, per tenerti le tue).
+  /// Abilità proposta da una cattura: [drop] è quella da lasciare (la nuova = scartarla; quella che avevi = tenere la
+  /// nuova al suo posto).
   static Future<void> resolveCatchAbility(String uid, String drop) async {
     final ref = await pokemonRef(uid);
     if (ref == null) return;

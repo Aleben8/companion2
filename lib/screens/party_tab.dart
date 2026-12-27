@@ -104,7 +104,8 @@ class _PartyTabState extends State<PartyTab> {
                   return Wrap(spacing: 6, runSpacing: 6, children: [
                     for (final d in docs)
                       InfoChip(
-                        d.data()['symbol'] != null ? '${d.id} · ${d.data()['symbol']}' : d.id,
+                        // il simbolo degli indizi si vede solo per sé: dagli altri si scoprirebbe chi li ha nascosti
+                        d.id == uid && d.data()['symbol'] != null ? '${d.id} · ${d.data()['symbol']}' : d.id,
                         color: d.id == uid ? color : Pal.sub,
                       ),
                   ]);

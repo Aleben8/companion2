@@ -277,8 +277,9 @@ List<String> pokemonTypes(Map<String, dynamic>? pokemon) {
 List<AbilityDef> abilityPool(Map<String, dynamic>? pokemon) =>
     [for (final f in familiesOfPokemon(pokemon)) ...abilitiesOfFamily(f.key)];
 
-/// Abilità delle catture tenute al massimo (pilot-2.md 2): non contano nel kit.
-const int kMaxCatchAbilities = 2;
+/// Abilità delle catture tenute al massimo (pilot-2.md 2): non contano nel kit. Una sola (27 dicembre 2026): a ogni
+/// cattura il giocatore sceglie se tenere la nuova (lasciando quella che aveva) o scartarla.
+const int kMaxCatchAbilities = 1;
 
 /// Abilità del kit (campo `abilities`: iniziale, livelli, Anima Zenit). Quella presa con il vecchio compagno
 /// (`companionAbility`) conta come abilità di una cattura.

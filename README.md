@@ -440,9 +440,10 @@ nei testi sono **magiche** (`MoveTypo` resta `Speciale`). I capipalestra hanno s
   è perso e il selvatico agisce; a 0 PS non si cattura più. Al tavolo la richiesta all'approvatore porta la CD
   (`requestCatch(cd:)`, `catchPending.cd`). Spariscono `kCatchMaxHp` e `kCatchRoll`.
 - **Abilità dalle catture**: `AbilityService.grantCatchAbility` dà un'attiva a caso della famiglia del catturato tra
-  quelle che non hai (`catchAbilityFor`; nessuna se le hai tutte), salvata in `catchAbilities` (massimo
-  `kMaxCatchAbilities` 2, non contano nel kit: `kitAbilities` vs `unlockedAbilities`). Alla terza resta in
-  `pendingCatchAbility` e la barra chiede quale lasciare (`resolveCatchAbility`, anche la nuova). La cattura in
+  quelle che non hai (`catchAbilityFor`; nessuna se le hai tutte), proposta in
+  `pendingCatchAbility`: la scheda Abilità chiede se tenerla o scartarla (`resolveCatchAbility`). Se ne tieni una è
+  in `catchAbilities`, **una sola** (`kMaxCatchAbilities` 1 dal 27 dicembre 2026, prima 2; non conta nel kit:
+  `kitAbilities` vs `unlockedAbilities`): tenendo la nuova lasci quella vecchia. Chi ne aveva due tiene la prima. La cattura in
   `gameCatches` ricorda l'abilità ottenuta (`ability`). Si azzerano a ogni nuova partita.
 - **Esce il compagno**: niente legame né terza carta (`companionPool`, `isCompanionAbility`, bond/unbond tolti). Chi
   aveva preso un'abilità dal compagno la tiene come abilità di una cattura (`companionAbility` letto da
@@ -857,9 +858,10 @@ sta nella sezione dei movimenti: tab **Tavolo > Mappa** (tavolo) oppure tab **Ma
    Al primo avvio al tavolo deve rifarli solo chi li aveva messi in un bioma rimasto fuori.
 2. **Piazzamento.** Ognuno **sceglie a chi sono destinati** i suoi indizi: ne diventa il Babbo Natale segreto. Ognuno riceve
    da una sola persona: nella lista chi è già stato scelto da un altro non si può scegliere (non si vede da chi), e la app
-   blocca la scelta che lascerebbe l'ultimo giocatore a poter scegliere solo se stesso (`ClueService.chooseBlock`). Poi scrive i
-   **3 indizi** (max 90 caratteri) e li nasconde: al tavolo scegliendo zona e settore, dal vivo con "Piazza qui (GPS)". Hanno tutti il suo simbolo (▲1, ▲2, ▲3) e formano una **catena**: ogni testo
-   aiuta a trovare il successivo, ▲1 → ▲2 → ▲3 → ▲1. Finché il piazzamento è aperto si possono modificare.
+   blocca la scelta che lascerebbe l'ultimo giocatore a poter scegliere solo se stesso (`ClueService.chooseBlock`). Poi nasconde i
+   **3 indizi** (il testo, max 90 caratteri, è **facoltativo** dal 27 dicembre 2026: basta il posto): al tavolo scegliendo zona e settore, dal vivo con "Piazza qui (GPS)". Hanno tutti il suo simbolo (▲1, ▲2, ▲3) e formano una **catena**: ogni testo
+   aiuta a trovare il successivo, ▲1 → ▲2 → ▲3 → ▲1. Finché il piazzamento è aperto si possono modificare. Nella scheda Party ognuno vede **solo il proprio simbolo** accanto al nome: quelli degli altri
+   direbbero chi ha nascosto quali indizi.
 3. **Chiusura (Master).** "Chiudi il piazzamento e inizia" (tab Party) o **"Avvia la partita"** in cima alla tab Tavolo
    (se non tutti sono pronti chiede conferma). Quando tutti hanno `cluesReady = true` al Master si apre il popup **"Tutti hanno
    nascosto i loro indizi"** con lo stesso bottone; agli altri, finché il piazzamento è aperto, la tab Tavolo dice "In attesa
@@ -1209,7 +1211,7 @@ schede delle mosse a parte.
   il cuore in filigrana.
 - **Abilità Passiva** e **Abilità Attivata** della famiglia (testi riscritti per il tavolo, `kPaperAbilityText`), con la
   casella da spuntare (quella iniziale già spuntata) e il riquadro **Ricarica** (fasi, già ridotte dalla Magia).
-- In fondo: PE (L2, L3, L4), medaglie, indizi, monete, 2 righe per le abilità delle catture, borsa (posti) e strumenti.
+- In fondo: PE (L2, L3, L4), medaglie, indizi, monete, 1 riga per l'abilità della cattura, borsa (posti) e strumenti.
 - Regole pure in `lib/table/paper_rules.dart` (test in `test/paper_sheet_test.dart`); PDF in
   `lib/services/paper_sheet_service.dart` (pacchetti `pdf` e `printing`).
 - Font del PDF: titoli in Berkshire Swash (`assets/fonts/BerkshireSwash.ttf`, lo stesso dei titoli dell'app), testi in

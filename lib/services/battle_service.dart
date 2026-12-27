@@ -1213,8 +1213,8 @@ class BattleService {
               final gotDef = got == null ? null : abilityDef(got);
               txt = gotDef == null
                   ? 'Hai catturato $wildName! · $txt'
-                  : 'Hai catturato $wildName! Hai ottenuto ${gotDef.name}: ${gotDef.text} '
-                      'La trovi tra le abilità nella tab Tavolo. · $txt';
+                  : 'Hai catturato $wildName! Ti offre ${gotDef.name}: ${gotDef.text} '
+                      'Nella scheda Abilità della tab Tavolo scegli se tenerla (ne tieni una sola) o scartarla. · $txt';
               final vParty = data['party'] as String? ?? await PartyService.actualParty(result.winnerUid!);
               if (vParty != null) await VictoryService.check(vParty, result.winnerUid!);
             }

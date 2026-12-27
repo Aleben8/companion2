@@ -395,9 +395,9 @@ final List<(String, List<String>)> _sections = [
       'Le mosse si creano solo dei tuoi tipi. Una Pergamena insegna una mossa di qualsiasi tipo: del tuo tipo fa '
           '+$kSameTypeMoveBonus danno, di un altro tipo −$kOtherTypeMoveMalus, di un tipo a cui sei debole '
           '−$kWeakTypeMoveMalus (minimo 1). Le mosse di altri tipi create prima restano, come Pergamene.',
-      'Catturando un selvatico (Prisma) ottieni subito un’attiva a caso della sua famiglia, tra quelle che non hai. Le '
-          'abilità delle catture non contano nel kit, ma ne tieni al massimo $kMaxCatchAbilities: alla terza la app ti '
-          'chiede quale lasciare. Le catture sono nella scheda Catture della tab Statistiche e si azzerano a ogni nuova '
+      'Catturando un selvatico (Prisma) ti viene offerta un’attiva a caso della sua famiglia, tra quelle che non hai: '
+          'scegli se tenerla o scartarla. L’abilità delle catture non conta nel kit, ma ne tieni una sola: se ne avevi '
+          'già una e tieni la nuova, lasci quella vecchia. Le catture sono nella scheda Catture della tab Statistiche e si azzerano a ogni nuova '
           'partita.',
       'Le attive sono nella scheda Abilità della tab Tavolo: "Pronta" o "Tra 2 giri". '
           'Tieni premuto un bottone per leggere cosa fa. Vale sempre: un’attiva per giro, ricarica, 1 azione.',

@@ -404,10 +404,8 @@ class PaperSheetService {
         ]),
         pw.SizedBox(height: 4),
         pw.Row(crossAxisAlignment: pw.CrossAxisAlignment.end, children: [
-          _h('Abilità da catture (al massimo 2)', size: 8.5),
+          _h('Abilità da cattura (una sola)', size: 8.5),
           pw.SizedBox(width: 8),
-          pw.Expanded(child: line()),
-          pw.SizedBox(width: 10),
           pw.Expanded(child: line()),
         ]),
         pw.SizedBox(height: 5),

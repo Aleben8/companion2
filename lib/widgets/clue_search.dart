@@ -48,7 +48,8 @@ class _ClueSearchButtonState extends State<ClueSearchButton> {
                 : Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
                     for (final c in found) ...[
                       Text('${c['symbol']}${c['number']}', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
-                      Text('${c['text']}', style: const TextStyle(fontStyle: FontStyle.italic)),
+                      if ('${c['text'] ?? ''}'.trim().isNotEmpty)
+                        Text('${c['text']}', style: const TextStyle(fontStyle: FontStyle.italic)),
                       if (c['nextHint'] != null) Text('${c['nextHint']}', style: const TextStyle(fontSize: 12)),
                       if (kTableMode)
                         Text('Prendi la carta ${c['symbol']}${c['number']} dal tavolo.',

@@ -404,6 +404,8 @@ class _AbilitiesCardState extends State<AbilitiesCard> {
               final ready = block == null;
               return _AbilityButton(
                 def: d,
+                total: cooldownFor(pk, d),
+                left: started ? cooldownLeft(pk, d.key, round) : 0,
                 status: _status(block, running),
                 ready: ready,
                 glow: ready && !seen.contains(d.key),
@@ -433,10 +435,22 @@ class _AbilitiesCardState extends State<AbilitiesCard> {
     );
   }
 
-  /// Terza abilità dalle catture: quale lasciare (anche la nuova, per tenere le tue).
+  /// Abilità proposta da una cattura: tenerla (al posto di quella che avevi) o scartarla.
   Widget _pendingChoice(Map<String, dynamic> pk, AbilityDef pending) {
     final uid = context.read<Session>().userName!;
-    final options = [for (final k in catchAbilitiesOf(pk)) abilityDef(k)!, pending];
+    final old = [for (final k in catchAbilitiesOf(pk)) abilityDef(k)!];
+    // [drop]: l'abilità da lasciare ('' = nessuna, si tiene la nuova)
+    Future<void> choose(String drop, String ok) async {
+      setState(() => _busy = true);
+      try {
+        await AbilityService.resolveCatchAbility(uid, drop);
+        if (mounted) snack(context, ok);
+      } catch (e) {
+        if (mounted) snack(context, _err(e), error: true);
+      }
+      if (mounted) setState(() => _busy = false);
+    }
+
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(12),
@@ -446,33 +460,39 @@ class _AbilitiesCardState extends State<AbilitiesCard> {
         border: Border.all(color: const Color(0xFF84A9F5), width: 2),
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text('Nuova abilità dalla cattura: ${pending.name}', style: const TextStyle(fontWeight: FontWeight.w800)),
+        Text('Nuova abilità dalla cattura', style: const TextStyle(fontWeight: FontWeight.w800)),
         const SizedBox(height: 4),
-        Text('Le abilità delle catture sono al massimo $kMaxCatchAbilities: scegli quale lasciare.',
+        Text(
+            old.isEmpty
+                ? 'Puoi tenere una sola abilità delle catture: la tieni o la scarti?'
+                : 'Puoi tenere una sola abilità delle catture: se la tieni, lasci ${old.first.name}.',
             style: TextStyle(color: Pal.sub, fontSize: 12)),
-        for (final d in options)
-          Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: Row(children: [
-              Expanded(child: AbilityTile(d, dense: true)),
-              const SizedBox(width: 8),
-              OutlinedButton(
-                onPressed: _busy
-                    ? null
-                    : () async {
-                        setState(() => _busy = true);
-                        try {
-                          await AbilityService.resolveCatchAbility(uid, d.key);
-                          if (mounted) snack(context, 'Hai lasciato ${d.name}');
-                        } catch (e) {
-                          if (mounted) snack(context, _err(e), error: true);
-                        }
-                        if (mounted) setState(() => _busy = false);
-                      },
-                child: Text(d.key == pending.key ? 'Non prenderla' : 'Lascia'),
-              ),
-            ]),
+        const SizedBox(height: 8),
+        AbilityTile(pending, dense: true),
+        if (old.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          Text('Quella che hai ora:', style: TextStyle(color: Pal.sub, fontSize: 12, fontWeight: FontWeight.w700)),
+          const SizedBox(height: 4),
+          AbilityTile(old.first, dense: true),
+        ],
+        const SizedBox(height: 10),
+        Row(children: [
+          Expanded(
+            child: FilledButton(
+              onPressed: _busy
+                  ? null
+                  : () => choose(old.isEmpty ? '' : old.first.key, 'Hai preso ${pending.name}'),
+              child: Text(old.isEmpty ? 'Tienila' : 'Tieni la nuova'),
+            ),
           ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: OutlinedButton(
+              onPressed: _busy ? null : () => choose(pending.key, 'Hai scartato ${pending.name}'),
+              child: const Text('Scartala'),
+            ),
+          ),
+        ]),
       ]),
     );
   }
@@ -493,7 +513,10 @@ class _AbilitiesCardState extends State<AbilitiesCard> {
         // la barra (Tavolo) non c'è finché il Pokémon non ha abilità (né una scelta in sospeso)
         if (widget.compact && have.isEmpty && pk['pendingCatchAbility'] == null) return const SizedBox.shrink();
         final complete = kitComplete(pk);
+        final offered = pk['pendingCatchAbility'] is String ? abilityDef(pk['pendingCatchAbility'] as String) : null;
         final body = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          // la scelta della cattura anche nella scheda grande (tab Tavolo e Statistiche)
+          if (!widget.compact && offered != null) _pendingChoice(pk, offered),
           for (final d in actives)
             Builder(builder: (_) {
               final block = !started || party == null
@@ -510,11 +533,26 @@ class _AbilitiesCardState extends State<AbilitiesCard> {
                     busy: _busy,
                     onTap: block == null ? () => _use(d, party!, st) : null,
                   ),
-                  if (!widget.compact)
+                  if (!widget.compact) ...[
+                    Padding(
+                      padding: const EdgeInsets.only(top: 6, left: 4),
+                      child: Row(children: [
+                        Text('Ricarica', style: TextStyle(color: Pal.sub, fontSize: 12, fontWeight: FontWeight.w700)),
+                        const SizedBox(width: 8),
+                        // pieni i giri già passati; prima della partita (o pronta) tutti pieni
+                        RechargeBoxes(
+                            total: cooldownFor(pk, d),
+                            left: started ? cooldownLeft(pk, d.key, round) : 0,
+                            color: typeColors(d.type).first),
+                        if (cooldownFor(pk, d) < d.cooldown)
+                          Text('  (Magia)', style: TextStyle(color: Pal.sub, fontSize: 11)),
+                      ]),
+                    ),
                     Padding(
                       padding: const EdgeInsets.only(top: 3, left: 4),
-                      child: Text('${d.text} Ricarica ${cooldownFor(pk, d)} giri${cooldownFor(pk, d) < d.cooldown ? ' (Magia)' : ''}.', style: TextStyle(color: Pal.sub, fontSize: 12)),
+                      child: Text(d.text, style: TextStyle(color: Pal.sub, fontSize: 12)),
                     ),
+                  ],
                 ]),
               );
             }),
@@ -587,10 +625,13 @@ Widget _familyLine(Map<String, dynamic> pk) {
 class _AbilityButton extends StatefulWidget {
   final AbilityDef def;
   final String status;
+  final int total, left; // ricarica: giri in tutto e giri che mancano
   final bool ready, glow, fromCatch, busy;
   final VoidCallback onTap, onLongPress;
   const _AbilityButton({
     required this.def,
+    required this.total,
+    required this.left,
     required this.status,
     required this.ready,
     required this.glow,
@@ -667,6 +708,10 @@ class _AbilityButtonState extends State<_AbilityButton> with SingleTickerProvide
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(fontSize: 11, color: widget.ready ? Colors.white : Pal.sub, fontWeight: FontWeight.w700)),
+                  if (widget.left > 0) ...[
+                    const SizedBox(height: 4),
+                    RechargeBoxes(total: widget.total, left: widget.left, color: col.first, size: 9),
+                  ],
                 ]),
               ),
             ]),
