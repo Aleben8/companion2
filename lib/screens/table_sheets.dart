@@ -28,7 +28,7 @@ int _phaseLeft(Map<String, dynamic> st, String me) => actionsLeft(st, me);
 
 /// Campi di `Users/{uid}` che servono al Tavolo e ai suoi pannelli.
 const List<String> kTableUserFields = [
-  'pos', 'shield', 'busyUntil', 'searchReadyAt', 'wildEncounter', 'spotted', 'inventory', 'localsInfo',
+  'pos', 'busyUntil', 'searchReadyAt', 'wildEncounter', 'spotted', 'inventory', 'localsInfo',
   'ticketReturn', 'lastKind', 'waitUntilAction', 'zoneMoves', 'freeAction', 'priority',
   // capopalestra (una fase nella zona, medaglie), Campione, il tuo leggendario, Titolo di Magnate
   'zoneSince', 'gameBadges', 'badges', 'myLegendary', 'coins',
@@ -93,7 +93,6 @@ class _TableLive extends StatelessWidget {
                   final round = _i(st['round']);
                   final mob = Mobility(
                     uid: me,
-                    itemShield: ItemService.shieldZone(uSnap.data),
                     passives: passivesOf(pkSnap.data),
                     effects: [
                       for (final d in fxSnap.data?.docs ?? const <QueryDocumentSnapshot<Map<String, dynamic>>>[])

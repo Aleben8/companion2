@@ -751,17 +751,16 @@ class AbilityService {
     final u = user ?? (await ItemService.userRef(uid).get()).data();
     return Mobility(
       uid: uid,
-      itemShield: ItemService.shieldZone(u),
       passives: await passives(uid, u),
       effects: await activeEffects(party),
       roadFree: kTableMode && councilRoadFree((await TableService.stateRef(party).get()).data(), uid),
     );
   }
 
-  /// Zone i cui eventi non toccano [uid]: protezione di bioma attiva + passive (Sangue caldo, Nuotatore...).
+  /// Zone i cui eventi non toccano [uid]: le passive (Sangue caldo, Nuotatore...).
   static Future<Set<String>> shieldedZones(String uid, [Map<String, dynamic>? user]) async {
     final u = user ?? (await ItemService.userRef(uid).get()).data();
-    return {if (ItemService.shieldZone(u) != null) ItemService.shieldZone(u)!, ...immuneZones(await passives(uid, u))};
+    return immuneZones(await passives(uid, u));
   }
 
   // ------------------------------------------------------------------- lotta

@@ -11,15 +11,15 @@ void main() {
     TableLayout.sectors = kDefaultSectors;
   });
 
-  test('bufera: palestra chiusa, la protezione di bioma la apre; evento = capopalestra nel suo elemento', () {
+  test('bufera: palestra chiusa, Pelle spessa la apre; evento = capopalestra nel suo elemento', () {
     final storm = [
       {'zone': 'neve', 'status': 'active', 'defId': 'neve_bufera'},
     ];
     expect(TableService.gymClosedReason(storm, 'neve'), isNotNull);
-    expect(TableService.gymClosedReason(storm, 'neve', mob: const Mobility(itemShield: 'neve')), isNull);
+    expect(TableService.gymClosedReason(storm, 'neve', mob: const Mobility(passives: {Ab.pelleSpessa})), isNull);
     expect(TableService.gymClosedReason(storm, 'canyon'), isNull);
     expect(TableService.gymInElement(storm, 'neve'), isTrue);
-    expect(TableService.gymInElement(storm, 'neve', mob: const Mobility(itemShield: 'neve')), isFalse);
+    expect(TableService.gymInElement(storm, 'neve', mob: const Mobility(passives: {Ab.pelleSpessa})), isFalse);
     expect(TableService.gymInElement([], 'neve'), isFalse);
   });
 

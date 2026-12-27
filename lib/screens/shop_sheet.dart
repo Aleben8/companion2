@@ -20,7 +20,7 @@ import 'inventory_screen.dart' show ItemImage;
 
 /// Emporio. Al tavolo si apre dalla tab Tavolo (bottone "Emporio" in "La tua posizione"); dal vivo anche dalla Borsa.
 /// Il crafting è uscito dal gioco (pilot-2.md 4.2).
-///  - Al tavolo: ogni zona ha il suo emporio (assortimento base + la protezione del bioma);
+///  - Al tavolo: ogni zona ha il suo emporio (assortimento base, più il Biglietto);
 ///    l'Hub ha il mercato centrale con tutti gli strumenti.
 ///  - Dal vivo: dentro una zona come al tavolo, altrimenti vicino a una palestra (entro [kGymRadiusMeters]).
 Future<void> showShop(BuildContext context, String uid) => showModalBottomSheet<void>(
@@ -83,7 +83,7 @@ class _ShopBodyState extends State<_ShopBody> {
   }
 
   List<ItemDef> get _generalStock =>
-      [for (final i in kItems) if (i.zone == null && i.buyable && (kTableMode || !i.tableOnly)) i];
+      [for (final i in kItems) if (i.buyable && (kTableMode || !i.tableOnly)) i];
 
   /// (titolo, assortimento, motivo per cui è chiuso)
   ({String title, List<ItemDef> stock, String? closed}) _shop(Map<String, dynamic>? user, Position? pos) {
@@ -113,7 +113,6 @@ class _ShopBodyState extends State<_ShopBody> {
       }
       final local = <ItemId>[
         ...kBasicStock,
-        if (kZoneShield[zone] != null) kZoneShield[zone]!,
         if (kTableMode) ItemId.biglietto, // per le zone non collegate: in vendita in ogni emporio
       ];
       return (title: 'Emporio · ${spec.name}', stock: [for (final id in local) itemDef(id)], closed: null);

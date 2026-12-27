@@ -121,7 +121,6 @@ void main() {
     final a = Mobility(uid: 'A', effects: fx);
     expect(a.abilityExtra('hub', 'vulcano', 1), 1); // entra nella zona rovente
     expect(a.abilityExtra('vulcano', 'vulcano', 2), 0); // già dentro
-    expect(Mobility(uid: 'A', itemShield: 'vulcano', effects: fx).abilityExtra('hub', 'vulcano', 1), 0); // Tuta ignifuga
     expect(a.abilityExtra('hub', 'hub', 2), 1); // Gelata
     expect(Mobility(uid: 'B', effects: fx).abilityExtra('hub', 'hub', 2), 0); // il proprietario no
     expect(a.abilityBlocked('hub'), {3});

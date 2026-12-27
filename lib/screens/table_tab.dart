@@ -75,7 +75,6 @@ class _TableTabState extends State<TableTab> {
   bool _busy = false;
   bool _manualNext = false; // modalità eventi scelta prima dell'avvio
   bool _masterOpen = false; // scheda Master aperta o chiusa
-  String? _shield; // zona protetta da un'Ombrello di bioma attivo
   // abilità: passive del tuo Pokémon ed effetti in corso sulla mappa (per i settori bloccati delle zone)
   StreamSubscription? _fxSub, _pkSub;
   List<Map<String, dynamic>> _effects = const [];
@@ -116,7 +115,6 @@ class _TableTabState extends State<TableTab> {
 
   Mobility get _mob => Mobility(
         uid: _s.userName,
-        itemShield: _shield,
         passives: _passives,
         effects: [for (final e in _effects) if (AbilityService.effectLive(e, TableClock.round)) e],
         roadFree: councilRoadFree(TableClock.state, _s.userName),
@@ -660,7 +658,6 @@ class _TableTabState extends State<TableTab> {
               stream: ItemService.watchUserFields(me, kTableUserFields),
               builder: (context, uSnap) {
                 final pos = uSnap.data?['pos'] as Map?;
-                _shield = ItemService.shieldZone(uSnap.data);
                 final table = kTableMode;
                 if (table) {
                   // settori e biomi della partita (o, prima dell'avvio, quelli scelti per il party)
@@ -1733,10 +1730,9 @@ class _TableTabState extends State<TableTab> {
         final badges = user?['badges'];
         final beaten = badges is Map && badges['zona-$zone'] != null;
         final block = TableService.zoneGymBlock(pos: pos, user: user, round: _i(st['round']));
-        // eventi: palestra chiusa (bufera) e capopalestra nel suo elemento (+2 al dado); la protezione di bioma annulla
-        final mob = Mobility(itemShield: ItemService.shieldZone(user));
-        final closed = TableService.gymClosedReason(events, zone, mob: mob);
-        final inElement = TableService.gymInElement(events, zone, mob: mob);
+        // eventi: palestra chiusa (bufera) e capopalestra nel suo elemento (+2 al dado)
+        final closed = TableService.gymClosedReason(events, zone);
+        final inElement = TableService.gymInElement(events, zone);
         return Container(
           margin: const EdgeInsets.only(top: 8),
           padding: const EdgeInsets.all(10),
@@ -1761,11 +1757,10 @@ class _TableTabState extends State<TableTab> {
               style: TextStyle(color: Pal.sub, fontSize: 12),
             ),
             if (closed != null)
-              Text('🚫 $closed: si apre con la protezione di bioma o con una Chiave.',
+              Text('🚫 $closed: si apre con una Chiave.',
                   style: const TextStyle(color: Pal.bad, fontSize: 12, fontWeight: FontWeight.w700))
             else if (inElement)
-              const Text('⚡ C’è un evento nella zona: il capopalestra è nel suo elemento (+$kGymEventDice al dado). '
-                  'La protezione di bioma lo annulla.',
+              const Text('⚡ C’è un evento nella zona: il capopalestra è nel suo elemento (+$kGymEventDice al dado).',
                   style: TextStyle(color: Pal.warn, fontSize: 12, fontWeight: FontWeight.w700)),
             const SizedBox(height: 8),
             DropButton(

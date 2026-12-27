@@ -114,7 +114,7 @@ const List<AbilityDef> kAbilities = [
       'All’emporio ogni acquisto costa 1 moneta in meno (minimo 1).'),
   // ---- Fuoco
   AbilityDef(Ab.fiammata, 'Fuoco', 'Fiammata',
-      'Per 1 giro la tua zona è "rovente": chi ci entra paga +1 azione (non chi ha la Tuta ignifuga).',
+      'Per 1 giro la tua zona è "rovente": chi ci entra paga +1 azione.',
       cooldown: 8, duration: 1),
   AbilityDef(Ab.ardore, 'Fuoco', 'Ardore', 'Per 2 giri le tue mosse di tipo Fuoco fanno +1 danno (come l’eruzione di Fumaria).',
       cooldown: 4, duration: 2),
@@ -434,27 +434,26 @@ Iterable<Map<String, dynamic>> effectsAt(List<Map<String, dynamic>> effects, Str
         (sector == null || e['sector'] == null || _n(e['sector']) == sector) &&
         (notOwner == null || e['owner'] != notOwner));
 
-/// Chi si sposta e cosa lo riguarda: protezioni (strumento di bioma e passive), Passo sicuro, Corazza e gli
+/// Chi si sposta e cosa lo riguarda: protezioni di bioma (passive), Passo sicuro, Corazza e gli
 /// effetti delle abilità in corso sulla mappa. Si passa a `TableService.moveCost`, `blockedSectors`, `canReach`.
 class Mobility {
   final String? uid;
-  final String? itemShield; // protezione di bioma attiva (strumento)
   final Set<String> passives;
   final List<Map<String, dynamic>> effects; // Party/{codice}/sectorEffects in corso
   final bool roadFree; // Consiglio della Gilda, Strade sgombre: il primo cambio di regione di oggi costa meno
-  const Mobility({this.uid, this.itemShield, this.passives = const {}, this.effects = const [], this.roadFree = false});
+  const Mobility({this.uid, this.passives = const {}, this.effects = const [], this.roadFree = false});
 
   static const none = Mobility();
 
-  /// Zone i cui eventi non ti toccano (protezione di bioma + passive).
-  Set<String> get shields => {if (itemShield != null) itemShield!, ...immuneZones(passives)};
+  /// Zone i cui eventi non ti toccano (passive come Sangue caldo, Nuotatore...).
+  Set<String> get shields => immuneZones(passives);
   bool shielded(String zone) => shields.contains(zone);
   bool get sureFooted => passives.contains(Ab.passoSicuro);
 
-  /// Azioni in più per entrare: Fiammata (tutta la zona, entrando da fuori; non con la Tuta ignifuga) e Gelata (settore).
+  /// Azioni in più per entrare: Fiammata (tutta la zona, entrando da fuori) e Gelata (settore).
   int abilityExtra(String? fromZone, String zone, int? sector) {
     var extra = 0;
-    if (fromZone != zone && itemShield != 'vulcano' && effectsAt(effects, Ab.fiammata, zone, notOwner: uid).isNotEmpty) extra++;
+    if (fromZone != zone && effectsAt(effects, Ab.fiammata, zone, notOwner: uid).isNotEmpty) extra++;
     if (sector != null && effectsAt(effects, Ab.gelata, zone, sector: sector, notOwner: uid).isNotEmpty) extra++;
     return extra;
   }

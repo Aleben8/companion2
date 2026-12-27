@@ -1246,7 +1246,7 @@ class TableService {
 
   /// Costo (in azioni) di uno spostamento verso [zone] (e, al tavolo, verso il settore [sector]):
   /// +1 per gli eventi che rendono difficile entrare nella zona e +1 se il settore è impervio.
-  /// [mob]: protezioni (strumento di bioma e passive), Passo sicuro ed effetti delle abilità (Fiammata, Gelata).
+  /// [mob]: protezioni (passive), Passo sicuro ed effetti delle abilità (Fiammata, Gelata).
   static int moveCost(List<Map<String, dynamic>> events, String? fromZone, String zone,
       {Mobility mob = Mobility.none, int? sector}) {
     if (kTableMode) {
@@ -2171,8 +2171,8 @@ class TableService {
   }
 
   /// Sfida il capopalestra della tua zona: battaglia contro un NPC (vittoria: monete e medaglia).
-  /// La palestra della zona è chiusa per un evento? Bufera (Nevalta): chiusa finché dura, a meno della protezione
-  /// di bioma. (Frana e marea chiudono la palestra bloccando il suo settore: non ci si entra senza protezione o Chiave.)
+  /// La palestra della zona è chiusa per un evento? Bufera (Nevalta): chiusa finché dura, a meno di una passiva
+  /// che protegge dalla zona. (Frana e marea chiudono la palestra bloccando il suo settore: serve la passiva o una Chiave.)
   static String? gymClosedReason(List<Map<String, dynamic>> events, String zone, {Mobility mob = Mobility.none}) {
     if (mob.shielded(zone)) return null;
     final storm = events.any((e) => e['zone'] == zone && e['status'] == 'active' && e['defId'] == 'neve_bufera');
@@ -2184,13 +2184,13 @@ class TableService {
     return null;
   }
 
-  /// Durante un evento nella sua zona il capopalestra è nel suo elemento (+[kGymEventDice] al dado), a meno della
-  /// protezione di bioma della zona.
+  /// Durante un evento nella sua zona il capopalestra è nel suo elemento (+[kGymEventDice] al dado), a meno di una
+  /// passiva che protegge dalla zona.
   static bool gymInElement(List<Map<String, dynamic>> events, String zone, {Mobility mob = Mobility.none}) =>
       !mob.shielded(zone) && events.any((e) => e['zone'] == zone && e['status'] == 'active');
 
-  /// Sfida al capopalestra di zona. Se la palestra è chiusa per un evento serve la protezione di bioma, oppure una
-  /// Chiave ([useKey]: la consuma e apre la palestra per questa sfida).
+  /// Sfida al capopalestra di zona. Se la palestra è chiusa per un evento serve una Chiave
+  /// (o una passiva che protegge dalla zona) ([useKey]: la consuma e apre la palestra per questa sfida).
   static Future<String> challengeZoneGym({required String party, required String uid, required String pk, bool useKey = false}) async {
     await loadLayout(party);
     final st = (await stateRef(party).get()).data();
@@ -3001,10 +3001,10 @@ class TableService {
 }
 
 
-/// La palestra è chiusa per un evento: si apre con la protezione di bioma o con una Chiave.
+/// La palestra è chiusa per un evento: si apre con una Chiave.
 class GymClosed implements Exception {
   final String reason;
   const GymClosed(this.reason);
   @override
-  String toString() => 'Exception: $reason: serve la protezione di bioma o una Chiave';
+  String toString() => 'Exception: $reason: serve una Chiave';
 }

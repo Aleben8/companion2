@@ -11,8 +11,6 @@ enum ItemId {
   lente, sensore, allarme, meteo, passoFelpato, clessidra, chiave,
   // battaglia
   elisir, superPozione, antidoto, amuleto, guanto,
-  // protezioni di bioma (si comprano nell'emporio della zona)
-  corda, bussola, tutaNeve, tutaIgnifuga, zattera, parafulmine,
   // trasporti
   biglietto,
   // mosse
@@ -25,13 +23,12 @@ enum ItemId {
   quadrifoglio,
 }
 
-enum ItemCategory { esplorazione, battaglia, zona }
+enum ItemCategory { esplorazione, battaglia }
 
 extension ItemCategoryX on ItemCategory {
   String get label => switch (this) {
         ItemCategory.esplorazione => 'Esplorazione',
         ItemCategory.battaglia => 'Battaglia',
-        ItemCategory.zona => 'Protezioni di zona',
       };
 }
 
@@ -48,7 +45,6 @@ class ItemDef {
   final IconData icon; // usata se manca lo sprite in assets/images/items/
   final bool tableOnly; // ha senso solo al tavolo (es. Biglietto: dal vivo non ci sono collegamenti)
   final int rarity; // 3 comune, 2 non comune, 1 raro (peso nei premi casuali)
-  final String? zone; // protezione di bioma: zona che protegge
   final bool buyable; // in vendita all'emporio
   final bool random; // può uscire nei premi casuali (Cerca, Scavo, PvP, selvatici, eventi, leggendario, Fortuna)
   final bool tradable; // si può offrire o chiedere con "Scambia"
@@ -66,7 +62,6 @@ class ItemDef {
     this.icon = Icons.inventory_2,
     this.tableOnly = false,
     this.rarity = 2,
-    this.zone,
     this.buyable = true,
     this.random = true,
     this.tradable = true,
@@ -142,7 +137,6 @@ const double kDroppedFindChance = 0.5;
 const int kLensMinutes = 20; // quanto vecchie possono essere le tracce (dal vivo)
 const int kStealthMinutes = 5; // Piuma del silenzio dal vivo
 const int kStealthRounds = 1; // Piuma del silenzio al tavolo (fino a fine giro)
-const int kShieldRounds = 2; // protezione di zona: giro corrente + il successivo
 const int kWeatherLookahead = 2; // Cristallo del cielo: giri guardati in avanti
 
 // Al tavolo le durate sono in GIRI (un giro = tutti i giocatori hanno giocato)
@@ -167,18 +161,12 @@ const int kStartingPokeballs = 3; // Prisma nella dotazione iniziale (e a ogni n
 /// Il Prisma si lancia in qualsiasi momento della lotta; un selvatico a 0 PS non si cattura più.
 int catchCd(Map? wild) => ((wild?['current_hp'] as num?)?.toInt() ?? 20).clamp(1, 20);
 
-/// Assortimento base di ogni emporio locale (più la protezione del suo bioma).
+/// Assortimento base di ogni emporio locale.
 const List<ItemId> kBasicStock = [ItemId.pozione, ItemId.repellente, ItemId.antidoto, ItemId.elisir, ItemId.sensore, ItemId.pokeball];
 
-/// Protezione venduta nell'emporio di ogni zona (hub e campi non hanno eventi dannosi).
-const Map<String, ItemId> kZoneShield = {
-  'canyon': ItemId.corda,
-  'giungla': ItemId.bussola,
-  'neve': ItemId.tutaNeve,
-  'vulcano': ItemId.tutaIgnifuga,
-  'isola': ItemId.zattera,
-  'colline': ItemId.parafulmine,
-};
+/// Protezioni di bioma tolte il 27 dicembre 2026 (Corda da scalata, Bussola, Tuta da neve, Tuta ignifuga, Zattera,
+/// Parafulmine): dalle borse vecchie spariscono alla lettura, così non occupano posto.
+const List<String> kRemovedItems = ['corda', 'bussola', 'tutaNeve', 'tutaIgnifuga', 'zattera', 'parafulmine'];
 
 const List<ItemDef> kItems = [
   ItemDef(
@@ -419,7 +407,7 @@ const List<ItemDef> kItems = [
     rarity: 2,
   ),
 
-  // ---- Protezioni di bioma (emporio locale) -----------------------------------
+  // ---- Trasporti --------------------------------------------------------------
   ItemDef(
     ItemId.biglietto,
     'Biglietto',
@@ -434,73 +422,6 @@ const List<ItemDef> kItems = [
     tableOnly: true,
     rarity: 2,
   ),
-  ItemDef(
-    ItemId.corda,
-    'Corda da scalata',
-    'Per $kShieldRounds giri ignori gli effetti dell’evento in corso a Rocca D’Ocra (costo di ingresso, settori bloccati).',
-    'Si usa dalla borsa. Si compra nell’emporio di Rocca D’Ocra.',
-    [Color(0xFFA9795A), Color(0xFFDDB596)],
-    category: ItemCategory.zona,
-    price: 4,
-    icon: Icons.terrain,
-    zone: 'canyon',
-  ),
-  ItemDef(
-    ItemId.bussola,
-    'Bussola',
-    'Per $kShieldRounds giri ignori la nebbia di Altafronda: il tuo Cristallo risonatore vede anche chi è nascosto là.',
-    'Si usa dalla borsa. Si compra nell’emporio di Altafronda.',
-    [Color(0xFF21B823), Color(0xFF9DF29F)],
-    category: ItemCategory.zona,
-    price: 4,
-    icon: Icons.explore,
-    zone: 'giungla',
-  ),
-  ItemDef(
-    ItemId.tutaNeve,
-    'Tuta da neve',
-    'Per $kShieldRounds giri ignori la bufera a Nevalta (nessun costo extra per entrare).',
-    'Si usa dalla borsa. Si compra nell’emporio di Nevalta.',
-    [Color(0xFF6FB6D9), Color(0xFFBFE4F5)],
-    category: ItemCategory.zona,
-    price: 4,
-    icon: Icons.ac_unit,
-    zone: 'neve',
-  ),
-  ItemDef(
-    ItemId.tutaIgnifuga,
-    'Tuta ignifuga',
-    'Per $kShieldRounds giri ignori l’eruzione di Fumaria: niente costo extra, azioni perse o bonus Fuoco.',
-    'Si usa dalla borsa. Si compra nell’emporio di Fumaria.',
-    [Color(0xFFE0603A), Color(0xFFF5A783)],
-    category: ItemCategory.zona,
-    price: 4,
-    icon: Icons.local_fire_department,
-    zone: 'vulcano',
-  ),
-  ItemDef(
-    ItemId.zattera,
-    'Zattera',
-    'Per $kShieldRounds giri ignori l’alta marea a Calabianca: puoi entrare anche nei settori sommersi.',
-    'Si usa dalla borsa. Si compra nell’emporio dell’Isola.',
-    [Color(0xFF3C8FC9), Color(0xFF8FC8EC)],
-    category: ItemCategory.zona,
-    price: 4,
-    icon: Icons.sailing,
-    zone: 'isola',
-  ),
-  ItemDef(
-    ItemId.parafulmine,
-    'Parafulmine',
-    'Per $kShieldRounds giri ignori la tempesta su Girovento: niente bonus di tipo negli scontri in zona.',
-    'Si usa dalla borsa. Si compra nell’emporio di Girovento.',
-    [Color(0xFFE0C23A), Color(0xFFF5E48A)],
-    category: ItemCategory.zona,
-    price: 4,
-    icon: Icons.flash_on,
-    zone: 'colline',
-  ),
-
   // ---- Pergamena ------------------------------------------------------------------------
   // Solo come premio della prima vittoria su un capopalestra: niente prezzo, non esce nei premi casuali,
   // non si scambia, al massimo 1 in borsa. Sprite in assets/images/items/mt.png (la pergamena).

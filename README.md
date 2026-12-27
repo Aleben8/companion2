@@ -196,8 +196,8 @@ Il bottone "Sfida il capopalestra" sta nella scheda "La tua posizione". Vittoria
 
 **Eventi e palestre** (vie della vittoria, punto 4). Durante un evento attivo nella sua zona il capopalestra è **nel suo
 elemento: +`kGymEventDice` (2) al dado** per tutta la lotta. Con la **bufera** (Nevalta) la palestra è **chiusa**
-finché dura; è chiusa anche se una **frana** o la **marea** blocca il suo settore. La **protezione di bioma** della zona
-annulla il bonus e apre la palestra; la **Chiave** apre la palestra chiusa (si consuma; se il settore era bloccato lo sblocca
+finché dura; è chiusa anche se una **frana** o la **marea** blocca il suo settore. Le passive che proteggono dalla zona
+(Pelle spessa a Nevalta...) annullano il bonus e aprono la palestra; la **Chiave** apre la palestra chiusa (si consuma; se il settore era bloccato lo sblocca
 per tutti). `TableService.gymClosedReason`, `gymInElement`; il capopalestra ha `eventDice` nel combattente.
 
 **Il Campione** (finale della via delle Palestre) sta alla **Gilda** (dal vivo in tutto l'Hub centrale): **36 punti statistica**
@@ -343,7 +343,7 @@ Tutti gli eventi di zona ora durano 2 giri.
 
 ## Il tavolo dal vivo
 
-Tutto quello che c'è al tavolo (zone, settori, eventi di zona, empori di zona, protezioni di bioma, Cristallo del cielo,
+Tutto quello che c'è al tavolo (zone, settori, eventi di zona, empori di zona, Cristallo del cielo,
 Chiave, leggendario, fascia eventi in cima alla home) funziona anche dal vivo. Cambia solo come si traducono
 posizione, tempo e azioni. Codice: `lib/services/live_service.dart`, regole in fondo a `lib/mode.dart`.
 
@@ -455,7 +455,7 @@ nei testi sono **magiche** (`MoveTypo` resta `Speciale`). I capipalestra hanno s
 
 - Al tavolo `TableService.moveCost` restituisce sempre `kRegionMoveCost` (2) per un cambio di regione (a piedi, treno,
   traghetto, Biglietto): i costi extra non si sommano all'arrivo. Dentro la regione: 1 + eventi della regione (bufera,
-  eruzione: `moveExtra`), + impervio, + Fiammata (regione) e Gelata (settore), salvo protezioni e Passo sicuro.
+  eruzione: `moveExtra`), + impervio, + Fiammata (regione) e Gelata (settore), salvo le passive di zona e Passo sicuro.
 - A piedi si arriva nel settore di passaggio o in un settore normale: non nell'impervio (`arrivalBlock`), che si
   raggiunge poi dall'interno. Treno, traghetto e Biglietto arrivano sempre nel passaggio.
 - Spariscono `kZoneMovesPerDay` e `kZoneMoveGap`: nessun limite di cambi al giorno.
@@ -619,7 +619,7 @@ Al tavolo "+1 azione" si paga nello spostamento, dal vivo diventa `kLiveEnterWai
 
 | Dove | Abilità |
 |---|---|
-| **Spostamenti e ingressi** (`moveCost`, `blockedSectors`, `canReach`, `moveTo`, `updateLivePos`; regole in `Mobility`, `lib/abilities.dart`; cosa succede entrando in `AbilityService.onEnter`) | **Fiammata** (zona rovente: +1 azione entrando, non con la Tuta ignifuga), **Gelata** (+1 azione nel settore e avviso segreto al proprietario), **Barricata** e **Sismo** (settore bloccato per 1 giro; dal vivo lì non si cerca), **Rovi** (−2 PS, minimo 1, e traccia evidente), **Esca tossica** (il primo che entra è avvelenato: `currentStatus`), **Passo sicuro** (niente costo extra degli impervi), **Nuotatore** (settori sommersi), **Corazza** (frana e Sismo). Le passive **Sangue caldo** (Vulcano), **Nuotatore** (Isola), **Pelle spessa** (Neve), **Statico** e **Correnti ascensionali** (Colline), **Corazza** (Canyon) e **Fotosintesi** (nebbia della Giungla) valgono come una protezione di bioma permanente (`kPassiveImmuneZone`): costo di ingresso, settori bloccati, azioni perse, bonus di tipo, nebbia per il tuo Cristallo risonatore. |
+| **Spostamenti e ingressi** (`moveCost`, `blockedSectors`, `canReach`, `moveTo`, `updateLivePos`; regole in `Mobility`, `lib/abilities.dart`; cosa succede entrando in `AbilityService.onEnter`) | **Fiammata** (zona rovente: +1 azione entrando), **Gelata** (+1 azione nel settore e avviso segreto al proprietario), **Barricata** e **Sismo** (settore bloccato per 1 giro; dal vivo lì non si cerca), **Rovi** (−2 PS, minimo 1, e traccia evidente), **Esca tossica** (il primo che entra è avvelenato: `currentStatus`), **Passo sicuro** (niente costo extra degli impervi), **Nuotatore** (settori sommersi), **Corazza** (frana e Sismo). Le passive **Sangue caldo** (Vulcano), **Nuotatore** (Isola), **Pelle spessa** (Neve), **Statico** e **Correnti ascensionali** (Colline), **Corazza** (Canyon) e **Fotosintesi** (nebbia della Giungla) proteggono per sempre dall'evento di quella zona (`kPassiveImmuneZone`): costo di ingresso, settori bloccati, azioni perse, bonus di tipo, nebbia per il tuo Cristallo risonatore. |
 | **Cristallo risonatore, Cristallo del richiamo, Lente di ricerca, Cristallo cercatore** (`ItemService.radarScan`, `useBell`, `useLens`, `useSensor`, `weatherRows`) | **Impulso** (Cristallo risonatore sulla tua zona, senza strumento), **Svanire** (invisibile al Cristallo risonatore), **Depistaggio** (chi ti trova vede una zona a caso; dal vivo un punto falso a 100–400 m), **Sciame** (nella zona nessun altro usa Cristallo risonatore, Lente di ricerca, Cristallo cercatore, Impulso, Fiuto), **Ombra** (gli altri vedono solo la tua zona), **Mente lucida** (avviso segreto quando un Cristallo risonatore ti vede), **Fiuto** (Lente di ricerca sul tuo settore, senza strumento), **Preveggenza** (Cristallo del cielo senza strumento), **Ricognizione** (eventi e numero di giocatori per zona, senza nomi), **Vedetta** (avviso con il nome quando qualcuno entra nella tua zona). |
 | **Tracce** (`ItemService.addTrace`, `moveTo`) | **Pioggia** (tracce della zona a forza 1 e per 1 giro niente bonus Fuoco degli eventi; dal vivo le tracce di ricerca ora hanno anche la zona), **Svanire** (nessuna traccia), **Correnti ascensionali** (il primo ingresso in una zona a ogni giro non lascia traccia: `Users/{uid}.updraftRound`), **Rovi** (traccia di forza 3, anche con la Piuma del silenzio). |
 | **Ricerca, strumenti, emporio, monete** | **Racimolare** (+3 monete), **Scavo** (50% di uno strumento, non è un "Cerca"), **Distrazione** (per 1 giro nel tuo settore gli altri non cercano indizi), **Fortuna** (25% di un secondo strumento uguale: Cerca, Scavo, indizio dichiarato, PvP, selvatici, eventi, leggendario, palestre; mai la Pergamena; `ItemService.luckyDrops`), **Cliente abituale** (−1 moneta a ogni acquisto, si somma a Contrattare, minimo 1: `priceFor`), **Lega** (borsa da 14: `ItemService.bagLimit`), **Borseggio** (uno strumento a caso, Pergamena esclusa, oppure 3 monete, a scelta, da un giocatore a caso nel tuo settore), **Benedizione** (+8 PS e niente status a te e a chi è nel tuo settore), **Idratazione**, **Sintesi**, **Fotosintesi** (+2 PS a ogni nuovo giro, tavolo e dal vivo). |
@@ -1080,7 +1080,7 @@ Tutte le regole numeriche sono in `lib/items.dart` (costanti `k...`).
 | Esplorazione | **Lente di ricerca** (tracce: zone già battute e direzioni degli altri), **Cristallo cercatore** (quanti indizi nascosti qui; prezzo 6, raddoppiato dopo il pilot; al massimo **zone in gioco − 3** usi per partita, almeno 1: con 5 zone 2, con 6 zone 3, con 8 zone 5; contati in `Users/{uid}.sensorUses`, azzerati a ogni nuova partita; nella Borsa la scheda dice "ancora N di M usi"; `ItemService.sensorMaxUses`), **Campanella** (come la Trappola ma avvisa in segreto, non blocca), **Cristallo del cielo** (eventi dei prossimi 2 giri), **Piuma del silenzio** (ignora Trappole/Campanelle, nessuna traccia, invisibile al Cristallo risonatore), **Cristallo del tempo** (al tavolo agisci subito una volta, anche di fila; dal vivo azzera le attese), **Chiave** (sblocca un settore chiuso da frana/marea) |
 | Battaglia | **Cristallo dell’energia** (+5 energie), **Pozione di cura maggiore** (+15 PS), **Fiore purificante** (toglie DOT e malus), **Cristallo di guardia** (blocca il primo status, da dichiarare prima del 1º turno), **Cristallo del vigore** (+2 danno per uno scontro, da dichiarare prima del 1º turno) |
 | Mosse | **Pergamena** (sovrascrive una mossa; solo premio dei capipalestra, vedi sotto) |
-| Protezioni di bioma | Corda da scalata (Canyon), Bussola (Giungla), Tuta da neve (Nevalta), Tuta ignifuga (Vulcano), Zattera (Isola), Parafulmine (Colline): per 2 giri annullano gli effetti dell'evento di quella zona (costo extra, settori bloccati, azioni perse, nebbia per il tuo Cristallo risonatore, bonus di tipo) |
+| ~~Protezioni di bioma~~ | **Tolte il 27 dicembre 2026** (Corda da scalata, Bussola, Tuta da neve, Tuta ignifuga, Zattera, Parafulmine), al tavolo e dal vivo: gli eventi di zona li evitano solo le passive (`kPassiveImmuneZone`) e la Chiave per settori e palestre. Nelle borse vecchie spariscono alla lettura (`kRemovedItems`, come la Fune) |
 
 Il Cristallo del cielo sostituisce il Telescopio.
 
@@ -1088,7 +1088,7 @@ Il Cristallo del cielo sostituisce il Telescopio.
 - **Scambio all'emporio** (`ItemService.buy(tradeIn:)`): si può dare in cambio uno strumento della borsa, che vale metà
   del suo prezzo per difetto (`tradeInValue`); il valore si scala dal prezzo dell'acquisto (minimo 0, niente resto) e
   libera il suo posto in borsa. Non si danno in cambio gli strumenti senza prezzo (Pergamena, Anima Zenit).
-- Tavolo: ogni zona ha il suo emporio (Pozione di cura, Cristallo di fumo, Fiore purificante, Cristallo dell’energia, Cristallo cercatore, **Biglietto** + la protezione del suo bioma); il **Mercato centrale** con tutti gli strumenti è nella **Gilda** (gli altri settori cittadini dell'Hub hanno l'emporio normale). È aperto solo in un **settore cittadino**: fuori il bottone è grigio e dice in quale settore andare. In "La tua posizione" c'è il bottone grande **Emporio** quando sei in un settore con l'emporio; altrimenti la riga "Emporio più vicino: Settore N (zona)" (`nearestTableShop`).
+- Tavolo: ogni zona ha il suo emporio (Pozione di cura, Cristallo di fumo, Fiore purificante, Cristallo dell’energia, Cristallo cercatore, **Biglietto**); il **Mercato centrale** con tutti gli strumenti è nella **Gilda** (gli altri settori cittadini dell'Hub hanno l'emporio normale). È aperto solo in un **settore cittadino**: fuori il bottone è grigio e dice in quale settore andare. In "La tua posizione" c'è il bottone grande **Emporio** quando sei in un settore con l'emporio; altrimenti la riga "Emporio più vicino: Settore N (zona)" (`nearestTableShop`).
 - Dal vivo: dentro una zona come al tavolo; fuori dalle zone si compra entro `kGymRadiusMeters` da una palestra (tutti gli strumenti tranne il Biglietto).
 - Prezzi: `price` di ogni `ItemDef`.
 
@@ -1103,10 +1103,10 @@ Il Cristallo del cielo sostituisce il Telescopio.
   "sostituisci una mossa": scegli quale delle 2 sovrascrivere e la ricrei; la Pergamena (e l'azione) si consumano solo al salvataggio
   (`ItemService.replaceMoveWithTm`).
 - **Scambi** tra giocatori dalla Borsa ("Scambia"): proposta con o senza richiesta in cambio; al tavolo bisogna essere nella stessa zona.
-- Nuove partite al tavolo azzerano monete, protezioni e tracce.
+- Nuove partite al tavolo azzerano monete e tracce.
 
 **Tracce (per la Lente di ricerca)**: ogni spostamento e ogni ricerca scrive un documento in `Party/{codice}/traces` (non lo fa chi ha la Piuma del silenzio). Le Campanelle stanno in `Party/{codice}/alarms`, gli scambi in `Party/{codice}/trades`.
-Gli strumenti nuovi usano le icone Material finché non aggiungi gli sprite in `assets/images/items/<chiave>.png` (chiavi: lente, sensore, allarme, meteo, passoFelpato, clessidra, chiave, elisir, superPozione, antidoto, amuleto, guanto, corda, bussola, tutaNeve, tutaIgnifuga, zattera, parafulmine).
+Gli strumenti nuovi usano le icone Material finché non aggiungi gli sprite in `assets/images/items/<chiave>.png` (chiavi: lente, sensore, allarme, meteo, passoFelpato, clessidra, chiave, elisir, superPozione, antidoto, amuleto, guanto).
 
 ## Posizione (GPS)
 

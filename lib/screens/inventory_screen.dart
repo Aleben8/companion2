@@ -208,15 +208,6 @@ class _InventoryTabState extends State<InventoryTab> {
           if (pick == null) break;
           await ItemService.useKey(_uid, partyK, pick);
           if (mounted) snack(context, 'Settore $pick sbloccato!');
-        case ItemId.corda:
-        case ItemId.bussola:
-        case ItemId.tutaNeve:
-        case ItemId.tutaIgnifuga:
-        case ItemId.zattera:
-        case ItemId.parafulmine:
-          if (!await _confirm(item.name, item.description)) break;
-          await ItemService.useShield(_uid, item.id);
-          if (mounted) snack(context, '${item.name} attivo');
         case ItemId.pozione:
         case ItemId.superPozione:
           // fuori dalla battaglia: cura il Pokémon (i PS restano tra uno scontro e l'altro)
@@ -386,8 +377,10 @@ class _InventoryTabState extends State<InventoryTab> {
               for (final d in docs)
                 Builder(builder: (_) {
                   final t = d.data();
-                  final give = t['give'] == null ? null : itemDef(ItemId.values.byName(t['give'] as String)).name;
-                  final want = t['want'] == null ? null : itemDef(ItemId.values.byName(t['want'] as String)).name;
+                  // uno scambio vecchio con uno strumento che non esiste più: lo si vede col suo nome di chiave
+                  String? nameOf(Object? k) => k == null ? null : (itemIdOf('$k') == null ? '$k' : itemDef(itemIdOf('$k')!).name);
+                  final give = nameOf(t['give']);
+                  final want = nameOf(t['want']);
                   final clue = t['wantClue'] == null ? null : '${t['wantClueLabel'] ?? 'un indizio'}';
                   Future<void> answer(bool accept) async {
                     try {

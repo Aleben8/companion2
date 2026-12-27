@@ -421,8 +421,8 @@ final List<(String, List<String>)> _sections = [
           'sfida, e resti lì una fase intera prima di poterlo affrontare.',
       'La prima vittoria dà $kCoinsGymWin monete, la medaglia e la Pergamena (cambia una mossa).',
       'Durante un evento nella sua zona il capopalestra è nel suo elemento (+$kGymEventDice al dado); con la bufera la '
-          'palestra è chiusa, e anche se il suo settore è bloccato da frana o marea. La protezione di bioma annulla tutto '
-          'questo, la Chiave apre la palestra chiusa.',
+          'palestra è chiusa, e anche se il suo settore è bloccato da frana o marea. La Chiave apre la palestra '
+          'chiusa.',
       'Le palestre danno punti esperienza (3 la prima volta, poi 1), monete, la medaglia e la Pergamena.',
     ],
   ),
@@ -589,8 +589,8 @@ final List<(String, List<String>)> _liveSections = [
       'Le palestre sono sulla mappa. Per sfidarne una devi essere entro ${kGymRadiusMeters.round()} metri.',
       'La prima vittoria dà $kCoinsGymWin monete, la medaglia e la Pergamena (cambia una mossa).',
       'Durante un evento nella sua zona il capopalestra è nel suo elemento (+$kGymEventDice al dado); con la bufera la '
-          'palestra è chiusa, e anche se il suo settore è bloccato da frana o marea. La protezione di bioma annulla tutto '
-          'questo, la Chiave apre la palestra chiusa.',
+          'palestra è chiusa, e anche se il suo settore è bloccato da frana o marea. La Chiave apre la palestra '
+          'chiusa.',
       'Le palestre danno punti esperienza (3 la prima volta, poi 1), monete, la medaglia e la Pergamena.',
     ],
   ),

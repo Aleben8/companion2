@@ -85,6 +85,10 @@ class ItemService {
     // La Fune resta a 0 nella mappa: le scritture della borsa sono "merge", e togliendo la chiave la Fune salvata
     // restava lì e veniva risommata al Cristallo di fumo a ogni scrittura (lasciando o usando uno strumento il
     // Cristallo di fumo cresceva e la borsa non si svuotava).
+    // protezioni di bioma tolte: restano a 0 (stesso motivo della Fune: le scritture sono "merge")
+    for (final k in kRemovedItems) {
+      if (inv.containsKey(k)) inv[k] = 0;
+    }
     final ropes = inv[ItemId.fune.name] ?? 0;
     inv[ItemId.fune.name] = 0;
     if (ropes > 0) inv[ItemId.repellente.name] = (inv[ItemId.repellente.name] ?? 0) + ropes;
@@ -309,7 +313,7 @@ class ItemService {
       radarScan(uid, party, pos);
 
   /// Cristallo risonatore (e Impulso: [zoneOnly], senza consumare strumenti).
-  /// Non vede: Cristallo di fumo, Piuma del silenzio, Svanire, nebbia (salvo Bussola/Fotosintesi). Depistaggio: zona a caso
+  /// Non vede: Cristallo di fumo, Piuma del silenzio, Svanire, nebbia (salvo Fotosintesi). Depistaggio: zona a caso
   /// (dal vivo distanza e direzione false); Ombra: solo la zona; Mente lucida: chi è visto riceve un avviso.
   static Future<List<RadarContact>> radarScan(String uid, String party, Position? pos,
       {bool zoneOnly = false, bool consume = true}) async {
@@ -324,7 +328,7 @@ class ItemService {
     final out = <RadarContact>[];
     // nebbia: dal vivo nasconde chi è (secondo il GPS) nella zona dell'evento
     final hidden = await TableService.radarHiddenZones(party);
-    // Bussola e Fotosintesi: vedi anche attraverso la nebbia
+    // Fotosintesi: vedi anche attraverso la nebbia
     hidden.removeAll(await AbilityService.shieldedZones(uid, me));
     final seen = <String>[];
     for (final p in players.docs) {
@@ -449,11 +453,10 @@ class ItemService {
     return true;
   }
 
-  /// Strumento casuale per i premi (peso = rarità). Esclude le protezioni di bioma
-  /// (si comprano) e, dal vivo, quelli solo da tavolo.
+  /// Strumento casuale per i premi (peso = rarità). Dal vivo esclude quelli solo da tavolo.
   static ItemId randomDrop({Random? rnd}) {
     final r = rnd ?? Random();
-    final pool = kItems.where((i) => i.zone == null && i.random && (kTableMode || !i.tableOnly)).toList();
+    final pool = kItems.where((i) => i.random && (kTableMode || !i.tableOnly)).toList();
     final total = pool.fold<int>(0, (a, i) => a + i.rarity);
     var pick = r.nextInt(total);
     for (final i in pool) {
@@ -465,7 +468,7 @@ class ItemService {
 
   /// Nomi (chiavi) degli strumenti che i premi possono dare.
   static List<String> dropKeys() =>
-      [for (final i in kItems) if (i.zone == null && i.random && (kTableMode || !i.tableOnly)) i.key];
+      [for (final i in kItems) if (i.random && (kTableMode || !i.tableOnly)) i.key];
 
   /// Posti della borsa di [uid] (Lega: +2).
   static Future<int> bagLimit(String uid, [Map<String, dynamic>? user]) async =>
@@ -922,21 +925,6 @@ class ItemService {
     rows.sort((a, b) => a.key.compareTo(b.key));
     return rows.map((r) => r.value).toList();
   }
-
-  /// Zona protetta da un'Ombrello di bioma attivo (null se nessuna).
-  static String? shieldZone(Map<String, dynamic>? user) {
-    final s = user?['shield'];
-    if (s is Map && isActive(s['until'])) return s['zone'] as String?;
-    return null;
-  }
-
-  static Future<void> useShield(String uid, ItemId id) => _consume(uid, id, effect: (u) {
-        final zone = itemDef(id).zone!;
-        if (shieldZone(u) == zone) throw Exception('Protezione già attiva');
-        return {
-          'shield': {'zone': zone, 'until': TableClock.round + kShieldRounds - 1},
-        };
-      });
 
   static Future<void> useStealth(String uid) => _consume(uid, ItemId.passoFelpato, effect: (u) {
         if (isActive(u['stealthUntil'])) throw Exception('Piuma del silenzio già attiva');

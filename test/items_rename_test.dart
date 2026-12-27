@@ -54,4 +54,19 @@ void main() {
     expect(5 * kPassiveFindPerPoint, closeTo(0.10, 1e-9));
     expect(kDroppedFindChance, 0.5);
   });
+
+  test('protezioni di bioma tolte: spariscono dalle borse vecchie e dai premi', () {
+    final inv = ItemService.readInventory({
+      'inventory': {'zattera': 2, 'tutaNeve': 1, 'bussola': 1, 'pozione': 1},
+    });
+    for (final k in kRemovedItems) {
+      expect(inv[k] ?? 0, 0, reason: k);
+      expect(itemIdOf(k), isNull, reason: k);
+    }
+    expect(inv['pozione'], 1);
+    expect(ItemService.bagCount(inv), 1); // non occupano più posto
+    for (final k in ItemService.dropKeys()) {
+      expect(kRemovedItems, isNot(contains(k)));
+    }
+  });
 }
