@@ -324,6 +324,10 @@ class _BattleTabState extends State<BattleTab> {
       _dodgeMove = 'stay';
     }
     final distance = battleDistance(d);
+    // Rallentamento: per 3 turni la Schiva è grigia; se era già scelta si toglie
+    final slowLeft = BattleService.slowTurnsLeft(mine);
+    final noDodge = slowLeft > 0 ? 'Rallentato: ancora $slowLeft ${slowLeft == 1 ? 'turno' : 'turni'}' : null;
+    if (noDodge != null && _selAction == 'dodge' && mine['turn_ready'] != true) _selAction = null;
 
     final mineReady = mine['turn_ready'] == true;
     final oppReady = opp['turn_ready'] == true;
@@ -434,11 +438,11 @@ class _BattleTabState extends State<BattleTab> {
             ),
             _ActionTile(
               title: 'Schiva',
-              subtitle: 'Evita i colpi non imbloccabili, +$kDodgeEnergy energia; se riesce scegli la distanza',
+              subtitle: noDodge ?? 'Evita i colpi non imbloccabili, +$kDodgeEnergy energia; se riesce scegli la distanza',
               icon: Icons.speed,
               colors: const [Color(0xFF757575), Color(0xFFBDBDBD)],
               selected: isSel('dodge'),
-              dimmed: locked && !isSel('dodge'),
+              dimmed: (locked && !isSel('dodge')) || noDodge != null,
               expanded: footer(isSel('dodge'), const [
                 Color(0xFF757575),
                 Color(0xFFBDBDBD)
@@ -446,7 +450,7 @@ class _BattleTabState extends State<BattleTab> {
                 value: mineReady ? '${mine['dodge_move'] ?? 'stay'}' : _dodgeMove,
                 set: locked ? null : (v) => setState(() => _dodgeMove = v),
               )),
-              onTap: locked ? null : () => _select('dodge'),
+              onTap: locked ? null : () => noDodge != null ? snack(context, noDodge) : _select('dodge'),
             ),
             // cattura: contro un selvatico, in qualsiasi momento; la CD sono i suoi PS attuali
             if (d['wild'] == true && (inv[ItemId.pokeball.name] ?? 0) > 0 && ((opp['current_hp'] as num?)?.round() ?? 0) > 0)
@@ -673,7 +677,8 @@ class _BattleTabState extends State<BattleTab> {
           opts.add(_WideOpt(
             selected: isSel('dodge'),
             title: 'Schiva',
-            subtitle: 'Evita i colpi non imbloccabili, +$kDodgeEnergy energia',
+            subtitle: noDodge ?? 'Evita i colpi non imbloccabili, +$kDodgeEnergy energia',
+            dimmed: noDodge != null,
             colors: const [Color(0xFF757575), Color(0xFFBDBDBD)],
             icon: const Icon(Icons.speed, color: Colors.white, size: 24),
             details: [
@@ -689,7 +694,7 @@ class _BattleTabState extends State<BattleTab> {
                   ),
               ]),
             ],
-            onTap: () => _select('dodge'),
+            onTap: () => noDodge != null ? snack(context, noDodge) : _select('dodge'),
           ));
           if (d['wild'] == true && (inv[ItemId.pokeball.name] ?? 0) > 0 && ((opp['current_hp'] as num?)?.round() ?? 0) > 0) {
             opts.add(_WideOpt(
@@ -1674,9 +1679,12 @@ class Combatant extends StatelessWidget {
       case 'dot':
         return 'Danno nel tempo · $turns t';
       case 'slow':
-        return 'Rallentato · $turns t';
+        return s['fresh'] == true ? 'Rallentato · dal prossimo turno' : 'Rallentato, niente Schiva · $turns t';
       case 'debuff':
-        return 'Debuff ${kStatLabels[s['stat']] ?? s['stat']} · $turns t';
+        // il valore come lo legge la lotta: −3 (i Debuff delle lotte vecchie hanno già abbassato la statistica)
+        final v = (s['value'] as num?)?.round() ?? BattleService.kDebuffValue;
+        return '${kStatLabels[s['stat']] ?? s['stat']} ${v < 0 ? '−${-v}' : '+$v'}'
+            '${s['fresh'] == true ? ' · dal prossimo turno' : ' · $turns t'}';
     }
     return '${s['type']} · $turns t';
   }

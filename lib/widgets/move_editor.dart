@@ -30,7 +30,7 @@ class MoveDraft {
     final perc = altStatusChanceForDmg(dmg);
     m['AltDmg'] = dmg;
     m['AltStatusPerc'] = perc;
-    // Per "Danno" il bersaglio è sempre la vita; per "Rallentamento" la Destrezza.
+    // Per "Danno" il bersaglio è sempre la vita; "Rallentamento" toglie la Schiva (targetStat resta Vel, dati vecchi).
     if (m['AltEffect'] == 'Danno') m['targetStat'] = 'PkmLife';
     if (m['AltEffect'] == 'Rallentamento') m['targetStat'] = 'Vel';
     var altStatus = '';
@@ -64,9 +64,9 @@ class MoveEditor extends StatefulWidget {
 
 class _MoveEditorState extends State<MoveEditor> {
   static const _effects = {
-    'Rallentamento': 'Riduce la Destrezza del bersaglio.',
+    'Rallentamento': 'Per 3 turni il bersaglio non può usare Schiva.',
     'Danno': 'Infligge un piccolo danno bonus nel turno successivo.',
-    'Debuff': 'Riduce una statistica del bersaglio.',
+    'Debuff': 'Per 3 turni toglie 3 a una statistica del bersaglio.',
   };
   static const _debuffStats = {
     'Atk': 'Forza',

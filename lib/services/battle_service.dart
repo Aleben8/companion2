@@ -107,6 +107,43 @@ class BattleService {
   /// Avvelenamento fuori dalla lotta (Esca tossica): Danno nel tempo che parte alla prossima lotta.
   static Map<String, dynamic> poisonStatus() => {'type': 'dot', 'damage_per_turn': 2, 'remaining_turns': 2};
 
+  /// Difesa "neutra": con questo valore le soglie del tiro sono quelle di prima. Una difesa a 0 (dati vecchi) vale così.
+  static const int kNeutralDefense = 6;
+
+  /// Quanto alza le soglie del tiro ogni punto di difesa sopra [kNeutralDefense] (e le abbassa sotto).
+  static const double kDefenseWeight = 0.15;
+
+  /// Debuff: quanto toglie alla statistica colpita, fisso, per [kStatusTurns] turni.
+  static const int kDebuffValue = -3;
+
+  /// Durata di Rallentamento e Debuff (turni pieni, dal turno dopo quello in cui arrivano).
+  static const int kStatusTurns = 3;
+
+  /// Statistica in lotta, con il Debuff se è attivo. Le statistiche del combattente non si toccano: il malus si legge
+  /// dallo status, così quando finisce sparisce da solo. Uno status appena preso (`fresh`) vale dal turno dopo; i Debuff
+  /// delle lotte vecchie (−1/−2, che avevano già abbassato la statistica) non si contano una seconda volta.
+  static int battleStat(Map p, String key) {
+    final base = _i(p[key]);
+    final s = p['stato'];
+    if (s is! Map ||
+        s['type'] != 'debuff' ||
+        s['fresh'] == true ||
+        _i(s['value']) != kDebuffValue ||
+        (s['stat'] ?? 'Atk') != key) {
+      return base;
+    }
+    return max(1, base + kDebuffValue);
+  }
+
+  /// Rallentato: per ora non può usare Schiva.
+  static bool isSlowed(Map? p) {
+    final s = p?['stato'];
+    return s is Map && s['type'] == 'slow' && s['fresh'] != true;
+  }
+
+  /// Turni di Rallentamento che restano (0 se non è rallentato).
+  static int slowTurnsLeft(Map? p) => isSlowed(p) ? _i((p!['stato'] as Map)['remaining_turns'], 1) : 0;
+
   /// Nome leggibile di uno status alterato.
   static String statusLabel(Map? s) => switch (s?['type']) {
         'dot' => 'Avvelenato',
@@ -190,7 +227,7 @@ class BattleService {
       {
         'currentHp': _i(player['current_hp']).clamp(0, _i(player['max_hp'], kBaseHpFallback)),
         'currentEnergy': _i(player['current_energies'], kBaseEnergy).clamp(0, _i(player['max_energies'], kBaseEnergy)),
-        'currentStatus': stato is Map ? stato : FieldValue.delete(),
+        'currentStatus': stato is Map ? (Map<String, dynamic>.from(stato)..remove('fresh')) : FieldValue.delete(),
       },
       SetOptions(merge: true),
     );
@@ -408,9 +445,12 @@ class BattleService {
     String? abilityKey, // con action 'ability': quale abilità
   }) async {
     final ref = battleRef(battleId);
-    // Quadrifoglio: chi ne ha uno tira subito il dado dell'attacco; sotto il 10 la app chiede se ritirarlo
     final attacking = action == 'attack' || action == 'attackSpec';
-    final String? me = attacking ? (((await ref.get()).data()?[playerKey] as Map?)?['uid'] as String?) : null;
+    final Map? mine = (attacking || action == 'dodge') ? ((await ref.get()).data()?[playerKey] as Map?) : null;
+    // Rallentamento: per 3 turni niente Schiva
+    if (action == 'dodge' && isSlowed(mine)) throw Exception('Sei rallentato: niente Schiva');
+    // Quadrifoglio: chi ne ha uno tira subito il dado dell'attacco; sotto il 10 la app chiede se ritirarlo
+    final String? me = attacking ? (mine?['uid'] as String?) : null;
     final clover = me != null && !me.startsWith('gym:') && await ItemService.hasClover(me);
     final int? pre = clover ? _rnd.nextInt(20) + 1 : null;
     await ref.update({
@@ -486,7 +526,10 @@ class BattleService {
     final pDodge = (ai['dodge'] as num?)?.toDouble() ?? 0.1;
     final roll = r.nextDouble();
     if (roll < pDef) return (action: 'defense', move: null, dodgeMove: style);
-    if (roll < pDef + pDodge) return (action: 'dodge', move: null, dodgeMove: style);
+    if (roll < pDef + pDodge) {
+      // rallentato: niente Schiva, si difende
+      return (action: isSlowed(npc) ? 'defense' : 'dodge', move: null, dodgeMove: style);
+    }
     // Mossa pesata sul danno (le più forti sono più probabili); con la penalità della distanza pesa la metà
     String act(Map<String, dynamic> m) => m['MoveTypo'] == 'Speciale' ? 'attackSpec' : 'attack';
     final weights = [
@@ -763,6 +806,7 @@ class BattleService {
     required String moveType,
     required String action,
     required List<String> targetRes,
+    int defense = kNeutralDefense, // Costituzione contro le mosse fisiche, Scudo magico contro quelle magiche
     int diceBonus = 0,
     int? forcedRaw, // dado già tirato (Quadrifoglio: tirato prima del turno, eventualmente ritirato)
     Random? rnd,
@@ -771,9 +815,11 @@ class BattleService {
     final rawDice = forcedRaw ?? r.nextInt(20) + 1;
     final dice = rawDice + diceBonus; // il bonus sposta il tiro verso le categorie più forti
     final stat = (action == 'attack' ? atk : atkSpec) * 0.3;
-    final tWeak = (9 - stat).clamp(2, 9).toDouble();
-    final tMed = (14 - stat).clamp(5, 14).toDouble();
-    final tStrong = (18 - stat).clamp(10, 18).toDouble();
+    // la difesa alza le soglie (colpi più deboli) sopra 6 e le abbassa sotto; con 6 sono quelle di sempre
+    final guard = ((defense <= 0 ? kNeutralDefense : defense) - kNeutralDefense) * kDefenseWeight;
+    final tWeak = (9 - stat + guard).clamp(2, 12).toDouble();
+    final tMed = (14 - stat + guard).clamp(5, 17).toDouble();
+    final tStrong = (18 - stat + guard).clamp(10, 19).toDouble();
 
     String category;
     int idx;
@@ -814,13 +860,14 @@ class BattleService {
             'remaining_turns': 2,
           };
         } else if (e == 'rallentamento' || e == 'slow') {
-          status = {'type': 'slow', 'value': -2, 'remaining_turns': 3};
+          status = {'type': 'slow', 'remaining_turns': kStatusTurns, 'fresh': true};
         } else if (e == 'debuff') {
           status = {
             'type': 'debuff',
             'stat': targetStat ?? 'Atk',
-            'value': -1,
-            'remaining_turns': 3,
+            'value': kDebuffValue,
+            'remaining_turns': kStatusTurns,
+            'fresh': true,
           };
         }
       }
@@ -1298,6 +1345,15 @@ class BattleService {
     // distanza all'inizio del turno (pilot-2.md 1.4)
     final dist = battleDistance(data);
 
+    // Rallentato: la Schiva non si può usare (scelta arrivata da uno schermo non aggiornato): vale come Difesa
+    for (final p in [a, b]) {
+      if (p['last_action'] == 'dodge' && isSlowed(p)) {
+        p['last_action'] = 'defense';
+        p.remove('dodge_move');
+        log.write('${p['pokemon_name']} è rallentato e non può schivare: si difende.\n');
+      }
+    }
+
     // Schiva: recupera sempre 1 energia
     for (final p in [a, b]) {
       if (p['last_action'] == 'dodge') {
@@ -1444,8 +1500,9 @@ class BattleService {
         altEffect: move?['AltEffect'] as String?,
         altPerc: (move?['AltStatusPerc'] as num?)?.toDouble() ?? 0,
         targetStat: move?['targetStat'] as String?,
-        atk: _i(atk['Atk']),
-        atkSpec: _i(atk['AtkSpec']),
+        atk: battleStat(atk, 'Atk'),
+        atkSpec: battleStat(atk, 'AtkSpec'),
+        defense: battleStat(def, action == 'attack' ? 'Def' : 'DefSpec'),
         dmg: dmg,
         targetWeak: _lowerList(def['debolezze']),
         moveType: (move?['MoveType'] ?? '').toString(),
@@ -1547,9 +1604,10 @@ class BattleService {
         }
       }
 
-      // come prima: chi sceglie Schiva evita sempre lo status (anche se l'attacco imbloccabile lo colpisce)
-      Map<String, dynamic>? status =
-          roll.statusTriggered && defAction != 'dodge' && roll.status != null ? _copy(roll.status) : null;
+      // chi sceglie Schiva evita sempre lo status (anche se l'attacco imbloccabile lo colpisce); un colpo Nullo non lo dà
+      Map<String, dynamic>? status = roll.statusTriggered && category != 'Nullo' && defAction != 'dodge' && roll.status != null
+          ? _copy(roll.status)
+          : null;
       // Secrezione: il primo attacco a segno avvela sempre, qualunque sia la mossa
       if (landed && _has(atk, Ab.secrezione) && atk['used_secrezione'] != true) {
         atk['used_secrezione'] = true;
@@ -1578,8 +1636,19 @@ class BattleService {
           target['amulet'] = false; // il Cristallo di guardia blocca il primo status
           log.write("Il Cristallo di guardia di ${target['pokemon_name']} blocca lo status alterato!\n");
         } else {
+          final old = target['stato'];
+          final same = old is Map &&
+              old['fresh'] != true &&
+              old['type'] == status['type'] &&
+              (status['type'] == 'slow' || (status['type'] == 'debuff' && old['stat'] == status['stat']));
+          if (same) {
+            // lo stesso status già attivo: si rinnova la durata, senza un turno di sconto
+            status.remove('fresh');
+            if (status['type'] == 'debuff') status['value'] = kDebuffValue;
+          }
           target['stato'] = status;
-          log.write('${target['pokemon_name']} è stato affetto da ${status['type']}.\n');
+          log.write('${target['pokemon_name']} è ${statusLabel(status).toLowerCase()}'
+              '${same ? ' (di nuovo: la durata riparte)' : ''}.\n');
         }
       }
     }
@@ -1631,12 +1700,13 @@ class BattleService {
           p['current_hp'] = _i(p['current_hp']) - d;
           log.write('${p['pokemon_name']} subisce $d danni DOT.\n');
           break;
-        case 'slow':
-          p['Vel'] = _i(p['Vel']) + _i(s['value']);
-          break;
-        case 'debuff':
-          final st = (s['stat'] ?? 'Atk').toString();
-          p[st] = _i(p[st]) + _i(s['value']);
+        case 'slow' || 'debuff':
+          // le statistiche non si toccano: il malus si legge dallo status (battleStat, isSlowed). Il turno in cui
+          // arriva non conta.
+          if (s['fresh'] == true) {
+            s.remove('fresh');
+            return;
+          }
           break;
       }
       final left = _i(s['remaining_turns'], 1) - 1;

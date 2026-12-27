@@ -373,9 +373,9 @@ mostrati (`kStatLabels`), i campi su Firestore restano. Ognuna serve anche fuori
 |---|---|---|---|
 | `Atk` | Forza | mosse fisiche | Borsa = 8 + Forza/2 (`bagBaseOf`, +2 con Lega); Scalare: CD − Forza/2 (`strengthCheckBonus`) |
 | `AtkSpec` | Magia | mosse magiche | ricarica delle attive −1 giro con 6+, −2 con 10+, minimo 1 (`cooldownFor`) |
-| `Def` | Costituzione | resiste alle fisiche | PS massimi = 20 + Costituzione (`maxHpOf`; senza statistiche 30) |
-| `DefSpec` | Scudo magico | resiste alle magiche | ×5% di evitare Trappola, Rovi, Esca tossica, Borseggio, Spavento (`AbilityService.shieldSaves`) |
-| `Vel` | Destrezza | come la Velocità | furtività: d20 + Destrezza |
+| `Def` | Costituzione | alza le soglie delle fisiche ricevute (6 neutro) | PS massimi = 20 + Costituzione (`maxHpOf`; senza statistiche 30) |
+| `DefSpec` | Scudo magico | alza le soglie delle magiche ricevute (6 neutro) | ×5% di evitare Trappola, Rovi, Esca tossica, Borseggio, Spavento (`AbilityService.shieldSaves`) |
+| `Vel` | Destrezza | — (il Rallentamento toglie la Schiva, non la Destrezza) | furtività: d20 + Destrezza |
 | `Per` | Percezione | — | CD della furtività = 10 + settore + Percezione del più attento |
 
 Tutte contano anche i punti dei livelli (`kLevelStats` comprende `Per`). La creazione usa `StatsEditor`
@@ -978,6 +978,10 @@ assets/images/...                 sprite e icone originali
   fuori dalla battaglia, dalla Borsa. La home mostra i PS attuali. Capipalestra e leggendari partono sempre pieni.
 - Partenza: 15 energie. Tiro d20 per ogni attacco; la statistica (Atk o AtkSpec) × 0,3
   abbassa le soglie: 1 = Nullo, poi Debole (+0), Medio (+2), Forte (+3), Forte e Imbloccabile (+3, ignora difesa/schivata).
+- **La difesa conta** (correzioni-lotta.md, 27 dicembre): le soglie si alzano di (difesa − 6) × 0,15 (`kNeutralDefense`,
+  `kDefenseWeight`), con la Costituzione contro le mosse fisiche e lo Scudo magico contro le magiche. Con 6 (o 0, dati vecchi)
+  le soglie sono quelle di prima; i massimi passano a 12 / 17 / 19 (erano 9 / 14 / 18), così la difesa alta conta anche contro
+  un attacco basso.
 - Danno = Dmg mossa + bonus categoria + modificatore elementale (+categoria se debolezza, −categoria se resistenza).
 - Costo energia per Dmg 1..7: 1, 2, 4, 7, 9, 10, 11. Difesa: danno dimezzato e +3 energie. Schiva: evita i colpi non imbloccabili.
 - **Boost** (al posto della terza mossa proposta in `vie-della-vittoria.md` 7): **una volta per lotta**, scegliendo una mossa
@@ -989,7 +993,14 @@ assets/images/...                 sprite e icone originali
 - **Durata delle lotte** (`test/battle_length_test.dart`): simulazione di 600 lotte tra Pokémon da 30 punti statistica con le
   scelte dei capipalestra. Turni medi: 40 PS ≈ 20, 30 PS ≈ 14 (circa il 28–30% più corte), 30 PS con il boost ≈ 12,5 (circa il
   37% più corte).
-- Effetti (probabilità per Dmg ≤1: 0,8 · 2: 0,5 · 3: 0,35 · 4: 0,2 · ≥5: 0): Danno nel tempo, Rallentamento (Vel −2), Debuff (−1 a una stat).
+- Effetti (probabilità per Dmg ≤1: 0,8 · 2: 0,5 · 3: 0,35 · 4: 0,2 · ≥5: 0): Danno nel tempo; **Rallentamento**: per 3 turni
+  niente Schiva (`isSlowed`: la scelta è grigia, `chooseAction` la rifiuta, l'NPC si difende, una Schiva arrivata lo stesso vale
+  come Difesa); **Debuff**: per 3 turni −3 a una statistica (`kDebuffValue`, minimo 1), poi torna normale. Le statistiche del
+  combattente non si toccano più: il malus si legge dallo status (`battleStat`). Lo status nasce `fresh` e vale dal turno
+  dopo (il colpo di A si calcola prima di quello di B: senza, il Debuff di A peserebbe già su B nello stesso turno); a fine
+  lotta si salva senza `fresh`. Lo stesso status già attivo (per il Debuff: sulla stessa statistica) rinnova solo la durata,
+  senza ripartire `fresh`. Un colpo **Nullo** non dà effetti; Schiva li evita, Difesa no. Lotte vecchie: un Debuff con valore
+  diverso da −3 aveva già abbassato la statistica e non si conta di nuovo; uno `slow` con `value` non dà errori.
 - **Dado ed energie (deciso, da rivalutare dopo le prime partite).** Il d20 resta com'è: il peso delle statistiche è basso
   (Attacco 12 contro 6: 57% contro 38% sul singolo tiro), ma l'abilità del giocatore sta nella **gestione delle energie**:
   quale mossa usare, quando difendersi, quando schivare.

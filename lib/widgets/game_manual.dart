@@ -278,10 +278,11 @@ final List<(String, List<String>)> _sections = [
           'abbassa la CD.',
       'Magia: colpi delle mosse magiche. Fuori: ricarica delle abilità −1 giro con Magia 6 o più, −2 con 10 o più '
           '(minimo 1 giro).',
-      'Costituzione: resiste alle mosse fisiche. PS massimi = 20 + Costituzione.',
-      'Scudo magico: resiste alle mosse magiche. Fuori: 5% a punto di evitare gli effetti degli altri su di te '
+      'Costituzione: resiste alle mosse fisiche (sopra 6 i colpi fisici che ricevi sono più deboli, sotto più forti). '
+          'PS massimi = 20 + Costituzione.',
+      'Scudo magico: resiste alle mosse magiche (come la Costituzione, contro la magia). Fuori: 5% a punto di evitare gli effetti degli altri su di te '
           '(Trappola, Rovi, Esca tossica, Borseggio, Spavento).',
-      'Destrezza: in lotta come la vecchia Velocità. Fuori: entrare in un settore senza farsi notare.',
+      'Destrezza: entrare in un settore senza farsi notare (in lotta non conta).',
       'Percezione: accorgersi di chi entra nel tuo settore. E, entrando in un settore, notare qualcosa senza spendere '
           'azioni: Percezione × 2% di trovare uno strumento (prima quelli lasciati da altri), la metà di trovare un tuo '
           'indizio nascosto lì. La Lente di ricerca dà +$kLensPerception Percezione per $kLensRounds giri.',
@@ -313,6 +314,9 @@ final List<(String, List<String>)> _sections = [
           'gestisci le energie.',
       'Difesa: danno dimezzato e +3 energie. Schiva: eviti i colpi che non sono imbloccabili e recuperi $kDodgeEnergy '
           'energia.',
+      'Difese: la Costituzione rende più deboli i colpi fisici che ricevi, lo Scudo magico quelli magici (6 è neutro).',
+      'Effetti delle mosse (dal turno dopo, e non con un colpo Nullo): Rallentamento, per 3 turni niente Schiva; Debuff, '
+          'per 3 turni −3 a una statistica, poi torna normale. Danno nel tempo: PS persi a fine turno.',
       'Distanza: in cima all’arena c’è scritto Vicino o Lontano. Le mosse magiche funzionano sempre, ma da Vicino hanno '
           '−$kDistancePenalty al dado. Le mosse fisiche da Vicino vanno normali; da Lontano sono una carica: '
           '−$kDistancePenalty al dado, e poi siete Vicini (anche se manchi il colpo).',
@@ -524,6 +528,9 @@ final List<(String, List<String>)> _liveSections = [
           'gestisci le energie.',
       'Difesa: danno dimezzato e +3 energie. Schiva: eviti i colpi che non sono imbloccabili e recuperi $kDodgeEnergy '
           'energia.',
+      'Difese: la Costituzione rende più deboli i colpi fisici che ricevi, lo Scudo magico quelli magici (6 è neutro).',
+      'Effetti delle mosse (dal turno dopo, e non con un colpo Nullo): Rallentamento, per 3 turni niente Schiva; Debuff, '
+          'per 3 turni −3 a una statistica, poi torna normale. Danno nel tempo: PS persi a fine turno.',
       'Distanza (Vicino o Lontano, in cima all’arena): le mosse magiche da Vicino hanno −$kDistancePenalty al dado; le '
           'fisiche da Lontano sono una carica (−$kDistancePenalty al dado, poi siete Vicini). Con la Schiva scegli '
           'Allontanati, Avvicinati o Resta: se riesce, la distanza la decidi tu. Le lotte partono da Lontano.',
