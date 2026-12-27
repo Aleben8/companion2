@@ -45,6 +45,9 @@ flutter:
     - assets/images/icons/tipi/
     - assets/images/icons/famiglie/
     - assets/images/icons/fasi/
+    - assets/images/icons/scheda/
+    # scheda da stampare: font del PDF (Grenze Gotisch grassetto e Poppins, SIL Open Font License, assets/pdf/*-OFL.txt)
+    - assets/pdf/
     - assets/images/items/
     - assets/images/settori/hub/
     - assets/images/settori/canyon/

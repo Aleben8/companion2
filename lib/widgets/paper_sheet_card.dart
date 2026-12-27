@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../services/battle_service.dart';
 import '../services/paper_sheet_service.dart';
 import '../services/session.dart';
 import '../theme.dart';
@@ -23,8 +22,7 @@ class _PaperSheetCardState extends State<PaperSheetCard> {
     final s = context.read<Session>();
     setState(() => _busy = true);
     try {
-      final moves = await BattleService.loadMoves(s.userName!, s.pokemonId!);
-      await PaperSheetService.share(player: s.userName!, pokemon: widget.pokemon, moves: moves);
+      await PaperSheetService.share(player: s.userName!, pokemon: widget.pokemon);
     } catch (e) {
       debugPrint('Scheda PDF: $e');
       if (mounted) snack(context, 'Non sono riuscito a creare il PDF', error: true);

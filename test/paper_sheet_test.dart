@@ -7,6 +7,7 @@ import 'package:companion2/table/zones.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized(); // font e icone del PDF dagli asset
   test('dado della mossa dal danno', () {
     expect([for (var d = 1; d <= 7; d++) paperDieForDmg(d)], ['d6', 'd8', 'd10', 'd12', 'd12 + 1', 'd12 + 2', 'd12 + 3']);
   });
@@ -35,7 +36,7 @@ void main() {
     expect(pdfText('L’età 🔥 – +2'), "L'età - +2");
   });
 
-  test('il PDF si crea e sta in una pagina, anche con testi lunghi e senza mosse', () async {
+  test('il PDF si crea, anche con testi lunghi e con un personaggio vuoto', () async {
     final stats = {for (final s in kStatLabels.keys) s: 6};
     for (final f in kFamilies) {
       final bytes = await PaperSheetService.build(
@@ -44,14 +45,10 @@ void main() {
           ...stats, 'PkmName': 'Prova', 'PkmTypePrim': f.types.first, 'PkmTypeSec': 'Acqua',
           'Debolezze': kTypes, 'Resistenze': const [], 'startAbility': f.abilities.first,
         },
-        moves: {
-          'Colpo leggero': {'Dmg': 2, 'MoveTypo': 'Fisico', 'MoveType': f.types.first},
-          'Colpo forte': {'Dmg': 7, 'MoveTypo': 'Speciale', 'MoveType': 'Acqua'},
-        },
       );
       expect(bytes.length, greaterThan(1000));
     }
-    expect(await PaperSheetService.build(player: 'A', pokemon: const {}, moves: const {}), isNotEmpty);
+    expect(await PaperSheetService.build(player: 'A', pokemon: const {}), isNotEmpty);
     expect(abilityDef(Ab.ardore), isNotNull);
   });
 }
