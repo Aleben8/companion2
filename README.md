@@ -1183,3 +1183,14 @@ Con la partita avviata la tab Tavolo (`TableTab._tableView`) mostra solo, dall'a
 Le lotte che risuonano non sono più nella tab: le trovi nella spilla della Gilda in alto (con il numero).
 `kTableUserFields` ora comprende anche `zoneSince`, `gameBadges`, `badges`, `myLegendary` e `coins`: prima mancavano, e
 nella tab l'attesa di una fase prima del capopalestra, la medaglia già presa e il tuo leggendario non si vedevano.
+
+## Scheda da stampare per il gioco da tavolo di carta
+
+In fondo alla tab Statistiche, "Scarica la scheda PDF" (`lib/widgets/paper_sheet_card.dart`) crea un foglio A4 da tagliare a
+metà: sopra la scheda personale compilata (statistiche con i loro effetti, 2 mosse con dado e costo, abilità della famiglia,
+debolezze per famiglia), sotto la scheda viaggio con le 8 regioni. PS ed energie si segnano con i dadi.
+
+- Regole pure in `lib/table/paper_rules.dart` (test in `test/paper_sheet_test.dart`): dado della mossa dal Dmg (1 d6, 2 d8,
+  3 d10, 4 d12, 5-7 d12 + 1/2/3; i costi restano `energyCostForDmg`), testi delle abilità riscritti per il tavolo.
+- PDF in `lib/services/paper_sheet_service.dart` (pacchetti `pdf` e `printing`). Usa le statistiche di creazione, senza i
+  punti dei livelli della partita online. I font standard coprono solo il Latin-1: i testi passano da `pdfText`.

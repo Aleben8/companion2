@@ -31,6 +31,7 @@ import '../widgets/gazette_view.dart';
 import '../widgets/game_popups.dart';
 import '../widgets/game_status.dart';
 import '../widgets/titles_card.dart';
+import '../widgets/paper_sheet_card.dart';
 import 'battle_tab.dart';
 import 'gyms_screen.dart';
 import 'inventory_screen.dart';
@@ -788,6 +789,7 @@ class _StatsPanel extends StatelessWidget {
       _types('Debolezze', live['Debolezze'], const [Pal.bad, Color(0xFFF3A0A0)]),
       _types('Resistenze', live['Resistenze'], const [Pal.ok, Color(0xFF9BDFA0)]),
       DropCard(colors: Pal.gold, label: 'Badge', labelOnTop: true, child: const BadgeRow()),
+      PaperSheetCard(pokemon: live),
     ]);
   }
 }
