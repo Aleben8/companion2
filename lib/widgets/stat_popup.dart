@@ -241,8 +241,8 @@ class _StatPopupCardState extends State<StatPopupCard> with SingleTickerProvider
     final w = (size.width * 0.86).clamp(240.0, 520.0);
     final bars = widget.phases[_phase];
     const ink = Color(0xFF444444);
-    const titleStyle = TextStyle(fontFamily: 'GrenzeGotisch', fontVariations: [FontVariation('wght', 700)], color: ink, fontSize: 40, fontWeight: FontWeight.w700, height: 1.1);
-    const numStyle = TextStyle(fontFamily: 'GrenzeGotisch', fontVariations: [FontVariation('wght', 700)], color: ink, fontSize: 24, fontWeight: FontWeight.w700);
+    const titleStyle = TextStyle(fontFamily: 'BerkshireSwash', color: ink, fontSize: 40, height: 1.1);
+    const numStyle = TextStyle(fontFamily: 'BerkshireSwash', color: ink, fontSize: 24);
     return GestureDetector(
       onTap: () {
         if (_closed) return;

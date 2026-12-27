@@ -1188,7 +1188,7 @@ nella tab l'attesa di una fase prima del capopalestra, la medaglia già presa e 
 
 In fondo alla tab Statistiche, "Scarica la scheda PDF" (`lib/widgets/paper_sheet_card.dart`) crea un foglio A4 da tagliare a
 metà: sopra la scheda personale compilata, nello stile del mockup di Ale (schede bianche arrotondate con l'ombra, titoli in
-Grenze Gotisch, testi in Poppins); sotto la scheda viaggio con le 8 regioni. Le mosse non ci sono: si scrivono a mano sulle
+Berkshire Swash come nell'app, testi in Poppins); sotto la scheda viaggio con le 8 regioni. Le mosse non ci sono: si scrivono a mano sulle
 schede delle mosse a parte.
 
 - **Statistiche**: per ognuna la linguetta scura con il nome, **Base** compilata (statistica di creazione, senza i punti dei
@@ -1201,9 +1201,9 @@ schede delle mosse a parte.
 - In fondo: PE (L2, L3, L4), medaglie, indizi, monete, 2 righe per le abilità delle catture, borsa (posti) e strumenti.
 - Regole pure in `lib/table/paper_rules.dart` (test in `test/paper_sheet_test.dart`); PDF in
   `lib/services/paper_sheet_service.dart` (pacchetti `pdf` e `printing`).
-- Font del PDF in `assets/pdf/` (SIL Open Font License, file `*-OFL.txt`): `GrenzeGotisch-Bold.ttf` è un'istanza fissa a peso
-  600 del Grenze Gotisch variabile dell'app (il PDF non gestisce i font variabili), `Poppins-Regular/Medium.ttf`. Si caricano
-  solo quando si crea il PDF. Le emoji si tolgono dai testi (`pdfText`).
+- Font del PDF: titoli in Berkshire Swash (`assets/fonts/BerkshireSwash.ttf`, lo stesso dei titoli dell'app), testi in
+  Poppins (`assets/pdf/Poppins-Regular/Medium.ttf`); licenza SIL Open Font License (file `*-OFL.txt`). Si caricano solo
+  quando si crea il PDF. Le emoji si tolgono dai testi (`pdfText`).
 - Icone in `assets/images/icons/scheda/`, ritagliate dal mockup: `stat_forza.png` (pugno), `energia_filigrana.png`,
   `vita_filigrana.png`. **Provvisorie**: le altre 5 statistiche mostrano l'iniziale finché non arrivano le loro icone
   (`_statIcons`).

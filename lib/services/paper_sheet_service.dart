@@ -16,7 +16,7 @@ import '../table/zones.dart';
 /// scrivono a mano sulle schede a parte; PS ed energie si segnano con i dadi.
 ///
 /// Usa le statistiche di creazione (senza i livelli della partita online): sul tavolo si riparte dal livello 1.
-/// Font: Grenze Gotisch (titoli) e Poppins (testi), in assets/pdf.
+/// Font: Berkshire Swash (titoli, lo stesso dell'app) e Poppins (testi, in assets/pdf).
 class PaperSheetService {
   static final _ink = PdfColor.fromHex('#3A3A3A');
   static final _sub = PdfColor.fromHex('#6A6A6A');
@@ -55,7 +55,7 @@ class PaperSheetService {
 
   static Future<void> _load() async {
     Future<pw.Font> font(String f) async => pw.Font.ttf(await rootBundle.load('assets/pdf/$f.ttf'));
-    _title ??= await font('GrenzeGotisch-Bold');
+    _title ??= pw.Font.ttf(await rootBundle.load('assets/fonts/BerkshireSwash.ttf'));
     _body ??= await font('Poppins-Regular');
     _medium ??= await font('Poppins-Medium');
     for (final n in ['stat_forza', 'energia_filigrana', 'vita_filigrana']) {
@@ -112,7 +112,7 @@ class PaperSheetService {
             font: bold ? _medium : _body, fontSize: size, color: color ?? _ink, letterSpacing: spacing, lineSpacing: 1),
       );
 
-  /// Titolo in Grenze Gotisch.
+  /// Titolo in Berkshire Swash.
   static pw.Widget _h(String s, {double size = 13, PdfColor? color, pw.TextAlign? align}) => pw.Text(
         pdfText(s),
         textAlign: align,

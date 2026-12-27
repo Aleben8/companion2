@@ -30,12 +30,9 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
-  # titoli dei popup a barra (PS, energie, PE): Grenze Gotisch, SIL Open Font License (assets/fonts/GrenzeGotisch-OFL.txt)
+  # titoli (popup a barra, selvatico, cambio di fase, scheda da stampare): Berkshire Swash, SIL Open Font License
+  # (assets/fonts/BerkshireSwash-OFL.txt)
   fonts:
-    - family: GrenzeGotisch
-      fonts:
-        - asset: assets/fonts/GrenzeGotisch.ttf
-    # titolo del popup del selvatico: Berkshire Swash, SIL Open Font License (assets/fonts/BerkshireSwash-OFL.txt)
     - family: BerkshireSwash
       fonts:
         - asset: assets/fonts/BerkshireSwash.ttf
@@ -46,8 +43,9 @@ flutter:
     - assets/images/icons/famiglie/
     - assets/images/icons/fasi/
     - assets/images/icons/scheda/
-    # scheda da stampare: font del PDF (Grenze Gotisch grassetto e Poppins, SIL Open Font License, assets/pdf/*-OFL.txt)
+    # scheda da stampare: Poppins per i testi del PDF (SIL Open Font License, assets/pdf/Poppins-OFL.txt) e il Berkshire Swash
     - assets/pdf/
+    - assets/fonts/
     - assets/images/items/
     - assets/images/settori/hub/
     - assets/images/settori/canyon/
