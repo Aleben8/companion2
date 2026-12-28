@@ -356,6 +356,26 @@ class EnergyGlyph extends StatelessWidget {
       );
 }
 
+/// Cuore dei Punti Vita (dalla scheda da stampare), tinto del colore richiesto. Da esausto resta il cuore spezzato.
+class HpHeart extends StatelessWidget {
+  final double size;
+  final Color color;
+  final bool ko;
+  const HpHeart({super.key, this.size = 16, required this.color, this.ko = false});
+
+  @override
+  Widget build(BuildContext context) => ko
+      ? Icon(Icons.heart_broken, size: size, color: color)
+      : Image.asset(
+          'assets/images/icons/vita.png',
+          width: size,
+          height: size,
+          color: color,
+          colorBlendMode: BlendMode.srcIn,
+          errorBuilder: (_, __, ___) => Icon(Icons.favorite, size: size, color: color),
+        );
+}
+
 /// Barra dell'energia: un glifo per ogni punto, pieno o vuoto.
 class EnergyPips extends StatelessWidget {
   final int current;

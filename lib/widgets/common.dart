@@ -18,10 +18,11 @@ class CoinIcon extends StatelessWidget {
 /// La borsa (contatore degli strumenti): assets/images/icons/borsa.png; finché manca, l'emoji.
 class BagIcon extends StatelessWidget {
   final double size;
-  const BagIcon({super.key, this.size = 16});
+  final Color? color; // l'icona è bianca: si tinge (di base l'inchiostro del tema)
+  const BagIcon({super.key, this.size = 16, this.color});
   @override
   Widget build(BuildContext context) => Image.asset('assets/images/icons/borsa.png',
-      width: size, height: size, errorBuilder: (_, __, ___) => Text('🎒', style: TextStyle(fontSize: size * 0.85)));
+      width: size, height: size, color: color ?? Pal.ink, errorBuilder: (_, __, ___) => Text('🎒', style: TextStyle(fontSize: size * 0.85)));
 }
 
 /// Testo in cui ogni 🪙 diventa l'icona della moneta (stessa altezza del testo).

@@ -1364,7 +1364,7 @@ class _TableTabState extends State<TableTab> {
       Row(children: [
         tile('Movimento', 'settori e regioni', ic(Icons.directions_walk), () => sheet(TableSheet.movement)),
         tile('Borsa', 'i tuoi strumenti',
-            Image.asset('assets/images/borsa.png', width: 24, height: 24, color: Colors.white),
+            Image.asset('assets/images/icons/borsa.png', width: 24, height: 24, color: Colors.white),
             () => sheet(TableSheet.tools)),
         tile('Lotta', 'sfide e capopalestra', ic(Icons.sports_mma), () => _openFight(me)),
       ]),

@@ -554,7 +554,7 @@ class _InventoryTabState extends State<InventoryTab> {
           return Column(children: [
             const SectionTitle('Borsa'),
             Row(children: [
-              InfoChip('$count/$limit', leading: const BagIcon(size: 16), color: count >= limit ? Pal.bad : Pal.accent),
+              InfoChip('$count/$limit', leading: BagIcon(size: 16, color: count >= limit ? Pal.bad : Pal.accent), color: count >= limit ? Pal.bad : Pal.accent),
               const SizedBox(width: 8),
               InfoChip('🪙 $coins', color: const Color(0xFFD08A00)),
             ]),

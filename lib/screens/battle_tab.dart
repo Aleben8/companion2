@@ -430,6 +430,7 @@ class _BattleTabState extends State<BattleTab> {
               title: 'Difesa',
               subtitle: 'Danno dimezzato, +3 energie',
               icon: Icons.shield,
+              image: const _ActionIcon('difesa', [Color(0xFF5BC236), Color(0xFFA6E08C)]),
               colors: const [Color(0xFF5BC236), Color(0xFFA6E08C)],
               selected: isSel('defense'),
               dimmed: locked && !isSel('defense'),
@@ -440,6 +441,7 @@ class _BattleTabState extends State<BattleTab> {
               title: 'Schiva',
               subtitle: noDodge ?? 'Evita i colpi non imbloccabili, +$kDodgeEnergy energia; se riesce scegli la distanza',
               icon: Icons.speed,
+              image: const _ActionIcon('schiva', [Color(0xFF757575), Color(0xFFBDBDBD)]),
               colors: const [Color(0xFF757575), Color(0xFFBDBDBD)],
               selected: isSel('dodge'),
               dimmed: (locked && !isSel('dodge')) || noDodge != null,
@@ -668,7 +670,7 @@ class _BattleTabState extends State<BattleTab> {
             title: 'Difesa',
             subtitle: 'Danno dimezzato, +3 energie',
             colors: const [Color(0xFF5BC236), Color(0xFFA6E08C)],
-            icon: const Icon(Icons.shield, color: Colors.white, size: 24),
+            icon: const _ActionGlyph('difesa', size: 26),
             details: const [
               Text('Questo turno prendi metà del danno e recuperi 3 energie.', style: TextStyle(color: Colors.white, fontSize: 13)),
             ],
@@ -680,7 +682,7 @@ class _BattleTabState extends State<BattleTab> {
             subtitle: noDodge ?? 'Evita i colpi non imbloccabili, +$kDodgeEnergy energia',
             dimmed: noDodge != null,
             colors: const [Color(0xFF757575), Color(0xFFBDBDBD)],
-            icon: const Icon(Icons.speed, color: Colors.white, size: 24),
+            icon: const _ActionGlyph('schiva', size: 26),
             details: [
               Text('Eviti i colpi che non sono imbloccabili e recuperi $kDodgeEnergy energia. Se riesce, scegli la distanza:',
                   style: const TextStyle(color: Colors.white, fontSize: 13)),
@@ -1840,8 +1842,10 @@ class CombatantStrip extends StatelessWidget {
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             Image.asset(
               buff ? 'assets/images/icons/buff.png' : 'assets/images/icons/debuff.png',
-              width: 16,
-              height: 16,
+              width: 18,
+              height: 18,
+              color: buff ? Pal.ok : Pal.bad,
+              colorBlendMode: BlendMode.srcIn,
               errorBuilder: (_, __, ___) =>
                   Icon(buff ? Icons.trending_up : Icons.trending_down, size: 16, color: buff ? Pal.ok : Pal.bad),
             ),
@@ -1920,7 +1924,7 @@ class CombatantStrip extends StatelessWidget {
                 Text('$en/$maxEn', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
               ]),
             _pill([
-              Icon(Icons.favorite, size: 15, color: hpColor),
+              HpHeart(size: 15, color: hpColor),
               const SizedBox(width: 4),
               Text('$hp/$maxHp', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
               if (!narrow) ...[
@@ -2063,6 +2067,35 @@ class MoveCard extends StatelessWidget {
 }
 
 /// Riquadro azione (Difesa, Schiva, Pozione di cura, Cristallo del potere, Cristallo di fumo).
+/// Icona di Difesa o Schiva (assets/images/icons/<nome>.png), bianca.
+class _ActionGlyph extends StatelessWidget {
+  final String name;
+  final double size;
+  const _ActionGlyph(this.name, {this.size = 24});
+  @override
+  Widget build(BuildContext context) => Image.asset('assets/images/icons/$name.png',
+      width: size,
+      height: size,
+      color: Colors.white,
+      colorBlendMode: BlendMode.srcIn,
+      errorBuilder: (_, __, ___) => Icon(name == 'difesa' ? Icons.shield : Icons.speed, color: Colors.white, size: size));
+}
+
+/// L'icona sul cerchio sfumato, come quelle delle altre scelte.
+class _ActionIcon extends StatelessWidget {
+  final String name;
+  final List<Color> colors;
+  const _ActionIcon(this.name, this.colors);
+  @override
+  Widget build(BuildContext context) => Container(
+        width: 40,
+        height: 40,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(shape: BoxShape.circle, gradient: LinearGradient(colors: colors)),
+        child: _ActionGlyph(name, size: 28),
+      );
+}
+
 class _ActionTile extends StatelessWidget {
   final String title, subtitle;
   final IconData icon;

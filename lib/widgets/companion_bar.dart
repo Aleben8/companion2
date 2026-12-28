@@ -12,6 +12,7 @@ import '../services/item_service.dart';
 import '../services/session.dart';
 import '../theme.dart';
 import 'companion_image.dart';
+import 'drop.dart';
 
 /// Barra in alto, primo sliver fissato della home: a sinistra [left] (fase del giorno, spilla della Gilda),
 /// a destra [right] (obiettivi, impostazioni) e al centro il companion in un cerchio del colore del giocatore,
@@ -183,7 +184,7 @@ class _CompanionBarState extends State<_CompanionBar> {
                 fit: BoxFit.scaleDown,
                 alignment: Alignment.centerLeft,
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  Icon(ko ? Icons.heart_broken : Icons.favorite, size: 13, color: _ArcsPainter.hpColor),
+                  HpHeart(ko: ko, size: 13, color: _ArcsPainter.hpColor),
                   const SizedBox(width: 3),
                   Text(ko ? 'Esausto' : '$hp/$top',
                       style: TextStyle(color: Pal.ink, fontSize: 12, fontWeight: FontWeight.w700)),

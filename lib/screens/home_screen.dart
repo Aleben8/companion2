@@ -530,7 +530,7 @@ class _HpPillState extends State<_HpPill> {
             padding: const EdgeInsets.fromLTRB(8, 5, 12, 5),
             decoration: BoxDecoration(color: Pal.card, borderRadius: BorderRadius.circular(20)),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
-              Icon(ko ? Icons.heart_broken : Icons.favorite, size: 16, color: color),
+              HpHeart(ko: ko, size: 16, color: color),
               const SizedBox(width: 6),
               Text(ko ? 'Esausto' : 'PS $hp/$top',
                   style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12)),
