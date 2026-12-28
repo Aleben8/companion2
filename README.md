@@ -1227,6 +1227,20 @@ Pill **Estrazione** nel menu del Tavolo (solo al tavolo; icona provvisoria). Apr
 con tre estrazioni; le regole sono pure in `lib/table/draws.dart` (test in `test/draws_test.dart`) e non leggono né scrivono
 nulla su Firestore, quindi funzionano anche offline (con l'app già aperta).
 
+**Versione offline** (`web/tavolo/`: `index.html`, `sw.js`, `manifest.webmanifest`), pubblicata con la app su
+`https://aleben8.github.io/companion2/tavolo/`. È una pagina sola, senza Flutter né Firestore: un telefono in mezzo al
+tavolo assegna titoli, bersagli e indizi e poi fa Cerca, Parla con i locali, Guarda un settore, Selvatico e Nuova abilità.
+Ha un suo service worker con scope `/companion2/tavolo/` (non tocca quello della app): aperta una volta con la rete,
+funziona senza. **A ogni modifica di `index.html` cambia il numero in `const C = 'zenitia-tavolo-vN'` di `sw.js`.**
+Le icone le prende da `../icons/`.
+
+- Bottone **Scarica la versione offline** (`OfflineTableButton`, `lib/widgets/offline_table.dart`): sotto
+  "Scarica la scheda PDF" (card Gioco da tavolo) e in cima al menu di Estrazione. Apre `tavolo/index.html` (sul web relativo a
+  `Uri.base`, sul telefono l'indirizzo intero) con `url_launcher`.
+- **Nomi dal party**: il bottone legge i giocatori del party corrente (prima il proprio nome) e li passa nell'indirizzo,
+  `tavolo/?nomi=Anna,Bruno` (ogni nome con `encodeURIComponent`). La pagina li salva (`zenitia-tavolo-nomi` in
+  localStorage) e li mette già scritti in "Nuova partita"; si possono ancora cambiare. Senza rete passa solo il proprio.
+
 - **Un giocatore cerca**: si imposta la sua Percezione e se il settore è impervio; la app tira il d20 e trova qualcosa con
   il risultato fino a 3 + metà Percezione (6 + metà negli impervi, `paperSearchTarget`, come sulla scheda da stampare). Se
   trova, estrae lo strumento tra quelli del gioco di carta (`kPaperFindable`) con i pesi di rarità della app. Gli indizi si

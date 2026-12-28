@@ -33,7 +33,7 @@ const Map<String, String> kPaperAbilityText = {
   Ab.ibernazione: 'Recuperi 5 PS. Fino alla fine della prossima fase nessuno può sfidarti e tu non puoi sfidare.',
   Ab.gelata: 'Per le prossime 2 fasi spostarsi nel tuo settore dalla stessa regione costa +1 azione. Non vale per te.',
   Ab.pelleSpessa: 'La bufera non ti tocca.',
-  Ab.fiuto: 'Scopri chi è nascosto nel tuo settore e quanti indizi ci sono nella busta.',
+  Ab.fiuto: 'Scopri chi è nascosto nel tuo settore e quanti indizi ci sono (sul telefono).',
   Ab.rovi: 'Per le prossime 2 fasi chi entra nel tuo settore perde 2 PS (mai sotto 1) e, se era nascosto, si scopre.',
   Ab.fotosintesi: 'All’inizio di ogni fase recuperi 2 PS.',
   Ab.scavo: 'Tira un d20: con 10 o meno trovi uno strumento a caso.',

@@ -72,6 +72,8 @@ void main() {
     await t.tap(find.byTooltip('Indietro'));
     await t.pumpAndSettle();
     // Selvatico
+    await t.scrollUntilVisible(find.text('Un giocatore incontra un selvatico').hitTestable(), 200);
+    await t.pumpAndSettle();
     await t.tap(find.text('Un giocatore incontra un selvatico'));
     await t.pumpAndSettle();
     await t.tap(find.text('Nevalta'));
@@ -84,6 +86,8 @@ void main() {
     await t.tap(find.byTooltip('Indietro'));
     await t.pumpAndSettle();
     // Nuova abilità
+    await t.scrollUntilVisible(find.text('Nuova abilità').hitTestable(), 200);
+    await t.pumpAndSettle();
     await t.tap(find.text('Nuova abilità'));
     await t.pumpAndSettle();
     await t.tap(find.text('Fiamma'));

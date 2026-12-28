@@ -6,6 +6,7 @@ import '../services/session.dart';
 import '../theme.dart';
 import 'common.dart';
 import 'drop.dart';
+import 'offline_table.dart';
 
 /// "Scheda da stampare": il personaggio in PDF per il gioco da tavolo di carta (`PaperSheetService`).
 class PaperSheetCard extends StatefulWidget {
@@ -39,6 +40,8 @@ class _PaperSheetCardState extends State<PaperSheetCard> {
           Text('Il tuo personaggio su un foglio A4, per giocare senza telefono.', style: TextStyle(color: Pal.sub, fontSize: 12)),
           const SizedBox(height: 10),
           DropButton(label: 'Scarica la scheda PDF', icon: Icons.print, busy: _busy, onTap: _busy ? null : _make),
+          const SizedBox(height: 12),
+          const OfflineTableButton(),
         ]),
       );
 }

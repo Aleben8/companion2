@@ -10,6 +10,7 @@ import '../table/paper_rules.dart';
 import '../table/zones.dart';
 import '../theme.dart';
 import 'drop.dart';
+import 'offline_table.dart';
 
 /// Pill "Estrazione" del Tavolo: estrazioni per giocare sulla carta anche senza rete (lib/table/draws.dart).
 /// Niente Firestore: tutto si calcola sul telefono.
@@ -79,12 +80,15 @@ class _DrawSheetState extends State<DrawSheet> {
             ]),
           ),
           Expanded(
-            child: ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 24), children: switch (_kind) {
-              null => _menu(),
-              DrawKind.search => _searchView(),
-              DrawKind.wild => _wildView(),
-              DrawKind.ability => _abilityView(),
-            }),
+            child: ListView(
+                key: ValueKey(_kind), // ogni vista parte dall'alto
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+                children: switch (_kind) {
+                  null => _menu(),
+                  DrawKind.search => _searchView(),
+                  DrawKind.wild => _wildView(),
+                  DrawKind.ability => _abilityView(),
+                }),
           ),
         ]),
       );
@@ -112,6 +116,7 @@ class _DrawSheetState extends State<DrawSheet> {
       );
 
   List<Widget> _menu() => [
+        const Padding(padding: EdgeInsets.only(bottom: 16), child: OfflineTableButton()),
         Padding(
           padding: const EdgeInsets.fromLTRB(4, 0, 4, 14),
           child: Text('Per giocare sulla carta: la app estrae, anche senza rete.', style: TextStyle(color: Pal.sub)),
@@ -137,7 +142,8 @@ class _DrawSheetState extends State<DrawSheet> {
             onPressed: _per > 0 ? () => setState(() => _per--) : null, icon: const Icon(Icons.remove), tooltip: 'Meno'),
         SizedBox(
             width: 70,
-            child: Text('$_per', textAlign: TextAlign.center, style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w800))),
+            child: Text('$_per',
+                textAlign: TextAlign.center, style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w800))),
         IconButton.filledTonal(
             onPressed: _per < 20 ? () => setState(() => _per++) : null, icon: const Icon(Icons.add), tooltip: 'Più'),
       ]),
@@ -149,7 +155,8 @@ class _DrawSheetState extends State<DrawSheet> {
       ),
       Padding(
         padding: const EdgeInsets.symmetric(vertical: 6),
-        child: Text('Trova qualcosa con il d20 fino a $target', textAlign: TextAlign.center, style: TextStyle(color: Pal.sub)),
+        child: Text('Trova qualcosa con il d20 fino a $target',
+            textAlign: TextAlign.center, style: TextStyle(color: Pal.sub)),
       ),
       DropButton(
         label: s == null ? 'Tira il d20' : 'Tira di nuovo',
@@ -166,10 +173,11 @@ class _DrawSheetState extends State<DrawSheet> {
           if (item == null)
             const Text('Non trova nulla.', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700))
           else ...[
-            Image.asset(item.asset, width: 72, height: 72,
-                errorBuilder: (_, __, ___) => Icon(item.icon, size: 56, color: Pal.ink)),
+            Image.asset(item.asset,
+                width: 72, height: 72, errorBuilder: (_, __, ___) => Icon(item.icon, size: 56, color: Pal.ink)),
             const SizedBox(height: 6),
-            Text('Trova: ${item.name}', textAlign: TextAlign.center, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+            Text('Trova: ${item.name}',
+                textAlign: TextAlign.center, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
             const SizedBox(height: 4),
             Text(item.tableDescription, textAlign: TextAlign.center, style: TextStyle(color: Pal.sub, fontSize: 13)),
           ],
@@ -292,7 +300,9 @@ class _DrawSheetState extends State<DrawSheet> {
             child: _result(children: [
               Text(a.name, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w900)),
               Text(
-                  a.active ? 'Attiva · 1 azione · ricarica ${a.cooldown} fasi (meno con la Magia)' : 'Passiva · sempre attiva',
+                  a.active
+                      ? 'Attiva · 1 azione · ricarica ${a.cooldown} fasi (meno con la Magia)'
+                      : 'Passiva · sempre attiva',
                   style: TextStyle(color: Pal.sub, fontSize: 12)),
               const SizedBox(height: 6),
               Text(kPaperAbilityText[a.key] ?? a.text, textAlign: TextAlign.center),
