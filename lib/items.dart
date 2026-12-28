@@ -156,7 +156,7 @@ const Map<ItemId, int> kStartingInventory = {
   ItemId.pokeball: kStartingPokeballs,
 };
 
-const int kStartingPokeballs = 3; // Prisma nella dotazione iniziale (e a ogni nuova partita chi ne ha meno arriva a 3)
+const int kStartingPokeballs = 3; // Prisma nella dotazione iniziale (a ogni nuova partita la borsa torna la dotazione)
 /// Cattura (pilot-2.md 3.3): la difficoltà è uguale ai PS attuali del selvatico (a vita piena 20, a 3 PS serve 3).
 /// Il Prisma si lancia in qualsiasi momento della lotta; un selvatico a 0 PS non si cattura più.
 int catchCd(Map? wild) => ((wild?['current_hp'] as num?)?.toInt() ?? 20).clamp(1, 20);

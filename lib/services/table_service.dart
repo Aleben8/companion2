@@ -252,12 +252,9 @@ class TableService {
     if (!live) TitleService.assign(batch, party, order, rivals: rivals);
     if (!live) await NoiseService.clear(batch, party); // rumori delle lotte della partita prima
     for (final uid in order) {
-      // Prisma: chi ne ha meno della dotazione iniziale arriva a kStartingPokeballs (chi non ha ancora un inventario
-      // le riceve con la dotazione)
-      final inv = (await ItemService.userRef(uid).get()).data()?['inventory'];
-      if (inv is Map && ((inv['pokeball'] as num?) ?? 0) < kStartingPokeballs) {
-        batch.set(ItemService.userRef(uid), {'inventory': {'pokeball': kStartingPokeballs}}, SetOptions(merge: true));
-      }
+      // borsa: come un personaggio appena creato (la dotazione di partenza, Prisma compresi). mergeFields sostituisce
+      // tutta la mappa: con merge semplice gli strumenti della partita prima resterebbero
+      batch.set(ItemService.userRef(uid), {'inventory': ItemService.startingInventory()}, SetOptions(mergeFields: ['inventory']));
       batch.set(
         ItemService.userRef(uid),
         {
@@ -313,7 +310,17 @@ class TableService {
       if (pk != null) {
         // l'abilità iniziale (scelta alla creazione) si riceve a ogni nuova partita
         final start = (await pk.get()).data()?['startAbility'];
-        batch.set(pk, {...AbilityService.resetFields(), if (start is String) 'abilities': [start]}, SetOptions(merge: true));
+        batch.set(
+            pk,
+            {
+              ...AbilityService.resetFields(),
+              if (start is String) 'abilities': [start],
+              // come un personaggio appena creato: PV ed energie piene, niente status della partita prima
+              'currentHp': FieldValue.delete(),
+              'currentEnergy': FieldValue.delete(),
+              'currentStatus': FieldValue.delete(),
+            },
+            SetOptions(merge: true));
         // catture della partita precedente (e le loro abilità) ripartono da zero
         for (final c in (await CompanionService.catchesOf(pk).get()).docs) {
           batch.delete(c.reference);

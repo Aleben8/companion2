@@ -597,7 +597,7 @@ stesso contatore (`state.round`) degli eventi di zona. Definizioni e regole in `
   sblocca subito. A kit completo resta solo la statistica. Le palestre non sbloccano più abilità.
 - **Badge della partita**: `Users/{uid}.gameBadges` (lista delle palestre vinte in questa partita), aggiornato alla vittoria su
   un capopalestra di zona o una palestra GPS. Si azzera a ogni avvio della partita (al tavolo "Nuova partita", dal vivo
-  "Avvia/Riavvia la partita"), insieme a monete, tracce e stato delle abilità. `Users/{uid}.badges` resta lo storico.
+  "Avvia/Riavvia la partita"), insieme a monete, tracce e stato delle abilità. Il personaggio riparte come appena creato: dalla Gilda, con la borsa di partenza (`startingInventory`, gli strumenti della partita prima spariscono), PV ed energie piene e nessuno status (`currentHp`, `currentEnergy`, `currentStatus` cancellati). `Users/{uid}.badges` resta lo storico.
 - **Stato sul documento del Pokémon**: `abilities` (sbloccate), `abilityOffer` (le 2 in attesa di scelta), `abilityNotice`
   ("Hai sbloccato…"), `abilityOfferNext` (badge vinti con una scelta già in sospeso), `abilityUsedRound` (chiave → giro
   dell'ultimo uso), `abilityActiveUntil` / `abilityActiveKey` (effetto in corso).
@@ -830,7 +830,7 @@ Dopo il primo pilot (`vie-della-vittoria.md`) si vince in uno di cinque modi; og
     passaggio **10%**, rifugio e Gilda mai (`kWildChanceBySector`); senza la via resta il 25% dei soli selvaggi.
   - **Selvatici più deboli** (sempre): **15 PS** (`kWildHp`), **20 punti statistica** (`kWildStatPoints`), **2 mosse leggere**
     (Dmg 1–3), tipo della zona. **Abbattuto dà solo 1 PE** (niente monete; con Nido, dopo ogni lotta vinta con un selvatico, anche una cattura, il 50% di uno strumento).
-  - **Prisma** (2 monete, in tutti gli empori, 3 nella dotazione iniziale; a ogni nuova partita chi ne ha meno arriva a 3):
+  - **Prisma** (2 monete, in tutti gli empori, 3 nella dotazione iniziale, che a ogni nuova partita torna intera):
     quando il selvatico ha **4 PS o meno** in lotta compare **"Lancia Prisma"** al posto della mossa; riesce con
     **d20 ≥ 15** (`kCatchMaxHp`, `kCatchRoll`). Il d20 lo tira il giocatore al tavolo: la richiesta (`localsRequests`,
     `kind: 'capture'`, `TableService.requestCatch`) va a un altro giocatore a rotazione come le prove dei locali; intanto
