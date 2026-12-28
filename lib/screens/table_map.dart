@@ -172,7 +172,7 @@ class _TableMapState extends State<TableMap> {
                 z.name,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: fg),
+                style: TextStyle(fontFamily: 'BerkshireSwash', fontSize: 17, color: fg),
               ),
             ),
             if (tag != null) _Badge(tag, mine ? Pal.accent : (colored ? Colors.black26 : Colors.black12), fg),

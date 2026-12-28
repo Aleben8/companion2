@@ -205,7 +205,7 @@ class _GymsTabState extends State<GymsTab> {
                       ),
                       child: Text(zoneSpec(z.id).name,
                           overflow: TextOverflow.ellipsis,
-                          style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Pal.ink)),
+                          style: TextStyle(fontFamily: 'BerkshireSwash', fontSize: 13, color: Pal.ink)),
                     ),
                   ),
                 ),

@@ -22,6 +22,14 @@ import 'victory_service.dart';
 const double kClueRadiusMeters = 10;
 const int kCluesPerPlayer = 3;
 
+/// Al tavolo, perché un indizio non può stare nel settore [sector] di [zone] (null = può). Come nella versione
+/// offline: i 3 indizi vanno in settori diversi e mai alla Gilda, da dove si parte tutti. [others]: gli altri posti scelti.
+String? clueSectorBlock(String zone, int sector, Iterable<Map?> others) {
+  if (TableLayout.isGuild(zone, sector)) return 'alla Gilda no: si parte tutti da lì';
+  if (others.any((p) => p != null && p['zone'] == zone && p['sector'] == sector)) return 'c’è già un altro tuo indizio';
+  return null;
+}
+
 /// Un simbolo per giocatore: identifica chi ha piazzato l'indizio (carte sul tavolo).
 const List<String> kClueSymbols = ['▲', '●', '■', '◆', '★', '✚', '☾', '❖', '♥', '♣'];
 
@@ -211,6 +219,14 @@ class ClueService {
     for (final pl in places) {
       final ok = kTableMode ? pl['zone'] != null && pl['sector'] != null : pl['lat'] != null && pl['lng'] != null;
       if (!ok) throw Exception('Scegli dove piazzare tutti gli indizi');
+    }
+    if (kTableMode) {
+      await TableService.loadLayout(party);
+      for (var i = 0; i < places.length; i++) {
+        final why = clueSectorBlock('${places[i]['zone']}', (places[i]['sector'] as num).toInt(),
+            [for (var j = 0; j < places.length; j++) if (j != i) places[j]]);
+        if (why != null) throw Exception('Indizio ${i + 1}: $why');
+      }
     }
     final me = (await PartyService.players(party).doc(uid).get()).data();
     final symbol = (me?['symbol'] ?? '?').toString();

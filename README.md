@@ -859,7 +859,7 @@ sta nella sezione dei movimenti: tab **Tavolo > Mappa** (tavolo) oppure tab **Ma
 2. **Piazzamento.** Ognuno **sceglie a chi sono destinati** i suoi indizi: ne diventa il Babbo Natale segreto. Ognuno riceve
    da una sola persona: nella lista chi è già stato scelto da un altro non si può scegliere (non si vede da chi), e la app
    blocca la scelta che lascerebbe l'ultimo giocatore a poter scegliere solo se stesso (`ClueService.chooseBlock`). Poi nasconde i
-   **3 indizi** (il testo, max 90 caratteri, è **facoltativo** dal 27 dicembre 2026: basta il posto): al tavolo scegliendo zona e settore, dal vivo con "Piazza qui (GPS)". Hanno tutti il suo simbolo (▲1, ▲2, ▲3) e formano una **catena**: ogni testo
+   **3 indizi** (il testo, max 90 caratteri, è **facoltativo** dal 27 dicembre 2026: basta il posto): al tavolo scegliendo zona e settore sotto ogni indizio, come nella versione offline (i bottoni delle regioni nel loro colore, i settori con nome e tipo; dal 28 dicembre 2026 i 3 indizi vanno in **settori diversi** e **mai alla Gilda**, `clueSectorBlock`), dal vivo con "Piazza qui (GPS)". Hanno tutti il suo simbolo (▲1, ▲2, ▲3) e formano una **catena**: ogni testo
    aiuta a trovare il successivo, ▲1 → ▲2 → ▲3 → ▲1. Finché il piazzamento è aperto si possono modificare. Nella scheda Party ognuno vede **solo il proprio simbolo** accanto al nome: quelli degli altri
    direbbero chi ha nascosto quali indizi.
 3. **Chiusura (Master).** "Chiudi il piazzamento e inizia" (tab Party) o **"Avvia la partita"** in cima alla tab Tavolo

@@ -252,7 +252,7 @@ class _TableTabState extends State<TableTab> {
                 CheckboxListTile(
                   dense: true,
                   contentPadding: EdgeInsets.zero,
-                  title: Text(z.name),
+                  title: Text(z.name, style: const TextStyle(fontFamily: 'BerkshireSwash', fontSize: 17)),
                   subtitle: z.id == 'hub' ? const Text('C’è sempre') : null,
                   value: sel.contains(z.id),
                   onChanged: z.id == 'hub' ? null : (v) => set(() => v == true ? sel.add(z.id) : sel.remove(z.id)),
@@ -315,7 +315,7 @@ class _TableTabState extends State<TableTab> {
               ),
               for (final z in kZones) ...[
                 Row(children: [
-                  Expanded(child: Text(z.name, style: const TextStyle(fontWeight: FontWeight.w800))),
+                  Expanded(child: Text(z.name, style: const TextStyle(fontFamily: 'BerkshireSwash', fontSize: 17))),
                   IconButton(
                     tooltip: 'Togli un settore',
                     onPressed: work[z.id]!.length <= kMinSectors ? null : () => set(() => work[z.id]!.removeLast()),
@@ -1048,7 +1048,7 @@ class _TableTabState extends State<TableTab> {
         child: Column(children: [
           Text(z.name,
               textAlign: TextAlign.center,
-              style: TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w800, letterSpacing: 1, shadows: scene == null ? null : shade)),
+              style: TextStyle(color: Colors.white, fontFamily: 'BerkshireSwash', fontSize: 26, letterSpacing: 0.5, shadows: scene == null ? null : shade)),
           Container(
             width: 150,
             height: 1.5,
@@ -2203,7 +2203,9 @@ class TurnBar extends StatelessWidget {
           child: Text(
             pos == null ? 'Fuori dalle zone' : zoneSpec('${pos['zone']}').name,
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontWeight: FontWeight.w700, color: Pal.sub),
+            style: pos == null
+                ? TextStyle(fontWeight: FontWeight.w700, color: Pal.sub)
+                : TextStyle(fontFamily: 'BerkshireSwash', fontSize: 16, color: Pal.sub),
           ),
         ),
         if (next != null) ...[
@@ -2633,7 +2635,7 @@ class PositionStrip extends StatelessWidget {
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(zone.name,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 14)),
+                    style: const TextStyle(color: Colors.white, fontFamily: 'BerkshireSwash', fontSize: 17)),
                 Text(
                     TableLayout.isGuild(zone.id, sector)
                         ? 'La Gilda · settore $sector'

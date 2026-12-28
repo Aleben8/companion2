@@ -425,7 +425,7 @@ class _SectorScene extends StatelessWidget {
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               Text(zoneSpec(cell.zone).name,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800, shadows: shadow)),
+                  style: const TextStyle(color: Colors.white, fontFamily: 'BerkshireSwash', fontSize: 24, shadows: shadow)),
               const SizedBox(height: 2),
               Text(TableLayout.title(cell.zone, cell.sector),
                   textAlign: TextAlign.center,

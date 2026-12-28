@@ -11,6 +11,8 @@ import '../services/item_service.dart';
 import '../services/location_service.dart';
 import '../services/party_service.dart';
 import '../services/table_service.dart';
+import '../screens/hex_map_view.dart' show zoneColor;
+import '../table/paper_rules.dart' show kPaperSectorNames;
 import '../table/sectors.dart';
 import '../table/zones.dart';
 import '../theme.dart';
@@ -44,6 +46,11 @@ class _CluesCardState extends State<CluesCard> {
     PartyService.isMaster(widget.party, widget.uid).then((m) {
       if (mounted) setState(() => _master = m);
     });
+    if (kTableMode) {
+      TableService.loadLayout(widget.party).then((_) {
+        if (mounted) setState(() {}); // regioni e settori della partita
+      });
+    }
   }
 
   Future<void> _run(Future<void> Function() f, {String? ok}) async {
@@ -74,7 +81,7 @@ class _CluesCardState extends State<CluesCard> {
 
   String _placeLabel(Map? p) {
     if (p == null) return 'Dove?';
-    if (p['zone'] != null) return '${zoneSpec('${p['zone']}').name} · settore ${p['sector']}';
+    if (p['zone'] != null) return '${zoneSpec('${p['zone']}').name} · ${_sectorName('${p['zone']}', (p['sector'] as num).toInt())}';
     return '${(p['lat'] as num).toStringAsFixed(5)}, ${(p['lng'] as num).toStringAsFixed(5)}';
   }
 
@@ -87,49 +94,80 @@ class _CluesCardState extends State<CluesCard> {
       }
       return {'lat': p.latitude, 'lng': p.longitude};
     }
-    // solo i biomi in gioco (se la partita è già avviata) e i settori della disposizione in uso
-    await TableService.loadLayout(widget.party);
-    final zones = TableLayout.zonesInPlay;
-    var zone = zones.first.id;
-    var sector = 1;
-    if (!mounted) return null;
-    return showDialog<Map<String, dynamic>>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(builder: (ctx, setS) {
-        final z = zoneSpec(zone);
-        return AlertDialog(
-          title: const Text('Dove piazzi l’indizio?'),
-          content: SingleChildScrollView(
-            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-              DropdownButton<String>(
-                isExpanded: true,
-                value: zone,
-                items: [for (final x in zones) DropdownMenuItem(value: x.id, child: Text(x.name))],
-                onChanged: (v) => setS(() {
-                  zone = v!;
-                  sector = 1;
-                }),
+    return null; // al tavolo il posto si sceglie sotto ogni indizio (_tablePlace)
+  }
+
+  /// Nome del settore: quello della scheda da stampare se la regione ha la disposizione di partenza,
+  /// altrimenti il titolo della app (es. "Cittadino 2").
+  static String _sectorName(String zone, int n) {
+    final list = TableLayout.sectors[zone] ?? kDefaultSectors[zone] ?? const [];
+    final def = kDefaultSectors[zone];
+    final names = kPaperSectorNames[zone];
+    final same = def != null && list.length == def.length && [for (var i = 0; i < def.length; i++) list[i] == def[i]].every((x) => x);
+    return same && names != null && n <= names.length ? names[n - 1] : TableLayout.title(zone, n);
+  }
+
+  /// Al tavolo, come nella versione offline: prima la regione (i bottoni nel suo colore), poi il settore con nome e tipo.
+  /// Niente Gilda e niente settori già usati dagli altri due indizi (`clueSectorBlock`).
+  Widget _tablePlace(int i) {
+    final zone = _places[i]?['zone'] as String?;
+    final sector = (_places[i]?['sector'] as num?)?.toInt();
+    final others = [for (var j = 0; j < kCluesPerPlayer; j++) if (j != i) _places[j]];
+    Widget pill({required String text, String? sub, required Color color, required bool on, VoidCallback? onTap, bool region = false}) => Material(
+          color: on ? color : Pal.card,
+          shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12), side: BorderSide(color: onTap == null ? Pal.line : color, width: 1.5)),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(12),
+            onTap: _busy ? null : onTap,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              child: Opacity(
+                opacity: onTap == null ? 0.4 : 1,
+                child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(text,
+                      style: region // le regioni in Berkshire Swash, come nella versione offline
+                          ? TextStyle(fontFamily: 'BerkshireSwash', fontSize: 17, color: on ? Colors.white : color)
+                          : TextStyle(fontWeight: FontWeight.w700, color: on ? Colors.white : Pal.ink)),
+                  if (sub != null)
+                    Text(sub, style: TextStyle(fontSize: 11.5, color: on ? Colors.white70 : Pal.sub)),
+                ]),
               ),
-              const SizedBox(height: 12),
-              Wrap(spacing: 8, children: [
-                for (var n = 1; n <= z.sectors; n++)
-                  ChoiceChip(
-                    avatar: TableLayout.typeOf(zone, n) == null ? null : Icon(TableLayout.typeOf(zone, n)!.icon, size: 16),
-                    label: Text('$n'),
-                    tooltip: TableLayout.typeOf(zone, n)?.label,
-                    selected: sector == n,
-                    onSelected: (_) => setS(() => sector = n),
-                  ),
-              ]),
-            ]),
+            ),
           ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Annulla')),
-            FilledButton(onPressed: () => Navigator.pop(ctx, {'zone': zone, 'sector': sector}), child: const Text('Scegli')),
-          ],
         );
-      }),
-    );
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text('Regione', style: TextStyle(color: Pal.sub, fontSize: 12, fontWeight: FontWeight.w700)),
+      const SizedBox(height: 6),
+      Wrap(spacing: 8, runSpacing: 8, children: [
+        for (final z in TableLayout.zonesInPlay)
+          pill(
+            text: z.name,
+            region: true,
+            color: zoneColor(z.id),
+            on: z.id == zone,
+            onTap: () => setState(() => _places[i] = z.id == zone ? _places[i] : {'zone': z.id, 'sector': null}),
+          ),
+      ]),
+      if (zone != null) ...[
+        const SizedBox(height: 10),
+        Text('Settore', style: TextStyle(color: Pal.sub, fontSize: 12, fontWeight: FontWeight.w700)),
+        const SizedBox(height: 6),
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          for (var n = 1; n <= zoneSpec(zone).sectors; n++)
+            pill(
+              text: _sectorName(zone, n),
+              sub: TableLayout.typeOf(zone, n)?.label,
+              color: zoneColor(zone),
+              on: n == sector,
+              onTap: clueSectorBlock(zone, n, others) == null ? () => setState(() => _places[i] = {'zone': zone, 'sector': n}) : null,
+            ),
+        ]),
+        const SizedBox(height: 4),
+        Text('I 3 indizi vanno in settori diversi. Alla Gilda no: si parte tutti da lì.',
+            style: TextStyle(color: Pal.sub, fontSize: 11.5)),
+      ],
+    ]);
   }
 
   Future<void> _save() => _run(() async {
@@ -307,7 +345,7 @@ class _CluesCardState extends State<CluesCard> {
             ),
           ),
           const SizedBox(height: 6),
-          Align(
+          if (kTableMode) _tablePlace(i) else Align(
             alignment: Alignment.centerLeft,
             child: OutlinedButton.icon(
               onPressed: _busy
@@ -317,7 +355,7 @@ class _CluesCardState extends State<CluesCard> {
                       if (p != null && mounted) setState(() => _places[i] = p);
                     },
               icon: Icon(_places[i] == null ? Icons.add_location_alt_outlined : Icons.place, size: 18),
-              label: Text(_places[i] == null ? (kTableMode ? 'Scegli dove' : 'Piazza qui (GPS)') : _placeLabel(_places[i])),
+              label: Text(_places[i] == null ? 'Piazza qui (GPS)' : _placeLabel(_places[i])),
             ),
           ),
         ],
@@ -327,7 +365,7 @@ class _CluesCardState extends State<CluesCard> {
           icon: Icons.check,
           colors: _cluesColors,
           busy: _busy,
-          onTap: (target == null || _places.any((p) => p == null)) ? null : _save, // il testo è facoltativo
+          onTap: (target == null || _places.any((p) => p == null || (kTableMode && p['sector'] == null))) ? null : _save, // il testo è facoltativo
         ),
       ],
       if (_master) ...[
