@@ -1240,6 +1240,19 @@ Le icone le prende da `../icons/`.
 - **Nomi dal party**: il bottone legge i giocatori del party corrente (prima il proprio nome) e li passa nell'indirizzo,
   `tavolo/?nomi=Anna,Bruno` (ogni nome con `encodeURIComponent`). La pagina li salva (`zenitia-tavolo-nomi` in
   localStorage) e li mette già scritti in "Nuova partita"; si possono ancora cambiare. Senza rete passa solo il proprio.
+- **Titoli bilanciati** (v4, 28 dicembre 2026, `dealTitles` in `index.html`): ogni giocatore riceve 2 titoli di gruppi
+  diversi, uno facile e uno difficile oppure due medi; mai due difficili né due facili, nessun doppione, ogni titolo esce
+  con la stessa frequenza. Online invece restano 10 titoli e la regola "al massimo uno difficile" (`assignTitles` in
+  `lib/table/titles.dart`, da non toccare).
+- **Fase** (v3): riquadro in cima con numero, momento del giorno, avanti e indietro e promemoria dell'alba. In più
+  **Strumento a caso**, la schermata **Tutto pronto** (mappa a esagoni, mazzo eventi, partenza) prima di iniziare e un
+  **Promemoria** delle regole (alba, regioni vicine, scommesse, ultimo giorno).
+- **Lotta** (v5, 28 dicembre 2026): contatore per chi combatte, scelto tra i giocatori più avversari con un nome
+  (selvatici, capipalestra). Per ognuno, a mano: PS ed energie (− e +, oppure il numero scritto; le energie partono da 15),
+  danno nel tempo (danni a turno e turni) e buff/debuff (statistica, valore, turni oppure "tutta la lotta"). **Fine turno**
+  toglie il danno nel tempo dai PS e scala i turni di danno ed effetti; si corregge con − e +. Salvato in `G.B` fino a
+  "Fine lotta". Ogni blocco si **ruota** di 45° alla volta (↺ ↻, `c.r`), così chi siede attorno al telefono lo legge
+  dritto; `fitRot` lo rimpicciolisce finché il suo ingombro ruotato entra nella larghezza.
 
 - **Un giocatore cerca**: si imposta la sua Percezione e se il settore è impervio; la app tira il d20 e trova qualcosa con
   il risultato fino a 3 + metà Percezione (6 + metà negli impervi, `paperSearchTarget`, come sulla scheda da stampare). Se
