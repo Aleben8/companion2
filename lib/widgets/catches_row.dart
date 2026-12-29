@@ -61,7 +61,7 @@ class CatchesRow extends StatelessWidget {
   static void _sheet(BuildContext context, Map<String, dynamic> pk, Map<String, dynamic> c) {
     final fam = familyDef('${c['family'] ?? ''}') ?? familyOfType('${c['type'] ?? ''}');
     final zone = c['zone'] is String ? zoneSpec(c['zone'] as String).name : null;
-    final got = c['ability'] is String ? abilityDef(c['ability'] as String) : null;
+    final got = c['ability'] is String ? abilityDef(currentAbilityKey(c['ability'] as String)) : null;
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -82,10 +82,10 @@ class CatchesRow extends StatelessWidget {
                 style: const TextStyle(fontWeight: FontWeight.w700)),
             const SizedBox(height: 10),
             if (fam != null)
-              for (final k in fam.abilities)
+              for (final a in abilitiesInPlay(fam.key))
                 Padding(
                   padding: const EdgeInsets.only(bottom: 10),
-                  child: Opacity(opacity: k == got?.key ? 1 : 0.55, child: AbilityTile(abilityDef(k)!)),
+                  child: Opacity(opacity: a.key == got?.key ? 1 : 0.55, child: AbilityTile(a)),
                 ),
           ]),
         ),
@@ -102,7 +102,7 @@ class _CatchChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final type = c['type'] is String ? c['type'] as String : null;
-    final got = c['ability'] is String ? abilityDef(c['ability'] as String) : null;
+    final got = c['ability'] is String ? abilityDef(currentAbilityKey(c['ability'] as String)) : null;
     return InkWell(
       borderRadius: BorderRadius.circular(18),
       onTap: onTap,

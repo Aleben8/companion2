@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../mode.dart';
 import '../table/council.dart';
 import '../table/hexmap.dart';
+import '../table/levels.dart';
 import '../table/sectors.dart';
 import '../table/zones.dart';
 import '../theme.dart';
@@ -40,6 +41,9 @@ class HexMapView extends StatelessWidget {
   /// Lotte sentite (rumore-lotte.md): con [HeardFight.tier] ≥ 1 il segno ⚔ sull'esagono della lotta; con 0 si
   /// illumina solo il lato del proprio esagono verso la lotta.
   final List<HeardFight> heard;
+
+  /// Posizioni visibili: le pedine di tutti, affiancate nel loro settore.
+  final List<MapPawn> pawns;
   final double maxHeight;
 
   const HexMapView({
@@ -55,6 +59,7 @@ class HexMapView extends StatelessWidget {
     this.showEmpty = false,
     this.maxHeight = 420,
     this.heard = const [],
+    this.pawns = const [],
   });
 
   static const double _size = 30; // lato dell'esagono (prima della scala)
@@ -121,6 +126,15 @@ class HexMapView extends StatelessWidget {
       );
     });
   }
+}
+
+/// La pedina di un giocatore sulla mappa: colore, iniziale e, nel livello Base, le medaglie.
+class MapPawn {
+  final Hex at;
+  final Color color;
+  final String initial;
+  final int medals;
+  const MapPawn({required this.at, required this.color, required this.initial, this.medals = 0});
 }
 
 /// Una lotta sentita, per la mappa.
@@ -367,6 +381,29 @@ class _HexPainter extends CustomPainter {
         }
       }
     }
+    // pedine: affiancate in alto nel settore, su due file se sono tante
+    final byHex = <Hex, List<MapPawn>>{};
+    for (final p in v.pawns) {
+      (byHex[p.at] ??= []).add(p);
+    }
+    byHex.forEach((h, list) {
+      final c = HexMapView.centerOf(h) - const Offset(0, 17);
+      final perRow = list.length <= 4 ? list.length : (list.length / 2).ceil();
+      for (final (i, p) in list.indexed) {
+        final row = i ~/ perRow, col = i % perRow;
+        final inRow = min(perRow, list.length - row * perRow);
+        final step = inRow <= 3 ? 14.0 : 11.0;
+        final o = c + Offset((col - (inRow - 1) / 2) * step, row * 11.0);
+        canvas.drawCircle(o, 7.6, Paint()..color = Colors.white);
+        canvas.drawCircle(o, 6.4, Paint()..color = p.color);
+        _text(canvas, p.initial, o, 8, Colors.white);
+        if (p.medals > 0) {
+          final b = o + const Offset(5.5, -5.5);
+          canvas.drawCircle(b, 4.2, Paint()..color = const Color(0xFFD08A00));
+          _text(canvas, '${p.medals}', b, 6, Colors.white);
+        }
+      }
+    });
     // lotte sentite: ⚔ sull'esagono della lotta, oppure il lato del tuo esagono verso il rumore
     const fightColor = Color(0xFFFF7A1A);
     for (final f in v.heard) {
@@ -424,7 +461,7 @@ class HexLegend extends StatelessWidget {
         item(ic(Icons.emoji_events), 'capopalestra'),
         item(ic(Icons.block), 'bloccato'),
         item(ic(Icons.bolt), 'leggendario'),
-        item(const Icon(Icons.sports_mma, size: 14, color: Color(0xFFFF7A1A)), 'lotta sentita'),
+        item(const Icon(Icons.sports_mma, size: 14, color: Color(0xFFFF7A1A)), kOpenPositions ? 'lotta in corso' : 'lotta sentita'),
         for (final t in SectorType.values) item(ic(t.icon), t.label),
       ],
     ]);

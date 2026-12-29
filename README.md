@@ -669,6 +669,59 @@ Dove `abilita.md` lasciava spazio a interpretazioni:
 - lo stato delle abilità si azzera con "Nuova partita" / "Avvia o Riavvia la partita" (anche dal vivo); "Rigenera
   capipalestra" nella schermata Palestre non lo tocca.
 
+## Livelli di gioco e posizioni visibili (29 dicembre 2026)
+
+Documenti: `livelli-di-gioco.md` e `posizioni-visibili.md`. Regole pure in `lib/table/levels.dart`. A "Nuova partita" il Master
+sceglie il livello (`state.level`, proposto Base; se manca, nelle partite già iniziate, vale Completo). A partita iniziata non
+si cambia e le posizioni dipendono solo dal livello. Dal vivo i livelli non ci sono.
+
+| Livello | Come si vince | Posizioni |
+|---|---|---|
+| **Base** | primo a `kBaseMedals` (3) medaglie | visibili |
+| **Avanzato** | 2 titoli segreti + Trova e sconfiggi, senza Fantasma | visibili |
+| **Completo** | 2 titoli segreti + Trova e sconfiggi | nascoste (il gioco di prima, invariato) |
+
+- **Base.** Una medaglia per ogni capopalestra (`gameBadges`) e giocatore (`pvpBeaten`, in solitario i rivali) battuto, una per
+  avversario; selvatici e leggendario non ne danno; non si perdono. `TitleService.check` conta le medaglie: a una dalla fine
+  avvisa tutti ("A Marco manca una medaglia", una volta: `players/{uid}.medalsTold`), a 3 chiude la partita in transazione, così
+  il vincitore è uno solo. Con "Fine partita": medaglie, livello, monete. In cima alla scheda Tavolo c'è la barra delle
+  medaglie (`MedalsBar`; toccandola si vede chi le ha date). Se la prima partita dura meno di 45 minuti provare con 4.
+- **Avanzato.** I titoli restano 9: sono tutti diversi fino a 4 giocatori, da 5 qualcuno si ripete (`assignTitles`).
+- **Posizioni visibili** (`openPositions(state)`, `kOpenPositions`; `lib/widgets/open_positions.dart`). Pedine colorate con
+  l'iniziale sulla mappa, "Dove sono" sotto le azioni, segno ⚔ dove si lotta. Restano segreti borsa, monete, abilità, titoli.
+  - **Spenti** (il codice resta, serve al Completo): furtività e priorità, tracce e segni nel settore, rumore delle lotte,
+    Appello (anche come proposta del Consiglio), notizia sul Traffico, Cristallo risonatore, Lente di ricerca, Piuma del silenzio.
+  - **Cristallo di fumo**: per 2 fasi nessuno ti può sfidare, ma si vede dove sei. **Sfida nella regione**: elenco di chi si
+    può sfidare davvero, gli altri in grigio con il motivo; l'azione si paga solo se la sfida parte. Chi perde contro un
+    giocatore non si può sfidare fino alla fine della fase dopo (`pvpRestUntil`). **Locali**: eventi in arrivo e
+    `kOpenLocalsCoins` (2) monete. **Fuga dal selvatico**: d20 + Destrezza, da `kOpenFleeCd` (15) gratis, sotto 1 azione.
+  - **Abilità** (`kOpenAbilitySwap`, sostituite in lettura: sul personaggio resta l'originale): Fiuto → Sintesi, Ricognizione →
+    Riflessi, Depistaggio → Incanto, Mente lucida → Attraversamuri; fuori dal documento anche Sciame → Sintesi, Vedetta →
+    Riflessi, Svanire → Incanto, Ombra → Immunità. Impulso: prossimo spostamento −1 azione. Pioggia: anche +4 energie. Prima
+    dell'avvio il Master vede chi ha l'abilità iniziale sostituita, e chi la ha riceve un avviso.
+- Il **manuale** (`manualFor`) mostra solo le regole del livello della partita. Test: `test/levels_test.dart`.
+
+## Torneo (29 dicembre 2026)
+
+Documento: `torneo-app.md`. A "Nuova partita" il Master sceglie **Avventura** o **Torneo** (`state.gameType`, manca = avventura).
+Il Torneo è una partita di sole lotte per 4-16 giocatori: `kTourRounds` (3) incontri in cui lottano tutti e una finale tra i
+primi due. Regole pure e valori da tarare in `lib/table/tournament.dart`, Firestore in `lib/services/tournament_service.dart`,
+schermata in `lib/widgets/tournament_view.dart`.
+
+- **Dati**: un solo documento `Party/{codice}/tournament/current` (giocatori, lotte, pronostici, podio), cambiato solo in
+  transazione. `state.started` resta `false`: mappa, fasi, Gazzetta, Consiglio ed eventi dell'Avventura restano spenti.
+- **Abbinamenti** (`drawRound`): a caso, poi tra chi ha le stesse vittorie; niente rivincite se si può evitare; con i giocatori
+  dispari uno affronta un capopalestra, mai due volte la stessa persona.
+- **Lotte**: stesso motore, con `tournament: true` nel documento della lotta. Personaggio a livello 1, PS ed energie pieni,
+  borsa del torneo (`bag`), una sola abilità per famiglia (`kTourAbility`), niente fuga, premi o rifugio. Dopo
+  `kTourTurnLimit` (20) turni vince la % di PS più alta; mai un pareggio.
+- L'id della lotta è deciso dal torneo (`torneo-{party}-{id}-{n}`): due telefoni insieme ne creano una sola. Il risultato si
+  scrive una volta sola (`recordBattle`); `TournamentWatcher` apre la lotta da sola e recupera quelle rimaste a metà.
+- **Chi va via**: `leaveTour`. Un finalista è sostituito dal terzo solo se la finale non è cominciata (i pronostici ripartono);
+  altrimenti vince l'altro finalista.
+- Niente dell'Avventura cambia: monete, PE, medaglie, borsa, abilità, PS, energie e status restano com'erano.
+- Test e simulazioni: `test/tournament_test.dart` (stampa la durata delle lotte e le vittorie per famiglia).
+
 ## I titoli segreti (al tavolo)
 
 Dopo il secondo pilot (`pilot-2.md`, sezione 0) al tavolo le vie della vittoria sono sostituite dai **titoli segreti**
@@ -1073,7 +1126,7 @@ su `Users/{uid}.location` ogni ~20 secondi.
 ## Regole Firestore da controllare
 
 Le nuove funzioni scrivono in `Users/{uid}` (`inventory`, `location`, `repellentUntil`, `koUntil`, `trappedUntil`, `fleeBlocks`)
-e nelle sotto-collezioni `Party/{codice}/traps` e `Party/{codice}/events`. Se le tue regole sono restrittive, vanno aperte
+e nelle sotto-collezioni `Party/{codice}/traps`, `Party/{codice}/events` e `Party/{codice}/tournament`. Se le tue regole sono restrittive, vanno aperte
 in lettura/scrittura per gli utenti del gioco, altrimenti vedrai errori di permessi.
 
 

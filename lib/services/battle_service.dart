@@ -11,6 +11,8 @@ import '../mode.dart';
 import '../progress.dart';
 import '../table/phases.dart';
 import '../table/council.dart';
+import '../table/levels.dart';
+import '../table/tournament.dart';
 import '../table/noise.dart';
 import '../table/sectors.dart';
 import '../table/type_chart.dart';
@@ -22,6 +24,7 @@ import 'item_service.dart';
 import 'noise_service.dart';
 import 'table_service.dart';
 import 'title_service.dart';
+import 'tournament_service.dart';
 import 'victory_service.dart';
 import 'party_service.dart';
 import 'progress_service.dart';
@@ -304,6 +307,26 @@ class BattleService {
     };
   }
 
+  /// Un combattente del Torneo: il personaggio base con PS ed energie piene, la borsa del torneo e la sua abilità.
+  /// [mods]: gli effetti attivi per tutta la lotta (Corazza, o l'abilità scelta prima di cominciare).
+  static Map<String, dynamic> tourCombatant(String uid, String pk, Map<String, dynamic> pokemon,
+      Map<String, Map<String, dynamic>> moves, Map<String, dynamic> player) {
+    final ab = tourAbilityOf('${pokemon['PkmTypePrim'] ?? ''}');
+    final st = player['status'];
+    return _combatant(uid, pk, tourPokemon(pokemon, status: st is Map ? Map<String, dynamic>.from(st) : null), moves)
+      ..['bag'] = Map<String, dynamic>.from((player['items'] as Map?) ?? const {})
+      ..['battle_abilities'] = [if (ab.$2 == TourAbilityWhen.during && player['abilityUsed'] != true) ab.$1];
+  }
+
+  /// Il capopalestra del Torneo: niente strumenti né abilità.
+  static Map<String, dynamic> tourGym(Map<String, dynamic> leader) {
+    final moves = (leader['moves'] as Map).map((k, v) => MapEntry(k.toString(), Map<String, dynamic>.from(v as Map)));
+    return _combatant('gym:torneo', leader['pokemon'] as String, leader, moves)
+      ..['npc'] = true
+      ..['trainer'] = leader['trainer']
+      ..['ai'] = leader['ai'];
+  }
+
   /// Lotta contro un altro giocatore (non capopalestra, selvatico, leggendario o Campione).
   static bool isPvp(Map<String, dynamic> data) =>
       data['npc'] != true && data['wild'] != true && data['legendary'] != true && data['champion'] != true;
@@ -487,12 +510,17 @@ class BattleService {
   }) async {
     final ref = battleRef(battleId);
     final attacking = action == 'attack' || action == 'attackSpec';
-    final Map? mine = (attacking || action == 'dodge') ? ((await ref.get()).data()?[playerKey] as Map?) : null;
+    final d0 = (await ref.get()).data();
+    final Map? mine = (attacking || action == 'dodge') ? (d0?[playerKey] as Map?) : null;
+    if (d0?['tournament'] == true && action == 'ability') {
+      // Torneo: l'abilità si usa una volta in tutto il torneo
+      await TournamentService.useAbility('${d0!['party']}', '${(d0[playerKey] as Map?)?['uid']}');
+    }
     // Rallentamento: per 3 turni niente Schiva
     if (action == 'dodge' && isSlowed(mine)) throw Exception('Sei rallentato: niente Schiva');
     // Quadrifoglio: chi ne ha uno tira subito il dado dell'attacco; sotto il 10 la app chiede se ritirarlo
     final String? me = attacking ? (mine?['uid'] as String?) : null;
-    final clover = me != null && !me.startsWith('gym:') && await ItemService.hasClover(me);
+    final clover = me != null && d0?['tournament'] != true && !me.startsWith('gym:') && await ItemService.hasClover(me);
     final int? pre = clover ? _rnd.nextInt(20) + 1 : null;
     await ref.update({
       '$playerKey.preDice': pre ?? FieldValue.delete(),
@@ -695,7 +723,7 @@ class BattleService {
     required ItemId item,
   }) async {
     if (!kBattleConsumables.contains(item)) throw Exception('Questo strumento non si usa così');
-    await ItemService.consume(uid, item);
+    if (!await TournamentService.consumeInBattle(battleId, playerKey, uid, item)) await ItemService.consume(uid, item);
     await chooseAction(battleId: battleId, playerKey: playerKey, action: 'item', itemKey: item.name);
   }
 
@@ -760,7 +788,7 @@ class BattleService {
       throw Exception('${itemDef(item).name}: va dichiarato prima dello scontro');
     }
     if ((d[playerKey] as Map?)?[field] == true) throw Exception('${itemDef(item).name} già attivo');
-    await ItemService.consume(uid, item);
+    if (!await TournamentService.consumeInBattle(battleId, playerKey, uid, item)) await ItemService.consume(uid, item);
     await ref.update({'$playerKey.$field': true});
   }
 
@@ -774,7 +802,9 @@ class BattleService {
       throw Exception('Il Cristallo del potere va dichiarato prima dello scontro');
     }
     if ((d[playerKey] as Map?)?['candy'] == true) throw Exception('Cristallo del potere già attivo');
-    await ItemService.consume(uid, ItemId.caramella);
+    if (!await TournamentService.consumeInBattle(battleId, playerKey, uid, ItemId.caramella)) {
+      await ItemService.consume(uid, ItemId.caramella);
+    }
     await ref.update({'$playerKey.candy': true});
   }
 
@@ -788,6 +818,7 @@ class BattleService {
     await _db.runTransaction<void>((tx) async {
       final b = (await tx.get(ref)).data();
       if (b == null || b['status'] != 'in_progress') throw Exception('La battaglia non è in corso');
+      if (b['tournament'] == true) throw Exception('Nel Torneo non si fugge');
       final me = Map<String, dynamic>.from(b[playerKey] as Map);
       final opp = Map<String, dynamic>.from(b[playerKey == 'playerA' ? 'playerB' : 'playerA'] as Map);
       fighters
@@ -955,7 +986,7 @@ class BattleService {
     if (party != null) await NoiseService.endBattle(party, battleId); // il segno ⚔ sulla mappa si spegne
     // al tavolo una lotta lascia una traccia (anche con la Piuma del silenzio o Svanire): forte quanto l'attacco più
     // forte lanciato, visibile almeno un giorno. Contro un altro giocatore si legge anche contro chi.
-    if (!kTableMode || party == null) return;
+    if (!kTableMode || party == null || kOpenPositions) return; // posizioni visibili: né segni né tracce
     // segni nel settore (segni-settore.md): dove, quando, chi, i tipi e il rumore della lotta finita
     try {
       final pos = (await ItemService.userRef(real.first).get()).data()?['pos'] as Map?;
@@ -1043,6 +1074,11 @@ class BattleService {
       debugPrint('processBattleTurn: turno non risolto: $e');
       await ref.update({'processing': false}).catchError((_) {});
       return false;
+    }
+    // Torneo: il risultato va sul tabellone e basta (niente premi, sconfitte, PE, tracce, rumore o scommesse)
+    if (data['tournament'] == true) {
+      if (result.status != 'in_progress') await TournamentService.recordBattle('${data['party']}', battleId);
+      return true;
     }
     // rumore: se è salito, i giocatori vicini possono sentire la lotta (al tavolo, rumore-lotte.md)
     if (kTableMode && _i(result.updates['noise']) > _i(data['noise'])) {
@@ -1385,6 +1421,7 @@ class BattleService {
     final b = _copy(data['playerB']);
     final log = StringBuffer('Turno ${_i(data['turn_number']) + 1}:\n');
     final updates = <String, dynamic>{};
+    final tour = data['tournament'] == true;
 
     // distanza all'inizio del turno (pilot-2.md 1.4)
     final dist = battleDistance(data);
@@ -1485,9 +1522,13 @@ class BattleService {
           final cured = p.remove('stato') != null;
           log.write('$name usa $abName: +$h PS${cured ? ' e gli status alterati sono rimossi' : ''}.\n');
         case Ab.ibernazione:
-          log.write('$name usa $abName: +${heal(kHibernateHp)} PS.\n');
+          log.write('$name usa $abName: +${heal(tour ? kTourHibernateHp : kHibernateHp)} PS.\n');
         case Ab.sintesi:
           final h = heal(kSynthesisHp);
+          if (tour) {
+            log.write('$name usa $abName: +$h PS.\n'); // Torneo: solo la cura
+            break;
+          }
           final e = max(0, min(kSynthesisEnergy, _i(p['max_energies']) - _i(p['current_energies'])));
           p['current_energies'] = _i(p['current_energies']) + e;
           log.write('$name usa $abName: +$h PS e +$e energie.\n');
@@ -1765,6 +1806,16 @@ class BattleService {
       status = identical(capturedBy, a) ? 'playerA_win' : 'playerB_win';
       winner = capturedBy['uid'] as String?;
       updates['captured'] = true;
+    } else if (tour && ((hpA <= 0 && hpB <= 0) || (hpA > 0 && hpB > 0 && _i(data['turn_number']) + 1 >= kTourTurnLimit))) {
+      // Torneo: mai un pareggio. Al limite dei turni vince la % di PS più alta, a pari merito si tira a sorte
+      final wa = tieBreakA(a, b, rnd ?? _rnd);
+      final w = wa ? a : b;
+      log.write(hpA <= 0
+          ? '\nTutti e due a terra: si tira a sorte.'
+          : '\nLimite di $kTourTurnLimit turni: ${a['pokemon_name']} ha il ${hpPctOf(a)}% dei PS, ${b['pokemon_name']} il ${hpPctOf(b)}%.');
+      log.write('\n${w['pokemon_name']} vince!');
+      status = wa ? 'playerA_win' : 'playerB_win';
+      winner = w['uid'] as String?;
     } else if (hpA <= 0 && hpB <= 0) {
       log.write('\nPareggio!');
       status = 'draw';

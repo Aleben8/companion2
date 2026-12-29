@@ -90,6 +90,7 @@ List<CouncilOption> pickCouncil({
   required List<String> zonesInPlay,
   Map<String, int> entries = const {},
   String? yesterday,
+  Set<String> exclude = const {}, // proposte fuori da questa partita (posizioni visibili: l'Appello)
   Random? rnd,
 }) {
   final r = rnd ?? Random();
@@ -105,7 +106,7 @@ List<CouncilOption> pickCouncil({
   for (final g in kCouncilGroups) {
     final pool = [
       for (final d in kCouncilDefs)
-        if (d.group == g && d.key != yesterday && !(d.zone && zones.isEmpty)) d
+        if (d.group == g && d.key != yesterday && !exclude.contains(d.key) && !(d.zone && zones.isEmpty)) d
     ];
     if (pool.isEmpty) continue;
     final d = pool[r.nextInt(pool.length)];

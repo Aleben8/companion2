@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import '../table/levels.dart';
 import '../table/rivals.dart';
 import '../table/titles.dart';
 import '../table/zones.dart';
@@ -58,9 +59,20 @@ class TitleService {
   /// Nuova partita: 2 titoli segreti a testa più la missione "Trova e sconfiggi" con i suoi bersagli (nel batch di
   /// startGame).
   /// In solitario ([rivals] non vuoto) i titoli che servono altri giocatori sono fuori e la missione caccia i rivali.
-  static void assign(WriteBatch batch, String party, List<String> uids, {List<String> rivals = const []}) {
+  /// Nel livello Base non ci sono obiettivi segreti: si cancellano quelli della partita prima.
+  static void assign(WriteBatch batch, String party, List<String> uids,
+      {List<String> rivals = const [], GameLevel level = GameLevel.completo}) {
+    if (level == GameLevel.base) {
+      for (final u in uids) {
+        batch.set(
+            playerRef(party, u),
+            {for (final k in ['titles', 'huntTargets', 'titlesDone', 'titlesRevealed', 'medalsTold']) k: FieldValue.delete()},
+            SetOptions(merge: true));
+      }
+      return;
+    }
     final solo = rivals.isNotEmpty;
-    final titles = assignTitles(uids, rnd: _rnd, exclude: solo ? kSoloExcludedTitles : const {});
+    final titles = assignTitles(uids, rnd: _rnd, exclude: excludedTitles(level, solo: solo));
     final hunts = solo ? {for (final u in uids) u: assignSoloHunt(rivals, rnd: _rnd)} : assignHunts(uids, rnd: _rnd);
     for (final e in titles.entries) {
       final hunt = hunts[e.key] ?? const <String>[];
@@ -84,6 +96,7 @@ class TitleService {
     if (p?['gameOver'] != null) return;
     final st = (await TableService.stateRef(party).get()).data();
     if (!active(st)) return;
+    if (isBase(st)) return _checkMedals(party, uid);
     final pref = playerRef(party, uid);
     final player = (await pref.get()).data();
     final mine = keysOf(player);
@@ -124,6 +137,64 @@ class TitleService {
     if (total >= mine.length) await endGame(party, winner: uid);
   }
 
+  /// Livello Base: a una medaglia dalla vittoria lo sanno tutti (una volta sola), a [kBaseMedals] la partita è vinta.
+  static Future<void> _checkMedals(String party, String uid) async {
+    final n = baseMedals((await ItemService.userRef(uid).get()).data()).length;
+    if (n >= kBaseMedals) return endGame(party, winner: uid);
+    if (n != kBaseMedals - 1) return;
+    final pref = playerRef(party, uid);
+    final first = await FirebaseFirestore.instance.runTransaction<bool>((tx) async {
+      if ((await tx.get(pref)).data()?['medalsTold'] == true) return false;
+      tx.set(pref, {'medalsTold': true}, SetOptions(merge: true));
+      return true;
+    });
+    if (!first) return;
+    await AbilityService.notice(party, [for (final o in (await PartyService.players(party).get()).docs) o.id],
+        '🏅 A $uid manca una medaglia');
+  }
+
+  /// Chi ha dato una medaglia, da mostrare: il capopalestra della regione o il nome del giocatore.
+  static String medalFrom(Medal m) => m.zone == null ? m.from : 'Capopalestra di ${zoneSpec(m.zone!).name}';
+
+  /// Fine partita del livello Base: medaglie, poi livello, poi monete. Si scrive una volta sola: se due giocatori
+  /// arrivano insieme alla terza medaglia vince il primo che la app registra.
+  static Future<void> _endBase(String party, {String? winner}) async {
+    final rows = <Map<String, dynamic>>[];
+    for (final p in (await PartyService.players(party).get()).docs) {
+      final u = (await ItemService.userRef(p.id).get()).data();
+      final medals = baseMedals(u);
+      rows.add({
+        'uid': p.id,
+        'medals': medals.length,
+        'from': [for (final m in medals) medalFrom(m)],
+        'level': (u?['gameLevel'] as num?)?.toInt() ?? 1,
+        'coins': ItemService.coinsOf(u),
+      });
+    }
+    rows.sort((a, b) {
+      if (winner != null && (a['uid'] == winner) != (b['uid'] == winner)) return a['uid'] == winner ? -1 : 1;
+      return compareBaseRows(a, b);
+    });
+    final ref = PartyService.party(party);
+    await FirebaseFirestore.instance.runTransaction<void>((tx) async {
+      if ((await tx.get(ref)).data()?['gameOver'] != null) return;
+      tx.set(
+          ref,
+          {
+            'gameOver': {
+              'winner': winner,
+              'way': 'medaglie',
+              'title': null,
+              'baseMode': true,
+              'ranking': rows,
+              'id': DateTime.now().millisecondsSinceEpoch,
+              'at': FieldValue.serverTimestamp(),
+            },
+          },
+          SetOptions(merge: true));
+    });
+  }
+
   /// Vittoria in PvP: si svela un titolo dell'avversario (a caso tra quelli non ancora svelati). Restituisce il nome.
   static Future<String?> revealOnPvp(String party, String winner, String loser) async {
     final st = (await TableService.stateRef(party).get()).data();
@@ -149,6 +220,7 @@ class TitleService {
   /// il livello. Si svelano tutti i titoli.
   static Future<void> endGame(String party, {String? winner}) async {
     final st = (await TableService.stateRef(party).get()).data();
+    if (isBase(st)) return _endBase(party, winner: winner);
     final players = (await PartyService.players(party).get()).docs;
     final ctx = contextOf(st, players.length);
     final rows = <Map<String, dynamic>>[];

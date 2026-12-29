@@ -280,7 +280,7 @@ class _InventoryTabState extends State<InventoryTab> {
                   items: [
                     const DropdownMenuItem<ItemId?>(value: null, child: Text('Niente (regalo)')),
                     for (final i in kItems)
-                      if ((kTableMode || !i.tableOnly) && i.tradable)
+                      if ((kTableMode || !i.tableOnly) && i.tradable && itemInPlay(i.id))
                         DropdownMenuItem<ItemId?>(value: i.id, child: Text(i.name)),
                   ],
                   onChanged: (v) => set(() => want = v),

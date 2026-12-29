@@ -14,6 +14,7 @@ import 'inventory_screen.dart' show ItemImage;
 import '../services/battle_service.dart';
 import '../services/item_service.dart';
 import '../services/session.dart';
+import '../table/tournament.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/drop.dart';
@@ -218,12 +219,12 @@ class _BattleTabState extends State<BattleTab> {
   }
 
   /// Strumenti da dichiarare prima del primo turno (Cristallo del potere).
-  Widget _prefight(String id, String key, Map? mine) {
+  Widget _prefight(String id, String key, Map? mine, {bool tour = false}) {
     const items = {ItemId.caramella: 'candy'};
     return StreamBuilder<Map<String, dynamic>>(
       stream: ItemService.watchUserFields(_s.userName!, const ['inventory']),
       builder: (context, snap) {
-        final inv = ItemService.readInventory(snap.data);
+        final inv = tour ? _tourBag(mine) : ItemService.readInventory(snap.data);
         final children = <Widget>[];
         items.forEach((item, field) {
           final def = itemDef(item);
@@ -308,6 +309,10 @@ class _BattleTabState extends State<BattleTab> {
     }
   }
 
+  /// Torneo: in lotta si usa la borsa del torneo (copiata sul combattente), non quella dell'Avventura.
+  static Map<String, int> _tourBag(Map? mine) =>
+      {for (final e in ((mine?['bag'] as Map?) ?? const {}).entries) '${e.key}': (e.value as num).toInt()};
+
   Future<void> _flee(String myKey) async {
     final go = await showDialog<bool>(
       context: context,
@@ -387,7 +392,8 @@ class _BattleTabState extends State<BattleTab> {
       oppReady: oppReady,
       oppLabel: oppLabel,
     );
-    final board = d['wild'] != true ? BoardLine(battleId: _battleId!, me: me) : null; // "Sulla lavagna: 5 su di te, 2 contro"
+    final tour = d['tournament'] == true; // Torneo: borsa sua, abilità sue, non si fugge
+    final board = d['wild'] != true && !tour ? BoardLine(battleId: _battleId!, me: me) : null; // "Sulla lavagna: 5 su di te, 2 contro"
     final log = _LogCard(log: (d['last_turn_log'] ?? '').toString(), turn: turn);
 
     final Widget choices;
@@ -401,7 +407,7 @@ class _BattleTabState extends State<BattleTab> {
       choices = StreamBuilder<Map<String, dynamic>>(
         stream: ItemService.watchUserFields(me, const ['inventory']),
         builder: (context, snap) {
-          final inv = ItemService.readInventory(snap.data);
+          final inv = tour ? _tourBag(mine) : ItemService.readInventory(snap.data);
           final energy = (mine['current_energies'] as num?)?.round() ?? 0;
           final hp = (mine['current_hp'] as num?)?.round() ?? 0;
           final maxHp = (mine['max_hp'] as num?)?.round() ?? kBaseHp;
@@ -544,7 +550,7 @@ class _BattleTabState extends State<BattleTab> {
             );
           }
 
-          final smoke = inv['repellente'] ?? 0;
+          final smoke = tour ? 0 : inv['repellente'] ?? 0;
           Widget smokeTile({VoidCallback? before}) => _ActionTile(
                 title: 'Cristallo di fumo  ×$smoke',
                 subtitle: 'Termina subito lo scontro',
@@ -571,7 +577,7 @@ class _BattleTabState extends State<BattleTab> {
             final fam = familyOfType(def.type);
             return _ActionTile(
               title: why == null ? def.name : '${def.name} · $why',
-              subtitle: '${kInBattleAbilityText[key]} Richiede il turno.',
+              subtitle: '${tour ? tourAbilityText(key) : kInBattleAbilityText[key]} Richiede il turno.',
               icon: Icons.auto_awesome,
               image: fam != null ? FamilyIcon(fam, size: 34) : TypeIcon(def.type, size: 34),
               colors: cs,
@@ -584,8 +590,8 @@ class _BattleTabState extends State<BattleTab> {
             );
           }
 
-          const exposedNote = 'Usarla richiede il turno: niente Difesa né Schiva, l’attacco dell’avversario ti prende pieno. '
-              'Ognuna una volta per lotta.';
+          final exposedNote = 'Usarla richiede il turno: niente Difesa né Schiva, l’attacco dell’avversario ti prende pieno. '
+              '${tour ? 'Una volta in tutto il torneo.' : 'Ognuna una volta per lotta.'}';
 
           // i pannelli con gli strumenti e le abilità: li aprono i bottoni in orizzontale e il messaggio a inizio lotta
           const crystals = {ItemId.caramella: 'candy'};
@@ -611,9 +617,9 @@ class _BattleTabState extends State<BattleTab> {
                             Navigator.of(sheet).pop();
                             if (!isSel('item', it.name)) _select('item', move: it.name);
                           }),
-                      const SectionTitle('Uso immediato'),
-                      if (turn == 0) _prefight(_battleId!, myKey, mine),
-                      smokeTile(before: () => Navigator.of(sheet).pop()),
+                      if (!tour || turn == 0) const SectionTitle('Uso immediato'),
+                      if (turn == 0) _prefight(_battleId!, myKey, mine, tour: tour),
+                      if (!tour) smokeTile(before: () => Navigator.of(sheet).pop()),
                     ]),
                   ),
                 ),
@@ -672,9 +678,9 @@ class _BattleTabState extends State<BattleTab> {
                 ),
                 for (final k in myAbilities) abilityTile(k),
               ],
-              const SectionTitle('Uso immediato'),
-              if (turn == 0) _prefight(_battleId!, myKey, mine),
-              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(child: smokeTile())]),
+              if (!tour || turn == 0) const SectionTitle('Uso immediato'),
+              if (turn == 0) _prefight(_battleId!, myKey, mine, tour: tour),
+              if (!tour) Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(child: smokeTile())]),
             ]);
           }
 
@@ -818,16 +824,16 @@ class _BattleTabState extends State<BattleTab> {
             opts.add(_WideOpt(
               selected: pdef != null,
               title: pdef?.name ?? 'Abilità',
-              subtitle: pdef != null ? 'Tocca il rombo per cambiarla' : 'Una volta per lotta, richiede il turno',
+              subtitle: pdef != null ? 'Tocca il rombo per cambiarla' : (tour ? 'Una volta in tutto il torneo' : 'Una volta per lotta, richiede il turno'),
               colors: pdef != null ? typeColors(pdef.type) : const [Color(0xFF5E35B1), Color(0xFF9575CD)],
               icon: const Icon(Icons.auto_awesome, color: Colors.white, size: 24),
               badge: readyAbilities,
               details: [
                 if (picked != null) ...[
-                  Text(kInBattleAbilityText[picked] ?? '', style: const TextStyle(color: Colors.white, fontSize: 13)),
+                  Text(tour ? tourAbilityText(picked) : kInBattleAbilityText[picked] ?? '', style: const TextStyle(color: Colors.white, fontSize: 13)),
                   const SizedBox(height: 6),
                 ],
-                const Text(exposedNote, style: TextStyle(color: Colors.white, fontSize: 13)),
+                Text(exposedNote, style: const TextStyle(color: Colors.white, fontSize: 13)),
               ],
               onTap: openAbilities,
             ));
@@ -2375,7 +2381,11 @@ Future<void> showBattleResultPopup(BuildContext context, String battleId, String
             const SizedBox(height: 8),
             InfoChip('✨ ${(data['xpText'] as Map)[me]}', color: const Color(0xFF3E8ED0)),
           ],
-          if (r.title == 'Sconfitta') ...[
+          if (data['tournament'] == true) ...[
+            const SizedBox(height: 8),
+            const Text('Il risultato è sul tabellone. Prima della prossima lotta PS ed energie tornano al massimo.',
+                style: TextStyle(fontSize: 12)),
+          ] else if (r.title == 'Sconfitta') ...[
             const SizedBox(height: 8),
             Text(
                 data['defeatFor'] == me && data['defeatText'] != null

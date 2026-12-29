@@ -5,6 +5,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import '../constants.dart';
 import '../gyms.dart';
 import '../table/hexmap.dart';
+import '../table/levels.dart';
 import '../table/phases.dart';
 import '../table/rivals.dart';
 import '../table/sectors.dart';
@@ -23,6 +24,17 @@ class RivalService {
   static final _rnd = Random();
 
   static CollectionReference<Map<String, dynamic>> col(String party) => PartyService.party(party).collection('rivals');
+
+  /// Posizioni visibili: i rivali nella regione di [uid], con il motivo se adesso non si possono sfidare.
+  static Future<List<({String uid, String? why})>> challengeables(String party, String uid) async {
+    final st = (await TableService.stateRef(party).get()).data();
+    final zone = ((await ItemService.userRef(uid).get()).data()?['pos'] as Map?)?['zone'];
+    return [
+      for (final d in (await col(party).get()).docs)
+        if (zone != null && (d.data()['pos'] as Map?)?['zone'] == zone)
+          (uid: d.id, why: resting(d.data(), _i(st?['round'], 1)) ? 'è al rifugio a curarsi' : null),
+    ];
+  }
 
   static Stream<QuerySnapshot<Map<String, dynamic>>> watch(String party) =>
       shared('rivals:$party', () => col(party).snapshots());
@@ -98,7 +110,7 @@ class RivalService {
           patch['pos'] = {'zone': next.zone, 'sector': next.sector};
           if (next.zone != zone) await GazetteService.countEntry(party, next.zone); // Gazzetta: Traffico
           // la traccia, come quella di un giocatore che si sposta
-          await PartyService.party(party).collection('traces').add({
+          if (!openPositions(st)) await PartyService.party(party).collection('traces').add({
             'uid': r['name'] ?? d.id,
             'npc': true,
             'kind': 'move',
@@ -131,6 +143,7 @@ class RivalService {
     final round = _i(st?['round'], 1);
     if (isFighting(st, uid) || defeatedUntil(u, round)) return null;
     if (u?['duelRequest'] is Map || u?['wildEncounter'] is Map || u?['spotted'] is Map) return null;
+    if (ItemService.isActive(u?['pvpRestUntil'])) return null; // posizioni visibili: la pausa dopo una sconfitta
     await TableService.loadLayout(party);
     final zone = '${pos['zone']}';
     final sector = _i(pos['sector']);
@@ -163,8 +176,14 @@ class RivalService {
     await TableService.assertNotInRefuge(uid);
     final pos = me?['pos'] as Map?;
     if (pos == null) throw Exception('Non sei ancora sulla mappa');
-    await TableService.spendAction(party, uid, kind: ActKind.challenge);
     final r = (await col(party).doc(name).get()).data();
+    if (openPositions(st)) {
+      // si vede dov'è: si paga solo se la sfida parte
+      final rp = r?['pos'] as Map?;
+      if (r == null || rp?['zone'] != pos['zone']) throw Exception('$name non è nella tua regione');
+      if (resting(r, _i(st?['round'], 1))) throw Exception('$name è al rifugio a curarsi');
+    }
+    await TableService.spendAction(party, uid, kind: ActKind.challenge);
     final rp = r?['pos'] as Map?;
     final here = rp?['zone'] == pos['zone'] && (region || _i(rp?['sector']) == _i(pos['sector']));
     final where = region ? zoneSpec('${pos['zone']}').name : 'questo settore';

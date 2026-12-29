@@ -10,10 +10,12 @@ import '../services/session.dart';
 import '../services/table_service.dart';
 import '../table/council.dart';
 import '../table/hexmap.dart';
+import '../table/levels.dart';
 import '../table/phases.dart';
 import '../table/sectors.dart';
 import '../table/zones.dart';
 import '../theme.dart';
+import '../widgets/open_positions.dart';
 import '../widgets/search_button.dart';
 import '../widgets/common.dart';
 import '../widgets/drop.dart';
@@ -269,9 +271,11 @@ extension on _MovementSheetState {
           flex: 3,
           child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
         stream: NoiseService.watchMine(widget.party, widget.me),
-        builder: (context, noiseSnap) => HexMapView(
+        builder: (context, noiseSnap) => PawnsBuilder(party: widget.party, state: st, builder: (context, pawns) => HexMapView(
         maxHeight: _SectorScene.height,
+        pawns: mapPawns(hex, pawns),
         heard: [
+          ...openFights(hex, pawns),
           for (final d in noiseSnap.data?.docs ?? const <QueryDocumentSnapshot<Map<String, dynamic>>>[])
             if (d.data()['active'] == true)
               HeardFight(
@@ -311,15 +315,21 @@ extension on _MovementSheetState {
             ),
           );
         },
-      )),
+      ))),
         ),
       ]),
       if (shown != null) ...[
         const SizedBox(height: 10),
-        _SectorFinds(
-          cell: shown,
-          blocked: blockedSet.contains('${shown.zone}#${shown.sector}'),
-          legendary: legendarySet.contains('${shown.zone}#${shown.sector}'),
+        PawnsBuilder(
+          party: widget.party,
+          state: st,
+          builder: (context, pawns) => _SectorFinds(
+            cell: shown,
+            blocked: blockedSet.contains('${shown.zone}#${shown.sector}'),
+            legendary: legendarySet.contains('${shown.zone}#${shown.sector}'),
+            who: [for (final p in pawns) if (p.at(shown.zone, shown.sector)) p],
+            me: widget.me,
+          ),
         ),
       ],
       const SizedBox(height: 8),
@@ -442,7 +452,10 @@ class _SectorScene extends StatelessWidget {
 class _SectorFinds extends StatelessWidget {
   final HexCell cell;
   final bool blocked, legendary;
-  const _SectorFinds({required this.cell, required this.blocked, required this.legendary});
+  final List<TablePawn> who; // chi c'è (posizioni visibili)
+  final String me;
+  const _SectorFinds(
+      {required this.cell, required this.blocked, required this.legendary, this.who = const [], this.me = ''});
 
   @override
   Widget build(BuildContext context) {
@@ -451,6 +464,8 @@ class _SectorFinds extends StatelessWidget {
     final guild = TableLayout.isGuild(z, n);
     final gym = TableLayout.gymPlace(z, n);
     final rows = <(IconData, Color, String)>[
+      if (who.isNotEmpty)
+        (Icons.groups, Pal.accent, 'Qui: ${[for (final p in who) '${p.name == me ? 'tu' : p.name}${p.fighting ? ' (in lotta)' : ''}'].join(', ')}.'),
       if (guild) (Icons.shield, Pal.accent, 'La Gilda: qui partono tutti. Mercato centrale con tutti gli strumenti.'),
       if (gym != null) (Icons.emoji_events, Pal.warn, 'Palestra ($gym): qui sfidi il capopalestra della regione.'),
       if (!guild && type == SectorType.cittadino) (Icons.storefront, Pal.ok, 'Emporio: compri e vendi strumenti.'),
@@ -599,7 +614,7 @@ class _ExploreSheetState extends State<_ExploreSheet> {
             if (locals)
               _title('Parla con i locali', 'Chiedi a chi vive nel settore in cui ti trovi.')
             else ...[
-              _title('Cerca', 'Strumenti, tracce e le azioni del settore in cui ti trovi.'),
+              _title('Cerca', 'Strumenti${kOpenPositions ? '' : ', tracce'} e le azioni del settore in cui ti trovi.'),
               SearchButton(party: widget.party, uid: widget.me, disabledReason: searchBlock),
               Padding(
                 padding: EdgeInsets.only(left: 4),
@@ -607,7 +622,7 @@ class _ExploreSheetState extends State<_ExploreSheet> {
                     style: TextStyle(color: Pal.sub, fontSize: 12)),
               ),
               TraceImpact(traceStrength(type0), note: hidden),
-              _action('Cerca tracce', Icons.pets, const [Color(0xFF6B7A8F), Color(0xFFADB9C9)], block(ActKind.tracks), _tracks,
+              if (!kOpenPositions) _action('Cerca tracce', Icons.pets, const [Color(0xFF6B7A8F), Color(0xFFADB9C9)], block(ActKind.tracks), _tracks,
                   '1 azione: chi è passato da questo settore di recente, da dove è arrivato e dove è andato.',
                   trace: const TraceImpact(null, note: 'guardare non si nota')),
             ],
@@ -629,7 +644,7 @@ class _ExploreSheetState extends State<_ExploreSheet> {
                     waiting ? waitText : block(ActKind.locals),
                     _locals,
                     '1 azione: tiri il dado al tavolo e un altro giocatore ti dice se hai superato la CD; se sì i locali ti raccontano '
-                    'chi è passato e gli eventi in arrivo.',
+                    '${kOpenPositions ? 'gli eventi in arrivo e ti danno $kOpenLocalsCoins monete.' : 'chi è passato e gli eventi in arrivo.'}',
                     trace: const TraceImpact(kTraceBaseStrength, note: hidden),
                   ),
                   if (!locals && here.isNotEmpty) ...[

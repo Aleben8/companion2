@@ -4,6 +4,7 @@ import '../abilities.dart';
 import '../services/table_service.dart';
 import '../table/events.dart';
 import '../table/phases.dart';
+import '../table/levels.dart';
 import '../table/sectors.dart';
 import '../table/zones.dart';
 import '../theme.dart';
@@ -327,7 +328,7 @@ class _TableMapState extends State<TableMap> {
         ],
         const SizedBox(height: 4),
         // Material trasparente: la scheda ha uno sfondo colorato che altrimenti nasconde il tocco
-        Material(
+        if (!kOpenPositions) Material(
           type: MaterialType.transparency,
           child: CheckboxListTile(
             dense: true,

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../constants.dart';
+import '../families.dart';
 import '../abilities.dart';
 import '../gyms.dart';
 import '../items.dart';
@@ -10,9 +11,11 @@ import '../table/type_chart.dart';
 import '../mode.dart';
 import '../table/council.dart';
 import '../table/gazette.dart' show kGazetteFullPrice;
+import '../table/levels.dart';
 import '../table/phases.dart';
 import '../table/sectors.dart';
 import '../table/titles.dart';
+import '../table/tournament.dart';
 import '../table/victory.dart';
 import '../table/zones.dart';
 import '../theme.dart';
@@ -80,7 +83,8 @@ Future<void> showGameManual(BuildContext context, {bool live = false}) => showMo
                 style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
             Text('Tocca una sezione per aprirla.', style: TextStyle(color: Pal.sub)),
             const SizedBox(height: 12),
-            for (final s in live ? _liveSections : _sections) _Section(s.$1, s.$2, initiallyExpanded: s == (live ? _liveSections : _sections).first),
+            for (final (i, s) in (live ? _liveSections : manualFor(TableClock.state)).indexed)
+              _Section(s.$1, s.$2, initiallyExpanded: i == 0),
           ],
         ),
       ),
@@ -122,8 +126,122 @@ class _Section extends StatelessWidget {
       );
 }
 
-final List<(String, List<String>)> _sections = [
-  (
+/// Il manuale della partita in corso: solo le regole del suo livello. Prima dell'avvio, i tre livelli e le regole del
+/// livello Completo.
+List<(String, List<String>)> manualFor(Map<String, dynamic>? st) => isTournament(st)
+    ? tournamentManual()
+    : st?['started'] == true
+    ? tableManual(levelOf(st))
+    : [
+        (
+          'I livelli di gioco',
+          [
+            for (final l in GameLevel.values) '${l.label}: ${l.text.replaceFirst(l.text[0], l.text[0].toLowerCase())}.',
+            'Lo sceglie il Master a "Nuova partita" e a partita iniziata non si cambia. In Base e Avanzato tutti vedono dove '
+                'sono gli altri; nel Completo no. Qui sotto trovi le regole del livello Completo: a partita avviata il '
+                'manuale mostra solo quelle del livello scelto.',
+          ],
+        ),
+        (
+          'Avventura o Torneo',
+          [
+            'A "Nuova partita" il Master sceglie il tipo di partita. Avventura: si esplora la mappa di Zenitia. Torneo: solo '
+                'lotte, da $kTourMinPlayers a $kTourMaxPlayers giocatori, senza mappa.',
+          ],
+        ),
+        ...tableManual(GameLevel.completo),
+      ];
+
+/// Le regole del Torneo.
+List<(String, List<String>)> tournamentManual() => [
+      (
+        'Il torneo: come si vince',
+        [
+          '$kTourRounds incontri e una finale. In ogni incontro lottano tutti: nessuno è eliminato.',
+          'I primi due per vittorie fanno la finale. Chi la vince vince il torneo.',
+          'Classifica: vittorie, poi i PS che ti restano nelle lotte vinte (in percentuale), poi a sorte.',
+          'Dal secondo incontro affronti chi ha le tue stesse vittorie. Se siete dispari uno affronta un capopalestra: '
+              'batterlo vale come le altre vittorie.',
+          'Pronostico: prima della finale chi non la gioca dice chi vincerà. Se indovina ha una vittoria in più, solo per il '
+              'terzo posto.',
+          'Il Torneo non dà monete, punti esperienza o medaglie, e il personaggio dell’Avventura non cambia.',
+        ],
+      ),
+      (
+        'Le lotte del torneo',
+        [
+          'La lotta parte quando avete premuto tutti e due "Sono pronto". Ognuno usa il proprio personaggio a livello 1; si '
+              'parte da Lontano.',
+          'Prima di ogni lotta PS ed energie tornano al massimo. Gli strumenti usati no, e uno status alterato resta per i '
+              'turni che mancano.',
+          'Al massimo $kTourTurnLimit turni: poi vince chi ha la percentuale di PS più alta. A pari merito, o se andate al '
+              'tappeto insieme, si tira a sorte. Non c’è mai un pareggio e non si può fuggire.',
+          'Ogni turno scegli una mossa, Difesa o Schiva. Difesa: danno dimezzato e +3 energie. Schiva: eviti i colpi che non '
+              'sono imbloccabili, recuperi $kDodgeEnergy energia e scegli la distanza.',
+          'Le mosse fisiche da Lontano hanno −$kDistancePenalty al dado e poi siete Vicini; quelle magiche hanno '
+              '−$kDistancePenalty da Vicino.',
+          'Boost, una volta per lotta: paghi il doppio delle energie e raddoppi il danno.',
+        ],
+      ),
+      (
+        'Strumenti e abilità del torneo',
+        [
+          'La borsa è uguale per tutti e deve bastare per tutto il torneo: '
+              '${[for (final e in kTourBag.entries) '${e.value} ${itemDef(e.key).name}'].join(', ')}.',
+          'Hai una sola abilità, quella della famiglia del tuo tipo principale. Si usa una volta in tutto il torneo.',
+          for (final f in kFamilies)
+            if (kTourAbility[f.key] case final a?)
+              '${f.name}, ${abilityDef(a.$1)!.name}: ${tourAbilityText(a.$1)}'
+                  '${switch (a.$2) {
+                TourAbilityWhen.always => '',
+                TourAbilityWhen.before => ' Si attiva prima della lotta.',
+                TourAbilityWhen.during => ' Si usa in lotta, al posto della mossa.',
+              }}',
+        ],
+      ),
+      (
+        'Chi arriva e chi va via',
+        [
+          'Chi entra nel party a torneo iniziato gioca dal prossimo incontro, con 0 vittorie.',
+          'Se qualcuno va via il Master lo toglie: il suo avversario vince con il $kTourWalkoverPct% dei PS. Se era in finale '
+              'e la finale non è cominciata, il suo posto lo prende il terzo.',
+          'Chi torna rientra dal prossimo incontro con le vittorie che aveva.',
+        ],
+      ),
+    ];
+
+/// Le regole del tavolo per un livello di gioco.
+List<(String, List<String>)> tableManual(GameLevel level) {
+  final open = level.openPositions, base = level == GameLevel.base;
+  return [
+  if (base)
+    (
+      'Le medaglie: come si vince',
+      [
+        'Vince chi arriva per primo a $kBaseMedals medaglie: la partita finisce subito.',
+        'Una medaglia per ogni capopalestra e per ogni giocatore che batti, una sola per avversario: rivincere contro lo '
+            'stesso non ne dà un’altra. Selvatici e leggendario non danno medaglie.',
+        'Le medaglie non si perdono mai, neanche perdendo una lotta.',
+        'Le medaglie di tutti sono in cima alla scheda Tavolo: toccale per vedere chi le ha date. Quando a qualcuno ne manca '
+            'una sola, lo sanno tutti.',
+        'La durata in giorni è indicativa: se nessuno ci arriva, il Master chiude la partita. Vince chi ha più medaglie, poi '
+            'il livello più alto, poi chi ha più monete.',
+      ],
+    ),
+  if (open)
+    (
+      'Le posizioni si vedono',
+      [
+        'Sulla mappa (Movimento) c’è la pedina di ogni giocatore, con il suo colore e l’iniziale: toccando il settore leggi i '
+            'nomi. Sotto le azioni, "Dove sono" dice regione e settore di ognuno. Si vede anche dove si lotta.',
+        'Restano segreti la borsa, le monete e le abilità${base ? '' : ', i titoli e la missione'}. Anche le Trappole: chi ci '
+            'entra lo scopre lì.',
+        'Non ci sono tracce, furtività né rumori delle lotte, e gli strumenti che servivano solo a quello.',
+        'Le abilità che servivano a cercare o nascondere le posizioni ne hanno un’altra al loro posto, solo per questa '
+            'partita. Impulso: il prossimo spostamento costa 1 azione in meno. Pioggia: anche +$kOpenRainEnergy energie.',
+      ],
+    ),
+  if (!base) (
     'I titoli segreti: come si vince',
     [
       'A inizio partita ognuno riceve 2 titoli segreti di gruppi diversi e la missione "Trova e sconfiggi". Vince chi '
@@ -138,10 +256,11 @@ final List<(String, List<String>)> _sections = [
           'non contano quelli comprati, scambiati o rubati), Esploratore (tutte le regioni in gioco e i locali in '
           'almeno $kTitleLocalsZones; conta anche se la prova fallisce).',
       'Astuzia: Magnate ($kTitleCoins monete in tasca nello stesso momento), Scommettitore ($kTitleBetNet monete vinte con '
-          'le scommesse, al netto delle puntate perse), Fantasma (entra $kTitleStealth volte senza farti notare in un '
-          'settore con un altro giocatore; con la Piuma del silenzio non conta), Sapiente (livello $kTitleLevel).',
-      'Nessuno riceve due titoli difficili insieme (Cacciatore di leggende e Fantasma). Fino a 5 giocatori i titoli sono '
-          'tutti diversi; da 6 in su un titolo può toccare a due giocatori, che diventano rivali.',
+          'le scommesse, al netto delle puntate perse), '
+          '${open ? '' : 'Fantasma (entra $kTitleStealth volte senza farti notare in un settore con un altro giocatore; con la '
+              'Piuma del silenzio non conta), '}Sapiente (livello $kTitleLevel).',
+      '${open ? '' : 'Nessuno riceve due titoli difficili insieme (Cacciatore di leggende e Fantasma). '}Fino a ${open ? 4 : 5} giocatori i titoli sono '
+          'tutti diversi; da ${open ? 5 : 6} in su un titolo può toccare a due giocatori, che diventano rivali.',
       'Degli altri vedi solo quanti titoli hanno completato: quando qualcuno ne completa uno la spilla della Gilda '
           'risuona per tutti. Vincendo in PvP scopri un titolo dell’avversario (la missione no). A fine partita si svela tutto.',
       'La durata in giorni è indicativa: se nessuno completa tutto, il Master chiude la partita. Vince chi ne ha '
@@ -193,7 +312,7 @@ final List<(String, List<String>)> _sections = [
   (
     'Le azioni perse',
     [
-      'Trappola: $kTrapWaitActions azioni. Spavento ed eruzione: 1. Sconfitta: le azioni che ti restano. Eludere o fuggire '
+      'Trappola: $kTrapWaitActions azioni. Spavento ed eruzione: 1. Sconfitta: le azioni che ti restano. ${open ? 'Fuggire' : 'Eludere o fuggire'} '
           'senza azioni: 1, nella fase dopo.',
       'Si perdono prima quelle rimaste nella fase, poi quelle della fase dopo; al massimo $kMaxLostPerPhase per fase, le '
           'altre si scartano.',
@@ -205,7 +324,7 @@ final List<(String, List<String>)> _sections = [
     [
       'Cittadino: c’è l’emporio, i locali parlano più volentieri.',
       'Selvaggio: entrando, ${(kWildEncounterChance * 100).round()}% di incontrare un Pokémon selvatico. Lo affronti o '
-          'fuggi ($kWildFleeCost azione).',
+          '${open ? 'provi a fuggire: d20 + Destrezza, con $kOpenFleeCd o più è gratis, sotto costa $kWildFleeCost azione (tira la app)' : 'fuggi ($kWildFleeCost azione)'}.',
       'Con la via della Cattura in gioco i selvatici si incontrano quasi ovunque: cittadino '
           '${((kWildChanceBySector[SectorType.cittadino] ?? 0) * 100).round()}%, selvaggio '
           '${((kWildChanceBySector[SectorType.selvaggio] ?? 0) * 100).round()}%, impervio '
@@ -214,14 +333,14 @@ final List<(String, List<String>)> _sections = [
       'I selvatici hanno $kWildHp PS. Il Prisma si lancia quando vuoi durante la lotta: la difficoltà è uguale ai PS del '
           'selvatico (a vita piena 20, a 3 PS basta 3). Tiri il d20 al tavolo e un altro giocatore approva. '
           'Se li abbatti prendi solo i punti esperienza.',
-      'Impervio: entrare costa di più, le tracce si vedono meglio, cercando trovi strumenti più spesso. Qui compare il '
+      'Impervio: entrare costa di più, ${open ? '' : 'le tracce si vedono meglio, '}cercando trovi strumenti più spesso. Qui compare il '
           'leggendario.',
       'Rifugio: a ogni nuova fase recuperi $kRefugeHp PS e $kRefugeEnergy energie. Qui nessuno combatte contro altri '
           'giocatori.',
       'Passaggio: da qui partono e arrivano Biglietto, treno e traghetto.',
       'La Gilda, a Corteluce: si parte tutti da qui. C’è il rifornimento principale (Mercato centrale, con tutti gli '
           'strumenti in vendita, anche la Pozione di cura maggiore).',
-      'Ogni spostamento e ogni ricerca lasciano una traccia che gli altri possono trovare. Anche comprare all’emporio e '
+      if (!open) 'Ogni spostamento e ogni ricerca lasciano una traccia che gli altri possono trovare. Anche comprare all’emporio e '
           'parlare con i locali lasciano una traccia debole. Una lotta lascia una traccia forte quanto l’attacco più forte '
           'lanciato, che resta visibile almeno un giorno.',
     ],
@@ -230,12 +349,14 @@ final List<(String, List<String>)> _sections = [
     'Esplorare e cercare',
     [
       'Cerca (1 azione): frughi nel tuo settore e a volte trovi uno strumento (più spesso negli impervi).',
-      'Cerca tracce (1 azione): chi è passato di qui.',
-      'Parla con i locali (1 azione): tiri il dado al tavolo; se superi la CD ti raccontano chi è passato e gli eventi in '
+      if (open) 'Parla con i locali (1 azione): tiri il dado al tavolo; se superi la CD ti raccontano gli eventi in arrivo e ti '
+          'danno $kOpenLocalsCoins monete.',
+      if (!open) 'Cerca tracce (1 azione): chi è passato di qui.',
+      if (!open) 'Parla con i locali (1 azione): tiri il dado al tavolo; se superi la CD ti raccontano chi è passato e gli eventi in '
           'arrivo. Parlano anche dell’ultima battaglia della '
           'regione: se fallisci confermano solo che c’è stata, se riesci dicono dove e quando, di 5 o più anche il tipo di '
           'uno dei Pokémon. Mai chi ha combattuto.',
-      'Segni nel settore: entrando, nella scheda "La tua posizione" può comparire una frase su cosa è successo lì nell’ultimo '
+      if (!open) 'Segni nel settore: entrando, nella scheda "La tua posizione" può comparire una frase su cosa è successo lì nell’ultimo '
           'giorno: scompiglio (una lotta qui), impronte (un altro giocatore è passato: le evidenti le notano tutti, le '
           'chiare con Percezione $kSignPerClear, le deboli con $kSignPerFaint; la Lente aiuta) o voci (una lotta altrove nella '
           'regione). Sotto c’è il bottone per saperne di più: Cerca tracce o Parla con i locali. Lo stesso fatto non te lo '
@@ -244,7 +365,7 @@ final List<(String, List<String>)> _sections = [
           'Chi ci cerca o scava lo trova al 50% (prima del tiro normale), o lo nota entrando con la Percezione. Tu lo '
           'riprendi dalla Borsa quando sei lì. Sparisce a "Nuova partita".',
       'Le prove (locali e azioni di settore) le approva un altro giocatore a rotazione: vede solo "Marco: serve 12 o più?".',
-      'Prima del tiro racconti ad alta voce, in una frase, cosa fai (senza dire dove sei) e gli altri votano entro $kVoteSeconds '
+      'Prima del tiro racconti ad alta voce, in una frase, cosa fai${open ? '' : ' (senza dire dove sei)'} e gli altri votano entro $kVoteSeconds '
           'secondi: ogni 👍 vale +1 al dado, ogni 👎 −1 (in tutto da −$kVoteModMax a +$kVoteModMax). Chi è in lotta non vota. '
           'I voti sono pubblici e pochi: $kVotesStartUp 👍 e $kVotesStartDown 👎 a inizio partita; finiti tutti, la Gilda ne dà '
           '$kVotesRefill e $kVotesRefill. La CD che vede chi approva comprende già i voti.',
@@ -263,11 +384,13 @@ final List<(String, List<String>)> _sections = [
           'PS massimi = 20 + Costituzione.',
       'Scudo magico: resiste alle mosse magiche (come la Costituzione, contro la magia). Fuori: 5% a punto di evitare gli effetti degli altri su di te '
           '(Trappola, Rovi, Esca tossica, Borseggio, Spavento).',
-      'Destrezza: entrare in un settore senza farsi notare (in lotta non conta).',
-      'Percezione: accorgersi di chi entra nel tuo settore. E, entrando in un settore, notare qualcosa senza spendere '
-          'azioni: Percezione × 2% di trovare uno strumento (prima quelli lasciati da altri). '
-          'La Lente di ricerca dà +$kLensPerception Percezione per $kLensRounds giri.',
-      'Rumore delle lotte: ogni lotta fa rumore da 1 (normale) a 3 (furiosa: mossa con danno 6 o più, colpo Forte e '
+      open
+          ? 'Destrezza: fuggire dai selvatici senza spendere azioni (in lotta non conta).'
+          : 'Destrezza: entrare in un settore senza farsi notare (in lotta non conta).',
+      '${open ? 'Percezione: entrando in un settore, notare' : 'Percezione: accorgersi di chi entra nel tuo settore. E, entrando in un settore, notare'} qualcosa senza spendere '
+          'azioni: Percezione × 2% di trovare uno strumento (prima quelli lasciati da altri).'
+          '${open ? '' : ' La Lente di ricerca dà +$kLensPerception Percezione per $kLensRounds giri.'}',
+      if (!open) 'Rumore delle lotte: ogni lotta fa rumore da 1 (normale) a 3 (furiosa: mossa con danno 6 o più, colpo Forte e '
           'imbloccabile o un KO; vivace con danno 4 o più o un colpo Forte). La senti senza tiri se Percezione + rumore × 2 '
           'arriva a 6 + 2 per ogni settore di distanza sulla mappa. Più superi la soglia, più capisci: la direzione, poi '
           'distanza e intensità, poi il tipo della mossa (mai chi combatte). Sulla mappa compare il segno ⚔ finché la lotta '
@@ -275,7 +398,7 @@ final List<(String, List<String>)> _sections = [
       'Salendo di livello puoi alzarle tutte, Percezione compresa.',
     ],
   ),
-  (
+  if (!open) (
     'Farsi notare',
     [
       'Quando entri in un settore dove c’è qualcuno, la app tira per te: d20 + la tua Destrezza contro 10 + il tipo di '
@@ -304,7 +427,7 @@ final List<(String, List<String>)> _sections = [
           '−$kDistancePenalty al dado, e poi siete Vicini (anche se manchi il colpo).',
       'Con la Schiva scegli anche Allontanati, Avvicinati o Resta: se la Schiva riesce (cioè se non ti arriva addosso un '
           'colpo imbloccabile) la distanza la decidi tu, anche contro una carica.',
-      'Si parte da Vicino nelle sfide nello stesso settore, nelle Imboscate e dopo un avvistamento; da Lontano con '
+      'Si parte da Vicino nelle sfide nello stesso settore, nelle Imboscate${open ? '' : ' e dopo un avvistamento'}; da Lontano con '
           'capipalestra, selvatici, leggendario e Campione.',
       'Boost, una volta per lotta: scegliendo una mossa puoi pagare il doppio delle energie per raddoppiare il danno.',
       'PS ed energie restano tra una lotta e l’altra: si recuperano nei rifugi, stando fermi o con gli strumenti.',
@@ -312,8 +435,12 @@ final List<(String, List<String>)> _sections = [
           'al massimo 1 azione.',
       'Sconfitta contro capipalestra, selvatici o leggendario: vai subito nel rifugio della zona e resti fermo per una '
           'fase (puoi usare Borsa e scambi). Poi riparti con PS pieni.',
-      'Sconfitta contro un altro giocatore: vai al rifugio con metà PS, ma non resti fermo.',
-      'Sfida nella regione: dalla scheda Lotta puoi sfidare un giocatore che è nella tua stessa regione (non serve '
+      'Sconfitta contro un altro giocatore: vai al rifugio con metà PS, ma non resti fermo.'
+          '${open ? ' Fino alla fine della prossima fase nessun giocatore può sfidarti.' : ''}',
+      if (open) 'Sfida nella regione: dalla scheda Lotta scegli tra i giocatori della tua regione (chi è al rifugio, sta '
+          'lottando o è protetto dal Cristallo di fumo è in grigio, con il motivo). Costa $kRegionChallengeCost azione, solo '
+          'se la sfida parte. Chi sfidi può accettare, e la lotta parte da Lontano, o evitarla perdendo $kDuelDeclineCost azione.',
+      if (!open) 'Sfida nella regione: dalla scheda Lotta puoi sfidare un giocatore che è nella tua stessa regione (non serve '
           'lo stesso settore). Costa $kRegionChallengeCost azione anche se non lo trovi (chi ha il Cristallo di fumo attivo '
           'non si trova; nei rifugi non si combatte). Lui può accettare, e la lotta parte da Lontano, o evitarla perdendo '
           '$kDuelDeclineCost azione.',
@@ -335,11 +462,11 @@ final List<(String, List<String>)> _sections = [
   (
     'Risonanza e scommesse',
     [
-      'Appello della Gilda: una volta al giorno, in una fase a caso, le spille di tutti risuonano da sole e mostrano in che '
+      if (!open) 'Appello della Gilda: una volta al giorno, in una fase a caso, le spille di tutti risuonano da sole e mostrano in che '
           'regione è ogni giocatore (non il settore). Chi ha il Cristallo di fumo attivo risulta "Nascosto".',
       'Quando comincia una lotta importante (tra giocatori, con un capopalestra, un leggendario o il Campione; mai con i '
           'selvatici) le spille della Gilda di tutti risuonano: chi non combatte vede chi lotta, con Pokémon, livello e PS, '
-          'ma non dove (per capipalestra, Campione e leggendario dell’evento si sa).',
+          '${open ? 'e sulla mappa anche dove' : 'ma non dove (per capipalestra, Campione e leggendario dell’evento si sa)'}.',
       'Puoi scommettere da 1 a 3 monete su uno dei due, fino alla fine del primo turno: una sola puntata, non costa azioni. '
           'Le puntate sono pubbliche, sulla lavagna di Gustaf.',
       'Chi ha puntato sul vincitore si divide il piatto in proporzione; se il vincitore era il favorito (aveva una mossa '
@@ -355,7 +482,7 @@ final List<(String, List<String>)> _sections = [
     [
       'Ogni lotta, vinta o persa, dà punti esperienza (PE): selvatico 1, giocatore 3 (1 se già battuto o più debole, +1 se '
           'più forte), capopalestra 3 la prima volta poi 1, leggendario o Campione 4, sconfitta 1. La fuga non dà niente.',
-      'Anche esplorare dà PE: 0,25 per Parla con i locali, Cerca tracce e cambio di zona (una volta al giorno per zona o '
+      'Anche esplorare dà PE: 0,25 per Parla con i locali${open ? '' : ', Cerca tracce'} e cambio di zona (una volta al giorno per zona o '
           'settore).',
       'Livelli: 2 a 5 PE, 3 a 12, 4 a 21, 5 a 32, 6 a 45. A ogni livello scegli: +2 a una statistica (al massimo +4 sulla '
           'stessa) oppure una nuova abilità.',
@@ -392,8 +519,8 @@ final List<(String, List<String>)> _sections = [
           'e vincendo in PvP contro un giocatore di livello più alto ($kAnimaPvpPct%). Si usa dalla borsa (1 azione).',
       'Quadrifoglio: ritiri un dado dopo un fallimento. In lotta, se il dado del tuo attacco esce sotto il $kCloverBelow, '
           'la app ti chiede se usarlo. Fuori dalla lotta, quando chi approva dice che la prova (locali, azioni di settore, '
-          'Prisma) non è riuscita, puoi ritirare il d20 e lui giudica il nuovo tiro. Si trova solo con Cerca e Cerca '
-          'tracce ($kCloverFindPct%); non si compra e non si scambia.',
+          'Prisma) non è riuscita, puoi ritirare il d20 e lui giudica il nuovo tiro. Si trova solo con Cerca${open ? '' : ' e Cerca tracce'} '
+          '($kCloverFindPct%); non si compra e non si scambia.',
     ],
   ),
   (
@@ -414,8 +541,8 @@ final List<(String, List<String>)> _sections = [
       'Si parte con $kStartingCoins monete. Si guadagnano vincendo lotte.',
       'L’emporio si apre solo in un settore cittadino: lì sotto le azioni c’è il pulsante Emporio; altrove una riga nella Borsa '
           'ti dice dov’è il più vicino (anche toccando il nome del posto in cima alla tab Tavolo). La borsa tiene 8 oggetti più metà della tua Forza.',
-      'Il Cristallo di fumo fa due cose: fuori dalla lotta ti nasconde per 2 giri e nessuno ti può sfidare; in lotta, in '
-          'una Trappola o quando ti notano ti fa fuggire. Si consuma in ogni caso.',
+      'Il Cristallo di fumo fa due cose: fuori dalla lotta ${open ? 'per 2 giri' : 'ti nasconde per 2 giri e'} nessuno ti può sfidare; in lotta '
+          '${open ? 'o in una Trappola' : ', in una Trappola o quando ti notano'} ti fa fuggire. Si consuma in ogni caso.',
       'All’emporio puoi dare in cambio uno strumento della borsa: vale metà del suo prezzo (per difetto), che si scala '
           'dal prezzo di quello che compri. Non si danno resti.',
       'Gli strumenti si scambiano con chi è nella tua stessa zona.',
@@ -426,12 +553,13 @@ final List<(String, List<String>)> _sections = [
   (
     'Popup e avvisi',
     [
-      'Quello che richiede una scelta o va notato si apre in un popup: avvistamenti, sfide, cambio di fase, esito delle '
+      'Quello che richiede una scelta o va notato si apre in un popup: ${open ? '' : 'avvistamenti, '}sfide, cambio di fase, esito delle '
           'lotte, prove da approvare.',
       '"Fissa sullo schermo" lascia il popup come scheda in cima alla Home finché non lo togli; "Chiudi" lo chiude.',
     ],
   ),
-];
+  ];
+}
 
 /// Dal vivo: niente fasi né azioni, si gioca camminando. Il tempo scorre in minuti e le azioni diventano attese.
 final List<(String, List<String>)> _liveSections = [

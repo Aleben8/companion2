@@ -4,6 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart' show debugPrint;
 
 import '../table/gazette.dart';
+import '../table/levels.dart';
 import '../table/phases.dart';
 import '../table/zones.dart';
 import 'council_service.dart';
@@ -73,7 +74,7 @@ class GazetteService {
           if (inPlay.contains('${e.key}')) '${e.key}': _i(e.value)
       };
       final busy = day > 1 ? busiestZone(entries, rnd: _rnd) : null;
-      if (busy != null) useful.add(trafficNews(busy, name(busy)));
+      if (busy != null && !openPositions(st)) useful.add(trafficNews(busy, name(busy)));
 
       // eventi in arrivo e leggendario
       final events = [for (final d in (await TableService.eventsCol(party).get()).docs) d.data()];

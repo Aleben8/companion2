@@ -21,7 +21,11 @@ import '../services/table_service.dart';
 import '../services/victory_service.dart';
 import '../table/council.dart';
 import '../table/events.dart';
+import '../table/levels.dart';
+import '../services/tournament_service.dart';
 import '../table/phases.dart';
+import '../table/tournament.dart';
+import '../widgets/tournament_view.dart';
 import '../table/rivals.dart';
 import '../table/sectors.dart';
 import '../table/titles.dart';
@@ -32,6 +36,7 @@ import 'dropped_sheet.dart';
 import 'shop_sheet.dart';
 import 'table_sheets.dart';
 import '../theme.dart';
+import '../widgets/open_positions.dart';
 import '../table/signs.dart';
 import '../widgets/sector_sign.dart';
 import '../widgets/wild_popup.dart' show WildPopupCard;
@@ -164,7 +169,9 @@ class _TableTabState extends State<TableTab> {
     final go = await _confirm(
       'Fine partita',
       kTableMode
-          ? 'Nessuno ha ancora completato tutti i suoi obiettivi? Vince chi ne ha completati di più, poi chi è più avanti in '
+          ? isBase(TableClock.state)
+              ? 'Nessuno è ancora arrivato a $kBaseMedals medaglie? Vince chi ne ha di più, poi il livello più alto, poi chi ha più monete.'
+              : 'Nessuno ha ancora completato tutti i suoi obiettivi? Vince chi ne ha completati di più, poi chi è più avanti in '
               'quello che gli manca, poi il livello più alto. Si svelano tutti i titoli.'
           : 'Nessuno ha ancora completato una via? La classifica conta la percentuale nella via più avanzata di ciascuno, '
               'poi le medaglie, poi le monete.',
@@ -178,10 +185,55 @@ class _TableTabState extends State<TableTab> {
     }, ok: 'Partita finita!');
   }
 
-  /// Tavolo: "Nuova partita". Il Master vede i biomi estratti (Hub + giocatori + 1) e può cambiarli.
+  /// "Nuova partita": Avventura o Torneo (torneo-app.md 2).
+  Future<String?> _pickGame(int players, bool started) => showDialog<String>(
+        context: context,
+        builder: (ctx) {
+          final few = players < kTourMinPlayers, many = players > kTourMaxPlayers;
+          Widget option(String title, String text, String value, {String? off}) => Opacity(
+                opacity: off == null ? 1 : 0.45,
+                child: ListTile(
+                  enabled: off == null,
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(title, style: const TextStyle(fontWeight: FontWeight.w800)),
+                  subtitle: Text(off ?? text),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => Navigator.pop(ctx, value),
+                ),
+              );
+          return AlertDialog(
+            title: const Text('Nuova partita'),
+            content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              option('Avventura', 'Si esplora la mappa di Zenitia, si lotta e si seguono i propri obiettivi', kGameAdventure,
+                  off: players > kMaxTablePlayers ? 'Si gioca al massimo in $kMaxTablePlayers' : null),
+              option('Torneo', 'Solo lotte: $kTourRounds incontri per tutti e una finale', kGameTournament,
+                  off: few
+                      ? 'Servono almeno $kTourMinPlayers giocatori'
+                      : many
+                          ? 'Si gioca al massimo in $kTourMaxPlayers'
+                          : null),
+              const SizedBox(height: 8),
+              Text(
+                '${started ? 'La partita in corso finisce. ' : ''}Il Torneo parte subito: ognuno usa il proprio personaggio a '
+                'livello 1, con la borsa del torneo.',
+                style: TextStyle(fontSize: 12, color: Pal.sub),
+              ),
+            ]),
+            actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Annulla'))],
+          );
+        },
+      );
+
+  /// Tavolo: "Nuova partita", Avventura. Il Master vede i biomi estratti (Hub + giocatori + 1) e può cambiarli.
   Future<void> _startTable(bool started) async {
     final players = (await PartyService.players(_party!).get()).docs.length;
     if (!mounted) return;
+    final type = await _pickGame(players, started);
+    if (type == null || !mounted) return;
+    if (type == kGameTournament) {
+      await _run(() => TournamentService.start(_party!), ok: 'Il torneo comincia!');
+      return;
+    }
     if (players > kMaxTablePlayers) {
       snack(context, 'Al tavolo si gioca al massimo in $kMaxTablePlayers (ora siete $players)', error: true);
       return;
@@ -195,6 +247,8 @@ class _TableTabState extends State<TableTab> {
     // vie della vittoria: quali sono in gioco e quante medaglie / catture servono (proposta ricalcolata sui biomi)
     final ways = {for (final w in kWinWays) w.id};
     int? badges, catches; // null = la proposta
+    final swaps = await AbilityService.openSwaps(_party!); // abilità iniziali cambiate con le posizioni visibili
+    var level = kDefaultLevel;
     var days = kDefaultGameDays; // titoli: durata indicativa in giorni (la partita la chiude il Master)
     if (!mounted) return;
     final biomes = await showDialog<List<String>>(
@@ -208,7 +262,7 @@ class _TableTabState extends State<TableTab> {
             width: 380,
             child: ListView(shrinkWrap: true, children: [
               Text(
-                '${solo ? 'Partita in solitario: tu e $kSoloRivals rivali NPC, che girano per la mappa, lasciano tracce e ti '
+                '${solo ? 'Partita in solitario: tu e $kSoloRivals rivali NPC, che girano per la mappa${level.openPositions ? '' : ', lasciano tracce'} e ti '
                     'sfidano quando vi trovate nello stesso settore. Le prove le tira la app; niente scommesse. ' : ''}'
                 '${solo ? 'Corteluce più ${min(7, table + 1)}' : '$players giocatori: Corteluce più ${min(7, players + 1)}'} biomi estratti a caso. Puoi cambiarli. '
                 '${started ? 'Giro, posizioni, trappole ed eventi ripartono da zero (i badge restano). ' : ''}'
@@ -237,17 +291,42 @@ class _TableTabState extends State<TableTab> {
                 ),
               ],
               const SizedBox(height: 12),
-              const Text('Titoli segreti', style: TextStyle(fontWeight: FontWeight.w800)),
+              const Text('Livello di gioco', style: TextStyle(fontWeight: FontWeight.w800)),
+              for (final l in GameLevel.values)
+                RadioListTile<GameLevel>(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(l.label, style: const TextStyle(fontWeight: FontWeight.w800)),
+                  subtitle: Text(l.text, style: const TextStyle(fontSize: 12)),
+                  value: l,
+                  groupValue: level,
+                  onChanged: (v) => set(() => level = v ?? level),
+                ),
               Text(
-                solo
-                    ? 'Ricevi 2 titoli segreti di gruppi diversi (Lotta, Esplorazione, Astuzia) e la missione "Trova e '
-                        'sconfiggi" (un rivale preciso da battere): vinci completando tutti e tre. '
-                        'Scommettitore e Fantasma in solitario non escono.'
-                    : 'Ognuno riceve 2 titoli segreti di gruppi diversi (Lotta, Esplorazione, Astuzia) e la missione "Trova e '
-                        'sconfiggi" (giocatori precisi da battere in PvP): vince chi completa per primo tutti e tre. Fino a 5 '
-                        'giocatori i titoli sono tutti diversi.',
+                switch (level) {
+                  GameLevel.base => 'Una medaglia per ogni capopalestra o giocatore battuto, una sola per avversario. '
+                      'Tutti vedono dove sono gli altri e quante medaglie hanno.',
+                  GameLevel.avanzato || GameLevel.completo => solo
+                      ? 'Ricevi 2 titoli segreti di gruppi diversi (Lotta, Esplorazione, Astuzia) e la missione "Trova e '
+                          'sconfiggi" (un rivale preciso da battere): vinci completando tutti e tre. '
+                          'Scommettitore e Fantasma in solitario non escono.'
+                      : 'Ognuno riceve 2 titoli segreti di gruppi diversi (Lotta, Esplorazione, Astuzia) e la missione "Trova e '
+                          'sconfiggi" (giocatori precisi da battere in PvP): vince chi completa per primo tutti e tre. Fino a ${level.openPositions ? 4 : 5} '
+                          'giocatori i titoli sono tutti diversi.${level.openPositions ? ' Tutti vedono dove sono gli altri; il titolo Fantasma non esce.' : ''}',
+                },
                 style: TextStyle(fontSize: 12, color: Pal.sub),
               ),
+              if (level.openPositions && swaps.isNotEmpty)
+                Container(
+                  margin: const EdgeInsets.only(top: 8),
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(color: Pal.warn.withOpacity(0.15), borderRadius: BorderRadius.circular(10)),
+                  child: Text(
+                    'Con le posizioni visibili queste abilità cambiano, solo per questa partita:\n'
+                    '${[for (final s in swaps) '${s.uid}: ${s.from} → ${s.to}'].join('\n')}',
+                    style: const TextStyle(fontSize: 12),
+                  ),
+                ),
               const SizedBox(height: 8),
               const Text('Durata (giorni)', style: TextStyle(fontWeight: FontWeight.w800)),
               Row(children: [
@@ -259,8 +338,11 @@ class _TableTabState extends State<TableTab> {
                 IconButton(onPressed: days < 14 ? () => set(() => days++) : null, icon: const Icon(Icons.add_circle_outline)),
               ]),
               Text(
-                'Indicativa: se nessuno completa tutto, la chiudi tu con "Fine partita". Vince chi ne ha completati '
-                'di più, poi chi è più avanti in quello che gli manca, poi il livello più alto.',
+                level == GameLevel.base
+                    ? 'Indicativa: se nessuno arriva a $kBaseMedals medaglie, la chiudi tu con "Fine partita". Vince chi ne ha di '
+                        'più, poi il livello più alto, poi chi ha più monete.'
+                    : 'Indicativa: se nessuno completa tutto, la chiudi tu con "Fine partita". Vince chi ne ha completati '
+                        'di più, poi chi è più avanti in quello che gli manca, poi il livello più alto.',
                 style: TextStyle(fontSize: 12, color: Pal.sub),
               ),
               const SizedBox(height: 8),
@@ -307,7 +389,8 @@ class _TableTabState extends State<TableTab> {
             winWays: [for (final w in kWinWays) if (ways.contains(w.id)) w.id],
             winBadges: badges ?? suggested,
             winCatches: catches ?? suggested,
-            gameDays: days),
+            gameDays: days,
+            level: level),
         ok: 'Partita avviata!');
   }
 
@@ -436,6 +519,7 @@ class _TableTabState extends State<TableTab> {
   Future<void> _challengeInRegion(String me) async {
     final st = (await TableService.stateRef(_party!).get()).data();
     if (isSolo(st)) return _challengeRival(me, rivalsOf(st));
+    if (openPositions(st)) return _challengeOpen(me);
     final players = [for (final d in (await PartyService.players(_party!).get()).docs) if (d.id != me) d.id];
     if (!mounted) return;
     if (players.isEmpty) {
@@ -466,9 +550,59 @@ class _TableTabState extends State<TableTab> {
     });
   }
 
+  /// Posizioni visibili: chi è nella tua regione; chi non si può sfidare è in grigio con il motivo.
+  Future<void> _challengeOpen(String me) => _run(() async {
+        final list = await TableService.challengeables(_party!, me);
+        if (!mounted) return;
+        if (list.isEmpty) return snack(context, 'Non c’è nessun altro giocatore nella tua regione');
+        final target = await _pickOpponent('Chi sfidi?',
+            'Costa $kRegionChallengeCost azione, solo se la sfida parte. Chi sfidi può accettare (si parte da Lontano) o evitarla '
+            'perdendo $kDuelDeclineCost azione.', list);
+        if (target == null || !mounted) return;
+        final msg = await TableService.challengeInRegion(_party!, me, target);
+        if (mounted) snack(context, msg);
+      });
+
+  Future<String?> _pickOpponent(String title, String text, List<({String uid, String? why})> list) => showDialog<String>(
+        context: context,
+        builder: (ctx) => SimpleDialog(
+          title: Text(title),
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+              child: Text(text, style: TextStyle(color: Pal.sub, fontSize: 12)),
+            ),
+            for (final o in list)
+              SimpleDialogOption(
+                onPressed: o.why == null ? () => Navigator.pop(ctx, o.uid) : null,
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(o.uid,
+                      style: TextStyle(fontWeight: FontWeight.w700, color: o.why == null ? null : Pal.sub.withOpacity(0.6))),
+                  if (o.why != null) Text(o.why!, style: TextStyle(color: Pal.sub, fontSize: 12)),
+                ]),
+              ),
+            SimpleDialogOption(onPressed: () => Navigator.pop(ctx), child: Text('Annulla', style: TextStyle(color: Pal.sub))),
+          ],
+        ),
+      );
+
   /// Solitario: sfida un rivale NPC nella tua regione (1 azione anche se non c'è; se c'è la lotta parte subito).
   Future<void> _challengeRival(String me, List<String> rivals) async {
     if (!mounted) return;
+    if (kOpenPositions) {
+      return _run(() async {
+        final list = await RivalService.challengeables(_party!, me);
+        if (!mounted) return;
+        if (list.isEmpty) return snack(context, 'Non c’è nessun rivale nella tua regione');
+        final target = await _pickOpponent('Quale rivale sfidi?',
+            'Costa $kRegionChallengeCost azione. La lotta parte subito, da Lontano.', list);
+        if (target == null || !mounted) return;
+        final res = await RivalService.challenge(_party!, me, target, region: true);
+        if (!mounted) return;
+        snack(context, res.msg);
+        if (res.battleId != null) _goBattle(res.battleId!);
+      });
+    }
     final target = await showDialog<String>(
       context: context,
       builder: (ctx) => SimpleDialog(
@@ -499,8 +633,8 @@ class _TableTabState extends State<TableTab> {
           final id = await TableService.fightWild(party: _party!, uid: _s.userName!, pk: _s.pokemonId!);
           if (mounted) _goBattle(id);
         } else {
-          await TableService.fleeWild(_party!, _s.userName!);
-          if (mounted) snack(context, 'Sei scappato (−$kWildFleeCost azione)');
+          final msg = await TableService.fleeWild(_party!, _s.userName!);
+          if (mounted) snack(context, msg ?? 'Sei scappato');
         }
       });
 
@@ -685,6 +819,14 @@ class _TableTabState extends State<TableTab> {
                 TableClock.actions = _i(st?['actions']); // fasi del giorno: azioni del gruppo
                 TableClock.state = st;
                 if (table && started) return _tableView(st!, events, uSnap.data, pos, me);
+                if (table && isTournament(st)) {
+                  return Column(children: [
+                    const SectionTitle('Torneo'),
+                    const GameManualButton(live: false),
+                    TournamentView(
+                        party: _party!, me: me, master: _master, onBattle: widget.onBattle, onNewGame: () => _startTable(false)),
+                  ]);
+                }
                 return Column(children: [
                   SectionTitle(table ? 'Tavolo' : 'Partita'),
                   GameManualButton(live: !table), // il manuale: regole di base, sempre in cima (tavolo o dal vivo)
@@ -767,7 +909,7 @@ class _TableTabState extends State<TableTab> {
         ),
         if (started && manual) ...[
           // titoli: il leggendario deve comparire almeno 2 volte (Cacciatore di leggende)
-          if (st?['titleMode'] == true)
+          if (st?['titleMode'] == true && !isBase(st))
             Builder(builder: (_) {
               final legends = events.where((e) => e['legendary'] == true).length;
               final days = (st?['gameDays'] as num?)?.toInt() ?? kDefaultGameDays;
@@ -976,7 +1118,8 @@ class _TableTabState extends State<TableTab> {
     final locals = user?['localsInfo'] as Map?;
     final spotted = user?['spotted'] as Map?;
     final ropes = ItemService.readInventory(user)['repellente'] ?? 0;
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+    return PawnsBuilder(party: _party!, state: st, builder: (context, pawns) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      if (isBase(st)) MedalsBar(pawns: pawns, me: me), // livello Base: le medaglie di tutti
       // prima quello che va risolto subito
       if (spotted != null) _spottedCard(spotted, ropes),
       if (wild != null) _wildCard(wild),
@@ -992,6 +1135,7 @@ class _TableTabState extends State<TableTab> {
       const SizedBox(height: 22),
       _actionGrid(st, user, pos, me),
       _placeButtons(pos, me),
+      WhereCard(pawns: pawns, me: me), // posizioni visibili: dove sono tutti
       // solitario: i rivali NPC nel tuo settore (sfidali) e tutti i rivali con il livello
       if (isSolo(st))
         RivalsCard(
@@ -1021,7 +1165,7 @@ class _TableTabState extends State<TableTab> {
       const SizedBox(height: 8),
       const GameManualButton(live: false),
       if (_master) ...[const SizedBox(height: 16), _masterTools(true, st, events)],
-    ]);
+    ]));
   }
 
   /// In cima: la regione, il posto in cui sei e le tue tracce qui. Toccandola: regole del settore e tracce nella zona.
@@ -1089,10 +1233,10 @@ class _TableTabState extends State<TableTab> {
               style: soft),
           // segni nel settore: cosa è successo qui da poco, con il bottone dell'azione che porta alla risposta
           if (_signRow(pos, st, me, user) case final Widget row) row,
-          const SizedBox(height: 10),
-          Text('Le tue tracce qui', style: soft.copyWith(fontSize: 13, color: Colors.white)),
-          const SizedBox(height: 4),
-          FittedBox(child: _PawRow(party: _party!, me: me, pos: pos, round: round)),
+          if (!kOpenPositions) const SizedBox(height: 10),
+          if (!kOpenPositions) Text('Le tue tracce qui', style: soft.copyWith(fontSize: 13, color: Colors.white)),
+          if (!kOpenPositions) const SizedBox(height: 4),
+          if (!kOpenPositions) FittedBox(child: _PawRow(party: _party!, me: me, pos: pos, round: round)),
         ]),
       ),
     );
@@ -1394,7 +1538,7 @@ class _TableTabState extends State<TableTab> {
       ]),
       const SizedBox(height: 18),
       Row(children: [
-        tile('Cerca', 'strumenti, tracce, settore', ic(Icons.travel_explore), () => sheet(TableSheet.explore)),
+        tile('Cerca', kOpenPositions ? 'strumenti e settore' : 'strumenti, tracce, settore', ic(Icons.travel_explore), () => sheet(TableSheet.explore)),
         tile('Locali', 'parla con chi vive qui', ic(Icons.record_voice_over), () => sheet(TableSheet.locals)),
         tile('Abilità', 'del tuo Pokémon', ic(Icons.auto_awesome), () => _openAbilities()),
       ]),
@@ -1554,7 +1698,10 @@ class _TableTabState extends State<TableTab> {
                 Padding(
                   padding: const EdgeInsets.only(top: 4, left: 4),
                   child: Text(
-                      '$kRegionChallengeCost azione, anche se non lo trovi. Se c’è può accettare (si parte da Lontano) o evitarla '
+                      kOpenPositions
+                          ? '$kRegionChallengeCost azione, solo se la sfida parte. Chi sfidi può accettare (si parte da Lontano) o '
+                              'evitarla perdendo $kDuelDeclineCost azione.'
+                          : '$kRegionChallengeCost azione, anche se non lo trovi. Se c’è può accettare (si parte da Lontano) o evitarla '
                       'perdendo $kDuelDeclineCost azione.',
                       style: TextStyle(color: Pal.sub, fontSize: 12)),
                 ),
@@ -2338,6 +2485,7 @@ class _TableWatcherState extends State<TableWatcher> {
     _posKey = null;
     _zones = {};
     _statuses.clear();
+    TableClock.state = null; // livello e posizioni della partita di prima
     if (party == null) return;
     _stateSub = TableService.watchState(party).listen(_onState);
     _evSub = TableService.watchEvents(party).listen(_onEvents);
@@ -2657,8 +2805,8 @@ class PositionStrip extends StatelessWidget {
                     style: white),
               ]),
             ),
-            const SizedBox(width: 8),
-            Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+            if (!kOpenPositions) const SizedBox(width: 8),
+            if (!kOpenPositions) Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
               Row(mainAxisSize: MainAxisSize.min, children: [
                 Text('Tracce qui ', style: white),
                 here.isEmpty

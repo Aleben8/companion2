@@ -4,6 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart' show debugPrint;
 
 import '../table/council.dart';
+import '../table/levels.dart';
 import '../table/phases.dart';
 import 'party_service.dart';
 import 'shared_stream.dart';
@@ -38,7 +39,13 @@ class CouncilService {
       String? yesterday;
       final w = last?['winner'];
       if (w is num) yesterday = CouncilOption.parse((last!['options'] as List?)?[w.toInt()])?.key;
-      final options = pickCouncil(zonesInPlay: zones, entries: entries, yesterday: yesterday, rnd: _rnd);
+      final open = openPositions((await TableService.stateRef(party).get()).data());
+      final options = pickCouncil(
+          zonesInPlay: zones,
+          entries: entries,
+          yesterday: yesterday,
+          exclude: open ? const {Council.appello} : const {},
+          rnd: _rnd);
       final created = await _db.runTransaction<bool>((tx) async {
         if ((await tx.get(ref)).exists) return false;
         tx.set(ref, {

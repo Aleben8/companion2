@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 
 import '../services/item_service.dart';
 import '../services/rival_service.dart';
+import '../mode.dart';
+import '../table/levels.dart';
 import '../table/titles.dart' show kTitlePvp;
 import '../table/sectors.dart' show kRegionChallengeCost;
 import '../theme.dart';
@@ -94,8 +96,11 @@ class _RivalsCardState extends State<RivalsCard> {
                   Padding(
                     padding: const EdgeInsets.only(top: 8),
                     child: Text(
-                      'Si spostano a ogni fase e lasciano tracce: per trovarli cerca tracce e parla con i locali. Quando vi '
-                      'trovate nello stesso settore ti sfidano. Battere $kTitlePvp rivali diversi vale il titolo Duellante.',
+                      kOpenPositions
+                          ? 'Si spostano a ogni fase e sulla mappa vedi dove sono. Quando vi trovate nello stesso settore ti '
+                              'sfidano.${isBase(TableClock.state) ? ' Ogni rivale battuto vale una medaglia.' : ' Battere $kTitlePvp rivali diversi vale il titolo Duellante.'}'
+                          : 'Si spostano a ogni fase e lasciano tracce: per trovarli cerca tracce e parla con i locali. Quando vi '
+                              'trovate nello stesso settore ti sfidano. Battere $kTitlePvp rivali diversi vale il titolo Duellante.',
                       style: TextStyle(color: Pal.sub, fontSize: 12),
                     ),
                   ),

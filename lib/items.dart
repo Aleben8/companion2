@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'mode.dart';
+import 'table/levels.dart';
 import 'table/phases.dart';
 
 /// Identificatori degli strumenti (chiavi usate in Firestore: Users/{u}.inventory).
@@ -22,6 +23,29 @@ enum ItemId {
   // fortuna: ritira un dado dopo un fallimento
   quadrifoglio,
 }
+
+/// Strumenti spenti con le posizioni visibili: servono solo a scoprire o nascondere le posizioni.
+const Set<ItemId> kOpenItemsOff = {ItemId.radar, ItemId.lente, ItemId.passoFelpato};
+
+/// Lo strumento c'è in questa partita?
+bool itemInPlay(ItemId id) => !(kOpenPositions && kOpenItemsOff.contains(id));
+
+/// I testi (descrizione, quando si usa) che cambiano con le posizioni visibili.
+const Map<ItemId, (String, String)> _openText = {
+  ItemId.repellente: (
+    'Fuori dalla lotta: per $kRepellentRounds giri nessuno ti può sfidare (dove sei si vede lo stesso). '
+        'In lotta o dentro una Trappola: fuggi subito (la lotta finisce e per un po’ non potete riaffrontarvi). '
+        'Si consuma in ogni caso.',
+    'Si usa dalla Borsa (per non farti sfidare), in lotta (Fuggi) o in una Trappola.',
+  ),
+  ItemId.quadrifoglio: (
+    'Porta fortuna: ritiri un dado dopo un fallimento. In lotta, se il dado del tuo attacco esce sotto il $kCloverBelow, '
+        'la app ti chiede se usarlo e tira di nuovo. Fuori dalla lotta, quando una prova al tavolo (locali, azioni di '
+        'settore, Prisma) non riesce, puoi ritirare il d20 e chi approva giudica il nuovo tiro. Si trova solo con '
+        'Cerca ($kCloverFindPct%). Non si compra e non si scambia.',
+    'Si usa da solo: te lo propone la app dopo un tiro fallito. Si consuma.',
+  ),
+};
 
 /// Gruppi degli strumenti in Borsa e all'emporio, nell'ordine in cui si vedono.
 enum ItemCategory { lotta, mappa, cattura, rari }
@@ -90,8 +114,8 @@ class ItemDef {
   });
 
   /// Testi della modalità corrente (il Master può cambiarla a partita in corso).
-  String get description => kTableMode ? tableDescription : liveDescription ?? tableDescription;
-  String get usage => kTableMode ? tableUsage : liveUsage ?? tableUsage;
+  String get description => kTableMode ? (kOpenPositions ? _openText[id]?.$1 : null) ?? tableDescription : liveDescription ?? tableDescription;
+  String get usage => kTableMode ? (kOpenPositions ? _openText[id]?.$2 : null) ?? tableUsage : liveUsage ?? tableUsage;
 
   String get key => id.name;
 

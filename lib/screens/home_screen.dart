@@ -37,6 +37,7 @@ import 'battle_tab.dart';
 import 'gyms_screen.dart';
 import 'inventory_screen.dart';
 import 'party_tab.dart';
+import '../widgets/tournament_view.dart';
 import 'restat_screen.dart';
 import 'settings_screen.dart';
 import 'table_tab.dart';
@@ -85,6 +86,7 @@ class _HomeScreenState extends State<HomeScreen> {
       case _Quick.bag:
         setState(() => _tab = HomeTab.bag);
       case _Quick.pin:
+        if (kTournamentOn.value) return snack(context, 'Nel Torneo la bacheca della Gilda è chiusa');
         final party = await PartyService.actualParty(context.read<Session>().userName!);
         if (party != null && mounted) await showGuildBoard(context, party);
       case _Quick.manual:
@@ -92,6 +94,7 @@ class _HomeScreenState extends State<HomeScreen> {
       case _Quick.draw:
         await showDrawSheet(context); // estrazioni per giocare sulla carta, anche senza rete
       case _Quick.gazette:
+        if (kTournamentOn.value) return snack(context, 'Nel Torneo la Gazzetta non esce');
         final uid = context.read<Session>().userName!;
         final party = await PartyService.actualParty(uid);
         final st = party == null ? null : (await TableService.stateRef(party).get()).data();
@@ -147,6 +150,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 const TurnBar(),
                 const StatusBanner(),
                 GamePopupsWatcher(onBattle: _openBattle),
+                TournamentWatcher(me: s.userName!, onBattle: _openBattle),
                 // PS, energie e PE che salgono: popup a barra
                 if (context.read<Session>().pokemonId != null)
                   StatPopupsWatcher(uid: context.read<Session>().userName!, pokemonId: context.read<Session>().pokemonId!),
@@ -175,9 +179,9 @@ class _HomeScreenState extends State<HomeScreen> {
               color: color,
               topPadding: MediaQuery.paddingOf(context).top,
               onTapCompanion: () => setState(() => _tab = HomeTab.stats),
-              left: const [PhaseIcon(), GuildPin(size: 34)],
+              left: const [AdventureOnly(child: PhaseIcon()), AdventureOnly(child: GuildPin(size: 34))],
               right: [
-                const TitlesCard(pin: true), // i tuoi obiettivi: si aprono toccando il trofeo
+                const AdventureOnly(child: TitlesCard(pin: true)), // i tuoi obiettivi: si aprono toccando il trofeo
                 IconButton(
                   tooltip: 'Impostazioni',
                   icon: const Icon(Icons.settings_outlined),
@@ -189,9 +193,9 @@ class _HomeScreenState extends State<HomeScreen> {
               ],
             ),
           ),
-          const SliverToBoxAdapter(child: ZoneEventsStrip()),
+          const SliverToBoxAdapter(child: AdventureOnly(child: ZoneEventsStrip())),
           // al tavolo la tab Tavolo ha già in cima dove sei e le tue tracce
-          if (!(kTableMode && _tab == HomeTab.map)) const SliverToBoxAdapter(child: PositionStrip()),
+          if (!(kTableMode && _tab == HomeTab.map)) const SliverToBoxAdapter(child: AdventureOnly(child: PositionStrip())),
           // copertina aperta solo in Statistiche: nelle altre sezioni si ritira (animata) come scorrendo
           ValueListenableBuilder<String?>(
             // in battaglia la barra del Pokémon mostra i valori della lotta (più spessa, con buff e debuff)
@@ -240,12 +244,13 @@ class _HomeScreenState extends State<HomeScreen> {
                 const GameWatcher(),
                 const TableWatcher(), // turni al tavolo; orologio dei giri e zona GPS dal vivo
                 const TurnBar(),
-                const StatusBanner(),
+                const AdventureOnly(child: StatusBanner()),
                 // salendo di livello: la scelta (statistica o abilità) resta in cima finché non scegli
-                const LevelUpCard(),
-                const AbilityOfferCard(),
+                const AdventureOnly(child: LevelUpCard()),
+                const AdventureOnly(child: AbilityOfferCard()),
                 // eventi di gioco come popup (avvistamenti, sfide, fasi del giorno) e le schede che hai fissato
                 GamePopupsWatcher(onBattle: _openBattle),
+                TournamentWatcher(me: s.userName!, onBattle: _openBattle),
                 // PS, energie e PE che salgono: popup a barra
                 if (context.read<Session>().pokemonId != null)
                   StatPopupsWatcher(uid: context.read<Session>().userName!, pokemonId: context.read<Session>().pokemonId!),
@@ -261,7 +266,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   HomeTab.stats => _StatsPanel(pk: pk, color: color, onBattle: _openBattle),
                   HomeTab.party => PartyTab(onBattle: _openBattle),
                   HomeTab.battle => battleTab,
-                  HomeTab.bag => const InventoryTab(),
+                  HomeTab.bag => const AdventureOnly(instead: TourBagNote(), child: InventoryTab()),
                   HomeTab.map => kTableMode
                       ? TableTab(onBattle: _openBattle)
                       // dal vivo: mappa con palestre e zone, poi la partita a zone (eventi, empori, leggendario)

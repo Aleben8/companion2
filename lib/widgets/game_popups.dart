@@ -16,6 +16,7 @@ import '../services/party_service.dart';
 import '../services/resonance_service.dart';
 import '../services/session.dart';
 import '../services/table_service.dart';
+import '../table/levels.dart';
 import '../table/phases.dart';
 import '../table/sectors.dart';
 import '../table/votes.dart';
@@ -434,8 +435,8 @@ class _GamePopupsWatcherState extends State<GamePopupsWatcher> {
 
   Future<void> _wildFlee(String party) async {
     try {
-      await TableService.fleeWild(party, _uid);
-      if (mounted) snack(context, 'Sei scappato (−$kWildFleeCost azione)');
+      final msg = await TableService.fleeWild(party, _uid);
+      if (mounted) snack(context, msg ?? 'Sei scappato');
     } catch (e) {
       if (mounted) snack(context, '$e'.replaceFirst('Exception: ', ''), error: true);
     }
@@ -674,6 +675,7 @@ class _GamePopupsWatcherState extends State<GamePopupsWatcher> {
     final winner = go['winner'] as String?;
     final rows = [for (final r in (go['ranking'] as List? ?? const [])) Map<String, dynamic>.from(r as Map)];
     if (go['titleMode'] == true) return _gameOverTitles(winner, rows);
+    if (go['baseMode'] == true) return _gameOverBase(winner, rows);
     return Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
       Text(
           winner == null
@@ -689,6 +691,26 @@ class _GamePopupsWatcherState extends State<GamePopupsWatcher> {
             ' · ${rows[i]['badges']} medaglie · ${rows[i]['coins']} 🪙'),
     ]);
   }
+
+  /// Fine partita del livello Base: medaglie (e chi le ha date), poi livello e monete.
+  Widget _gameOverBase(String? winner, List<Map<String, dynamic>> rows) =>
+      Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+        Text(
+            winner == null
+                ? 'Il Master ha chiuso la partita: vince chi ha più medaglie.'
+                : winner == _uid
+                    ? 'Hai vinto: sei arrivato per primo a $kBaseMedals medaglie!'
+                    : 'Ha vinto $winner: è il primo ad avere $kBaseMedals medaglie.',
+            style: const TextStyle(fontWeight: FontWeight.w800)),
+        const SizedBox(height: 10),
+        for (var i = 0; i < rows.length; i++) ...[
+          CoinText('${i + 1}. ${rows[i]['uid'] == _uid ? 'tu' : rows[i]['uid']} · ${rows[i]['medals']} '
+              '${rows[i]['medals'] == 1 ? 'medaglia' : 'medaglie'} · livello ${rows[i]['level']} · ${rows[i]['coins']} 🪙',
+              style: const TextStyle(fontWeight: FontWeight.w700)),
+          for (final f in (rows[i]['from'] as List? ?? const []))
+            Text('   🏅 $f', style: TextStyle(color: Pal.sub, fontSize: 12)),
+        ],
+      ]);
 
   /// Fine partita con i titoli: classifica (titoli completati, avanzamento, livello) e tutti i titoli svelati.
   Widget _gameOverTitles(String? winner, List<Map<String, dynamic>> rows) =>

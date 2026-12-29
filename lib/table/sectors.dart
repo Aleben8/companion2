@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'levels.dart';
 import 'zones.dart';
 import 'phases.dart';
 
@@ -25,7 +26,7 @@ extension SectorTypeX on SectorType {
 
   /// Cosa succede in questo settore (testo per i giocatori).
   String get rules => switch (this) {
-        SectorType.cittadino => 'Emporio aperto. Tracce più deboli. Selvatici solo con la via della Cattura (${((kWildChanceBySector[SectorType.cittadino] ?? 0) * 100).round()}%, mai nella Gilda).',
+        SectorType.cittadino => 'Emporio aperto. ${kOpenPositions ? '' : 'Tracce più deboli. '}Selvatici solo con la via della Cattura (${((kWildChanceBySector[SectorType.cittadino] ?? 0) * 100).round()}%, mai nella Gilda).',
         SectorType.selvaggio =>
           'Entrando, ${(kWildEncounterChance * 100).round()}% di incontrare un Pokémon selvatico (${((kWildChanceBySector[SectorType.selvaggio] ?? 0) * 100).round()}% con la via della Cattura).',
         SectorType.impervio => 'Entrare costa +$kImperviousExtraCost azione. Cercando trovi più spesso strumenti '
@@ -182,8 +183,9 @@ class SectorAction {
   /// In quale tipo di settore si può fare.
   static bool allowed(String id, SectorType? t) => switch (id) {
         bargain => t == SectorType.cittadino,
-        follow => t == SectorType.selvaggio,
-        erase => t != null && t != SectorType.cittadino,
+        // le azioni sulle tracce non ci sono con le posizioni visibili
+        follow => !kOpenPositions && t == SectorType.selvaggio,
+        erase => !kOpenPositions && t != null && t != SectorType.cittadino,
         climb => t == SectorType.impervio,
         rest => t == SectorType.rifugio,
         _ => false,

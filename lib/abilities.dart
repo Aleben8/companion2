@@ -21,6 +21,7 @@ import 'dart:math';
 
 import 'families.dart';
 import 'progress.dart';
+import 'table/levels.dart';
 
 // ---- Regole (modificale qui) --------------------------------------------------
 const int kMaxActives = 2; // attive nel kit completo
@@ -35,7 +36,7 @@ class AbilityDef {
   final String type; // chiave del tipo come in constants.dart (kTypes), Tipi e PkmTypePrim/Sec
   final bool active;
   final String name;
-  final String text;
+  final String _text;
   final int cooldown; // ricarica in giri (2, 4 o 8); 0 per le passive
   final int duration; // giri dell'effetto (0 = immediata)
   final bool reaction; // di reazione: non costa azioni
@@ -44,7 +45,7 @@ class AbilityDef {
     this.key,
     this.type,
     this.name,
-    this.text, {
+    this._text, {
     this.active = true,
     this.cooldown = 0,
     this.duration = 0,
@@ -52,12 +53,15 @@ class AbilityDef {
     this.nextBattle = false,
   });
 
-  const AbilityDef.passive(this.key, this.type, this.name, this.text)
+  const AbilityDef.passive(this.key, this.type, this.name, this._text)
       : active = false,
         cooldown = 0,
         duration = 0,
         reaction = false,
         nextBattle = false;
+
+  /// Cosa fa. Con le posizioni visibili alcune abilità cambiano o perdono la parte su tracce e avvisi.
+  String get text => (kOpenPositions ? kOpenAbilityText[key] : null) ?? _text;
 
   /// Giri in cui dura l'effetto: per quelle "per la prossima lotta" la finestra di [kNextBattleRounds] giri.
   int get effectRounds => nextBattle ? kNextBattleRounds : duration;
@@ -265,6 +269,40 @@ List<AbilityDef> abilitiesOfType(String type) => [for (final a in kAbilities) if
 /// Abilità di una famiglia (attiva A, attiva B, passiva).
 List<AbilityDef> abilitiesOfFamily(String? family) => [for (final k in familyDef(family)?.abilities ?? const <String>[]) abilityDef(k)!];
 
+// ---- posizioni visibili (posizioni-visibili.md 5) --------------------------------
+/// Le abilità che servono solo a scoprire o nascondere le posizioni e quella che le sostituisce quando le posizioni si
+/// vedono. La sostituzione si fa in lettura: sul personaggio resta sempre l'abilità originale. Attive con attive,
+/// passive con passive.
+const Map<String, String> kOpenAbilitySwap = {
+  Ab.fiuto: Ab.sintesi,
+  Ab.ricognizione: Ab.riflessi,
+  Ab.depistaggio: Ab.incanto,
+  Ab.menteLucida: Ab.attraversamuri,
+  // non sono nella tabella del documento, ma parlano solo di posizioni segrete
+  Ab.sciame: Ab.sintesi,
+  Ab.vedetta: Ab.riflessi,
+  Ab.svanire: Ab.incanto,
+  Ab.ombra: Ab.immunita,
+};
+
+/// I testi che cambiano con le posizioni visibili.
+const Map<String, String> kOpenAbilityText = {
+  Ab.impulso: 'Il tuo prossimo spostamento costa 1 azione in meno (anche 0).',
+  Ab.pioggia: 'Recuperi $kOpenRainEnergy energie e per 1 giro il bonus Fuoco degli eventi nella tua zona è annullato.',
+  Ab.rovi: 'Per 2 giri nel tuo settore: chi entra perde 2 PS (mai sotto 1).',
+  Ab.gelata: 'Per 2 giri il tuo settore è ghiacciato: chi ci entra paga +1 azione.',
+  Ab.correnti: 'Gli effetti della tempesta di Girovento non ti toccano.',
+  Ab.fotosintesi: 'A ogni nuovo giro +2 PS ovunque (si somma al rifugio).',
+};
+
+/// L'abilità che vale al posto di [key] con le posizioni visibili (la stessa se non cambia).
+String openAbilityKey(String key) => kOpenAbilitySwap[key] ?? key;
+
+/// Le abilità di una famiglia nella partita in corso (con le posizioni visibili, già sostituite e senza doppioni).
+List<AbilityDef> abilitiesInPlay(String? family) => !kOpenPositions
+    ? abilitiesOfFamily(family)
+    : [for (final k in {for (final a in abilitiesOfFamily(family)) openAbilityKey(a.key)}) abilityDef(k)!];
+
 /// Il tipo del Pokémon (uno solo: `PkmTypePrim`).
 List<String> pokemonTypes(Map<String, dynamic>? pokemon) {
   return [
@@ -275,7 +313,7 @@ List<String> pokemonTypes(Map<String, dynamic>? pokemon) {
 
 /// Riserva del Pokémon: le abilità delle famiglie dei suoi tipi (tipo doppio: entrambe).
 List<AbilityDef> abilityPool(Map<String, dynamic>? pokemon) =>
-    [for (final f in familiesOfPokemon(pokemon)) ...abilitiesOfFamily(f.key)];
+    {for (final f in familiesOfPokemon(pokemon)) ...abilitiesInPlay(f.key)}.toList();
 
 /// Abilità delle catture tenute al massimo (pilot-2.md 2): non contano nel kit. Una sola (27 dicembre 2026): a ogni
 /// cattura il giocatore sceglie se tenere la nuova (lasciando quella che aveva) o scartarla.
@@ -285,10 +323,10 @@ const int kMaxCatchAbilities = 1;
 /// (`companionAbility`) conta come abilità di una cattura.
 List<String> kitAbilities(Map<String, dynamic>? pokemon) {
   final comp = '${pokemon?['companionAbility'] ?? ''}';
-  return [
+  return {
     for (final k in (pokemon?['abilities'] as List? ?? const []))
       if (abilityDef(currentAbilityKey('$k')) != null && '$k' != comp) currentAbilityKey('$k'),
-  ];
+  }.toList();
 }
 
 /// Abilità delle catture (campo `catchAbilities`, più quella del vecchio compagno), al massimo [kMaxCatchAbilities].
@@ -310,13 +348,17 @@ List<String> unlockedAbilities(Map<String, dynamic>? pokemon) =>
 /// (null = le hai già tutte).
 String? catchAbilityFor(Map<String, dynamic>? pokemon, String? family, {Random? rnd}) {
   final have = unlockedAbilities(pokemon);
-  final can = [for (final a in abilitiesOfFamily(family)) if (a.active && !have.contains(a.key)) a.key];
+  final can = [for (final a in abilitiesInPlay(family)) if (a.active && !have.contains(a.key)) a.key];
   if (can.isEmpty) return null;
   return can[(rnd ?? Random()).nextInt(can.length)];
 }
 
-/// Forgia è uscita con il crafting (pilot-2.md 4.2): chi l'aveva ha Rinforzo.
-String currentAbilityKey(String key) => key == Ab.forgia ? Ab.rinforzo : key;
+/// Forgia è uscita con il crafting (pilot-2.md 4.2): chi l'aveva ha Rinforzo. Con le posizioni visibili vale la
+/// sostituzione di [kOpenAbilitySwap].
+String currentAbilityKey(String key) {
+  final k = key == Ab.forgia ? Ab.rinforzo : key;
+  return kOpenPositions ? openAbilityKey(k) : k;
+}
 
 bool hasAbility(Map<String, dynamic>? pokemon, String key) => unlockedAbilities(pokemon).contains(key);
 

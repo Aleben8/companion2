@@ -8,6 +8,9 @@ library;
 
 import 'dart:math';
 
+import 'levels.dart';
+import 'rivals.dart' show kSoloExcludedTitles;
+
 class TitleGroup {
   static const lotta = 'lotta', esplorazione = 'esplorazione', astuzia = 'astuzia';
   static String label(String g) => switch (g) { lotta => 'Lotta', esplorazione => 'Esplorazione', _ => 'Astuzia' };
@@ -182,13 +185,19 @@ TitleProgress titleProgress(String key, Map<String, dynamic>? user,
   return TitleProgress(d, 0, false, '');
 }
 
+/// I titoli fuori gioco: in solitario quelli che servono altri giocatori, con le posizioni visibili (livello Avanzato)
+/// Fantasma.
+Set<String> excludedTitles(GameLevel level, {bool solo = false}) =>
+    {if (solo) ...kSoloExcludedTitles, if (level.openPositions) TitleKey.fantasma};
+
 /// Assegna 2 titoli a testa: di gruppi diversi, al massimo uno difficile; fino a 5 giocatori tutti diversi, da 6 in su
 /// ogni titolo al massimo a 2 giocatori. Restituisce uid → [titolo, titolo].
 /// [exclude]: titoli fuori gioco (in solitario: quelli che servono altri giocatori, vedi `kSoloExcludedTitles`).
 Map<String, List<String>> assignTitles(List<String> uids, {Random? rnd, Set<String> exclude = const {}}) {
   final r = rnd ?? Random();
   final pool = [for (final t in kTitles) if (!exclude.contains(t.key)) t];
-  final cap = uids.length <= 5 ? 1 : 2;
+  // in Avanzato (senza Fantasma) i titoli sono 9: tutti diversi fino a 4 giocatori, da 5 qualcuno si ripete
+  final cap = uids.length <= 5 && uids.length * 2 <= pool.length ? 1 : 2;
   for (var attempt = 0; attempt < 500; attempt++) {
     final used = <String, int>{};
     final out = <String, List<String>>{};

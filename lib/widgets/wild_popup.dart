@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../gyms.dart' show kWildHp;
 import '../items.dart' show kCoinsWild;
+import '../table/levels.dart';
 import '../table/sectors.dart' show kWildDecideSeconds, kWildFleeCost;
 
 /// Quando scade il tempo per scegliere davanti al selvatico: lo aggiorna GamePopupsWatcher (appena il server scrive
@@ -108,7 +109,9 @@ class WildPopupCard extends StatelessWidget {
               Text('Hai incontrato un $name selvatico',
                   textAlign: TextAlign.center, style: spaced.copyWith(fontSize: 18)),
               const SizedBox(height: 14),
-              Text('$kWildHp PS · Scappare costa $kWildFleeCost ${kWildFleeCost == 1 ? 'azione' : 'azioni'}',
+              Text(kOpenPositions
+                      ? '$kWildHp PS · Fuga: d20 + Destrezza, con $kOpenFleeCd o più è gratis, sotto costa $kWildFleeCost azione'
+                      : '$kWildHp PS · Scappare costa $kWildFleeCost ${kWildFleeCost == 1 ? 'azione' : 'azioni'}',
                   textAlign: TextAlign.center, style: spaced.copyWith(fontSize: 14, fontWeight: FontWeight.w600)),
               const SizedBox(height: 2),
               Text('Catturalo con un Prisma: +$kCoinsWild monete e un’abilità della sua famiglia',

@@ -12,6 +12,7 @@ import '../services/ability_service.dart';
 import '../services/item_service.dart';
 import '../services/session.dart';
 import '../services/location_service.dart';
+import '../table/levels.dart';
 import '../table/zones.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
@@ -83,7 +84,7 @@ class _ShopBodyState extends State<_ShopBody> {
   }
 
   List<ItemDef> get _generalStock =>
-      [for (final i in kItems) if (i.buyable && (kTableMode || !i.tableOnly)) i];
+      [for (final i in kItems) if (i.buyable && itemInPlay(i.id) && (kTableMode || !i.tableOnly)) i];
 
   /// (titolo, assortimento, motivo per cui è chiuso)
   ({String title, List<ItemDef> stock, String? closed}) _shop(Map<String, dynamic>? user, Position? pos) {
@@ -170,7 +171,7 @@ class _ShopBodyState extends State<_ShopBody> {
                   const InfoChip('🤝 Sconto attivo', color: Pal.ok),
                 ],
               ]),
-              if (kTableMode && shop.closed == null)
+              if (kTableMode && !kOpenPositions && shop.closed == null)
                 Padding(
                   padding: EdgeInsets.only(top: 6),
                   child: Text('Al tavolo comprare lascia una traccia debole nel settore (non si vede cosa compri).',

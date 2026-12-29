@@ -5,6 +5,7 @@ import '../abilities.dart';
 import '../services/party_service.dart';
 import '../services/shared_stream.dart';
 import '../services/table_service.dart';
+import '../table/levels.dart';
 import '../table/sectors.dart';
 import '../table/phases.dart';
 import '../table/zones.dart';
@@ -156,7 +157,7 @@ class _HereSectorsState extends State<HereSectors> {
     List<Map<String, dynamic>> mineAt(int s) => [for (final t in myZoneTraces) if (_i(t['sector']) == s) t];
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Text(widget.only != null ? '${z.name} · la tua regione' : 'Dove puoi andare in ${z.name}', style: const TextStyle(fontWeight: FontWeight.w800)),
-      Padding(
+      if (!kOpenPositions) Padding(
         padding: const EdgeInsets.only(top: 4),
         child: myZoneTraces.isEmpty
             ? Text('Non hai lasciato tracce visibili in questa zona.', style: TextStyle(color: Pal.sub, fontSize: 12))
@@ -182,7 +183,7 @@ class _HereSectorsState extends State<HereSectors> {
       for (var s = 1; s <= z.sectors; s++)
         if (widget.only == null || widget.only == s) _row(s, notes(s), canGo(s), sel == s, cost(s), reason(s), colors, mineAt(s), round),
       if (sel != null) ...[
-        Material(
+        if (!kOpenPositions) Material(
           type: MaterialType.transparency,
           child: CheckboxListTile(
             dense: true,
@@ -194,7 +195,7 @@ class _HereSectorsState extends State<HereSectors> {
           ),
         ),
         // anteprima della traccia che lascerai entrando
-        Padding(
+        if (!kOpenPositions) Padding(
           padding: const EdgeInsets.only(bottom: 6),
           child: Row(children: [
             const Text('Entrando lascerai una traccia ', style: TextStyle(fontSize: 12)),
@@ -349,7 +350,7 @@ class MyTracesHere extends StatelessWidget {
   const MyTracesHere({super.key, required this.party, required this.me, required this.pos, required this.round});
 
   @override
-  Widget build(BuildContext context) => StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+  Widget build(BuildContext context) => kOpenPositions ? const SizedBox.shrink() : StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
         stream: shared('here:traces:$party:$me',
             () => PartyService.party(party).collection('traces').where('uid', isEqualTo: me).snapshots()),
         builder: (context, snap) {
@@ -397,7 +398,7 @@ class TraceImpact extends StatelessWidget {
   const TraceImpact(this.strength, {super.key, this.note});
 
   @override
-  Widget build(BuildContext context) => Padding(
+  Widget build(BuildContext context) => kOpenPositions ? const SizedBox.shrink() : Padding(
         padding: const EdgeInsets.only(top: 3, left: 4),
         child: Row(children: [
           Text(strength == null ? 'Nessuna traccia' : 'Lascia una traccia ',

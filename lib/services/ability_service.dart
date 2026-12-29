@@ -8,6 +8,7 @@ import '../items.dart';
 import '../mode.dart';
 import '../progress.dart';
 import '../table/council.dart';
+import '../table/levels.dart';
 import '../table/phases.dart';
 import '../table/zones.dart';
 import 'battle_service.dart';
@@ -368,6 +369,8 @@ class AbilityService {
               .any((e) => e['zone'] == z && e['legendary'] == true && e['defeatedBy'] == null && _i(e['sector']) == s);
           if (legend) throw Exception('Nel settore del leggendario non si può barricare');
         }
+      case Ab.impulso when kOpenPositions:
+        break;
       case Ab.impulso:
       case Ab.fiuto:
         await ItemService.assertNoSwarm(party, uid, me);
@@ -405,6 +408,10 @@ class AbilityService {
         return AbilityResult('${zoneSpec(zone!).name} è rovente: per 1 giro chi entra paga +1 azione');
       case Ab.pioggia:
         await map(Ab.pioggia, wholeZone: true);
+        if (kOpenPositions) {
+          final r = await _heal(uid, energy: kOpenRainEnergy);
+          return AbilityResult('Piove su ${zoneSpec(zone!).name}: +${r.energy} energie; per 1 giro niente bonus Fuoco degli eventi');
+        }
         var n = 0;
         for (final d in (await PartyService.party(party).collection('traces').where('zone', isEqualTo: zone).get()).docs) {
           if (_i(d.data()['strength'], 1) > 1 || d.data()['minRounds'] != null) {
@@ -422,14 +429,17 @@ class AbilityService {
         return AbilityResult('Sintesi: +${r.hp} PS, +${r.energy} energie');
       case Ab.rovi:
         await map(Ab.rovi);
-        return AbilityResult('Rovi in $place per 2 giri: chi entra perde $kBrambleDamage PS e lascia una traccia evidente');
+        return AbilityResult('Rovi in $place per 2 giri: chi entra perde $kBrambleDamage PS${kOpenPositions ? '' : ' e lascia una traccia evidente'}');
+      case Ab.impulso when kOpenPositions:
+        await ItemService.userRef(uid).set({'moveDiscount': 1}, SetOptions(merge: true));
+        return const AbilityResult('Impulso: il tuo prossimo spostamento costa 1 azione in meno');
       case Ab.impulso:
         final found = await ItemService.radarScan(uid, party, null, zoneOnly: true, consume: false);
         return AbilityResult('Impulso su ${zoneSpec(zone!).name}',
             lines: found.isEmpty ? ['Nessuno nella tua zona.'] : [for (final c in found) '${c.name}: ${c.place ?? 'qui vicino'}']);
       case Ab.gelata:
         await map(Ab.gelata);
-        return AbilityResult('$place è ghiacciato per 2 giri: chi entra paga +1 azione e tu lo saprai');
+        return AbilityResult('$place è ghiacciato per 2 giri: chi entra paga +1 azione${kOpenPositions ? '' : ' e tu lo saprai'}');
       case Ab.ibernazione:
         await addEffect(party, kind: Ab.ibernazione, owner: uid, rounds: def.duration);
         final r = await _heal(uid, hp: kHibernateHp);
@@ -678,11 +688,11 @@ class AbilityService {
     if (effectsAt(fx, Ab.rovi, zone, sector: sector, notOwner: uid).isNotEmpty && !ItemService.isActive(user?['koUntil'])) {
       final ref = await pokemonRef(uid, user);
       if (ref != null && await shieldSaves(uid, user)) {
-        msgs.add('🛡️ Scudo magico: i Rovi non ti graffiano (ma lasci una traccia evidente).');
+        msgs.add('🛡️ Scudo magico: i Rovi non ti graffiano${kOpenPositions ? '' : ' (ma lasci una traccia evidente)'}.');
       } else if (ref != null) {
         final hp = BattleService.startHp((await ref.get()).data() ?? const {});
         await ref.set({'currentHp': max(1, hp - kBrambleDamage)}, SetOptions(merge: true));
-        msgs.add('Rovi! Il tuo Pokémon perde $kBrambleDamage PS e lasci una traccia evidente.');
+        msgs.add('Rovi! Il tuo Pokémon perde $kBrambleDamage PS${kOpenPositions ? '' : ' e lasci una traccia evidente'}.');
       }
     }
     for (final e in effectsAt(fx, Ab.escaTossica, zone, sector: sector, notOwner: uid)) {
@@ -704,7 +714,7 @@ class AbilityService {
       msgs.add('Esca tossica! Il tuo Pokémon è avvelenato.');
       break;
     }
-    for (final e in effectsAt(fx, Ab.gelata, zone, sector: sector, notOwner: uid)) {
+    for (final e in kOpenPositions ? const <Map<String, dynamic>>[] : effectsAt(fx, Ab.gelata, zone, sector: sector, notOwner: uid)) {
       await notice(party, ['${e['owner']}'], '❄️ $uid è entrato nel tuo settore ghiacciato ($where)');
     }
     for (final e in effectsAt(fx, Ab.imboscata, zone, sector: sector, notOwner: uid)) {
@@ -784,6 +794,19 @@ class AbilityService {
     return mods;
   }
 
+  // ------------------------------------------------------------- posizioni visibili
+
+  /// Chi ha un'abilità iniziale che con le posizioni visibili viene sostituita (i nomi, da mostrare prima dell'avvio).
+  static Future<List<({String uid, String from, String to})>> openSwaps(String party) async {
+    final out = <({String uid, String from, String to})>[];
+    for (final p in (await PartyService.players(party).get()).docs) {
+      final start = (await (await pokemonRef(p.id))?.get())?.data()?['startAbility'];
+      final to = kOpenAbilitySwap[start];
+      if (to != null) out.add((uid: p.id, from: abilityDef('$start')!.name, to: abilityDef(to)!.name));
+    }
+    return out;
+  }
+
   // ------------------------------------------------------------- sfide tra giocatori
 
   /// Sfida e Imboscata: niente rifugi, Cristallo di fumo, Ibernazione o giocatori non disponibili.
@@ -791,6 +814,9 @@ class AbilityService {
     await ItemService.assertCanFight(uid, opponentUid: target);
     await TableService.assertNotInRefuge(uid);
     await TableService.assertNotInRefuge(target, me: false);
+    if (kOpenPositions && ItemService.isActive((await ItemService.userRef(target).get()).data()?['pvpRestUntil'])) {
+      throw Exception('$target ha appena perso: non può essere sfidato fino alla fine della prossima fase');
+    }
     final fx = await activeEffects(party);
     if (personal(fx, Ab.ibernazione, uid)) throw Exception('Sei in Ibernazione: non puoi sfidare');
     if (personal(fx, Ab.ibernazione, target)) throw Exception('$target è in Ibernazione: non può essere sfidato');

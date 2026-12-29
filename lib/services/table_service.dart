@@ -12,12 +12,14 @@ import '../families.dart';
 import '../table/council.dart';
 import '../table/events.dart';
 import '../table/hexmap.dart';
+import '../table/levels.dart';
 import '../table/phases.dart';
 import '../table/rivals.dart';
 import '../table/sectors.dart';
 import '../table/signs.dart';
 import '../table/type_chart.dart';
 import '../table/titles.dart';
+import '../table/tournament.dart';
 import '../table/victory.dart';
 import '../table/votes.dart';
 import '../gyms.dart';
@@ -36,6 +38,7 @@ import 'rival_service.dart';
 import 'shared_stream.dart';
 import 'search_service.dart';
 import 'title_service.dart';
+import 'tournament_service.dart';
 
 /// Esito di [TableService.routeTo].
 enum MoveRoute { direct, passage, ticket }
@@ -112,6 +115,7 @@ class TableService {
   /// [actionsPerPlayer]: al tavolo senza turni, quante azioni ha ogni giocatore in una fase del giorno.
   /// [winWays]: vie della vittoria in gioco (null = tutte); [winBadges] / [winCatches]: medaglie e catture che servono
   /// (null = la proposta: zone in gioco − 2, al massimo 4; vedi lib/table/victory.dart).
+  /// [level]: il livello di gioco al tavolo (lib/table/levels.dart); decide obiettivi e posizioni visibili.
   static Future<void> startGame(String party,
       {bool manualEvents = false,
       List<String>? biomes,
@@ -119,8 +123,10 @@ class TableService {
       List<String>? winWays,
       int? winBadges,
       int? winCatches,
-      int? gameDays}) async {
+      int? gameDays,
+      GameLevel level = GameLevel.completo}) async {
     final live = !kTableMode;
+    final open = !live && level.openPositions; // posizioni visibili a tutti
     final players = await PartyService.players(party).get();
     // al tavolo si può giocare da soli: partita in solitario con i rivali NPC (lib/table/rivals.dart)
     final solo = !live && players.docs.length == 1;
@@ -200,8 +206,10 @@ class TableService {
         PartyService.party(party),
         {'gameOver': FieldValue.delete(), 'councilOpen': FieldValue.delete(), 'councilDecided': FieldValue.delete()},
         SetOptions(merge: true));
+    batch.delete(TournamentService.ref(party)); // una partita nuova cancella il Torneo
     batch.set(stateRef(party), {
       'started': true,
+      'gameType': kGameAdventure,
       'round': 1,
       // fasi del giorno (tavolo senza turni): azioni del gruppo, azioni per fase, chi ha agito per ultimo
       'actions': 0,
@@ -220,7 +228,9 @@ class TableService {
       'winCatches': winCatches ?? suggestedWinThreshold(inPlay?.length ?? kZones.length),
       // titoli segreti (pilot-2.md): al tavolo sostituiscono le vie della vittoria; la durata è indicativa
       // (la partita la chiude il Master con "Fine partita")
+      // (nel livello Base non se ne assegnano: contano le medaglie)
       'titleMode': !live,
+      if (!live) 'level': level.name,
       'solo': solo,
       'rivals': rivals,
       'gameDays': live ? null : (gameDays ?? kDefaultGameDays),
@@ -239,12 +249,12 @@ class TableService {
       if (sectors != null) 'sectors': TableLayout.encode(sectors),
       if (hex != null) 'hexMap': hex.toJson(),
     });
-    if (!live) TitleService.assign(batch, party, order, rivals: rivals);
+    if (!live) TitleService.assign(batch, party, order, rivals: rivals, level: level);
     if (!live) await NoiseService.clear(batch, party); // rumori delle lotte della partita prima
     for (final uid in order) {
       // borsa: come un personaggio appena creato (la dotazione di partenza, Prisma compresi). mergeFields sostituisce
       // tutta la mappa: con merge semplice gli strumenti della partita prima resterebbero
-      batch.set(ItemService.userRef(uid), {'inventory': ItemService.startingInventory()}, SetOptions(mergeFields: ['inventory']));
+      batch.set(ItemService.userRef(uid), {'inventory': ItemService.startingInventory(open: open)}, SetOptions(mergeFields: ['inventory']));
       batch.set(
         ItemService.userRef(uid),
         {
@@ -290,6 +300,7 @@ class TableService {
           'forcedBattle': FieldValue.delete(),
           'duelRequest': FieldValue.delete(),
           'ambush': FieldValue.delete(),
+          'pvpRestUntil': FieldValue.delete(), // posizioni visibili: la pausa dopo una sconfitta
           // contatori dei titoli
           ...TitleService.resetUserFields(),
         },
@@ -322,12 +333,19 @@ class TableService {
     }
     if (!manualEvents) {
       // con i titoli il leggendario compare almeno 2 volte (Cacciatore di leggende)
-      for (final e in _schedule(legendaries: live ? 1 : kTitleLegendaries)) {
+      for (final e in _schedule(legendaries: live || level == GameLevel.base ? 1 : kTitleLegendaries)) {
         batch.set(eventsCol(party).doc(), e);
       }
     }
     await batch.commit();
     TableClock.round = 1;
+    TableClock.state = (await stateRef(party).get()).data(); // il livello vale da subito
+    if (open) {
+      for (final s in await AbilityService.openSwaps(party)) {
+        await AbilityService.notice(party, [s.uid],
+            '✨ Le posizioni sono visibili: in questa partita la tua abilità ${s.from} diventa ${s.to}');
+      }
+    }
     if (!live) await GazetteService.publish(party, 1); // la prima Gazzetta, all'alba del primo giorno
   }
 
@@ -420,6 +438,7 @@ class TableService {
   static Future<Map<String, dynamic>?> loadLayout(String party) async {
     final st = (await stateRef(party).get()).data();
     final p = (await PartyService.party(party).get()).data();
+    TableClock.state = st; // livello e posizioni visibili (levels.dart)
     TableLayout.sectors = sectorsOf(st, p);
     TableLayout.biomes = st?['started'] == true ? biomesOf(st) : null;
     TableLayout.hexMap = st?['started'] == true ? hexMapOf(st) : null;
@@ -729,7 +748,7 @@ class TableService {
     }
     if (!manual) {
       // con i titoli il leggendario deve comparire almeno kTitleLegendaries volte in tutta la partita
-      final legends = TitleService.active(st) ? max(0, kTitleLegendaries - legendKept) : 1;
+      final legends = TitleService.active(st) && !isBase(st) ? max(0, kTitleLegendaries - legendKept) : 1;
       for (final e in _schedule(base: round, legendaries: legends)) {
         batch.set(eventsCol(party).doc(), e);
       }
@@ -888,9 +907,22 @@ class TableService {
     if (councilIs(st, Council.tregua, zone: '${pos['zone']}')) {
       throw Exception('Oggi a ${zoneSpec('${pos['zone']}').name} c’è la tregua del Consiglio: niente sfide tra giocatori');
     }
-    await _spend(party, uid, kRegionChallengeCost, kind: ActKind.challenge);
     final region = zoneSpec('${pos['zone']}').name;
     final t = (await ItemService.userRef(target).get()).data();
+    if (openPositions(st)) {
+      // si vede dov'è: l'azione si paga solo se la sfida parte
+      if ((t?['pos'] as Map?)?['zone'] != pos['zone']) throw Exception('$target non è più in $region');
+      final no = await _challengeBlock(party, st, uid, target, t);
+      if (no != null) throw Exception('$target: $no');
+    }
+    await _spend(party, uid, kRegionChallengeCost, kind: ActKind.challenge);
+    if (openPositions(st)) {
+      await ItemService.userRef(target).set({
+        'duelRequest': {'from': uid, 'zone': pos['zone'], 'round': _i(st?['round'])}
+      }, SetOptions(merge: true));
+      await AbilityService.notice(party, [target], '⚔️ $uid ti sfida: accetta o evitala');
+      return 'Sfida inviata a $target: aspetta la sua risposta.';
+    }
     final tpos = t?['pos'] as Map?;
     if (ItemService.isActive(t?['repellentUntil']) || tpos?['zone'] != pos['zone']) {
       return 'Hai cercato $target in $region, ma non l’hai trovato.';
@@ -907,6 +939,38 @@ class TableService {
     }, SetOptions(merge: true));
     await AbilityService.notice(party, [target], '⚔️ $uid è nella tua regione e ti sfida: accetta o evitala');
     return 'Hai trovato $target in $region: la sfida è inviata, aspetta la sua risposta.';
+  }
+
+  /// Posizioni visibili: perché [target] (con i dati [t]) non si può sfidare adesso (null = si può).
+  static Future<String?> _challengeBlock(
+      String party, Map<String, dynamic>? st, String uid, String target, Map<String, dynamic>? t) async {
+    final pos = t?['pos'] as Map?;
+    if (pos != null && TableLayout.typeOf('${pos['zone']}', _i(pos['sector'])) == SectorType.rifugio) return 'è al rifugio';
+    if (ItemService.isActive(t?['repellentUntil'])) return 'è protetto dal Cristallo di fumo';
+    if (ItemService.isActive(t?['pvpRestUntil'])) return 'ha appena perso: riposa fino alla fine della prossima fase';
+    if ((st?['fighting'] as Map?)?[target] != null) return 'sta già lottando';
+    if (t?['duelRequest'] is Map) return 'ha già una sfida in sospeso';
+    if (t?['wildEncounter'] is Map) return 'è alle prese con un selvatico';
+    try {
+      await AbilityService.assertCanChallenge(party, uid, target);
+      return null;
+    } catch (e) {
+      return '$e'.replaceFirst('Exception: ', '');
+    }
+  }
+
+  /// Posizioni visibili: gli altri giocatori nella regione di [uid], con il motivo se adesso non si possono sfidare.
+  static Future<List<({String uid, String? why})>> challengeables(String party, String uid) async {
+    final st = await loadLayout(party);
+    final zone = ((await ItemService.userRef(uid).get()).data()?['pos'] as Map?)?['zone'];
+    final out = <({String uid, String? why})>[];
+    for (final p in (await PartyService.players(party).get()).docs) {
+      if (p.id == uid || zone == null) continue;
+      final t = (await ItemService.userRef(p.id).get()).data();
+      if ((t?['pos'] as Map?)?['zone'] != zone) continue;
+      out.add((uid: p.id, why: await _challengeBlock(party, st, uid, p.id, t)));
+    }
+    return out;
   }
 
   /// Risposta alla sfida nella regione. [accept]: la lotta parte subito, da Lontano (restituisce l'id della lotta);
@@ -955,6 +1019,7 @@ class TableService {
 
   /// L'appello: la regione di ogni giocatore (Appello della Gilda dal vivo, Appello generale del Consiglio al tavolo).
   static Future<void> councilRollCall(String party, int round) async {
+    if (kOpenPositions) return; // posizioni visibili: l'appello non serve
     final regions = <String, String>{};
     for (final p in (await PartyService.players(party).get()).docs) {
       final u = (await ItemService.userRef(p.id).get()).data();
@@ -1109,6 +1174,8 @@ class TableService {
       'priority': FieldValue.delete(),
       // fermo fino alla fine di questa fase, o della prossima se in questa non hai più azioni
       if (!tenacity) 'koUntil': left > 0 ? round : round + 1,
+      // posizioni visibili: chi perde contro un giocatore non si può sfidare fino alla fine della prossima fase
+      if (pvp && openPositions(s)) 'pvpRestUntil': round + kOpenRestPhases,
     }, SetOptions(merge: true));
     if (!tenacity) await loseActions(party, uid, left > 0 ? left : actionsPerPlayer(s));
     final where = to.sector == null ? '' : ' nel rifugio (${zoneSpec(to.zone).name}, settore ${to.sector})';
@@ -1504,7 +1571,7 @@ class TableService {
         ? (TableLayout.isGuild(zone, sector) ? 0.0 : (kWildChanceBySector[type] ?? 0))
         : (type == SectorType.selvaggio ? kWildEncounterChance : 0.0);
     final wildRoll = wildChance > 0 && _rnd.nextDouble() < wildChance;
-    final hereOthers = wildRoll ? await _playersIn(party, uid, zone, sector) : const <String>[];
+    final hereOthers = wildRoll && !openPositions(stNow) ? await _playersIn(party, uid, zone, sector) : const <String>[];
     var distracted = false;
     // Correnti ascensionali: il primo ingresso in una zona a ogni giro non lascia traccia
     final updraft = zone != from && mob.passives.contains(Ab.correnti) && _i(me?['updraftRound'], -1) != TableClock.round;
@@ -1551,7 +1618,8 @@ class TableService {
     msgs.addAll(await AbilityService.onEnter(party: party, uid: uid, fromZone: from, zone: zone, sector: sector));
     if (msgs.isEmpty && wildRoll) {
       final name = await _startWildEncounter(uid, zone, sector);
-      msgs.add('Un $name selvatico ti sbarra la strada! Affrontalo o fuggi (costa $kWildFleeCost azione).');
+      msgs.add('Un $name selvatico ti sbarra la strada! '
+          '${kOpenPositions ? 'Affrontalo o prova a fuggire.' : 'Affrontalo o fuggi (costa $kWildFleeCost azione).'}');
       if (distracted) {
         // Distrazione: chi è nel settore si nasconde gratis; chi entra lo scopre a incontro finito
         await ItemService.userRef(uid).set({'trainerSeen': {'zone': zone, 'sector': sector}}, SetOptions(merge: true));
@@ -1590,7 +1658,7 @@ class TableService {
   static Future<Map<String, dynamic>?> sectorSign(String party, String uid, String zone, int sector,
       {int? perception}) async {
     final uref = ItemService.userRef(uid);
-    if (!kTableMode) return null;
+    if (!kTableMode || kOpenPositions) return null;
     final me = (await uref.get()).data();
     final traces = [
       for (final d in (await PartyService.party(party).collection('traces').where('zone', isEqualTo: zone).get()).docs)
@@ -1664,6 +1732,7 @@ class TableService {
   /// (`Users/{uid}.spotted`) finché non elude (1 azione o un Cristallo di fumo) e chi è nel settore riceve
   /// subito l'avviso. Se riesce non succede niente (e non sa se c'era qualcuno).
   static Future<bool> _checkSpotted(String party, String uid, String zone, int sector) async {
+    if (kOpenPositions) return false; // posizioni visibili: niente furtività
     final others = <String>[];
     var bestSpDef = 0;
     for (final p in (await PartyService.players(party).get()).docs) {
@@ -1872,11 +1941,14 @@ class TableService {
   static Future<void> sendLocals(String party, String uid,
       {required bool success, bool great = false, Map<String, int>? roll}) async {
     final check = await localsCheck(party, uid);
+    final open = kOpenPositions; // i locali non parlano di chi passa o lotta: notizie sugli eventi e qualche moneta
     final lines = [
-      ...await _localsFight(party, uid, check.zone, success: success, great: great),
+      if (!open) ...await _localsFight(party, uid, check.zone, success: success, great: great),
       if (success) ...await _localsLines(party, uid),
+      if (success && open) 'Ti danno $kOpenLocalsCoins monete per il disturbo',
     ];
     await ItemService.userRef(uid).set({
+      if (success && open) 'coins': FieldValue.increment(kOpenLocalsCoins),
       // al giocatore si parla di zone, non di settori numerati
       'localsInfo': {
         'place': zoneSpec(check.zone).name,
@@ -2539,7 +2611,7 @@ class TableService {
     final zoneName = zoneSpec(zone).name;
     final lines = <String>[];
     final round = TableClock.round;
-    final traces = (await PartyService.party(party).collection('traces').get()).docs.map((d) => d.data()).where((t) =>
+    final traces = kOpenPositions ? const <Map<String, dynamic>>[] : (await PartyService.party(party).collection('traces').get()).docs.map((d) => d.data()).where((t) =>
         t['old'] != true && t['uid'] != uid && t['zone'] == zone && _i(t['round']) >= round - kLocalsRounds);
     for (final t in traces) {
       final s = _i(t['strength'], kTraceBaseStrength);
@@ -2555,7 +2627,7 @@ class TableService {
       lines.add('${t['uid']} è $what $where '
           '(${roundRef(t['round'])}, traccia ${traceStrengthLabel(s)})');
     }
-    if (traces.isEmpty) {
+    if (traces.isEmpty && !kOpenPositions) {
       lines.add(kTableTurns
           ? 'Negli ultimi $kLocalsRounds giri non è passato nessuno per $zoneName'
           : 'Nelle ultime $kLocalsRounds fasi del giorno non è passato nessuno per $zoneName');
@@ -2567,6 +2639,7 @@ class TableService {
       if (start >= kManualStart || start - round > kWeatherLookahead + 1) continue;
       lines.add('Si dice che presto in $zoneName ci sarà: ${e['name']}');
     }
+    if (lines.isEmpty) lines.add('Nessun evento in arrivo a $zoneName');
     return lines;
   }
 
@@ -2623,24 +2696,42 @@ class TableService {
   }
 
   /// Fuga dall'incontro selvatico: costa [kWildFleeCost] azione (se non ne hai, la perdi al prossimo turno).
-  static Future<void> fleeWild(String party, String uid) async {
-    await _fleeWild(party, uid);
+  /// Con le posizioni visibili si tira d20 + Destrezza: da [kOpenFleeCd] in su la fuga è gratis. Restituisce il tiro da
+  /// mostrare (null = niente da dire).
+  static Future<String?> fleeWild(String party, String uid) async {
+    final msg = await _fleeWild(party, uid);
     await trainerSeenNotice(party, uid);
+    return msg;
   }
 
-  static Future<void> _fleeWild(String party, String uid) async {
+  static Future<String?> _fleeWild(String party, String uid) async {
     final uref = ItemService.userRef(uid);
     final u = (await uref.get()).data();
     if (u?['wildEncounter'] is! Map) throw Exception('Non c’è nessun Pokémon selvatico');
     if ((await AbilityService.passives(uid, u)).contains(Ab.nido)) {
       // Nido: dagli incontri selvatici fuggi senza costo
       await uref.set({'wildEncounter': FieldValue.delete()}, SetOptions(merge: true));
-      return;
+      return null;
+    }
+    if (kOpenPositions) {
+      final dex = dexterityBonus(_i((await _stats(uid))?['Vel']));
+      final roll = _rnd.nextInt(20) + 1;
+      final free = fleeIsFree(roll, dex);
+      // l'incontro si chiude in transazione: due tocchi insieme non pagano due volte
+      final mine = await _db.runTransaction<bool>((tx) async {
+        if ((await tx.get(uref)).data()?['wildEncounter'] is! Map) return false;
+        tx.set(uref, {'wildEncounter': FieldValue.delete()}, SetOptions(merge: true));
+        return true;
+      });
+      if (!mine) return null;
+      if (!free) await _spend(party, uid, kWildFleeCost, kind: ActKind.forced);
+      return '🎲 $roll ${dex < 0 ? '−' : '+'} ${dex.abs()} Destrezza = ${roll + dex}: '
+          '${free ? 'fuggi senza costo' : 'fuggi, ma ti costa $kWildFleeCost azione'}';
     }
     if (!kTableTurns) {
       await _spend(party, uid, kWildFleeCost, kind: ActKind.forced);
       await uref.set({'wildEncounter': FieldValue.delete()}, SetOptions(merge: true));
-      return;
+      return null;
     }
     final st = (await stateRef(party).get()).data();
     final mine = st?['order'] is List && List<String>.from(st!['order'] as List)[_i(st['idx'])] == uid;
@@ -2651,6 +2742,7 @@ class TableService {
       await uref.set({'wildEncounter': FieldValue.delete(), 'actionPenalty': FieldValue.increment(kWildFleeCost)},
           SetOptions(merge: true));
     }
+    return null;
   }
 
   /// Affronta il Pokémon selvatico: battaglia contro un NPC, come con i capipalestra.
@@ -2859,7 +2951,10 @@ class TableService {
       if (!kTableMode) LiveService.assertNotBusy(u);
       final claimed = List<String>.from(e['claimedBy'] as List? ?? []);
       if (claimed.contains(uid)) throw Exception('Hai già preso il tuo strumento');
-      final pool = def.claimPool ?? ItemService.dropKeys();
+      final pool = [
+        for (final k in def.claimPool ?? ItemService.dropKeys())
+          if (itemIdOf(k) case final id? when itemInPlay(id)) k,
+      ];
       final id = pool[_rnd.nextInt(pool.length)];
       final inv = ItemService.readInventory(u);
       if (!ItemService.addItem(inv, id, 1, limit)) throw Exception('Borsa piena ($limit oggetti): fai posto e riprova');

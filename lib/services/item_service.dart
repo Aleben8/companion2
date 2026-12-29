@@ -10,6 +10,7 @@ import '../geo.dart';
 import '../items.dart';
 import '../mode.dart';
 import '../table/council.dart';
+import '../table/levels.dart';
 import '../table/phases.dart';
 import '../table/sectors.dart';
 import '../table/zones.dart';
@@ -70,8 +71,11 @@ class ItemService {
 
   // ---------------------------------------------------------- inventario
 
-  static Map<String, int> startingInventory() =>
-      {for (final e in kStartingInventory.entries) e.key.name: e.value};
+  /// La dotazione di partenza ([open]: con le posizioni visibili, senza gli strumenti spenti).
+  static Map<String, int> startingInventory({bool? open}) => {
+        for (final e in kStartingInventory.entries)
+          e.key.name: (open ?? kOpenPositions) && kOpenItemsOff.contains(e.key) ? 0 : e.value,
+      };
 
   /// Legge l'inventario; se manca vale la dotazione iniziale.
   static Map<String, int> readInventory(Map<String, dynamic>? user) {
@@ -89,6 +93,12 @@ class ItemService {
     // strumenti tolti dal gioco: restano a 0 (stesso motivo della Fune: le scritture sono "merge")
     for (final k in kRemovedItems) {
       if (inv.containsKey(k)) inv[k] = 0;
+    }
+    // posizioni visibili: gli strumenti spenti non ci sono
+    if (kOpenPositions) {
+      for (final id in kOpenItemsOff) {
+        if (inv.containsKey(id.name)) inv[id.name] = 0;
+      }
     }
     final ropes = inv[ItemId.fune.name] ?? 0;
     inv[ItemId.fune.name] = 0;
@@ -408,7 +418,7 @@ class ItemService {
   /// Strumento casuale per i premi (peso = rarità). Dal vivo esclude quelli solo da tavolo.
   static ItemId randomDrop({Random? rnd}) {
     final r = rnd ?? Random();
-    final pool = kItems.where((i) => i.random && (kTableMode || !i.tableOnly)).toList();
+    final pool = kItems.where((i) => i.random && itemInPlay(i.id) && (kTableMode || !i.tableOnly)).toList();
     final total = pool.fold<int>(0, (a, i) => a + i.rarity);
     var pick = r.nextInt(total);
     for (final i in pool) {
@@ -420,7 +430,7 @@ class ItemService {
 
   /// Nomi (chiavi) degli strumenti che i premi possono dare.
   static List<String> dropKeys() =>
-      [for (final i in kItems) if (i.random && (kTableMode || !i.tableOnly)) i.key];
+      [for (final i in kItems) if (i.random && itemInPlay(i.id) && (kTableMode || !i.tableOnly)) i.key];
 
   /// Posti della borsa di [uid] (Lega: +2).
   static Future<int> bagLimit(String uid, [Map<String, dynamic>? user]) async =>
@@ -519,7 +529,7 @@ class ItemService {
       final u = (await tx.get(ref)).data() ?? {};
       if (!kTableMode) LiveService.assertNotBusy(u);
       final def = itemDef(id);
-      if (!def.buyable) throw Exception('${def.name} non si compra');
+      if (!def.buyable || !itemInPlay(id)) throw Exception('${def.name} non si compra');
       final coins = coinsOf(u);
       final inv = readInventory(u);
       if (tradeIn != null) {
@@ -643,6 +653,7 @@ class ItemService {
   /// Registra una traccia (movimento o ricerca) leggibile con la Lente di ricerca. La Piuma del silenzio non ne lascia.
   /// Svanire: niente tracce per 2 giri. [force]: la traccia resta comunque (Rovi).
   static Future<void> addTrace(String party, String uid, Map<String, dynamic> data, {bool force = false}) async {
+    if (kOpenPositions) return; // posizioni visibili: niente tracce
     final u = (await userRef(uid).get()).data();
     if (!force && isActive(u?['stealthUntil'])) return;
     if (!force && await AbilityService.hasPersonal(party, Ab.svanire, uid)) return;

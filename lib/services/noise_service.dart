@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../table/hexmap.dart';
+import '../table/levels.dart';
 import '../table/noise.dart';
 import 'item_service.dart';
 import 'party_service.dart';
@@ -30,6 +31,7 @@ class NoiseService {
     final party = battle['party'] as String? ?? await PartyService.actualParty(fighters.first);
     if (party == null) return;
     final st = await TableService.loadLayout(party);
+    if (openPositions(st)) return; // posizioni visibili: le lotte si vedono sulla mappa
     final map = TableService.hexMapOf(st);
     if (map == null) return; // partite iniziate prima della mappa a esagoni
     final pos = (await ItemService.userRef(fighters.first).get()).data()?['pos'] as Map?;
