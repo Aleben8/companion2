@@ -8,7 +8,6 @@ import '../table/signs.dart';
 import '../table/votes.dart';
 import '../table/type_chart.dart';
 import '../mode.dart';
-import '../services/clue_service.dart';
 import '../table/council.dart';
 import '../table/gazette.dart' show kGazetteFullPrice;
 import '../table/phases.dart';
@@ -125,18 +124,6 @@ class _Section extends StatelessWidget {
 
 final List<(String, List<String>)> _sections = [
   (
-    'Lo scopo: il Babbo Natale segreto',
-    [
-      'Prima di iniziare ognuno sceglie a chi nascondere 3 indizi e li nasconde sulla mappa: diventa il suo Babbo Natale '
-          'segreto. Chi nasconde i tuoi indizi resta segreto fino alla fine.',
-      'I tuoi indizi hanno il simbolo del tuo Babbo Natale (▲1, ▲2, ▲3) e formano una catena: ognuno aiuta a trovare il '
-          'successivo. Al tavolo ti dicono anche il tipo di settore del prossimo.',
-      'Trovare i tuoi 3 indizi è il titolo Cacciatore di tesori (vedi "I titoli segreti"). A fine partita scopri chi '
-          'era il tuo Babbo Natale.',
-      'Quanti indizi ha in mano ognuno è pubblico ("Marco · 2/3"): puoi rallentare chi è vicino a vincere.',
-    ],
-  ),
-  (
     'I titoli segreti: come si vince',
     [
       'A inizio partita ognuno riceve 2 titoli segreti di gruppi diversi e la missione "Trova e sconfiggi". Vince chi '
@@ -147,7 +134,8 @@ final List<(String, List<String>)> _sections = [
       'Lotta: Campione ($kTitleBadges medaglie), Duellante (batti $kTitlePvp giocatori diversi), Cacciatore di leggende '
           '(batti un leggendario: compare almeno $kTitleLegendaries volte a partita).',
       'Esplorazione: Domatore (catture di $kTitleFamilies famiglie diverse, almeno una rara: Arcano, Acciaio, Notte o '
-          'Spirito), Cacciatore di tesori (i tuoi $kTitleClues indizi), Esploratore (tutte le regioni in gioco e i locali in '
+          'Spirito), Cacciatore di tesori ($kTitleItems strumenti trovati o vinti: '
+          'non contano quelli comprati, scambiati o rubati), Esploratore (tutte le regioni in gioco e i locali in '
           'almeno $kTitleLocalsZones; conta anche se la prova fallisce).',
       'Astuzia: Magnate ($kTitleCoins monete in tasca nello stesso momento), Scommettitore ($kTitleBetNet monete vinte con '
           'le scommesse, al netto delle puntate perse), Fantasma (entra $kTitleStealth volte senza farti notare in un '
@@ -209,7 +197,7 @@ final List<(String, List<String>)> _sections = [
           'senza azioni: 1, nella fase dopo.',
       'Si perdono prima quelle rimaste nella fase, poi quelle della fase dopo; al massimo $kMaxLostPerPhase per fase, le '
           'altre si scartano.',
-      'Il Cristallo di fumo contro la Trappola (e il Fiore della rinascita dopo una sconfitta) te le restituisce.',
+      'Il Cristallo di fumo contro la Trappola te le restituisce.',
     ],
   ),
   (
@@ -232,24 +220,19 @@ final List<(String, List<String>)> _sections = [
           'giocatori.',
       'Passaggio: da qui partono e arrivano Biglietto, treno e traghetto.',
       'La Gilda, a Corteluce: si parte tutti da qui. C’è il rifornimento principale (Mercato centrale, con tutti gli '
-          'strumenti: anche Pozione di cura maggiore, Cristallo del vigore e Fiore della rinascita).',
+          'strumenti in vendita, anche la Pozione di cura maggiore).',
       'Ogni spostamento e ogni ricerca lasciano una traccia che gli altri possono trovare. Anche comprare all’emporio e '
           'parlare con i locali lasciano una traccia debole. Una lotta lascia una traccia forte quanto l’attacco più forte '
           'lanciato, che resta visibile almeno un giorno.',
     ],
   ),
   (
-    'Esplorare e cercare indizi',
+    'Esplorare e cercare',
     [
-      'Cerca indizi (1 azione): un tuo indizio lo prendi e lo leggi.',
-      'Un indizio non tuo lo vedi solo come simbolo e numero, mai il testo. Puoi lasciarlo (e hai una possibilità di '
-          'trovare uno strumento), spostarlo in un altro settore della zona (1 azione, una volta sola) o prenderlo: lo '
-          'sapranno tutti e ricevi monete e uno strumento.',
-      'Un tuo indizio preso da un altro lo recuperi con uno scambio o battendolo in lotta.',
-      'Cerca tracce (1 azione): chi è passato di qui. Le tracce vecchie, lasciate da chi ha nascosto i tuoi indizi, le vedi '
-          'solo tu.',
-      'Parla con i locali (1 azione): tiri il dado al tavolo; se superi la CD ti raccontano chi è passato, gli eventi in '
-          'arrivo e se hanno visto il simbolo dei tuoi indizi in zona. Parlano anche dell’ultima battaglia della '
+      'Cerca (1 azione): frughi nel tuo settore e a volte trovi uno strumento (più spesso negli impervi).',
+      'Cerca tracce (1 azione): chi è passato di qui.',
+      'Parla con i locali (1 azione): tiri il dado al tavolo; se superi la CD ti raccontano chi è passato e gli eventi in '
+          'arrivo. Parlano anche dell’ultima battaglia della '
           'regione: se fallisci confermano solo che c’è stata, se riesci dicono dove e quando, di 5 o più anche il tipo di '
           'uno dei Pokémon. Mai chi ha combattuto.',
       'Segni nel settore: entrando, nella scheda "La tua posizione" può comparire una frase su cosa è successo lì nell’ultimo '
@@ -260,8 +243,6 @@ final List<(String, List<String>)> _sections = [
       'Lasciare uno strumento: dalla Borsa (scheda dello strumento) lo lasci nel settore dove sei, senza spendere azioni. '
           'Chi ci cerca o scava lo trova al 50% (prima del tiro normale), o lo nota entrando con la Percezione. Tu lo '
           'riprendi dalla Borsa quando sei lì. Sparisce a "Nuova partita".',
-      'Capopalestra: dopo averlo battuto ti dice quanti dei tuoi indizi sono nascosti nella sua regione, e te lo ripete '
-          'gratis ogni volta che entri nel suo settore.',
       'Le prove (locali e azioni di settore) le approva un altro giocatore a rotazione: vede solo "Marco: serve 12 o più?".',
       'Prima del tiro racconti ad alta voce, in una frase, cosa fai (senza dire dove sei) e gli altri votano entro $kVoteSeconds '
           'secondi: ogni 👍 vale +1 al dado, ogni 👎 −1 (in tutto da −$kVoteModMax a +$kVoteModMax). Chi è in lotta non vota. '
@@ -284,8 +265,8 @@ final List<(String, List<String>)> _sections = [
           '(Trappola, Rovi, Esca tossica, Borseggio, Spavento).',
       'Destrezza: entrare in un settore senza farsi notare (in lotta non conta).',
       'Percezione: accorgersi di chi entra nel tuo settore. E, entrando in un settore, notare qualcosa senza spendere '
-          'azioni: Percezione × 2% di trovare uno strumento (prima quelli lasciati da altri), la metà di trovare un tuo '
-          'indizio nascosto lì. La Lente di ricerca dà +$kLensPerception Percezione per $kLensRounds giri.',
+          'azioni: Percezione × 2% di trovare uno strumento (prima quelli lasciati da altri). '
+          'La Lente di ricerca dà +$kLensPerception Percezione per $kLensRounds giri.',
       'Rumore delle lotte: ogni lotta fa rumore da 1 (normale) a 3 (furiosa: mossa con danno 6 o più, colpo Forte e '
           'imbloccabile o un KO; vivace con danno 4 o più o un colpo Forte). La senti senza tiri se Percezione + rumore × 2 '
           'arriva a 6 + 2 per ogni settore di distanza sulla mappa. Più superi la soglia, più capisci: la direzione, poi '
@@ -315,8 +296,9 @@ final List<(String, List<String>)> _sections = [
       'Difesa: danno dimezzato e +3 energie. Schiva: eviti i colpi che non sono imbloccabili e recuperi $kDodgeEnergy '
           'energia.',
       'Difese: la Costituzione rende più deboli i colpi fisici che ricevi, lo Scudo magico quelli magici (6 è neutro).',
-      'Effetti delle mosse (dal turno dopo, e non con un colpo Nullo): Rallentamento, per 3 turni niente Schiva; Debuff, '
-          'per 3 turni −3 a una statistica, poi torna normale. Danno nel tempo: PS persi a fine turno.',
+      'Effetti delle mosse (dal turno dopo, e non con un colpo Nullo): Rallenta (Rallentamento), per 3 turni '
+          'niente Schiva; Indebolisce (Debuff), per 3 turni −3 a una statistica, poi torna normale; Avvelena (Danno nel '
+          'tempo), PS persi a fine turno. Il dettaglio della mossa dice cosa fa e ogni quanto scatta.',
       'Distanza: in cima all’arena c’è scritto Vicino o Lontano. Le mosse magiche funzionano sempre, ma da Vicino hanno '
           '−$kDistancePenalty al dado. Le mosse fisiche da Vicino vanno normali; da Lontano sono una carica: '
           '−$kDistancePenalty al dado, e poi siete Vicini (anche se manchi il colpo).',
@@ -341,7 +323,7 @@ final List<(String, List<String>)> _sections = [
     'La Gazzetta e il Consiglio della Gilda',
     [
       'A ogni alba esce la Gazzetta di Zenitia: in alto "Dalla Gilda", una notizia utile e sempre vera, con sotto cosa '
-          'farne; in basso "Voci e curiosità", storie del mondo senza indizi. L’edizione completa ($kGazetteFullPrice '
+          'farne; in basso "Voci e curiosità", storie del mondo. L’edizione completa ($kGazetteFullPrice '
           'monete) aggiunge una seconda notizia utile, quando c’è. Si rilegge dalla spilla o dal menu del Tavolo.',
       'Dopo la Gazzetta, con almeno $kCouncilMinPlayers giocatori, si riunisce il Consiglio della Gilda: 3 proposte, una '
           'per gruppo (Aiuti, Viaggi, Sfide). Discutete ad alta voce e votate con un tocco: non costa azioni né monete e '
@@ -421,15 +403,15 @@ final List<(String, List<String>)> _sections = [
           'sfida, e resti lì una fase intera prima di poterlo affrontare.',
       'La prima vittoria dà $kCoinsGymWin monete, la medaglia e la Pergamena (cambia una mossa).',
       'Durante un evento nella sua zona il capopalestra è nel suo elemento (+$kGymEventDice al dado); con la bufera la '
-          'palestra è chiusa, e anche se il suo settore è bloccato da frana o marea. La Chiave apre la palestra '
-          'chiusa.',
+          'palestra è chiusa, e anche se il suo settore è bloccato da frana o marea. Riapre quando '
+          'finisce l’evento.',
       'Le palestre danno punti esperienza (3 la prima volta, poi 1), monete, la medaglia e la Pergamena.',
     ],
   ),
   (
     'Strumenti, monete ed emporio',
     [
-      'Si parte con $kStartingCoins monete. Si guadagnano vincendo lotte, trovando e prendendo indizi.',
+      'Si parte con $kStartingCoins monete. Si guadagnano vincendo lotte.',
       'L’emporio si apre solo in un settore cittadino: lì sotto le azioni c’è il pulsante Emporio; altrove una riga nella Borsa '
           'ti dice dov’è il più vicino (anche toccando il nome del posto in cima alla tab Tavolo). La borsa tiene 8 oggetti più metà della tua Forza.',
       'Il Cristallo di fumo fa due cose: fuori dalla lotta ti nasconde per 2 giri e nessuno ti può sfidare; in lotta, in '
@@ -454,24 +436,11 @@ final List<(String, List<String>)> _sections = [
 /// Dal vivo: niente fasi né azioni, si gioca camminando. Il tempo scorre in minuti e le azioni diventano attese.
 final List<(String, List<String>)> _liveSections = [
   (
-    'Lo scopo: il Babbo Natale segreto',
-    [
-      'Prima di iniziare ognuno sceglie a chi nascondere 3 indizi e li nasconde camminando: "Piazza qui (GPS)" nel punto in '
-          'cui si trova. Diventa il suo Babbo Natale segreto, e chi sia resta segreto fino alla fine.',
-      'I tuoi indizi hanno il simbolo del tuo Babbo Natale (▲1, ▲2, ▲3) e formano una catena: ognuno aiuta a trovare il '
-          'successivo.',
-      'Avere in mano i tuoi 3 indizi è una delle cinque vie per vincere (vedi "Le vie della vittoria"). A fine partita '
-          'scopri chi era il tuo Babbo Natale.',
-      'Quanti indizi ha in mano ognuno è pubblico ("Marco · 2/3"): puoi rallentare chi è vicino a vincere.',
-    ],
-  ),
-  (
     'Le vie della vittoria',
     [
-      'Si vince in uno di cinque modi (il Master sceglie quali sono in gioco). Puoi cambiare via durante la partita: vince '
+      'Si vince in uno di quattro modi (il Master sceglie quali sono in gioco). Puoi cambiare via durante la partita: vince '
           'chi ne completa una per primo.',
       'Cattura (Maestro Pokémon): per ora solo al tavolo (dal vivo non si incontrano selvatici).',
-      'Tesoro (Cacciatore di tesori): avere in mano i tuoi 3 indizi.',
       'Palestre (Campione): N medaglie della partita, poi batti il Campione alla Gilda (dopo una fase intera a Corteluce).',
       'Monete (Magnate): compri il Titolo alla Gilda per $kTitlePrice monete. Chi ti batte in lotta ti prende il 25% delle '
           'monete (al massimo $kPvpCoinMax), e il Borseggio può rubarne $kPickpocketCoins.',
@@ -503,7 +472,7 @@ final List<(String, List<String>)> _liveSections = [
   (
     'Le attese al posto delle azioni',
     [
-      'Cerca indizi: una volta ogni $kLiveSearchCooldownMinutes minuti.',
+      'Cerca: una volta ogni $kLiveSearchCooldownMinutes minuti.',
       'Entrare in una zona con un evento che costa di più: $kLiveEnterWaitMinutes minuto di attesa per ogni azione in più.',
       'Azioni perse (per esempio un’eruzione con te nella zona): $kLivePenaltyMinutes minuti per ognuna.',
       'Un’abilità attiva o la Pergamena: $kLiveAbilityWaitMinutes minuto di attesa.',
@@ -511,13 +480,10 @@ final List<(String, List<String>)> _liveSections = [
     ],
   ),
   (
-    'Cercare indizi',
+    'Cercare',
     [
-      'Cerca indizi (dal tab Mappa): trovi quello che c’è entro ${kClueRadiusMeters.round()} metri da te.',
-      'Un tuo indizio lo prendi e lo leggi.',
-      'Un indizio non tuo lo vedi solo come simbolo e numero, mai il testo. Puoi lasciarlo (e hai una possibilità di '
-          'trovare uno strumento) o prenderlo: lo sapranno tutti e ricevi monete e uno strumento. Dal vivo non si spostano.',
-      'Un tuo indizio preso da un altro lo recuperi con uno scambio o battendolo in lotta.',
+      'Cerca (dal tab Mappa): frughi dove ti trovi e a volte trovi uno strumento. Poi aspetti qualche minuto prima di '
+          'riprovare.',
     ],
   ),
   (
@@ -529,14 +495,15 @@ final List<(String, List<String>)> _liveSections = [
       'Difesa: danno dimezzato e +3 energie. Schiva: eviti i colpi che non sono imbloccabili e recuperi $kDodgeEnergy '
           'energia.',
       'Difese: la Costituzione rende più deboli i colpi fisici che ricevi, lo Scudo magico quelli magici (6 è neutro).',
-      'Effetti delle mosse (dal turno dopo, e non con un colpo Nullo): Rallentamento, per 3 turni niente Schiva; Debuff, '
-          'per 3 turni −3 a una statistica, poi torna normale. Danno nel tempo: PS persi a fine turno.',
+      'Effetti delle mosse (dal turno dopo, e non con un colpo Nullo): Rallenta (Rallentamento), per 3 turni '
+          'niente Schiva; Indebolisce (Debuff), per 3 turni −3 a una statistica, poi torna normale; Avvelena (Danno nel '
+          'tempo), PS persi a fine turno. Il dettaglio della mossa dice cosa fa e ogni quanto scatta.',
       'Distanza (Vicino o Lontano, in cima all’arena): le mosse magiche da Vicino hanno −$kDistancePenalty al dado; le '
           'fisiche da Lontano sono una carica (−$kDistancePenalty al dado, poi siete Vicini). Con la Schiva scegli '
           'Allontanati, Avvicinati o Resta: se riesce, la distanza la decidi tu. Le lotte partono da Lontano.',
       'Boost, una volta per lotta: scegliendo una mossa puoi pagare il doppio delle energie per raddoppiare il danno.',
       'PS ed energie restano tra una lotta e l’altra: si recuperano con gli strumenti (Pozioni di cura, Cristallo dell’energia) dalla Borsa.',
-      'Sconfitta: il Pokémon è esausto per $kKoMinutes minuti (il Fiore della rinascita lo rimette in piedi subito).',
+      'Sconfitta: il Pokémon è esausto per $kKoMinutes minuti.',
       'Dopo una fuga con il Cristallo di fumo, per $kFleeBlockMinutes minuti non potete affrontarvi di nuovo.',
     ],
   ),
@@ -580,7 +547,7 @@ final List<(String, List<String>)> _liveSections = [
       'Anima Zenit: vale una Nuova abilità. Si ottiene vincendo in PvP contro un giocatore di livello più alto '
           '($kAnimaPvpPct%). Si usa dalla borsa (1 minuto di attesa).',
       'Quadrifoglio: in lotta, se il dado del tuo attacco esce sotto il $kCloverBelow, la app ti chiede se usarlo per '
-          'ritirarlo. Si trova solo cercando indizi ($kCloverFindPct%); non si compra e non si scambia.',
+          'ritirarlo. Si trova solo con Cerca ($kCloverFindPct%); non si compra e non si scambia.',
     ],
   ),
   (
@@ -589,15 +556,15 @@ final List<(String, List<String>)> _liveSections = [
       'Le palestre sono sulla mappa. Per sfidarne una devi essere entro ${kGymRadiusMeters.round()} metri.',
       'La prima vittoria dà $kCoinsGymWin monete, la medaglia e la Pergamena (cambia una mossa).',
       'Durante un evento nella sua zona il capopalestra è nel suo elemento (+$kGymEventDice al dado); con la bufera la '
-          'palestra è chiusa, e anche se il suo settore è bloccato da frana o marea. La Chiave apre la palestra '
-          'chiusa.',
+          'palestra è chiusa, e anche se il suo settore è bloccato da frana o marea. Riapre quando '
+          'finisce l’evento.',
       'Le palestre danno punti esperienza (3 la prima volta, poi 1), monete, la medaglia e la Pergamena.',
     ],
   ),
   (
     'Strumenti, monete ed emporio',
     [
-      'Si parte con $kStartingCoins monete. Si guadagnano vincendo lotte, trovando e prendendo indizi.',
+      'Si parte con $kStartingCoins monete. Si guadagnano vincendo lotte.',
       'Dentro una zona l’emporio è quello della zona; fuori dalle zone c’è quello delle palestre. La borsa tiene al '
           'massimo $kBagLimit oggetti.',
       'Gli strumenti si scambiano dalla Borsa.',

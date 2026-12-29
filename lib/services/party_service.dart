@@ -3,8 +3,8 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'shared_stream.dart';
 
 /// Struttura Firestore:
-///   Party/{codice}                      -> { cluePhase, gameStarted, ... }
-///   Party/{codice}/players/{userId}     -> { userId, joinedAt, isMaster, symbol, cluesReady }
+///   Party/{codice}                      -> { gameStarted, gameOver, ... }
+///   Party/{codice}/players/{userId}     -> { userId, joinedAt, isMaster }
 ///   Users/{userId}                      -> { actualParty, parties[] }
 class PartyService {
   static final _db = FirebaseFirestore.instance;

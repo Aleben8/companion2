@@ -28,29 +28,34 @@ void main() {
 
   test('Domatore: 5 famiglie e almeno una rara', () {
     expect(
-        titleProgress(TitleKey.domatore, {'catchFamilies': ['fiamma', 'marea', 'gelo', 'natura', 'terra']}, cluesInHand: 0, ctx: ctx).done,
+        titleProgress(TitleKey.domatore, {'catchFamilies': ['fiamma', 'marea', 'gelo', 'natura', 'terra']}, ctx: ctx).done,
         isFalse);
     expect(
-        titleProgress(TitleKey.domatore, {'catchFamilies': ['fiamma', 'marea', 'gelo', 'natura', 'spirito']}, cluesInHand: 0, ctx: ctx)
+        titleProgress(TitleKey.domatore, {'catchFamilies': ['fiamma', 'marea', 'gelo', 'natura', 'spirito']}, ctx: ctx)
             .done,
         isTrue);
   });
 
   test('Duellante: con 3 giocatori bastano i 2 avversari', () {
-    expect(titleProgress(TitleKey.duellante, {'pvpBeaten': ['a', 'b']}, cluesInHand: 0, ctx: ctx).done, isTrue);
+    expect(titleProgress(TitleKey.duellante, {'pvpBeaten': ['a', 'b']}, ctx: ctx).done, isTrue);
   });
 
   test('Esploratore: tutte le regioni e i locali in 4', () {
     final u = {'zonesVisited': ['hub', 'neve', 'isola', 'canyon'], 'localsZones': ['hub', 'neve', 'isola']};
-    expect(titleProgress(TitleKey.esploratore, u, cluesInHand: 0, ctx: ctx).done, isFalse);
-    expect(titleProgress(TitleKey.esploratore, {...u, 'localsZones': ['hub', 'neve', 'isola', 'canyon']}, cluesInHand: 0, ctx: ctx).done,
+    expect(titleProgress(TitleKey.esploratore, u, ctx: ctx).done, isFalse);
+    expect(titleProgress(TitleKey.esploratore, {...u, 'localsZones': ['hub', 'neve', 'isola', 'canyon']}, ctx: ctx).done,
         isTrue);
   });
 
   test('Magnate, Sapiente, Tesori', () {
-    expect(titleProgress(TitleKey.magnate, {'coins': 40}, cluesInHand: 0, ctx: ctx).done, isTrue);
-    expect(titleProgress(TitleKey.sapiente, {'gameLevel': 4}, cluesInHand: 0, ctx: ctx).done, isFalse);
-    expect(titleProgress(TitleKey.tesori, {}, cluesInHand: 3, ctx: ctx).done, isTrue);
+    expect(titleProgress(TitleKey.magnate, {'coins': 40}, ctx: ctx).done, isTrue);
+    expect(titleProgress(TitleKey.sapiente, {'gameLevel': 4}, ctx: ctx).done, isFalse);
+    expect(titleProgress(TitleKey.tesori, {'itemsFound': kTitleItems - 1}, ctx: ctx).done, isFalse);
+    final t = titleProgress(TitleKey.tesori, {'itemsFound': kTitleItems}, ctx: ctx);
+    expect(t.done, isTrue);
+    expect(t.label, '4/4 strumenti');
+    // partita iniziata prima: il contatore non c'è ancora
+    expect(titleProgress(TitleKey.tesori, {}, ctx: ctx).label, '0/4 strumenti');
   });
 
   test('Trova e sconfiggi: quanti bersagli in base ai giocatori', () {
@@ -74,10 +79,10 @@ void main() {
 
   test('Trova e sconfiggi: completata quando hai battuto tutti i bersagli', () {
     const ctx = TitleContext(zonesInPlay: ['hub'], gymsInPlay: 0, players: 6);
-    final p1 = titleProgress(TitleKey.caccia, {'pvpBeaten': ['luca']}, cluesInHand: 0, ctx: ctx, huntTargets: ['luca', 'sara']);
+    final p1 = titleProgress(TitleKey.caccia, {'pvpBeaten': ['luca']}, ctx: ctx, huntTargets: ['luca', 'sara']);
     expect(p1.done, isFalse);
     expect(p1.label, '1/2 battuti');
-    final p2 = titleProgress(TitleKey.caccia, {'pvpBeaten': ['sara', 'luca', 'x']}, cluesInHand: 0, ctx: ctx,
+    final p2 = titleProgress(TitleKey.caccia, {'pvpBeaten': ['sara', 'luca', 'x']}, ctx: ctx,
         huntTargets: ['luca', 'sara']);
     expect(p2.done, isTrue);
   });

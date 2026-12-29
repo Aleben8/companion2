@@ -759,7 +759,7 @@ class _StatsPanel extends StatelessWidget {
       ExperienceCard(pokemon: live),
       AbilitiesCard(onBattle: onBattle),
       const CatchesRow(),
-      const MyMoves(),
+      MyMoves(pokemon: live),
       // statistiche con i punti guadagnati salendo di livello (gameStatBonus)
       Builder(
         builder: (context) {

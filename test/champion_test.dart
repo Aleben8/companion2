@@ -34,7 +34,7 @@ void main() {
     expect(TableService.championBlock(st: st, user: {...ready, 'gameBadges': ['a']}), contains('medaglie'));
     expect(TableService.championBlock(st: st, user: {...ready, 'pos': {'zone': 'hub', 'sector': 1}}), contains('Gilda'));
     expect(TableService.championBlock(st: st, user: {...ready, 'zoneSince': 3}), contains('fase intera'));
-    expect(TableService.championBlock(st: {...st, 'winWays': ['tesoro']}, user: ready), contains('non è in gioco'));
+    expect(TableService.championBlock(st: {...st, 'winWays': ['lotta']}, user: ready), contains('non è in gioco'));
   });
 
   test('Titolo: alla Gilda, con abbastanza monete, se la via è in gioco', () {
@@ -43,6 +43,6 @@ void main() {
     expect(VictoryService.titleBlock(st: st, user: rich), isNull);
     expect(VictoryService.titleBlock(st: st, user: {...rich, 'coins': 39}), contains('40 monete'));
     expect(VictoryService.titleBlock(st: st, user: {...rich, 'pos': {'zone': 'hub', 'sector': 1}}), contains('Gilda'));
-    expect(VictoryService.titleBlock(st: {'winWays': ['tesoro']}, user: rich), contains('non è in gioco'));
+    expect(VictoryService.titleBlock(st: {'winWays': ['lotta']}, user: rich), contains('non è in gioco'));
   });
 }

@@ -186,17 +186,20 @@ class _ShopBodyState extends State<_ShopBody> {
                 )
               else ...[
                 _tradeInPicker(inv),
-                for (final item in shop.stock)
-                  _row(item, inv, coins, full && _tradeIn == null,
-                      ItemService.priceWithTradeIn(ItemService.priceFor(item, user, passives: passives), _tradeIn)),
+                for (final (cat, items) in groupItems(shop.stock)) ...[
+                  SectionTitle(cat.label),
+                  for (final item in items)
+                    _row(item, inv, coins, full && _tradeIn == null,
+                        ItemService.priceWithTradeIn(ItemService.priceFor(item, user, passives: passives), _tradeIn)),
+                ],
               ],
               const SizedBox(height: 16),
               const Text('Come guadagnare monete e strumenti', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800)),
               const SizedBox(height: 4),
               CoinText(
                 'Vittorie contro altri giocatori (+$kCoinsPvpWin 🪙), capipalestra (+$kCoinsGymWin 🪙), '
-                'leggendari (+$kCoinsLegendary 🪙), indizi dichiarati (+$kCoinsDeclare 🪙). '
-                'Cercando indizi puoi trovare strumenti, e puoi scambiarli con gli altri giocatori.',
+                'leggendari (+$kCoinsLegendary 🪙). '
+                'Con Cerca puoi trovare strumenti, e puoi scambiarli con gli altri giocatori.',
                 style: TextStyle(color: Pal.sub, fontSize: 12, height: 1.4),
               ),
             ]);

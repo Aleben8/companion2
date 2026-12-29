@@ -14,7 +14,7 @@ import '../table/phases.dart';
 import '../table/sectors.dart';
 import '../table/zones.dart';
 import '../theme.dart';
-import '../widgets/clue_search.dart';
+import '../widgets/search_button.dart';
 import '../widgets/common.dart';
 import '../widgets/drop.dart';
 import 'here_sectors.dart';
@@ -44,7 +44,7 @@ String? tableBlock(Map<String, dynamic>? st, Map<String, dynamic>? user, String 
   return actBlock(state: st, user: user, uid: me, kind: kind);
 }
 
-/// I pannelli del Tavolo: Movimento, Borsa (strumenti), Cerca (indizi, tracce, azioni del settore), Locali.
+/// I pannelli del Tavolo: Movimento, Borsa (strumenti), Cerca (strumenti, tracce, azioni del settore), Locali.
 enum TableSheet { movement, tools, explore, locals }
 
 Future<void> showTableSheet(BuildContext context, TableSheet which, {required String party, required String me}) =>
@@ -510,7 +510,7 @@ class _ToolsSheet extends StatelessWidget {
 
 // -------------------------------------------------------------------- Esplorazione
 
-/// Cerca (indizi, tracce, azioni del settore) oppure, con [locals], solo Parla con i locali.
+/// Cerca (strumenti, tracce, azioni del settore) oppure, con [locals], solo Parla con i locali.
 class _ExploreSheet extends StatefulWidget {
   final String party, me;
   final bool locals;
@@ -599,11 +599,11 @@ class _ExploreSheetState extends State<_ExploreSheet> {
             if (locals)
               _title('Parla con i locali', 'Chiedi a chi vive nel settore in cui ti trovi.')
             else ...[
-              _title('Cerca', 'Indizi, tracce e le azioni del settore in cui ti trovi.'),
-              ClueSearchButton(party: widget.party, uid: widget.me, enabled: searchBlock == null, disabledReason: searchBlock),
+              _title('Cerca', 'Strumenti, tracce e le azioni del settore in cui ti trovi.'),
+              SearchButton(party: widget.party, uid: widget.me, disabledReason: searchBlock),
               Padding(
                 padding: EdgeInsets.only(left: 4),
-                child: Text('1 azione: trovi gli indizi nascosti qui e, a volte, uno strumento.',
+                child: Text('1 azione: frughi nel settore e a volte trovi uno strumento.',
                     style: TextStyle(color: Pal.sub, fontSize: 12)),
               ),
               TraceImpact(traceStrength(type0), note: hidden),
@@ -629,7 +629,7 @@ class _ExploreSheetState extends State<_ExploreSheet> {
                     waiting ? waitText : block(ActKind.locals),
                     _locals,
                     '1 azione: tiri il dado al tavolo e un altro giocatore ti dice se hai superato la CD; se sì i locali ti raccontano '
-                    'chi è passato, gli eventi in arrivo e se c’è qualcosa di nascosto in zona.',
+                    'chi è passato e gli eventi in arrivo.',
                     trace: const TraceImpact(kTraceBaseStrength, note: hidden),
                   ),
                   if (!locals && here.isNotEmpty) ...[

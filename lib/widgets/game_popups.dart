@@ -10,7 +10,6 @@ import '../mode.dart';
 import '../screens/battle_tab.dart';
 import '../screens/table_sheets.dart';
 import '../services/ability_service.dart';
-import '../services/clue_service.dart';
 import '../services/item_service.dart';
 import '../services/noise_service.dart';
 import '../services/party_service.dart';
@@ -296,9 +295,6 @@ class GamePopupsWatcher extends StatefulWidget {
 
 class _GamePopupsWatcherState extends State<GamePopupsWatcher> {
   StreamSubscription? _userSub, _stateSub, _checksSub, _partySub, _playersSub, _betsSub, _noiseSub;
-  bool _master = false;
-  String? _cluePhase;
-  List<Map<String, dynamic>> _players = const [];
   String? _party;
   int? _lastRound;
   late final String _uid;
@@ -459,14 +455,7 @@ class _GamePopupsWatcherState extends State<GamePopupsWatcher> {
       _playersSub?.cancel();
       _betsSub?.cancel();
       _noiseSub?.cancel();
-      _master = false;
-      _cluePhase = null;
-      _players = const [];
       if (party != null) {
-        PartyService.isMaster(party, _uid).then((m) {
-          _master = m;
-          _checkAllReady(party);
-        });
         // rumore delle lotte vicine (rumore-lotte.md): un avviso per lotta, di nuovo solo se capisci di più
         if (kTableMode) {
           _noiseSub = NoiseService.watchMine(party, _uid).listen((q) {
@@ -482,7 +471,6 @@ class _GamePopupsWatcherState extends State<GamePopupsWatcher> {
           });
         }
         _playersSub = PartyService.watchPlayers(party).listen((q) {
-          _players = [for (final d in q.docs) d.data()];
           // ricarica dei voti delle prove: finiti 👍 e 👎 la Gilda ne dà di nuovi
           final refill = _i(q.docs.where((d) => d.id == _uid).firstOrNull?.data()['votesRefill']);
           if (kTableMode && refill > 0) {
@@ -493,12 +481,9 @@ class _GamePopupsWatcherState extends State<GamePopupsWatcher> {
                 content: (context, close) =>
                     const Text('La Gilda ti ha dato nuovi voti: $kVotesRefill 👍 e $kVotesRefill 👎.')));
           }
-          _checkAllReady(party);
         });
-        // fine partita: classifica e Babbo Natale segreto svelato
+        // fine partita: la classifica
         _partySub = PartyService.watchParty(party).listen((p) {
-          _cluePhase = p?['cluePhase'] as String?;
-          _checkAllReady(party);
           if (kTableMode) {
             _councilOpen = p?['councilOpen'] is num ? (p!['councilOpen'] as num).toInt() : null;
             final cd = p?['councilDecided'];
@@ -513,7 +498,7 @@ class _GamePopupsWatcherState extends State<GamePopupsWatcher> {
           final go = p?['gameOver'];
           if (go is! Map) return;
           _later(() => showGamePopup(context,
-              key: 'gameover:${go['winner']}:${[for (final r in (go['ranking'] as List? ?? const [])) '${(r as Map)['uid']}${r['clues']}'].join(',')}',
+              key: 'gameover:${go['id'] ?? '${go['winner']}:${[for (final r in (go['ranking'] as List? ?? const [])) '${(r as Map)['uid']}'].join(',')}'}',
               title: '🏆 Fine partita',
               colors: Pal.gold,
               content: (context, close) => _gameOver(go)));
@@ -685,31 +670,10 @@ class _GamePopupsWatcherState extends State<GamePopupsWatcher> {
     }
   }
 
-  /// Al Master: tutti hanno nascosto i loro indizi e il piazzamento è ancora aperto → "Avvia la partita".
-  void _checkAllReady(String party) {
-    if (!_master || _cluePhase != 'placing' || _players.isEmpty) return;
-    if (!_players.every((p) => p['cluesReady'] == true)) return;
-    _later(() => showGamePopup(context,
-        key: 'allready:${_players.first['cluePlacement']}:${_players.length}',
-        title: 'Tutti hanno nascosto i loro indizi',
-        colors: Pal.gold,
-        content: (context, close) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-              Text('Pronti: ${_players.length}/${_players.length}. Quando vuoi, avvia la partita: da lì gli indizi si cercano.'),
-              _PopupButton(
-                label: 'Avvia la partita',
-                icon: Icons.play_arrow,
-                colors: Pal.gold,
-                close: close,
-                action: () => ClueService.closePlacement(party),
-              ),
-            ])));
-  }
-
   Widget _gameOver(Map go) {
     final winner = go['winner'] as String?;
-    final santa = (go['santas'] as Map?)?[_uid];
     final rows = [for (final r in (go['ranking'] as List? ?? const [])) Map<String, dynamic>.from(r as Map)];
-    if (go['titleMode'] == true) return _gameOverTitles(winner, santa, rows);
+    if (go['titleMode'] == true) return _gameOverTitles(winner, rows);
     return Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
       Text(
           winner == null
@@ -723,15 +687,11 @@ class _GamePopupsWatcherState extends State<GamePopupsWatcher> {
         CoinText('${i + 1}. ${rows[i]['uid'] == _uid ? 'tu' : rows[i]['uid']}'
             '${rows[i]['way'] == null ? '' : ' · ${rows[i]['way']}: ${rows[i]['wayLabel']} (${rows[i]['percent']}%)'}'
             ' · ${rows[i]['badges']} medaglie · ${rows[i]['coins']} 🪙'),
-      if (santa != null) ...[
-        const SizedBox(height: 12),
-        Text('🎅 Il tuo Babbo Natale segreto era $santa', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
-      ],
     ]);
   }
 
   /// Fine partita con i titoli: classifica (titoli completati, avanzamento, livello) e tutti i titoli svelati.
-  Widget _gameOverTitles(String? winner, dynamic santa, List<Map<String, dynamic>> rows) =>
+  Widget _gameOverTitles(String? winner, List<Map<String, dynamic>> rows) =>
       Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
         Text(
             winner == null
@@ -748,10 +708,6 @@ class _GamePopupsWatcherState extends State<GamePopupsWatcher> {
           for (final t in (rows[i]['titles'] as List? ?? const []))
             Text('   ${(t as Map)['done'] == true ? '🏅' : '·'} ${t['name']}${t['done'] == true ? '' : ' (${t['label']})'}',
                 style: TextStyle(color: Pal.sub, fontSize: 12)),
-        ],
-        if (santa != null) ...[
-          const SizedBox(height: 12),
-          Text('🎅 Il tuo Babbo Natale segreto era $santa', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
         ],
       ]);
 

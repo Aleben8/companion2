@@ -141,7 +141,7 @@ class StatusBanner extends StatelessWidget {
 }
 
 /// Osservatore invisibile: avvia il GPS, controlla le trappole vicine e
-/// avvisa quando un altro giocatore suona il Cristallo del richiamo.
+/// mostra gli avvisi destinati al giocatore.
 class GameWatcher extends StatefulWidget {
   const GameWatcher({super.key});
   @override
@@ -149,10 +149,9 @@ class GameWatcher extends StatefulWidget {
 }
 
 class _GameWatcherState extends State<GameWatcher> {
-  StreamSubscription? _userSub, _trapSub, _alarmSub, _eventSub, _noticeSub;
+  StreamSubscription? _userSub, _trapSub, _eventSub, _noticeSub;
   String? _party;
   List<QueryDocumentSnapshot<Map<String, dynamic>>> _traps = [];
-  List<QueryDocumentSnapshot<Map<String, dynamic>>> _alarms = [];
   final Set<String> _handling = {};
   final Set<String> _seenEvents = {};
   late final String _uid;
@@ -177,12 +176,10 @@ class _GameWatcherState extends State<GameWatcher> {
 
   void _subscribe(String? party) {
     _trapSub?.cancel();
-    _alarmSub?.cancel();
     _eventSub?.cancel();
     _noticeSub?.cancel();
     _party = party;
     _traps = [];
-    _alarms = [];
     if (party == null) return;
     if (!kTableMode) {
       _trapSub = PartyService.party(party)
@@ -191,16 +188,6 @@ class _GameWatcherState extends State<GameWatcher> {
           .snapshots()
           .listen((s) {
         _traps = s.docs;
-        _checkTraps(context.read<LocationService>());
-      });
-    }
-    if (!kTableMode) {
-      _alarmSub = PartyService.party(party)
-          .collection('alarms')
-          .where('active', isEqualTo: true)
-          .snapshots()
-          .listen((s) {
-        _alarms = s.docs;
         _checkTraps(context.read<LocationService>());
       });
     }
@@ -233,62 +220,21 @@ class _GameWatcherState extends State<GameWatcher> {
       final at = data['at'] is Timestamp ? (data['at'] as Timestamp).toDate() : null;
       if (at == null) continue;
       if (DateTime.now().difference(at).inSeconds > 60) continue;
-      if (data['type'] == 'alarm' && data['ownerUid'] == _uid) {
-        final pos = context.read<LocationService>().position;
-        var where = '';
-        if (data['zone'] != null) {
-          where = ' in ${zoneSpec('${data['zone']}').name}, settore ${data['sector']}';
-        } else if (pos != null && data['lat'] != null) {
-          final lat = (data['lat'] as num).toDouble(), lng = (data['lng'] as num).toDouble();
-          where = ' a ${formatDistance(distanceMeters(pos.latitude, pos.longitude, lat, lng))} da te';
-        }
-        if (mounted) snack(context, '🚨 La tua Campanella è scattata$where: è passato ${data['uid']}');
-        continue;
-      }
       if (data['type'] == 'spotted') {
         if ((data['to'] as List? ?? const []).contains(_uid) && mounted) {
           snack(context, '👀 Hai notato ${data['uid']} entrare nel tuo settore '
               '(${zoneSpec('${data['zone']}').name}, settore ${data['sector']}): vediamo se prova a nascondersi…');
         }
-        continue;
       }
-      if (data['type'] != 'bell' || data['uid'] == _uid) continue;
-      final pos = context.read<LocationService>().position;
-      var where = '';
-      if (data['zone'] != null) {
-        // con Ombra (o Depistaggio) si vede solo la zona
-        where = data['zone'] == 'fuori'
-            ? ' — fuori dalle zone di gioco'
-            : ' — in ${zoneSpec('${data['zone']}').name}${data['sector'] == null ? '' : ', settore ${data['sector']}'}';
-      } else if (pos != null) {
-        final lat = (data['lat'] as num).toDouble();
-        final lng = (data['lng'] as num).toDouble();
-        where =
-            ' — a ${formatDistance(distanceMeters(pos.latitude, pos.longitude, lat, lng))} verso ${compass(pos.latitude, pos.longitude, lat, lng)}';
-      }
-      if (mounted) snack(context, '🔔 ${data['uid']} ha suonato il Cristallo del richiamo$where');
     }
   }
 
   Future<void> _checkTraps(LocationService loc) async {
     final pos = loc.position;
-    if (pos == null || _party == null || (_traps.isEmpty && _alarms.isEmpty)) return;
+    if (pos == null || _party == null || _traps.isEmpty) return;
     // a ogni posizione GPS: si usa il profilo già in memoria invece di rileggerlo dal server
     final me = ItemService.lastUser(_uid) ?? (await ItemService.userRef(_uid).get()).data();
     if (ItemService.isActive(me?['stealthUntil'])) return; // Piuma del silenzio
-    for (final a in _alarms) {
-      final d = a.data();
-      final key = 'alarm:${a.id}';
-      if (d['ownerUid'] == _uid || _handling.contains(key) || d['lat'] == null) continue;
-      final dist = distanceMeters(pos.latitude, pos.longitude, (d['lat'] as num).toDouble(), (d['lng'] as num).toDouble());
-      if (dist > kTrapRadiusMeters) continue;
-      _handling.add(key);
-      try {
-        await ItemService.triggerAlarm(_party!, a.id, _uid);
-      } catch (_) {
-        _handling.remove(key);
-      }
-    }
     if (ItemService.isActive(me?['trappedUntil'])) return;
     for (final t in _traps) {
       final d = t.data();
@@ -311,7 +257,6 @@ class _GameWatcherState extends State<GameWatcher> {
   void dispose() {
     _userSub?.cancel();
     _trapSub?.cancel();
-    _alarmSub?.cancel();
     _eventSub?.cancel();
     _noticeSub?.cancel();
     // passando al tavolo (o uscendo) il GPS non serve più

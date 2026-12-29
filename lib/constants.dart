@@ -42,6 +42,35 @@ int energyCostForDmg(int dmg) {
   }
 }
 
+/// Danno in più secondo il colpo: Debole +0, Medio e Forte (anche Imbloccabile) così.
+const int kMediumBonus = 2;
+const int kStrongBonus = 3;
+
+/// Danno di una mossa con un colpo debole, medio e forte, prima di debolezze e resistenze dell'avversario. [typeMod]:
+/// bonus o malus per il tipo della mossa rispetto al Pokémon (`moveTypeModifier`; il colpo a segno fa almeno 1).
+({int weak, int medium, int strong}) moveDamage(int dmg, {int typeMod = 0}) {
+  int hit(int bonus) => typeMod == 0 ? dmg + bonus : (dmg + bonus + typeMod < 1 ? 1 : dmg + bonus + typeMod);
+  return (weak: hit(0), medium: hit(kMediumBonus), strong: hit(kStrongBonus));
+}
+
+/// "4–7": dal colpo debole a quello forte.
+String moveDamageRange(int dmg, {int typeMod = 0}) {
+  final d = moveDamage(dmg, typeMod: typeMod);
+  return '${d.weak}–${d.strong}';
+}
+
+/// "Energie: ne servono 4" (con [have]: "ne hai 9") per il dettaglio di una mossa.
+String moveEnergyLine(int dmg, {int? have}) {
+  final cost = energyCostForDmg(dmg);
+  return 'Energie: ${cost == 1 ? 'ne serve 1' : 'ne servono $cost'}${have == null ? '' : ' (ne hai $have)'}';
+}
+
+/// "Danno: 3 con un colpo debole, 5 medio, 6 forte" per il dettaglio di una mossa.
+String moveDamageLine(int dmg, {int typeMod = 0}) {
+  final d = moveDamage(dmg, typeMod: typeMod);
+  return 'Danno: ${d.weak} con un colpo debole, ${d.medium} medio, ${d.strong} forte';
+}
+
 /// Probabilità dell'effetto alterato: più la mossa è forte, meno è probabile.
 double altStatusChanceForDmg(int dmg) {
   if (dmg >= 5) return 0;

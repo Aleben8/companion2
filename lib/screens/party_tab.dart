@@ -6,11 +6,10 @@ import '../services/party_service.dart';
 import 'battle_tab.dart';
 import '../services/session.dart';
 import '../theme.dart';
-import '../widgets/clues_card.dart';
 import '../widgets/common.dart';
 import '../widgets/drop.dart';
 
-/// Tab "Party": codice del party, giocatori e indizi sulla mappa.
+/// Tab "Party": codice del party, giocatori e lotte con codice.
 class PartyTab extends StatefulWidget {
   final ValueChanged<String> onBattle; // lotta con codice creata o raggiunta: si apre
   const PartyTab({super.key, required this.onBattle});
@@ -104,8 +103,7 @@ class _PartyTabState extends State<PartyTab> {
                   return Wrap(spacing: 6, runSpacing: 6, children: [
                     for (final d in docs)
                       InfoChip(
-                        // il simbolo degli indizi si vede solo per sé: dagli altri si scoprirebbe chi li ha nascosti
-                        d.id == uid && d.data()['symbol'] != null ? '${d.id} · ${d.data()['symbol']}' : d.id,
+                        d.id,
                         color: d.id == uid ? color : Pal.sub,
                       ),
                   ]);
@@ -113,7 +111,6 @@ class _PartyTabState extends State<PartyTab> {
               ),
             ]),
           ),
-          CluesCard(party: _party!, uid: uid),
         ]);
       },
     );

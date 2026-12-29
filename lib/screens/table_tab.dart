@@ -10,7 +10,6 @@ import '../abilities.dart';
 import '../mode.dart';
 import '../services/ability_service.dart';
 import '../services/battle_service.dart';
-import '../services/clue_service.dart';
 import '../services/item_service.dart';
 import '../services/live_service.dart';
 import '../services/location_service.dart';
@@ -39,7 +38,6 @@ import '../widgets/wild_popup.dart' show WildPopupCard;
 import '../widgets/phase_transition.dart';
 import '../widgets/council_view.dart';
 import '../widgets/abilities_card.dart';
-import '../widgets/clues_card.dart';
 import '../widgets/common.dart';
 import '../widgets/drop.dart';
 import '../widgets/game_manual.dart';
@@ -153,12 +151,31 @@ class _TableTabState extends State<TableTab> {
     final go = await _confirm(
       started ? 'Riavvia la partita' : 'Avvia la partita',
       started
-          ? 'Giro, posizioni, trappole, eventi e indizi ripartono da zero: ognuno ridispone i suoi indizi (strumenti e badge restano).'
+          ? 'Giro, posizioni, trappole ed eventi ripartono da zero (i badge restano).'
           : 'Parte l’orologio dei giri (uno ogni ${await TableService.roundMinutes(_party!)} minuti) e vengono '
               'pianificati gli eventi di zona. La zona di ognuno la decide il GPS.',
       started ? 'Riavvia' : 'Avvia',
     );
     if (go) await _run(() => TableService.startGame(_party!, manualEvents: _manualNext), ok: 'Partita avviata!');
+  }
+
+  /// "Fine partita": la chiude il Master quando nessuno ha ancora vinto.
+  Future<void> _endGame() async {
+    final go = await _confirm(
+      'Fine partita',
+      kTableMode
+          ? 'Nessuno ha ancora completato tutti i suoi obiettivi? Vince chi ne ha completati di più, poi chi è più avanti in '
+              'quello che gli manca, poi il livello più alto. Si svelano tutti i titoli.'
+          : 'Nessuno ha ancora completato una via? La classifica conta la percentuale nella via più avanzata di ciascuno, '
+              'poi le medaglie, poi le monete.',
+      'Chiudi la partita',
+    );
+    if (!go) return;
+    await _run(() async {
+      final p = (await PartyService.party(_party!).get()).data();
+      if (p?['gameOver'] != null) throw Exception('La partita è già finita');
+      await VictoryService.endGame(_party!);
+    }, ok: 'Partita finita!');
   }
 
   /// Tavolo: "Nuova partita". Il Master vede i biomi estratti (Hub + giocatori + 1) e può cambiarli.
@@ -192,9 +209,9 @@ class _TableTabState extends State<TableTab> {
             child: ListView(shrinkWrap: true, children: [
               Text(
                 '${solo ? 'Partita in solitario: tu e $kSoloRivals rivali NPC, che girano per la mappa, lasciano tracce e ti '
-                    'sfidano quando vi trovate nello stesso settore. Le prove le tira la app; niente indizi né scommesse. ' : ''}'
+                    'sfidano quando vi trovate nello stesso settore. Le prove le tira la app; niente scommesse. ' : ''}'
                 '${solo ? 'Corteluce più ${min(7, table + 1)}' : '$players giocatori: Corteluce più ${min(7, players + 1)}'} biomi estratti a caso. Puoi cambiarli. '
-                '${started ? 'Giro, posizioni, trappole, eventi e indizi ripartono da zero: ognuno ridispone i suoi indizi (strumenti e badge restano). ' : ''}'
+                '${started ? 'Giro, posizioni, trappole ed eventi ripartono da zero (i badge restano). ' : ''}'
                 '${kTableTurns ? 'Tutti partono da Corteluce e l’ordine dei turni è sorteggiato.' : 'Tutti partono da Corteluce. Non ci sono turni: si gioca a fasi del giorno.'}',
                 style: TextStyle(fontSize: 12, color: Pal.sub),
               ),
@@ -224,7 +241,7 @@ class _TableTabState extends State<TableTab> {
               Text(
                 solo
                     ? 'Ricevi 2 titoli segreti di gruppi diversi (Lotta, Esplorazione, Astuzia) e la missione "Trova e '
-                        'sconfiggi" (un rivale preciso da battere): vinci completando tutti e tre. Cacciatore di tesori, '
+                        'sconfiggi" (un rivale preciso da battere): vinci completando tutti e tre. '
                         'Scommettitore e Fantasma in solitario non escono.'
                     : 'Ognuno riceve 2 titoli segreti di gruppi diversi (Lotta, Esplorazione, Astuzia) e la missione "Trova e '
                         'sconfiggi" (giocatori precisi da battere in PvP): vince chi completa per primo tutti e tre. Fino a 5 '
@@ -310,7 +327,7 @@ class _TableTabState extends State<TableTab> {
               Text(
                 'Scegli quanti settori ha ogni zona e di che tipo sono (${work.values.fold<int>(0, (a, l) => a + l.length)} '
                 'settori in tutto). Se togli dei settori a partita in corso, quello che c’era (giocatori, tracce, '
-                'indizi, trappole) finisce nell’ultimo settore rimasto.',
+                'trappole) finisce nell’ultimo settore rimasto.',
                 style: TextStyle(fontSize: 12, color: Pal.sub),
               ),
               for (final z in kZones) ...[
@@ -671,8 +688,6 @@ class _TableTabState extends State<TableTab> {
                 return Column(children: [
                   SectionTitle(table ? 'Tavolo' : 'Partita'),
                   GameManualButton(live: !table), // il manuale: regole di base, sempre in cima (tavolo o dal vivo)
-                  // piazzamento degli indizi aperto: il Master avvia, gli altri aspettano
-                  PlacementBanner(party: _party!, uid: me, master: _master),
                   // al tavolo gli strumenti del Master stanno in fondo (prima dell'avvio restano in cima)
                   if (_master && (!table || !started)) _masterTools(started, st, events),
                   if (!started)
@@ -825,6 +840,16 @@ class _TableTabState extends State<TableTab> {
           busy: _busy,
           onTap: () => _start(started),
         ),
+        if (started) ...[
+          const SizedBox(height: 10),
+          DropButton(
+            label: 'Fine partita',
+            icon: Icons.emoji_events,
+            colors: Pal.gold,
+            height: 44,
+            onTap: _busy ? null : _endGame,
+          ),
+        ],
         const SizedBox(height: 10),
         DropButton(
           label: 'Carica i tipi nel database',
@@ -992,7 +1017,6 @@ class _TableTabState extends State<TableTab> {
         _title(pos, st, user),
       ],
       const SizedBox(height: 8),
-      MyCluesStrip(party: _party!, me: me), // il tuo obiettivo: i tuoi indizi
       RaceCard(party: _party!, me: me), // Corsa al titolo: le vie della vittoria di tutti
       const SizedBox(height: 8),
       const GameManualButton(live: false),
@@ -1370,7 +1394,7 @@ class _TableTabState extends State<TableTab> {
       ]),
       const SizedBox(height: 18),
       Row(children: [
-        tile('Cerca', 'indizi, tracce, settore', ic(Icons.travel_explore), () => sheet(TableSheet.explore)),
+        tile('Cerca', 'strumenti, tracce, settore', ic(Icons.travel_explore), () => sheet(TableSheet.explore)),
         tile('Locali', 'parla con chi vive qui', ic(Icons.record_voice_over), () => sheet(TableSheet.locals)),
         tile('Abilità', 'del tuo Pokémon', ic(Icons.auto_awesome), () => _openAbilities()),
       ]),
@@ -1757,7 +1781,7 @@ class _TableTabState extends State<TableTab> {
               style: TextStyle(color: Pal.sub, fontSize: 12),
             ),
             if (closed != null)
-              Text('🚫 $closed: si apre con una Chiave.',
+              Text('🚫 $closed. Riapre quando finisce l’evento.',
                   style: const TextStyle(color: Pal.bad, fontSize: 12, fontWeight: FontWeight.w700))
             else if (inElement)
               const Text('⚡ C’è un evento nella zona: il capopalestra è nel suo elemento (+$kGymEventDice al dado).',
@@ -1771,19 +1795,8 @@ class _TableTabState extends State<TableTab> {
               onTap: _busy || block != null
                   ? null
                   : () => _run(() async {
-                        String id;
-                        try {
-                          id = await TableService.challengeZoneGym(party: _party!, uid: _s.userName!, pk: _s.pokemonId!);
-                        } on GymClosed catch (e) {
-                          // palestra chiusa: con una Chiave si apre
-                          if ((ItemService.readInventory(user)['chiave'] ?? 0) <= 0) rethrow;
-                          if (!await _confirm('Palestra chiusa', '${e.reason}. Usi una Chiave per aprirla e sfidare il capopalestra?',
-                              'Usa la Chiave')) {
-                            return;
-                          }
-                          id = await TableService.challengeZoneGym(
-                              party: _party!, uid: _s.userName!, pk: _s.pokemonId!, useKey: true);
-                        }
+                        final id =
+                            await TableService.challengeZoneGym(party: _party!, uid: _s.userName!, pk: _s.pokemonId!);
                         if (mounted) _goBattle(id);
                       }),
             ),
@@ -1820,7 +1833,7 @@ class _TableTabState extends State<TableTab> {
       );
 
   /// "La tua posizione": dove sei, che settore è e tutto quello che puoi fare qui
-  /// (cercare indizi, emporio, eventi della zona con le loro azioni). Per spostarti c'è la mappa sotto.
+  /// (cercare, emporio, eventi della zona con le loro azioni). Per spostarti c'è la mappa sotto.
   Widget _positionCard(Map? pos,
       {Map<String, dynamic>? st,
       List<Map<String, dynamic>> events = const [],
@@ -2661,80 +2674,6 @@ class PositionStrip extends StatelessWidget {
       },
     );
   }
-}
-
-/// Scheda compatta in cima alla tab Tavolo: quanti dei tuoi indizi hai già in mano (i tuoi ▲1 ▲2 ▲3, pieni quelli
-/// trovati). Testi e dettagli stanno nella tab Party.
-class MyCluesStrip extends StatelessWidget {
-  final String party, me;
-  const MyCluesStrip({super.key, required this.party, required this.me});
-
-  static const _colors = [Color(0xFF8E6BD8), Color(0xFFD08AE0)];
-
-  @override
-  Widget build(BuildContext context) => StreamBuilder<String?>(
-        stream: ClueService.watchPhase(party),
-        builder: (context, ph) {
-          if (ph.data != 'playing') return const SizedBox.shrink();
-          return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-            stream: ClueService.watchClues(party),
-            builder: (context, snap) {
-              final mine = [
-                for (final d in snap.data?.docs ?? const <QueryDocumentSnapshot<Map<String, dynamic>>>[])
-                  if (d.data()['targetUid'] == me) d.data(),
-              ]..sort((a, b) => ((a['number'] as num?) ?? 0).compareTo((b['number'] as num?) ?? 0));
-              final found = mine.where((c) => ClueService.holderOf(c) == me).length;
-              final total = mine.isEmpty ? kCluesPerPlayer : mine.length;
-              return Container(
-                margin: const EdgeInsets.only(top: 10),
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                decoration: BoxDecoration(
-                  color: Pal.card,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: Pal.line, width: 2),
-                ),
-                child: Row(children: [
-                  Expanded(
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      const Text('I tuoi indizi', style: TextStyle(fontWeight: FontWeight.w800)),
-                      const SizedBox(height: 6),
-                      Wrap(spacing: 6, runSpacing: 4, children: [
-                        if (mine.isEmpty)
-                          Text('Nessuno ti ha ancora assegnato indizi', style: TextStyle(color: Pal.sub, fontSize: 12)),
-                        for (final c in mine)
-                          Builder(builder: (_) {
-                            final inHand = ClueService.holderOf(c) == me;
-                            final taken = c['status'] == 'found' && !inHand; // ce l'ha un altro
-                            return Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                              decoration: BoxDecoration(
-                                gradient: inHand ? const LinearGradient(colors: _colors) : null,
-                                borderRadius: BorderRadius.circular(12),
-                                border: Border.all(color: inHand ? Colors.transparent : (taken ? Pal.warn : Pal.line), width: 2),
-                              ),
-                              child: Text('${c['symbol']}${c['number']}',
-                                  style: TextStyle(
-                                      fontWeight: FontWeight.w800, color: inHand ? Colors.white : (taken ? Pal.warn : Pal.sub))),
-                            );
-                          }),
-                      ]),
-                      const SizedBox(height: 6),
-                      Text('Per leggerli e sapere dove cercare gli altri vai nella tab Party',
-                          style: TextStyle(color: Pal.sub, fontSize: 11)),
-                    ]),
-                  ),
-                  const SizedBox(width: 10),
-                  // il numero di quelli che hai già in mano, in evidenza
-                  Text.rich(TextSpan(children: [
-                    TextSpan(text: '$found', style: TextStyle(fontSize: 30, fontWeight: FontWeight.w900, color: _colors.first)),
-                    TextSpan(text: '/$total', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: Pal.sub)),
-                  ])),
-                ]),
-              );
-            },
-          );
-        },
-      );
 }
 
 /// Le tue tracce nel settore in cui sei: un'orma per ogni livello (debole, chiara, evidente), piene fino alla più forte.

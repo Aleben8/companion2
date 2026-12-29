@@ -6,11 +6,11 @@ import 'table/phases.dart';
 /// Identificatori degli strumenti (chiavi usate in Firestore: Users/{u}.inventory).
 enum ItemId {
   // strumenti base
-  repellente, caramella, fune, trappola, pozione, calmanella, revitalizzante, radar,
+  repellente, caramella, fune, trappola, pozione, revitalizzante, radar,
   // esplorazione
-  lente, sensore, allarme, meteo, passoFelpato, clessidra, chiave,
+  lente, sensore, passoFelpato, clessidra,
   // battaglia
-  elisir, superPozione, antidoto, amuleto, guanto,
+  elisir, superPozione, antidoto, guanto,
   // trasporti
   biglietto,
   // mosse
@@ -23,13 +23,36 @@ enum ItemId {
   quadrifoglio,
 }
 
-enum ItemCategory { esplorazione, battaglia }
+/// Gruppi degli strumenti in Borsa e all'emporio, nell'ordine in cui si vedono.
+enum ItemCategory { lotta, mappa, cattura, rari }
 
 extension ItemCategoryX on ItemCategory {
   String get label => switch (this) {
-        ItemCategory.esplorazione => 'Esplorazione',
-        ItemCategory.battaglia => 'Battaglia',
+        ItemCategory.lotta => 'Lotta',
+        ItemCategory.mappa => 'Mappa',
+        ItemCategory.cattura => 'Cattura',
+        ItemCategory.rari => 'Rari',
       };
+}
+
+/// Gli strumenti di ogni gruppo, nell'ordine in cui si vedono. I rari non si comprano.
+const Map<ItemCategory, List<ItemId>> kItemGroups = {
+  ItemCategory.lotta: [ItemId.pozione, ItemId.superPozione, ItemId.elisir, ItemId.antidoto, ItemId.caramella],
+  ItemCategory.mappa: [
+    ItemId.repellente, ItemId.trappola, ItemId.radar, ItemId.lente, ItemId.passoFelpato, ItemId.clessidra, //
+    ItemId.biglietto,
+  ],
+  ItemCategory.cattura: [ItemId.pokeball],
+  ItemCategory.rari: [ItemId.mt, ItemId.anima, ItemId.quadrifoglio],
+};
+
+/// [items] divisi nei gruppi di [kItemGroups] (senza i gruppi vuoti).
+List<(ItemCategory, List<ItemDef>)> groupItems(Iterable<ItemDef> items) {
+  final byId = {for (final i in items) i.id: i};
+  return [
+    for (final g in kItemGroups.entries)
+      if (g.value.any(byId.containsKey)) (g.key, [for (final id in g.value) if (byId[id] != null) byId[id]!]),
+  ];
 }
 
 class ItemDef {
@@ -40,7 +63,6 @@ class ItemDef {
   final String? liveDescription; // testo dal vivo, se diverso da quello del tavolo
   final String? liveUsage;
   final List<Color> colors;
-  final ItemCategory category;
   final int price; // monete all'emporio
   final IconData icon; // usata se manca lo sprite in assets/images/items/
   final bool tableOnly; // ha senso solo al tavolo (es. Biglietto: dal vivo non ci sono collegamenti)
@@ -57,7 +79,6 @@ class ItemDef {
     this.colors, {
     this.liveDescription,
     this.liveUsage,
-    this.category = ItemCategory.esplorazione,
     this.price = 3,
     this.icon = Icons.inventory_2,
     this.tableOnly = false,
@@ -74,28 +95,24 @@ class ItemDef {
 
   String get key => id.name;
 
-  /// Sprite in assets/images/items/. Gli strumenti rinominati in pilot-2.md 4.4 (i cristalli e il Fiore della rinascita)
+  /// Sprite in assets/images/items/. Gli strumenti rinominati in pilot-2.md 4.4 (i cristalli)
   /// usano l'icona provvisoria sul loro colore finché non arrivano le nuove immagini.
   String get asset => 'assets/images/items/$key.png';
   bool get hasArt => !_newArtPending.contains(id);
 
   /// Quando si usa (riga sotto il nome nella Borsa, pilot-2.md 4.4).
   String get when => switch (id) {
-        ItemId.caramella || ItemId.guanto || ItemId.amuleto => 'Prima di una lotta',
+        ItemId.caramella => 'Prima di una lotta',
         ItemId.pokeball => 'In lotta, contro un selvatico',
         ItemId.pozione || ItemId.superPozione || ItemId.elisir || ItemId.antidoto => 'In lotta o fuori',
         ItemId.repellente || ItemId.fune => 'Fuori dalla lotta, in lotta, in una Trappola',
-        ItemId.revitalizzante => 'Dopo una sconfitta',
         ItemId.quadrifoglio => 'Dopo un tiro fallito',
-        ItemId.trappola || ItemId.allarme => 'Fuori dalla lotta (si piazza)',
+        ItemId.trappola => 'Fuori dalla lotta (si piazza)',
         _ => 'Fuori dalla lotta',
       };
 }
 
-// Le nuove immagini (dicembre 2026): Cristallo di fumo, del potere, del richiamo, risonatore, Fiore della rinascita,
-// Pozione di cura, Trappola, Prisma; poi Cristallo dell'energia, del vigore, di guardia, Pozione di cura maggiore,
-// Fiore purificante, MT, Anima Zenit; poi Lente, Cristallo cercatore, Allarme, Cristallo del cielo, Passo felpato,
-// Cristallo del tempo, Chiave, Bussola, Biglietto. Qui gli strumenti che aspettano ancora la loro.
+// Strumenti che aspettano ancora la loro immagine (per ora nessuno).
 const Set<ItemId> _newArtPending = {};
 
 // ---- Regole numeriche (modificale qui) -------------------------------------
@@ -115,43 +132,37 @@ const double kPvpCoinShare = 0.25; // ...e prendi il 25% delle monete dell'avver
 const int kPvpCoinMax = 5; // ...al massimo 5
 const int kCoinsGymWin = 5; // prima vittoria contro un capopalestra
 const int kCoinsLegendary = 10;
-const int kCoinsDeclare = 2; // dichiarare un indizio
 const int kCoinsWild = 2; // vittoria contro un Pokémon selvatico (settore selvaggio)
-const double kLeaveClueItemChance = 0.3; // indizio non tuo lasciato dov'era: tentativo gratis di uno strumento
-const double kSearchItemChance = 0.15; // "Cerca" senza indizi: probabilità di trovare uno strumento
+const double kSearchItemChance = 0.15; // "Cerca": probabilità di trovare uno strumento
 const double kPvpDropChance = 0.4; // vittoria PvP: probabilità di uno strumento
 
 // ---- Nuovi effetti ---------------------------------------------------------------
 const int kEnergyElixir = 5; // Cristallo dell’energia
 const int kSuperPotionHeal = 15; // Pozione di cura maggiore
-const int kGloveDamage = 2; // Cristallo del vigore
-const double kSensorRadiusMeters = 50; // Cristallo cercatore dal vivo
 const double kLensRadiusMeters = 50; // Lente di ricerca dal vivo
 // pilot-2.md 8: la Lente di ricerca dà anche +3 Percezione per 2 giri (al tavolo)
 const int kLensPerception = 3;
 const int kLensRounds = 2;
-// pilot-2.md 8: entrando in un settore trovi qualcosa con probabilità Percezione × 2% (i tuoi indizi a metà)
+// pilot-2.md 8: entrando in un settore trovi qualcosa con probabilità Percezione × 2%
 const double kPassiveFindPerPoint = 0.02;
 // pilot-2.md 4.1: uno strumento lasciato in un settore si trova al 50% con Cerca (prima del tiro normale)
 const double kDroppedFindChance = 0.5;
 const int kLensMinutes = 20; // quanto vecchie possono essere le tracce (dal vivo)
 const int kStealthMinutes = 5; // Piuma del silenzio dal vivo
 const int kStealthRounds = 1; // Piuma del silenzio al tavolo (fino a fine giro)
-const int kWeatherLookahead = 2; // Cristallo del cielo: giri guardati in avanti
+const int kWeatherLookahead = 2; // Preveggenza: giri guardati in avanti
 
 // Al tavolo le durate sono in GIRI (un giro = tutti i giocatori hanno giocato)
 const int kRepellentRounds = 2;
 const int kKoRounds = 1;
 const int kFleeBlockRounds = 2;
 
-/// Dotazione iniziale: ogni giocatore parte con tutti gli strumenti.
+/// Dotazione iniziale di ogni giocatore.
 const Map<ItemId, int> kStartingInventory = {
   ItemId.repellente: 2, // Cristallo di fumo (fa anche da Fune di fuga)
   ItemId.caramella: 1,
   ItemId.trappola: 1,
   ItemId.pozione: 1,
-  ItemId.calmanella: 1,
-  ItemId.revitalizzante: 1,
   ItemId.radar: 1,
   ItemId.pokeball: kStartingPokeballs,
 };
@@ -162,11 +173,17 @@ const int kStartingPokeballs = 3; // Prisma nella dotazione iniziale (a ogni nuo
 int catchCd(Map? wild) => ((wild?['current_hp'] as num?)?.toInt() ?? 20).clamp(1, 20);
 
 /// Assortimento base di ogni emporio locale.
-const List<ItemId> kBasicStock = [ItemId.pozione, ItemId.repellente, ItemId.antidoto, ItemId.elisir, ItemId.sensore, ItemId.pokeball];
+const List<ItemId> kBasicStock = [ItemId.pozione, ItemId.repellente, ItemId.antidoto, ItemId.elisir, ItemId.pokeball];
 
-/// Protezioni di bioma tolte il 27 dicembre 2026 (Corda da scalata, Bussola, Tuta da neve, Tuta ignifuga, Zattera,
-/// Parafulmine): dalle borse vecchie spariscono alla lettura, così non occupano posto.
-const List<String> kRemovedItems = ['corda', 'bussola', 'tutaNeve', 'tutaIgnifuga', 'zattera', 'parafulmine'];
+/// Strumenti tolti dal gioco: dalle borse vecchie spariscono alla lettura, così non occupano posto.
+/// - 27 dicembre 2026, protezioni di bioma: Corda da scalata, Bussola, Tuta da neve, Tuta ignifuga, Zattera, Parafulmine;
+/// - 29 dicembre 2026: Cristallo cercatore (`sensore`, serviva per gli indizi), Cristallo del richiamo (`calmanella`),
+///   Fiore della rinascita (`revitalizzante`), Campanella (`allarme`), Cristallo del cielo (`meteo`), Chiave, Cristallo
+///   di guardia (`amuleto`), Cristallo del vigore (`guanto`).
+const List<String> kRemovedItems = [
+  'corda', 'bussola', 'tutaNeve', 'tutaIgnifuga', 'zattera', 'parafulmine', //
+  'sensore', 'calmanella', 'revitalizzante', 'allarme', 'meteo', 'chiave', 'amuleto', 'guanto',
+];
 
 const List<ItemDef> kItems = [
   ItemDef(
@@ -190,7 +207,7 @@ const List<ItemDef> kItems = [
         "L'utilizzo deve essere dichiarato prima dello scontro.",
     'Si usa in battaglia, prima del primo turno.',
     [Color(0xFFB8391E), Color(0xFFF2AC9D)],
-    category: ItemCategory.battaglia, price: 4, icon: Icons.cake, rarity: 2,
+    price: 4, icon: Icons.cake, rarity: 2,
   ),
   // Fune di fuga: unita al Cristallo di fumo (pilot-2.md 4.4). La chiave resta per le borse vecchie, che la leggono
   // come Cristallo di fumo (ItemService.readInventory); non si compra, non si trova e non si scambia.
@@ -221,26 +238,7 @@ const List<ItemDef> kItems = [
         "l'utilizzo richiede un turno.",
     'Si usa dalla borsa o in battaglia (richiede un turno).',
     [Color(0xFF36B88E), Color(0xFF9DF2D7)],
-    category: ItemCategory.battaglia, price: 3, icon: Icons.local_pharmacy, rarity: 3,
-  ),
-  ItemDef(
-    ItemId.calmanella,
-    'Cristallo del richiamo',
-    'Utilizzando il Cristallo del richiamo, rivelerai la tua zona e il tuo settore agli altri giocatori.',
-    'Si usa dallo zaino.',
-    [Color(0xFFB8811C), Color(0xFFF2D59D)],
-    liveDescription: 'Utilizzando il Cristallo del richiamo, rivelerai la tua posizione attuale agli altri giocatori.',
-    price: 2, icon: Icons.notifications, rarity: 3,
-  ),
-  ItemDef(
-    ItemId.revitalizzante,
-    'Fiore della rinascita',
-    'Dopo una sconfitta annulla la fase da fermo e il rifugio: torni nel settore dove hai lottato, hai di nuovo le tue '
-        'azioni e il Pokémon riparte pieno. Lo puoi usare subito dal popup della sconfitta.',
-    'Si usa dallo zaino, quando il tuo Pokémon è esausto.',
-    [Color(0xFFB84239), Color(0xFFF2A39D)],
-    liveDescription: 'Il tuo Pokémon sconfitto recupera subito tutti i punti vita: non perdi i $kKoMinutes minuti di recupero.',
-    category: ItemCategory.battaglia, price: 5, icon: Icons.favorite, rarity: 2,
+    price: 3, icon: Icons.local_pharmacy, rarity: 3,
   ),
   ItemDef(
     ItemId.radar,
@@ -260,50 +258,44 @@ const List<ItemDef> kItems = [
         'dove si stanno dirigendo i giocatori passati dal tuo settore. E per 2 giri hai +3 Percezione.',
     'Si usa dalla borsa.',
     [Color(0xFFB8853C), Color(0xFFF2D09D)],
-    liveDescription: 'Analizza le tracce lasciate qui intorno: mostra chi ha cercato indizi nelle vicinanze di recente.',
+    liveDescription: 'Analizza le tracce lasciate qui intorno: mostra chi ha cercato nelle vicinanze di recente.',
     price: 4,
     icon: Icons.search,
     rarity: 2,
   ),
+  // Tolti dalla app il 29 dicembre 2026 (vedi [kRemovedItems]): non si comprano, non si trovano e non si scambiano. Le
+  // definizioni restano solo per le estrazioni del gioco di carta (lib/table/draws.dart).
   ItemDef(
     ItemId.sensore,
     'Cristallo cercatore',
-    'Ti dice quanti indizi nascosti ci sono nel tuo settore (esclusi i tuoi).',
-    'Si usa dalla borsa, al massimo "zone in gioco − 3" volte a partita (almeno 1).',
+    'Solo per il gioco di carta.',
+    'Solo per il gioco di carta.',
     [Color(0xFF5F49B8), Color(0xFFAE9DF2)],
-    liveDescription: 'Ti dice quanti indizi nascosti ci sono entro ${kSensorRadiusMeters ~/ 1} metri da te (esclusi i tuoi).',
-    price: 6, // raddoppiato dopo il pilot (vie-della-vittoria.md 8)
-    icon: Icons.sensors,
-    rarity: 3,
+    price: 0, icon: Icons.sensors, rarity: 3, buyable: false, random: false, tradable: false,
   ),
   ItemDef(
-    ItemId.allarme,
-    'Campanella',
-    'Si piazza come una Trappola, ma non blocca nessuno: ti avvisa in segreto quando un altro party entra nel settore.',
-    'Si usa dalla borsa: viene piazzato dove ti trovi.',
-    [Color(0xFFAE49B8), Color(0xFFEB9DF2)],
-    liveDescription: 'Si piazza come una Trappola, ma non blocca nessuno: ti avvisa in segreto quando un altro party si avvicina.',
-    price: 3,
-    icon: Icons.notifications_active,
-    rarity: 3,
+    ItemId.revitalizzante,
+    'Fiore della rinascita',
+    'Solo per il gioco di carta.',
+    'Solo per il gioco di carta.',
+    [Color(0xFFB84239), Color(0xFFF2A39D)],
+    price: 0, icon: Icons.favorite, rarity: 2, buyable: false, random: false, tradable: false,
   ),
   ItemDef(
-    ItemId.meteo,
-    'Cristallo del cielo',
-    'Mostra gli eventi di zona previsti nei prossimi $kWeatherLookahead giri.',
-    'Si usa dalla borsa.',
-    [Color(0xFF4094B8), Color(0xFF9DD9F2)],
-    price: 4,
-    icon: Icons.thunderstorm,
-    rarity: 2,
+    ItemId.guanto,
+    'Cristallo del vigore',
+    'Solo per il gioco di carta.',
+    'Solo per il gioco di carta.',
+    [Color(0xFFB81D40), Color(0xFFF29DB1)],
+    price: 0, icon: Icons.sports_mma, rarity: 2, buyable: false, random: false, tradable: false,
   ),
   ItemDef(
     ItemId.passoFelpato,
     'Piuma del silenzio',
-    'Fino a fine ${kTableTurns ? 'giro' : 'fase'} ignori Trappole e Campanelle, non lasci tracce e sei invisibile al Cristallo risonatore.',
+    'Fino a fine ${kTableTurns ? 'giro' : 'fase'} ignori le Trappole, non lasci tracce e sei invisibile al Cristallo risonatore.',
     'Si usa dalla borsa.',
     [Color(0xFF4951B8), Color(0xFF9DA3F2)],
-    liveDescription: 'Per $kStealthMinutes minuti ignori Trappole e Campanelle, non lasci tracce e sei invisibile al Cristallo risonatore.',
+    liveDescription: 'Per $kStealthMinutes minuti ignori le Trappole, non lasci tracce e sei invisibile al Cristallo risonatore.',
     price: 5,
     icon: Icons.do_not_step,
     rarity: 1,
@@ -315,24 +307,13 @@ const List<ItemDef> kItems = [
         '(una volta).',
     'Si usa dalla borsa.',
     [Color(0xFF7D49B8), Color(0xFFC59DF2)],
-    liveDescription: 'Azzera subito le attese: puoi cercare indizi, comprare e agire senza aspettare '
+    liveDescription: 'Azzera subito le attese: puoi cercare, comprare e agire senza aspettare '
         '(anche dopo bufera ed eruzione).',
     liveUsage: 'Si usa dalla borsa, quando sei in attesa.',
     price: 6,
     icon: Icons.hourglass_bottom,
     rarity: 1,
   ),
-  ItemDef(
-    ItemId.chiave,
-    'Chiave',
-    'Sblocca per sempre un settore chiuso da una frana o dalla marea nella zona in cui ti trovi.',
-    'Si usa dalla borsa, nella zona con il settore bloccato.',
-    [Color(0xFF4994B8), Color(0xFF9DD7F2)],
-    price: 5,
-    icon: Icons.vpn_key,
-    rarity: 1,
-  ),
-
   // ---- Battaglia -------------------------------------------------------------
   ItemDef(
     ItemId.pokeball,
@@ -342,7 +323,6 @@ const List<ItemDef> kItems = [
         'perso e il selvatico agisce. Catturandolo ottieni subito un’abilità della sua famiglia.',
     'Si lancia in lotta contro un selvatico. Il leggendario non si cattura.',
     [Color(0xFF3C4FB8), Color(0xFF9DABF2)],
-    category: ItemCategory.battaglia,
     price: 2,
     icon: Icons.catching_pokemon,
     rarity: 3,
@@ -355,7 +335,6 @@ const List<ItemDef> kItems = [
         'In battaglia richiede un turno.',
     'Si usa dalla borsa o in battaglia (richiede un turno).',
     [Color(0xFFB89645), Color(0xFFF2DA9D)],
-    category: ItemCategory.battaglia,
     price: 4,
     icon: Icons.bolt,
     rarity: 3,
@@ -366,7 +345,6 @@ const List<ItemDef> kItems = [
     'Il Pokémon recupera $kSuperPotionHeal punti vita. In battaglia richiede un turno.',
     'Si usa dalla borsa o in battaglia (richiede un turno). Si compra al Mercato centrale della Gilda.',
     [Color(0xFF2FB881), Color(0xFF9DF2D0)],
-    category: ItemCategory.battaglia,
     price: 7,
     icon: Icons.science,
     rarity: 2,
@@ -378,35 +356,10 @@ const List<ItemDef> kItems = [
         'Gli status restano tra uno scontro e l\'altro finché non finiscono. In battaglia richiede un turno.',
     'Si usa dalla borsa o in battaglia (richiede un turno).',
     [Color(0xFF49B4B8), Color(0xFF9DEFF2)],
-    category: ItemCategory.battaglia,
     price: 3,
     icon: Icons.healing,
     rarity: 3,
   ),
-  ItemDef(
-    ItemId.amuleto,
-    'Cristallo di guardia',
-    'Blocca il primo status alterato che subirai nello scontro. Va dichiarato prima del primo turno.',
-    'Si usa in battaglia, prima del primo turno.',
-    [Color(0xFF4985B8), Color(0xFF9DCBF2)],
-    category: ItemCategory.battaglia,
-    price: 5,
-    icon: Icons.verified_user,
-    rarity: 2,
-  ),
-  ItemDef(
-    ItemId.guanto,
-    'Cristallo del vigore',
-    '+$kGloveDamage al danno di ogni tuo attacco andato a segno, per un solo scontro. '
-        'Va dichiarato prima del primo turno.',
-    'Si usa in battaglia, prima del primo turno.',
-    [Color(0xFFB81D40), Color(0xFFF29DB1)],
-    category: ItemCategory.battaglia,
-    price: 5,
-    icon: Icons.sports_mma,
-    rarity: 2,
-  ),
-
   // ---- Trasporti --------------------------------------------------------------
   ItemDef(
     ItemId.biglietto,
@@ -434,7 +387,6 @@ const List<ItemDef> kItems = [
     'Si usa dalla borsa, fuori dalla lotta: costa 1 azione.',
     [Color(0xFFB88849), Color(0xFFF2CE9D)],
     liveUsage: 'Si usa dalla borsa, fuori dalla lotta: poi aspetti 1 minuto.',
-    category: ItemCategory.battaglia,
     price: 0,
     icon: Icons.album,
     rarity: 1,
@@ -445,20 +397,19 @@ const List<ItemDef> kItems = [
   ),
 
   // ---- Quadrifoglio ---------------------------------------------------------------
-  // Non si compra, non esce nei premi casuali e non si scambia: si trova solo cercando indizi e tracce.
+  // Non si compra, non esce nei premi casuali e non si scambia: si trova solo con Cerca e Cerca tracce.
   ItemDef(
     ItemId.quadrifoglio,
     'Quadrifoglio',
     'Porta fortuna: ritiri un dado dopo un fallimento. In lotta, se il dado del tuo attacco esce sotto il $kCloverBelow, '
         'la app ti chiede se usarlo e tira di nuovo. Fuori dalla lotta, quando una prova al tavolo (locali, azioni di '
-        'settore, Prisma) non riesce, puoi ritirare il d20 e chi approva giudica il nuovo tiro. Si trova solo cercando '
-        'indizi e tracce ($kCloverFindPct%). Non si compra e non si scambia.',
+        'settore, Prisma) non riesce, puoi ritirare il d20 e chi approva giudica il nuovo tiro. Si trova solo con '
+        'Cerca e Cerca tracce ($kCloverFindPct%). Non si compra e non si scambia.',
     'Si usa da solo: te lo propone la app dopo un tiro fallito. Si consuma.',
     [Color(0xFF3F9A5B), Color(0xFF9BD8A6)],
     liveDescription: 'Porta fortuna: ritiri un dado dopo un fallimento. In lotta, se il dado del tuo attacco esce '
-        'sotto il $kCloverBelow, la app ti chiede se usarlo e tira di nuovo. Si trova solo cercando indizi '
+        'sotto il $kCloverBelow, la app ti chiede se usarlo e tira di nuovo. Si trova solo cercando '
         '($kCloverFindPct%). Non si compra e non si scambia.',
-    category: ItemCategory.battaglia,
     price: 0,
     icon: Icons.spa,
     rarity: 1,
@@ -483,7 +434,6 @@ const List<ItemDef> kItems = [
         'abilità". Si ottiene vincendo in PvP contro un giocatore di livello più alto ($kAnimaPvpPct%). Non si compra e '
         'non si scambia (massimo 1 in borsa).',
     liveUsage: 'Si usa dalla borsa, fuori dalla lotta: poi aspetti 1 minuto. Inutile con il kit completo.',
-    category: ItemCategory.battaglia,
     price: 0,
     icon: Icons.blur_circular,
     rarity: 1,
@@ -500,7 +450,7 @@ const double kAnimaSearchChance = 0.05;
 
 // ---- Quadrifoglio ------------------------------------------------------------------
 const int kCloverBelow = 10; // in battaglia: se il dado dell'attacco esce sotto il 10 puoi ritirarlo
-const double kCloverFindChance = 0.08; // probabilità di trovarlo con Cerca (senza indizi) e con Cerca tracce
+const double kCloverFindChance = 0.08; // probabilità di trovarlo con Cerca e con Cerca tracce
 const int kCloverFindPct = 8;
 const double kAnimaPvpChance = 0.25;
 const int kAnimaSearchPct = 5;

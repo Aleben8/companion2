@@ -38,6 +38,6 @@ const int kDefaultRoundMinutes = 10; // durata di un giro (il Master la cambia)
 const List<int> kRoundMinuteChoices = [5, 10, 15, 20, 30];
 const double kDefaultZoneRadius = 80; // raggio delle zone sulla mappa, in metri
 const List<double> kZoneRadiusChoices = [40, 60, 80, 120, 160, 200, 300];
-const int kLiveSearchCooldownMinutes = 2; // "Cerca indizi": una volta ogni N minuti
+const int kLiveSearchCooldownMinutes = 2; // "Cerca": una volta ogni N minuti
 const int kLiveEnterWaitMinutes = 1; // per ogni azione extra (bufera, eruzione) entrando in una zona
 const int kLivePenaltyMinutes = 2; // per ogni azione persa (eruzione con te nella zona)

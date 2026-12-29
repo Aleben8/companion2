@@ -2,7 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
 import '../items.dart';
-import '../services/clue_service.dart';
+import '../services/search_service.dart';
 import '../services/item_service.dart';
 import '../table/zones.dart';
 import '../theme.dart';
@@ -24,7 +24,7 @@ Future<void> showDroppedSheet(BuildContext context, {required String party, requ
 
 /// I tuoi strumenti lasciati (tutti i settori).
 Stream<QuerySnapshot<Map<String, dynamic>>> watchMyDropped(String party, String uid) =>
-    ClueService.dropped(party).where('owner', isEqualTo: uid).snapshots();
+    SearchService.dropped(party).where('owner', isEqualTo: uid).snapshots();
 
 bool droppedHere(Map<String, dynamic> d, Map? pos) =>
     pos != null && d['zone'] == pos['zone'] && _i(d['sector']) == _i(pos['sector']);
@@ -44,7 +44,7 @@ class _DroppedBodyState extends State<_DroppedBody> {
     if (_busy) return;
     setState(() => _busy = true);
     try {
-      final txt = await ClueService.retakeDropped(widget.party, widget.uid, id);
+      final txt = await SearchService.retakeDropped(widget.party, widget.uid, id);
       if (mounted) snack(context, 'Hai ripreso: $txt');
     } catch (e) {
       if (mounted) snack(context, '$e'.replaceFirst('Exception: ', ''), error: true);

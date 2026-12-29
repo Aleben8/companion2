@@ -78,7 +78,7 @@ const int kWildDecideSeconds = 30; // tempo per scegliere: poi la lotta parte da
 const double kWildDropChance = 0.25; // (non più usata: il selvatico dà solo monete, salvo Nido)
 const int kWildStatMalus = 2; // il selvatico ha qualche punto statistica in meno del tuo Pokémon
 const int kImperviousExtraCost = 1; // entrare in un settore impervio
-const double kImperviousSearchItemChance = 0.30; // "Cerca" senza indizi in un settore impervio
+const double kImperviousSearchItemChance = 0.30; // "Cerca" in un settore impervio
 const int kRefugeHp = 4; // rifugio: PS recuperati a ogni nuova fase (o inizio turno)
 const int kRefugeEnergy = 2; // rifugio: energie recuperate a ogni nuova fase (o inizio turno)
 

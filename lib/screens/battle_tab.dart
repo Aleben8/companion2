@@ -41,6 +41,37 @@ class BattleTab extends StatefulWidget {
   State<BattleTab> createState() => _BattleTabState();
 }
 
+/// A inizio lotta, se il tipo dell'avversario è tra le tue debolezze ([types]): propone uno strumento o un'abilità.
+/// Restituisce 'items', 'abilities' o null (si combatte e basta). Senza niente da usare è solo un avviso.
+Future<String?> showWeaknessPopup(BuildContext context, List<String> types, {required bool items, required bool abilities}) {
+  final ask = items && abilities
+      ? ', vuoi usare uno strumento o un’abilità?'
+      : items
+          ? ', vuoi usare uno strumento?'
+          : abilities
+              ? ', vuoi usare un’abilità?'
+              : '.';
+  return showDialog<String>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      scrollable: true,
+      title: const Text('Attenzione alle debolezze'),
+      content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('Sembra che tu abbia una o più debolezze contro l’avversario$ask'),
+        const SizedBox(height: 10),
+        Wrap(spacing: 6, runSpacing: 6, children: [for (final t in types) InfoChip(t, color: typeColors(t).first)]),
+        const SizedBox(height: 6),
+        Text('Le sue mosse di questo tipo ti fanno più male.', style: TextStyle(color: Pal.sub, fontSize: 12)),
+      ]),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx), child: Text(items || abilities ? 'No, combatto' : 'Ho capito')),
+        if (abilities) FilledButton(onPressed: () => Navigator.pop(ctx, 'abilities'), child: const Text('Abilità')),
+        if (items) FilledButton(onPressed: () => Navigator.pop(ctx, 'items'), child: const Text('Strumenti')),
+      ],
+    ),
+  );
+}
+
 /// Battaglia in corso nella tab: la Home la mostra come due strisce fissate in alto (vedi [BattleStripsHeader]).
 final ValueNotifier<String?> kActiveBattle = ValueNotifier<String?>(null);
 
@@ -64,6 +95,8 @@ class _BattleTabState extends State<BattleTab> {
   final _confirmKey = GlobalKey();
   int _turnSeen = -1;
   String? _liveSeen; // battaglia vista in corso: alla fine si apre il popup di vittoria o sconfitta
+
+  static final Set<String> _weakSeen = {}; // lotte in cui il messaggio sulle debolezze è già uscito
 
   Session get _s => context.read<Session>();
 
@@ -184,9 +217,9 @@ class _BattleTabState extends State<BattleTab> {
     );
   }
 
-  /// Strumenti da dichiarare prima del primo turno (Cristallo del potere, Cristallo di guardia, Cristallo del vigore).
+  /// Strumenti da dichiarare prima del primo turno (Cristallo del potere).
   Widget _prefight(String id, String key, Map? mine) {
-    const items = {ItemId.caramella: 'candy', ItemId.amuleto: 'amulet', ItemId.guanto: 'glove'};
+    const items = {ItemId.caramella: 'candy'};
     return StreamBuilder<Map<String, dynamic>>(
       stream: ItemService.watchUserFields(_s.userName!, const ['inventory']),
       builder: (context, snap) {
@@ -417,6 +450,7 @@ class _BattleTabState extends State<BattleTab> {
                 return MoveCard(
                   move: e.value,
                   suggested: (act == 'attackSpec') == (distance != kNear),
+                  typeMod: BattleService.ownTypeModifier(mine, '${e.value['MoveType'] ?? ''}'),
                   selected: sel,
                   dimmed: locked && !sel,
                   disabledReason: noEnergy ? 'Energia insufficiente (hai $energy, servono $cost)' : null,
@@ -491,7 +525,7 @@ class _BattleTabState extends State<BattleTab> {
               ItemId.pozione => '+$kPotionHeal PS, richiede il turno',
               ItemId.superPozione => '+$kSuperPotionHeal PS, richiede il turno',
               ItemId.elisir => '+$kEnergyElixir energie, richiede il turno',
-              _ => 'Rimuove DOT e malus, richiede il turno',
+              _ => 'Toglie veleno, rallentamento e indebolimento, richiede il turno',
             };
             return _ActionTile(
               title: '${def.name}  ×$qty',
@@ -553,40 +587,12 @@ class _BattleTabState extends State<BattleTab> {
           const exposedNote = 'Usarla richiede il turno: niente Difesa né Schiva, l’attacco dell’avversario ti prende pieno. '
               'Ognuna una volta per lotta.';
 
-          if (!wide) {
-            return Column(children: [
-              const SectionTitle('Scegli la tua azione'),
-              Padding(
-                padding: EdgeInsets.only(left: 4, bottom: 2),
-                child: Text("Tocca un'azione: sotto si apre il pulsante Conferma.", style: TextStyle(color: Pal.sub, fontSize: 12)),
-              ),
-              _SuggestedKind(distance: distance),
-              ...actions,
-              for (final it in usable) itemTile(it),
-              if (myAbilities.isNotEmpty) ...[
-                const SectionTitle('Abilità'),
-                Padding(
-                  padding: const EdgeInsets.only(left: 4, bottom: 4),
-                  child: Text(exposedNote, style: TextStyle(color: Pal.sub, fontSize: 12)),
-                ),
-                for (final k in myAbilities) abilityTile(k),
-              ],
-              const SectionTitle('Uso immediato'),
-              if (turn == 0) _prefight(_battleId!, myKey, mine),
-              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(child: smokeTile())]),
-            ]);
-          }
-
-          // in orizzontale: tutto in una schermata. Le azioni in una griglia di schede compatte, gli strumenti dietro
-          // il bottone Oggetti (con quanti ce ne sono), un solo Conferma in fondo
-          const crystals = {ItemId.caramella: 'candy', ItemId.amuleto: 'amulet', ItemId.guanto: 'glove'};
+          // i pannelli con gli strumenti e le abilità: li aprono i bottoni in orizzontale e il messaggio a inizio lotta
+          const crystals = {ItemId.caramella: 'candy'};
           final prefightCount = turn == 0
               ? crystals.entries.where((e) => mine[e.value] != true).fold<int>(0, (n, e) => n + (inv[e.key.name] ?? 0))
               : 0;
           final count = usable.fold<int>(0, (n, it) => n + (inv[it.name] ?? 0)) + smoke + prefightCount;
-          final pickedItem = chosenAction == 'item' && chosenMove != null && chosenMove != ItemId.pokeball.name
-              ? ItemId.values.where((i) => i.name == chosenMove).firstOrNull
-              : null;
           void openItems() => showModalBottomSheet<void>(
                 context: context,
                 isScrollControlled: true,
@@ -613,6 +619,70 @@ class _BattleTabState extends State<BattleTab> {
                 ),
               );
 
+          void openAbilities() => showModalBottomSheet<void>(
+                context: context,
+                isScrollControlled: true,
+                showDragHandle: true,
+                builder: (sheet) => SafeArea(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+                      Text('Abilità', style: TextStyle(color: Pal.ink, fontSize: 20, fontWeight: FontWeight.w800)),
+                      const SizedBox(height: 4),
+                      Text(exposedNote, style: TextStyle(color: Pal.sub, fontSize: 12)),
+                      const SizedBox(height: 8),
+                      for (final k in myAbilities)
+                        abilityTile(k, onPick: () {
+                          Navigator.of(sheet).pop();
+                          if (!isSel('ability', k)) _select('ability', move: k);
+                        }),
+                    ]),
+                  ),
+                ),
+              );
+          final readyAbilities = myAbilities.where((k) => inBattleAbilityBlock(k, mine, pvp: pvp) == null).length;
+          // inizio della lotta: se sei debole al tipo dell'avversario lo dice, una volta per lotta
+          final weakTo = BattleService.weakAgainst(mine, opp);
+          if (turn == 0 && weakTo.isNotEmpty && snap.hasData && !locked && _weakSeen.add(_battleId!)) {
+            final id = _battleId;
+            WidgetsBinding.instance.addPostFrameCallback((_) async {
+              if (!mounted) return;
+              final pick = await showWeaknessPopup(context, weakTo, items: count > 0, abilities: readyAbilities > 0);
+              if (!mounted || _battleId != id || _turnSeen != 0 || _sending) return;
+              if (pick == 'items') openItems();
+              if (pick == 'abilities') openAbilities();
+            });
+          }
+
+          if (!wide) {
+            return Column(children: [
+              const SectionTitle('Scegli la tua azione'),
+              Padding(
+                padding: EdgeInsets.only(left: 4, bottom: 2),
+                child: Text("Tocca un'azione: sotto si apre il pulsante Conferma.", style: TextStyle(color: Pal.sub, fontSize: 12)),
+              ),
+              _SuggestedKind(distance: distance),
+              ...actions,
+              for (final it in usable) itemTile(it),
+              if (myAbilities.isNotEmpty) ...[
+                const SectionTitle('Abilità'),
+                Padding(
+                  padding: const EdgeInsets.only(left: 4, bottom: 4),
+                  child: Text(exposedNote, style: TextStyle(color: Pal.sub, fontSize: 12)),
+                ),
+                for (final k in myAbilities) abilityTile(k),
+              ],
+              const SectionTitle('Uso immediato'),
+              if (turn == 0) _prefight(_battleId!, myKey, mine),
+              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(child: smokeTile())]),
+            ]);
+          }
+
+          // in orizzontale: tutto in una schermata. Le azioni in una griglia di schede compatte, gli strumenti dietro
+          // il bottone Oggetti (con quanti ce ne sono), un solo Conferma in fondo
+          final pickedItem = chosenAction == 'item' && chosenMove != null && chosenMove != ItemId.pokeball.name
+              ? ItemId.values.where((i) => i.name == chosenMove).firstOrNull
+              : null;
           // le scelte possibili: in griglia finché non scegli; poi la scelta si apre al centro e le altre diventano
           // rombi con la sola icona sul lato
           final opts = <_WideOpt>[];
@@ -624,12 +694,14 @@ class _BattleTabState extends State<BattleTab> {
             final fam = familyOfType(type);
             final noEnergy = energy < cost;
             final suggested = (act == 'attackSpec') == (distance != kNear);
-            final effect = e.value['AltEffect'] as String?;
+            final typeMod = BattleService.ownTypeModifier(mine, type);
+            final effect =
+                BattleService.effectText(e.value['AltEffect'] as String?, dmg: dmg, stat: e.value['targetStat'] as String?);
             final perc = (e.value['AltStatusPerc'] as num?)?.toDouble() ?? 0;
             opts.add(_WideOpt(
               selected: isSel(act, e.key),
               title: (e.value['MoveName'] ?? e.key).toString(),
-              subtitle: '${act == 'attackSpec' ? 'Magica' : 'Fisica'} · danno $dmg${suggested ? ' · suggerita' : ''}',
+              subtitle: '${act == 'attackSpec' ? 'Magica' : 'Fisica'} · danno ${moveDamageRange(dmg, typeMod: typeMod)}${suggested ? ' · suggerita' : ''}',
               colors: typeColors(type),
               icon: fam != null ? FamilyIcon(fam, size: 26) : TypeIcon(type, size: 26),
               trailing: Row(mainAxisSize: MainAxisSize.min, children: [
@@ -643,24 +715,29 @@ class _BattleTabState extends State<BattleTab> {
               details: [
                 Wrap(spacing: 6, runSpacing: 6, children: [
                   InfoChip(type, color: Colors.white),
-                  InfoChip('Danno $dmg', color: Colors.white),
+                  InfoChip('Danno ${moveDamageRange(dmg, typeMod: typeMod)}', color: Colors.white),
                   InfoChip(act == 'attackSpec' ? 'Magica' : 'Fisica', color: Colors.white),
                   if (suggested) const InfoChip('Suggerita', color: Colors.white),
                   InfoChip('$cost', color: Colors.white, leading: EnergyGlyph(height: 14, color: Colors.white)),
                 ]),
                 const SizedBox(height: 8),
+                Text(moveEnergyLine(dmg, have: energy),
+                    style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w800)),
+                Text(moveDamageLine(dmg, typeMod: typeMod),
+                    style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w800)),
+                Text(kMoveDamageNote, style: TextStyle(color: Colors.white.withOpacity(0.9), fontSize: 12)),
+                const SizedBox(height: 6),
                 Text(
                   act == 'attackSpec'
                       ? 'Mossa magica: rende di più da Lontano.'
                       : 'Mossa fisica: rende di più da Vicino.',
                   style: const TextStyle(color: Colors.white, fontSize: 13),
                 ),
-                if (effect != null)
-                  Text(
-                    'Effetto: $effect · probabilità ${(perc * 100).round()}%'
-                    '${e.value['targetStat'] != null ? ' · ${e.value['targetStat']}' : ''}',
-                    style: const TextStyle(color: Colors.white, fontSize: 13),
-                  ),
+                if (effect != null) ...[
+                  const SizedBox(height: 6),
+                  Text(effect, style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w700)),
+                  Text(BattleService.effectOdds(perc), style: const TextStyle(color: Colors.white, fontSize: 13)),
+                ],
               ],
               onTap: () => noEnergy ? snack(context, 'Energia insufficiente (hai $energy, servono $cost)') : _select(act, move: e.key),
             ));
@@ -728,7 +805,7 @@ class _BattleTabState extends State<BattleTab> {
                       ItemId.pozione => '+$kPotionHeal PS. Usarla richiede il turno.',
                       ItemId.superPozione => '+$kSuperPotionHeal PS. Usarla richiede il turno.',
                       ItemId.elisir => '+$kEnergyElixir energie. Usarlo richiede il turno.',
-                      _ => 'Rimuove DOT e malus. Usarlo richiede il turno.',
+                      _ => 'Toglie veleno, rallentamento e indebolimento. Usarlo richiede il turno.',
                     },
                     style: const TextStyle(color: Colors.white, fontSize: 13)),
             ],
@@ -738,34 +815,13 @@ class _BattleTabState extends State<BattleTab> {
           if (myAbilities.isNotEmpty) {
             final picked = chosenAction == 'ability' ? chosenMove : null;
             final pdef = picked == null ? null : abilityDef(picked);
-            void openAbilities() => showModalBottomSheet<void>(
-                  context: context,
-                  isScrollControlled: true,
-                  showDragHandle: true,
-                  builder: (sheet) => SafeArea(
-                    child: SingleChildScrollView(
-                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-                        Text('Abilità', style: TextStyle(color: Pal.ink, fontSize: 20, fontWeight: FontWeight.w800)),
-                        const SizedBox(height: 4),
-                        Text(exposedNote, style: TextStyle(color: Pal.sub, fontSize: 12)),
-                        const SizedBox(height: 8),
-                        for (final k in myAbilities)
-                          abilityTile(k, onPick: () {
-                            Navigator.of(sheet).pop();
-                            if (!isSel('ability', k)) _select('ability', move: k);
-                          }),
-                      ]),
-                    ),
-                  ),
-                );
             opts.add(_WideOpt(
               selected: pdef != null,
               title: pdef?.name ?? 'Abilità',
               subtitle: pdef != null ? 'Tocca il rombo per cambiarla' : 'Una volta per lotta, richiede il turno',
               colors: pdef != null ? typeColors(pdef.type) : const [Color(0xFF5E35B1), Color(0xFF9575CD)],
               icon: const Icon(Icons.auto_awesome, color: Colors.white, size: 24),
-              badge: myAbilities.where((k) => inBattleAbilityBlock(k, mine, pvp: pvp) == null).length,
+              badge: readyAbilities,
               details: [
                 if (picked != null) ...[
                   Text(kInBattleAbilityText[picked] ?? '', style: const TextStyle(color: Colors.white, fontSize: 13)),
@@ -1679,7 +1735,7 @@ class Combatant extends StatelessWidget {
     final turns = (s['remaining_turns'] as num?)?.round() ?? 0;
     switch (s['type']) {
       case 'dot':
-        return 'Danno nel tempo · $turns t';
+        return 'Avvelenato, −${(s['damage_per_turn'] as num?)?.round() ?? 2} PS a fine turno · $turns t';
       case 'slow':
         return s['fresh'] == true ? 'Rallentato · dal prossimo turno' : 'Rallentato, niente Schiva · $turns t';
       case 'debuff':
@@ -1797,8 +1853,6 @@ class BattleStripsHeader extends SliverPersistentHeaderDelegate {
 /// Effetti positivi del combattente (strumenti dichiarati e abilità in campo), per l'icona "buff".
 List<String> _buffs(Map<String, dynamic> p) => [
       if (p['candy'] == true) 'Cristallo del potere: +$kCandyBonus ai tiri',
-      if (p['glove'] == true) 'Cristallo del vigore: +$kGloveDamage al danno',
-      if (p['amulet'] == true) 'Cristallo di guardia: blocca il primo status',
       for (final m in (p['mods'] as List? ?? const []))
         if (abilityDef('$m') != null) '${abilityDef('$m')!.name}: ${abilityDef('$m')!.text}',
     ];
@@ -1990,12 +2044,17 @@ class BattleSelfBar extends StatelessWidget {
       );
 }
 
+/// Sotto il danno di una mossa: cosa lo può cambiare.
+const String kMoveDamageNote = 'Con 1 al dado il colpo è nullo. Debolezze e resistenze dell’avversario, eventi e abilità '
+    'possono cambiare il danno.';
+
 /// Scheda mossa. Può essere selezionabile (in battaglia) o solo informativa.
 class MoveCard extends StatelessWidget {
   final Map<String, dynamic> move;
   final bool selected;
   final bool dimmed;
   final bool suggested; // fisica da Vicino, magica da Lontano
+  final int typeMod; // bonus o malus per il tipo della mossa (BattleService.ownTypeModifier), già nel danno mostrato
   final String? disabledReason;
   final Widget? expanded;
   final VoidCallback? onTap;
@@ -2004,6 +2063,7 @@ class MoveCard extends StatelessWidget {
     required this.move,
     this.selected = false,
     this.suggested = false,
+    this.typeMod = 0,
     this.dimmed = false,
     this.disabledReason,
     this.expanded,
@@ -2017,7 +2077,7 @@ class MoveCard extends StatelessWidget {
     final dmg = (move['Dmg'] as num?)?.round() ?? 1;
     final cost = energyCostForDmg(dmg);
     final speciale = move['MoveTypo'] == 'Speciale';
-    final effect = move['AltEffect'] as String?;
+    final effect = BattleService.effectText(move['AltEffect'] as String?, dmg: dmg, stat: move['targetStat'] as String?);
     final perc = (move['AltStatusPerc'] as num?)?.toDouble() ?? 0;
 
     return DropCard(
@@ -2034,17 +2094,19 @@ class MoveCard extends StatelessWidget {
                 style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
             const SizedBox(height: 8),
             Wrap(spacing: 6, runSpacing: 6, children: [
-              InfoChip('Danno $dmg', color: colors.first),
+              InfoChip('Danno ${moveDamageRange(dmg, typeMod: typeMod)}', color: colors.first),
               InfoChip(speciale ? 'Magica' : 'Fisica', color: suggested ? Pal.ok : Pal.sub),
               if (suggested) const InfoChip('Suggerita', color: Pal.ok),
               InfoChip('$cost', color: colors.first, leading: EnergyGlyph(height: 14, color: colors.first)),
             ]),
+            const SizedBox(height: 8),
+            Text(moveEnergyLine(dmg), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+            Text(moveDamageLine(dmg, typeMod: typeMod), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+            if (selected) Text(kMoveDamageNote, style: TextStyle(fontSize: 12, color: Pal.sub)),
             if (effect != null) ...[
               const SizedBox(height: 6),
-              Text(
-                  'Effetto: $effect · prob. ${(perc * 100).round()}%'
-                  '${move['targetStat'] != null ? ' · ${move['targetStat']}' : ''}',
-                  style: TextStyle(fontSize: 12, color: Pal.sub)),
+              Text(effect, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+              Text(BattleService.effectOdds(perc), style: TextStyle(fontSize: 12, color: Pal.sub)),
             ],
             if (disabledReason != null) ...[
               const SizedBox(height: 6),
@@ -2317,12 +2379,11 @@ Future<void> showBattleResultPopup(BuildContext context, String battleId, String
             const SizedBox(height: 8),
             Text(
                 data['defeatFor'] == me && data['defeatText'] != null
-                    ? '${data['defeatText']}${'${data['defeatText']}'.contains('Tenacia') ? '' : ' (o usa un Fiore della rinascita).'}'
+                    ? '${data['defeatText']}.'
                     : kTableMode
-                        ? 'Sei stato sconfitto: torni al rifugio e resti fermo per una fase (o usa un Fiore della rinascita).'
-                        : 'Il tuo Pokémon è esausto: aspetta il recupero o usa un Fiore della rinascita.',
+                        ? 'Sei stato sconfitto: torni al rifugio e resti fermo per una fase.'
+                        : 'Il tuo Pokémon è esausto: aspetta il recupero.',
                 style: const TextStyle(fontSize: 12)),
-            _ReviveNow(me: me, close: close),
           ],
         ]);
       },
@@ -2499,17 +2560,25 @@ class _BattleLobbyState extends State<BattleLobby> {
 
 /// Le mosse del tuo Pokémon (tab Statistiche, sotto le abilità).
 class MyMoves extends StatelessWidget {
-  const MyMoves({super.key});
+  final Map<String, dynamic> pokemon; // per il bonus o malus di tipo nel danno
+  const MyMoves({super.key, required this.pokemon});
 
   @override
   Widget build(BuildContext context) {
     final s = context.watch<Session>();
+    final me = {
+      'uid': s.userName,
+      'type': pokemon['PkmTypePrim'] ?? pokemon['typePrim'],
+      'type2': pokemon['PkmTypeSec'],
+      'debolezze': pokemon['Debolezze'],
+    };
     return Column(children: [
       const SectionTitle('Le tue mosse'),
       StreamBuilder<Map<String, Map<String, dynamic>>>(
         stream: BattleService.watchMoves(s.userName!, s.pokemonId!),
         builder: (context, snap) => Column(children: [
-          for (final m in (snap.data ?? {}).values) MoveCard(move: m),
+          for (final m in (snap.data ?? {}).values)
+            MoveCard(move: m, typeMod: BattleService.ownTypeModifier(me, '${m['MoveType'] ?? ''}')),
         ]),
       ),
     ]);
@@ -2593,49 +2662,4 @@ class _CloverAskState extends State<_CloverAsk> {
       ]),
     );
   }
-}
-
-/// Subito dopo la sconfitta: "Usa Fiore della rinascita" (se ne hai uno e il Pokémon è esausto). Al tavolo torni nel settore
-/// dove hai lottato invece di restare nel rifugio, e non perdi la fase.
-class _ReviveNow extends StatefulWidget {
-  final String me;
-  final VoidCallback close;
-  const _ReviveNow({required this.me, required this.close});
-  @override
-  State<_ReviveNow> createState() => _ReviveNowState();
-}
-
-class _ReviveNowState extends State<_ReviveNow> {
-  bool _busy = false;
-
-  @override
-  Widget build(BuildContext context) => StreamBuilder<Map<String, dynamic>?>(
-        stream: ItemService.watchUser(widget.me),
-        builder: (context, snap) {
-          final u = snap.data;
-          final have = ItemService.readInventory(u)[ItemId.revitalizzante.name] ?? 0;
-          if (have <= 0 || !ItemService.isActive(u?['koUntil'])) return const SizedBox.shrink();
-          return Padding(
-            padding: const EdgeInsets.only(top: 10),
-            child: DropButton(
-              label: kTableMode ? 'Usa Fiore della rinascita: resti dove hai lottato' : 'Usa Fiore della rinascita',
-              icon: Icons.favorite,
-              colors: itemDef(ItemId.revitalizzante).colors,
-              height: 44,
-              busy: _busy,
-              onTap: () async {
-                setState(() => _busy = true);
-                try {
-                  await ItemService.useRevive(widget.me);
-                  if (context.mounted) snack(context, 'Pokémon rivitalizzato!');
-                  widget.close();
-                } catch (e) {
-                  if (context.mounted) snack(context, '$e'.replaceFirst('Exception: ', ''), error: true);
-                  if (mounted) setState(() => _busy = false);
-                }
-              },
-            ),
-          );
-        },
-      );
 }

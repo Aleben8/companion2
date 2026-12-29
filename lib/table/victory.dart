@@ -1,9 +1,9 @@
-/// Le cinque vie della vittoria (vie-della-vittoria.md). Regole pure: soglie, avanzamento, percentuali.
+/// Le quattro vie della vittoria (vie-della-vittoria.md). Regole pure: soglie, avanzamento, percentuali.
 ///
 /// Stato della partita (`Party/{codice}/table/state`): `winWays` (vie in gioco, di base tutte), `winBadges` e
 /// `winCatches` (medaglie e catture che servono). Per giocatore (`Users/{uid}`): `gameBadges` (medaglie della partita),
 /// `catches` ({zona: Pokémon}), `pvpBeaten` (giocatori battuti in PvP), `coins`, `finalUnlocked` ({via: true}, per
-/// l'avviso della sfida finale). Gli indizi in mano vengono da `Party/{codice}/clues`.
+/// l'avviso della sfida finale). La via del Tesoro (gli indizi) non c'è più: nelle partite vecchie si ignora.
 library;
 
 class WinWay {
@@ -16,12 +16,11 @@ class WinWay {
 }
 
 class Way {
-  static const cattura = 'cattura', tesoro = 'tesoro', palestre = 'palestre', monete = 'monete', lotta = 'lotta';
+  static const cattura = 'cattura', palestre = 'palestre', monete = 'monete', lotta = 'lotta';
 }
 
 const List<WinWay> kWinWays = [
   WinWay(Way.cattura, 'Cattura', 'Maestro Pokémon', 'Catture', 'il suo leggendario'),
-  WinWay(Way.tesoro, 'Tesoro', 'Cacciatore di tesori', 'Indizi', ''),
   WinWay(Way.palestre, 'Palestre', 'Campione', 'Medaglie', 'il Campione'),
   WinWay(Way.monete, 'Monete', 'Magnate', 'Titolo', ''),
   WinWay(Way.lotta, 'Lotta', 'Il più temuto', 'Vittorie', ''),
@@ -32,7 +31,6 @@ WinWay winWay(String id) => kWinWays.firstWhere((w) => w.id == id, orElse: () =>
 const int kMaxWinThreshold = 4; // medaglie e catture: al massimo
 const int kTitlePrice = 40; // Magnate: prezzo del Titolo alla Gilda (proposta, da tarare)
 const int kWinBeatenPlayers = 3; // Il più temuto: giocatori diversi da battere in PvP
-const int kWinClues = 3; // Cacciatore di tesori: i propri indizi in mano
 
 /// Medaglie e catture proposte: zone in gioco − 2 (l'Hub conta), al massimo [kMaxWinThreshold], almeno 1.
 int suggestedWinThreshold(int zonesInPlay) => (zonesInPlay - 2).clamp(1, kMaxWinThreshold);
@@ -48,7 +46,10 @@ int _zonesIn(Map<String, dynamic>? st) {
 List<String> activeWays(Map<String, dynamic>? st) {
   if (st?['titleMode'] == true) return const []; // al tavolo ci sono i titoli segreti (pilot-2.md)
   final w = st?['winWays'];
-  if (w is List && w.isNotEmpty) return [for (final x in w) '$x'];
+  if (w is List) {
+    final known = [for (final x in w) if (kWinWays.any((k) => k.id == x)) '$x'];
+    if (known.isNotEmpty) return known;
+  }
   return [for (final w in kWinWays) w.id];
 }
 
@@ -76,14 +77,13 @@ class WayProgress {
   String get label => way.id == Way.monete ? '${way.counter} $percent%' : '${way.counter} $have/$need';
 }
 
-/// L'avanzamento di [user] in ogni via in gioco. [cluesInHand]: i suoi indizi in mano; [players]: giocatori del party.
-List<WayProgress> progressOf(Map<String, dynamic>? st, Map<String, dynamic>? user, {required int cluesInHand, required int players}) {
+/// L'avanzamento di [user] in ogni via in gioco. [players]: giocatori del party.
+List<WayProgress> progressOf(Map<String, dynamic>? st, Map<String, dynamic>? user, {required int players}) {
   final out = <WayProgress>[];
   for (final id in activeWays(st)) {
     final w = winWay(id);
     out.add(switch (id) {
       Way.cattura => WayProgress(w, ((user?['catches'] as Map?) ?? const {}).length, winCatches(st)),
-      Way.tesoro => WayProgress(w, cluesInHand, kWinClues),
       Way.palestre => WayProgress(w, ((user?['gameBadges'] as List?) ?? const []).length, winBadges(st)),
       Way.monete => WayProgress(w, _n(user?['coins']), kTitlePrice),
       Way.lotta => WayProgress(w, ((user?['pvpBeaten'] as List?) ?? const []).toSet().length, winBeaten(players)),

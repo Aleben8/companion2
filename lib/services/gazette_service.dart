@@ -6,9 +6,9 @@ import 'package:flutter/foundation.dart' show debugPrint;
 import '../table/gazette.dart';
 import '../table/phases.dart';
 import '../table/zones.dart';
-import 'clue_service.dart';
 import 'council_service.dart';
 import 'party_service.dart';
+import 'search_service.dart';
 import 'shared_stream.dart';
 import 'table_service.dart';
 
@@ -99,7 +99,7 @@ class GazetteService {
 
       // strumenti lasciati: solo la regione (mai il settore né chi l'ha lasciato)
       final dropped = {
-        for (final d in (await ClueService.dropped(party).get()).docs)
+        for (final d in (await SearchService.dropped(party).get()).docs)
           if (inPlay.contains('${d.data()['zone']}')) '${d.data()['zone']}'
       }.toList();
       if (dropped.isNotEmpty) {

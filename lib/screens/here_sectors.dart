@@ -2,7 +2,6 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
 import '../abilities.dart';
-import '../services/clue_service.dart';
 import '../services/party_service.dart';
 import '../services/shared_stream.dart';
 import '../services/table_service.dart';
@@ -16,7 +15,7 @@ int _i(dynamic v) => v is num ? v.toInt() : 0;
 
 /// I settori della tua zona, dentro la scheda "La tua posizione": per ognuno tipo, stato
 /// (eventi, settori bloccati, leggendario, avvistamenti, dove hai già cercato, le tue tracce,
-/// i tuoi indizi, trappole e allarmi) e, se puoi andarci, il costo. Toccando un settore lo scegli
+/// trappole e allarmi) e, se puoi andarci, il costo. Toccando un settore lo scegli
 /// e lo confermi con un solo bottone.
 class HereSectors extends StatefulWidget {
   final String party;
@@ -83,25 +82,14 @@ class _HereSectorsState extends State<HereSectors> {
       builder: (context, tr) => StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
         stream: _mine('traps', active: true),
         builder: (context, tp) => StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-          stream: _mine('alarms', active: true),
-          builder: (context, al) => StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-            stream: ClueService.watchClues(widget.party),
-            builder: (context, cl) => StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-              stream: TableService.watchSightings(widget.party, widget.me),
-              builder: (context, si) => _body(
-                traces: [for (final d in tr.data?.docs ?? const []) d.data()],
-                traps: [for (final d in tp.data?.docs ?? const []) d.data()],
-                alarms: [for (final d in al.data?.docs ?? const []) d.data()],
-                clues: [
-                  for (final d in cl.data?.docs ?? const [])
-                    if (d.data()['ownerUid'] == widget.me) d.data(),
-                ],
-                sightings: [
-                  for (final d in si.data?.docs ?? const [])
-                    if (d.data()['type'] == 'spotted') d.data(),
-                ],
-              ),
-            ),
+          stream: TableService.watchSightings(widget.party, widget.me),
+          builder: (context, si) => _body(
+            traces: [for (final d in tr.data?.docs ?? const []) d.data()],
+            traps: [for (final d in tp.data?.docs ?? const []) d.data()],
+            sightings: [
+              for (final d in si.data?.docs ?? const [])
+                if (d.data()['type'] == 'spotted') d.data(),
+            ],
           ),
         ),
       ),
@@ -111,19 +99,12 @@ class _HereSectorsState extends State<HereSectors> {
   Widget _body({
     required List<Map<String, dynamic>> traces,
     required List<Map<String, dynamic>> traps,
-    required List<Map<String, dynamic>> alarms,
-    required List<Map<String, dynamic>> clues,
     required List<Map<String, dynamic>> sightings,
   }) {
     final z = zoneSpec(_zone);
     final round = _i(widget.state['round']);
     final blocked = TableService.blockedSectors(_active, _zone, mob: widget.mob);
     bool at(Map m, int s) => m['zone'] == _zone && _i(m['sector']) == s;
-    bool atPlace(Map c, int s) {
-      final p = c['place'];
-      return p is Map && p['zone'] == _zone && _i(p['sector']) == s;
-    }
-
     String blockerName(int s) => [
           for (final e in _active)
             if (e['zone'] == _zone && (e['blocked'] as List? ?? []).map(_i).contains(s)) '${e['name']}',
@@ -146,10 +127,7 @@ class _HereSectorsState extends State<HereSectors> {
       }
       final searched = traces.where((t) => t['kind'] == 'search' && at(t, s)).map((t) => _i(t['round'])).toList()..sort();
       if (searched.isNotEmpty) out.add('🔍 Hai già cercato qui (${roundRef(searched.last)})');
-      final mineClues = [for (final c in clues) if (atPlace(c, s)) '${c['symbol']}${c['number']}'];
-      if (mineClues.isNotEmpty) out.add('🧩 Hai nascosto qui: ${mineClues.join(', ')}');
       if (traps.any((t) => at(t, s))) out.add('🪤 La tua Trappola è qui');
-      if (alarms.any((a) => at(a, s))) out.add('🚨 La tua Campanella è qui');
       // le tue abilità sulla mappa (quelle degli altri restano segrete, salvo i costi e i blocchi)
       for (final e in widget.mob.effects) {
         if (e['owner'] != widget.me || e['zone'] != _zone || (e['sector'] != null && _i(e['sector']) != s)) continue;
@@ -266,7 +244,7 @@ class _HereSectorsState extends State<HereSectors> {
           ),
         ),
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          // numero (serve al tavolo per indizi, trappole, leggendario) e icona del tipo
+          // numero (serve al tavolo per trappole, leggendario) e icona del tipo
           Container(
             width: 22,
             height: 22,

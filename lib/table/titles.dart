@@ -3,7 +3,7 @@
 ///
 /// Dati: `Party/{codice}/players/{uid}` -> { titles: [k1, k2], titlesDone: [...], titlesRevealed: [...] };
 /// contatori su `Users/{uid}`: gameBadges, pvpBeaten, legendaryBeaten, catchFamilies, zonesVisited, localsZones,
-/// coins, betNet, stealthWins, gameLevel. Gli indizi in mano vengono da `Party/{codice}/clues`.
+/// coins, betNet, stealthWins, gameLevel, itemsFound (strumenti trovati o vinti).
 library;
 
 import 'dart:math';
@@ -32,7 +32,7 @@ const int kTitleBadges = 4; // Campione: medaglie (al massimo i capipalestra in 
 const int kTitlePvp = 3; // Duellante: giocatori diversi battuti (al massimo gli altri giocatori)
 const int kTitleFamilies = 5; // Domatore: famiglie diverse catturate...
 const Set<String> kRareFamilies = {'arcano', 'acciaio', 'notte', 'spirito'}; // ...di cui almeno una rara
-const int kTitleClues = 3; // Cacciatore di tesori: i propri indizi
+const int kTitleItems = 4; // Cacciatore di tesori: strumenti trovati o vinti (non comprati né scambiati)
 const int kTitleLocalsZones = 4; // Esploratore: regioni dove hai parlato con i locali (al massimo quelle in gioco)
 const int kTitleCoins = 40; // Magnate: monete in tasca nello stesso momento
 const int kTitleBetNet = 15; // Scommettitore: guadagno netto con le scommesse
@@ -54,7 +54,8 @@ const List<TitleDef> kTitles = [
   TitleDef(TitleKey.leggende, 'Cacciatore di leggende', TitleGroup.lotta, 'Batti un leggendario', hard: true),
   TitleDef(TitleKey.domatore, 'Domatore', TitleGroup.esplorazione,
       'Cattura Pokémon di $kTitleFamilies famiglie diverse, di cui almeno una rara (Arcano, Acciaio, Notte o Spirito)'),
-  TitleDef(TitleKey.tesori, 'Cacciatore di tesori', TitleGroup.esplorazione, 'Trova i tuoi $kTitleClues indizi'),
+  TitleDef(TitleKey.tesori, 'Cacciatore di tesori', TitleGroup.esplorazione,
+      'Trova o vinci $kTitleItems strumenti (non contano quelli comprati o scambiati)'),
   TitleDef(TitleKey.esploratore, 'Esploratore', TitleGroup.esplorazione,
       'Metti piede in tutte le regioni in gioco e parla con i locali in almeno $kTitleLocalsZones',
       easy: true),
@@ -131,10 +132,10 @@ TitleProgress _count(TitleDef d, int have, int need, String what) {
   return TitleProgress(d, (have / n).clamp(0, 1).toDouble(), have >= n, '${min(have, n)}/$n $what');
 }
 
-/// Avanzamento di un titolo per [user] (`Users/{uid}`). [cluesInHand]: i suoi indizi in mano.
+/// Avanzamento di un titolo per [user] (`Users/{uid}`).
 /// [huntTargets]: i bersagli della missione "Trova e sconfiggi" (solo per [TitleKey.caccia]).
 TitleProgress titleProgress(String key, Map<String, dynamic>? user,
-    {required int cluesInHand, required TitleContext ctx, List<String> huntTargets = const []}) {
+    {required TitleContext ctx, List<String> huntTargets = const []}) {
   final d = titleDef(key) ?? kTitles.first;
   switch (key) {
     case TitleKey.caccia:
@@ -160,7 +161,7 @@ TitleProgress titleProgress(String key, Map<String, dynamic>? user,
       return TitleProgress(d, (have + (rare ? 1 : 0)) / (kTitleFamilies + 1), fams.length >= kTitleFamilies && rare,
           '$have/$kTitleFamilies famiglie · rara ${rare ? '✓' : '✗'}');
     case TitleKey.tesori:
-      return _count(d, cluesInHand, kTitleClues, 'indizi');
+      return _count(d, _n(user?['itemsFound']), kTitleItems, 'strumenti');
     case TitleKey.esploratore:
       final zones = ctx.zonesInPlay.toSet();
       final visited = _set(user?['zonesVisited']).intersection(zones).length;

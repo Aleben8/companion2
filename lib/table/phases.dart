@@ -173,7 +173,7 @@ int suggestedPhaseActions(int players) => (players + 1).clamp(kMinPhaseActions, 
 class ActKind {
   static const move = 'move'; // spostarsi in un altro settore della stessa zona
   static const zone = 'zone'; // cambiare zona
-  static const search = 'search'; // cercare indizi
+  static const search = 'search'; // cercare (strumenti)
   static const tracks = 'tracks'; // cercare tracce
   static const locals = 'locals'; // parlare con i locali
   static const forced = 'forced'; // eludere, fuggire: reazioni obbligate
@@ -185,7 +185,7 @@ class ActKind {
   static String label(String? k) => switch (k) {
         move => 'spostarti tra i settori',
         zone => 'cambiare zona',
-        search => 'cercare indizi',
+        search => 'cercare',
         tracks => 'cercare tracce',
         locals => 'parlare con i locali',
         wait => 'stare fermo',

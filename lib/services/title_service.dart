@@ -6,7 +6,6 @@ import '../table/rivals.dart';
 import '../table/titles.dart';
 import '../table/zones.dart';
 import 'ability_service.dart';
-import 'clue_service.dart';
 import 'item_service.dart';
 import 'party_service.dart';
 import 'table_service.dart';
@@ -39,8 +38,8 @@ class TitleService {
 
   /// Avanzamento dei titoli di un giocatore.
   static List<TitleProgress> progressOf(Map<String, dynamic>? player, Map<String, dynamic>? user,
-          {required int cluesInHand, required TitleContext ctx}) =>
-      [for (final k in keysOf(player)) titleProgress(k, user, cluesInHand: cluesInHand, ctx: ctx, huntTargets: huntOf(player))];
+          {required TitleContext ctx}) =>
+      [for (final k in keysOf(player)) titleProgress(k, user, ctx: ctx, huntTargets: huntOf(player))];
 
   /// I bersagli della missione "Trova e sconfiggi".
   static List<String> huntOf(Map<String, dynamic>? player) => keysOf(player, 'huntTargets');
@@ -53,6 +52,7 @@ class TitleService {
         'localsZones': FieldValue.delete(),
         'betNet': FieldValue.delete(),
         'stealthWins': FieldValue.delete(),
+        'itemsFound': FieldValue.delete(),
       };
 
   /// Nuova partita: 2 titoli segreti a testa più la missione "Trova e sconfiggi" con i suoi bersagli (nel batch di
@@ -90,13 +90,12 @@ class TitleService {
     if (mine.isEmpty) return;
     final done = keysOf(player, 'titlesDone').toSet();
     final user = (await ItemService.userRef(uid).get()).data();
-    final clues = [for (final d in (await ClueService.clues(party).get()).docs) d.data()];
     final players = (await PartyService.players(party).get()).docs;
     final ctx = contextOf(st, players.length);
     final fresh = [
       for (final k in mine)
         if (!done.contains(k) &&
-            titleProgress(k, user, cluesInHand: ClueService.progress(clues, uid), ctx: ctx, huntTargets: huntOf(player)).done)
+            titleProgress(k, user, ctx: ctx, huntTargets: huntOf(player)).done)
           k,
     ];
     if (fresh.isEmpty) return;
@@ -147,18 +146,16 @@ class TitleService {
 
   /// Fine partita con i titoli: per chi li completa entrambi ([winner]) o quando il Master preme "Fine partita".
   /// Classifica: titoli completati, poi la percentuale nel titolo che manca (il migliore se mancano tutti e due), poi
-  /// il livello. Si svelano tutti i titoli e il Babbo Natale segreto.
+  /// il livello. Si svelano tutti i titoli.
   static Future<void> endGame(String party, {String? winner}) async {
     final st = (await TableService.stateRef(party).get()).data();
-    final all = [for (final d in (await ClueService.clues(party).get()).docs) d.data()];
     final players = (await PartyService.players(party).get()).docs;
     final ctx = contextOf(st, players.length);
     final rows = <Map<String, dynamic>>[];
-    final santas = <String, String>{};
     final titles = <String, List<String>>{};
     for (final p in players) {
       final u = (await ItemService.userRef(p.id).get()).data();
-      final prog = progressOf(p.data(), u, cluesInHand: ClueService.progress(all, p.id), ctx: ctx);
+      final prog = progressOf(p.data(), u, ctx: ctx);
       final done = keysOf(p.data(), 'titlesDone').toSet();
       final missing = [for (final t in prog) if (!done.contains(t.def.key)) t];
       rows.add({
@@ -176,8 +173,6 @@ class TitleService {
         ],
       });
       titles[p.id] = keysOf(p.data());
-      final to = p.data()['santaFor'];
-      if (to is String) santas[to] = p.id;
     }
     rows.sort((a, b) {
       if (winner != null && (a['uid'] == winner) != (b['uid'] == winner)) return a['uid'] == winner ? -1 : 1;
@@ -190,7 +185,7 @@ class TitleService {
         'title': null,
         'titleMode': true,
         'ranking': rows,
-        'santas': santas,
+        'id': DateTime.now().millisecondsSinceEpoch, // identifica questa fine partita (popup)
         'at': FieldValue.serverTimestamp(),
       },
     }, SetOptions(merge: true));

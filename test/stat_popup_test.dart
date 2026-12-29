@@ -22,7 +22,7 @@ void main() {
     test('una sconfitta (PS a 0) non è una cura', () {
       expect(recoveryPhase(pk(hp: 12, en: 5), pk(hp: 0, en: 0)), isNull);
     });
-    test('il Fiore della rinascita dopo la sconfitta sì: da 0 al massimo', () {
+    test('il recupero dopo la sconfitta sì: da 0 al massimo', () {
       final r = recoveryPhase(pk(hp: 0, en: 0), pk(hp: 30, en: 0))!.single;
       expect([r.from, r.to, r.max], [0, 30, 30]);
     });

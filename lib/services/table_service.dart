@@ -24,7 +24,6 @@ import '../gyms.dart';
 import '../table/zones.dart';
 import 'ability_service.dart';
 import 'battle_service.dart';
-import 'clue_service.dart';
 import 'companion_service.dart';
 import 'gazette_service.dart';
 import 'gym_service.dart';
@@ -35,6 +34,7 @@ import 'party_service.dart';
 import 'progress_service.dart';
 import 'rival_service.dart';
 import 'shared_stream.dart';
+import 'search_service.dart';
 import 'title_service.dart';
 
 /// Esito di [TableService.routeTo].
@@ -60,7 +60,7 @@ class LocalsCheck {
 ///   Party/{codice}/zoneEvents/{id}    -> { defId, zone, name, status, announceRound, startRound, endRound,
 ///                                          blocked[], claimedBy[], legendary, leader?, legendaryName?, defeatedBy? }
 ///   Party/{codice}/traps/{id}         -> { ownerUid, zone, sector, active }
-///   Party/{codice}/events/{id}        -> { type:'bell', uid, zone, sector, at }
+///   Party/{codice}/events/{id}        -> { type:'spotted' | 'notice', uid, to, zone, sector, text, at }
 ///   Users/{uid}.pos                   -> { zone, sector }      (posizione dichiarata)
 ///   Users/{uid}.trappedSkip           -> turni da saltare per una Trappola
 ///   Users/{uid}.actionPenalty         -> azioni perse al prossimo turno (es. eruzione)
@@ -151,15 +151,7 @@ class TableService {
     final links = hex?.links ?? await partyLinks(party);
     final minutes = await roundMinutes(party);
 
-    final wasStarted = (await stateRef(party).get()).data()?['started'] == true;
     final batch = _db.batch();
-    // indizi: al riavvio tutti li ridispongono (simboli nuovi); al primo avvio al tavolo solo chi li
-    // aveva messi in un bioma rimasto fuori dalla partita
-    if (wasStarted) {
-      await ClueService.resetPlacement(batch, party, order);
-    } else if (inPlay != null) {
-      await ClueService.dropOutOfPlay(batch, party, inPlay.toSet());
-    }
     for (final d in (await eventsCol(party).get()).docs) {
       batch.delete(d.reference);
     }
@@ -203,13 +195,11 @@ class TableService {
         batch.delete(d.reference);
       }
     }
-    // Consiglio della Gilda: niente voto aperto né esito della partita di prima
-    batch.set(PartyService.party(party), {'councilOpen': FieldValue.delete(), 'councilDecided': FieldValue.delete()},
+    // niente fine partita, voto aperto del Consiglio della Gilda né esito della partita di prima
+    batch.set(
+        PartyService.party(party),
+        {'gameOver': FieldValue.delete(), 'councilOpen': FieldValue.delete(), 'councilDecided': FieldValue.delete()},
         SetOptions(merge: true));
-    // tracce vecchie degli indizi già nascosti (primo avvio con il piazzamento già chiuso): si rifanno
-    if (!wasStarted && (await PartyService.party(party).get()).data()?['cluePhase'] == 'playing') {
-      await ClueService.addOldTraces(batch, party);
-    }
     batch.set(stateRef(party), {
       'started': true,
       'round': 1,
@@ -291,7 +281,6 @@ class TableService {
           'coins': kStartingCoins,
           // abilità: badge della partita (lo storico `badges` resta) e stato delle abilità del Pokémon
           'gameBadges': FieldValue.delete(),
-          'sensorUses': FieldValue.delete(), // Cristallo cercatore: usi contati per partita
           // vie della vittoria: catture, giocatori battuti, sfide finali già annunciate
           'catches': FieldValue.delete(),
           'pvpBeaten': FieldValue.delete(),
@@ -438,7 +427,7 @@ class TableService {
   }
 
   /// Il Master salva tipo e numero dei settori: valgono dalla prossima partita e, se è in corso, subito.
-  /// Se una zona ha meno settori di prima, posizioni, tracce, indizi nascosti, trappole e allarmi
+  /// Se una zona ha meno settori di prima, posizioni, tracce, trappole e allarmi
   /// che stavano nei settori spariti finiscono nell'ultimo settore rimasto.
   static Future<void> setSectorTypes(String party, Map<String, List<SectorType>> sectors) async {
     final enc = TableLayout.encode(sectors);
@@ -461,8 +450,8 @@ class TableService {
     };
     if (shrunk.isEmpty) return;
     final batch = _db.batch();
-    // sottocollezioni con { zone, sector } (indizi: { place: { zone, sector } })
-    for (final name in ['traces', 'traps', 'alarms', 'sectorEffects']) {
+    // sottocollezioni con { zone, sector }
+    for (final name in ['traces', 'traps', 'sectorEffects']) {
       for (final d in (await PartyService.party(party).collection(name).get()).docs) {
         final z = d.data()['zone'], s = _i(d.data()['sector']);
         final max = shrunk[z];
@@ -471,12 +460,6 @@ class TableService {
         final fmax = shrunk[fz];
         if (fmax != null && fs > fmax) batch.update(d.reference, {'fromSector': fmax});
       }
-    }
-    for (final d in (await PartyService.party(party).collection('clues').get()).docs) {
-      final pl = d.data()['place'];
-      if (pl is! Map) continue;
-      final max = shrunk[pl['zone']];
-      if (max != null && _i(pl['sector']) > max) batch.update(d.reference, {'place.sector': max});
     }
     for (final p in (await PartyService.players(party).get()).docs) {
       final u = (await ItemService.userRef(p.id).get()).data();
@@ -1037,8 +1020,7 @@ class TableService {
     }
   }
 
-  /// Cristallo di fumo contro la Trappola, Fiore della rinascita dopo una sconfitta (fasi del giorno): ti restituiscono
-  /// le azioni perse.
+  /// Cristallo di fumo contro la Trappola (fasi del giorno): ti restituisce le azioni perse.
   static Future<void> recoverLostActions(String party, String uid) =>
       stateRef(party).update({'lost.$uid': FieldValue.delete(), 'lostNext.$uid': FieldValue.delete()});
 
@@ -1122,8 +1104,6 @@ class TableService {
     await uref.set({
       if (to.sector != null) 'pos': {'zone': to.zone, 'sector': to.sector},
       if (to.sector != null && to.zone != zone) 'zoneSince': round,
-      // dove hai lottato: con un Fiore della rinascita usato mentre sei esausto ci torni (vedi ItemService.useRevive)
-      'defeatFrom': pos != null && !tenacity ? {'zone': pos['zone'], 'sector': pos['sector'], 'zoneSince': me?['zoneSince']} : FieldValue.delete(),
       'spotted': FieldValue.delete(),
       'wildEncounter': FieldValue.delete(),
       'priority': FieldValue.delete(),
@@ -1156,7 +1136,7 @@ class TableService {
   /// Azioni del gruppo finora (per chi deve aspettare: Trappola, eventi).
   static Future<int> groupActions(String party) async => _i((await stateRef(party).get()).data()?['actions']);
 
-  /// Un'azione fatta al tavolo (es. cercare indizi: [kind] = [ActKind.search]).
+  /// Un'azione fatta al tavolo (es. cercare: [kind] = [ActKind.search]).
   static Future<void> spendAction(String party, String uid, {String kind = ActKind.search}) =>
       _spend(party, uid, 1, kind: kind);
 
@@ -1221,7 +1201,7 @@ class TableService {
     if (pos == null) return;
     await loadLayout(party);
     if (TableLayout.typeOf('${pos['zone']}', _i(pos['sector'])) != SectorType.rifugio) return;
-    if (ItemService.isActive(u?['koUntil'])) return; // esausto: serve il recupero o un Fiore della rinascita
+    if (ItemService.isActive(u?['koUntil'])) return; // esausto: serve il recupero
     final pk = await activePokemon(uid, u);
     if (pk == null) return;
     final pref = uref.collection('Pokemon').doc(pk);
@@ -1545,7 +1525,6 @@ class TableService {
           'strength': brambles ? kBrambleTrace : traceStrength(type, visible: visibleTrace),
         }, force: brambles);
       }
-      await _checkAlarms(party, uid, zone, sector);
       if (hereOthers.isNotEmpty) {
         // il selvatico ingaggia chi entra: chi è nel settore lo elude senza costo
         distracted = true;
@@ -1584,12 +1563,7 @@ class TableService {
       msgs.add('Qualcuno nel settore ti ha notato! Per eluderlo usa $kEludeCost azione oppure un Cristallo di fumo.');
     }
     // Percezione: entrando puoi notare qualcosa senza spendere azioni (pilot-2.md 8)
-    msgs.addAll(await ClueService.passiveFind(party, uid, zone, sector, await perception(uid, me)));
-    // il capopalestra già battuto in questa partita ti dice di nuovo, gratis, quanti tuoi indizi ci sono nella regione
-    if (TableLayout.gymSector(zone) == sector &&
-        ((me?['gameBadges'] as List?) ?? const []).contains('zona-$zone')) {
-      msgs.add(await gymSensorText(party, uid, zone));
-    }
+    msgs.addAll(await SearchService.passiveFind(party, uid, zone, sector, await perception(uid, me)));
     if (zoneXp != null) msgs.add('Nuova zona: $zoneXp');
     // solitario: un rivale in questo settore ti sfida
     final rival = await RivalService.meet(party, uid);
@@ -1893,14 +1867,14 @@ class TableService {
   }
 
   /// L'approvatore ha visto il tiro al tavolo e dice se [uid] ha superato la CD ([great]: di 5 o più). Il racconto
-  /// dei locali (chi è passato nella zona di recente, eventi in arrivo, indizi nascosti) finisce su
+  /// dei locali (chi è passato nella zona di recente, eventi in arrivo) finisce su
   /// `Users/{uid}.localsInfo` e lo vede solo quel giocatore.
   static Future<void> sendLocals(String party, String uid,
       {required bool success, bool great = false, Map<String, int>? roll}) async {
     final check = await localsCheck(party, uid);
     final lines = [
       ...await _localsFight(party, uid, check.zone, success: success, great: great),
-      if (success) ...await _localsLines(party, uid, great: great),
+      if (success) ...await _localsLines(party, uid),
     ];
     await ItemService.userRef(uid).set({
       // al giocatore si parla di zone, non di settori numerati
@@ -1964,13 +1938,7 @@ class TableService {
     final docs = (await PartyService.party(party).collection('traces').get()).docs.map((d) => d.data()).toList()
       ..sort((a, b) => _i(b['round']).compareTo(_i(a['round'])));
     for (final t in docs) {
-      if (t['old'] == true) {
-        // la traccia vecchia del tuo Babbo Natale: solo per te
-        if (t['to'] == uid && here(t['zone'], t['sector'])) {
-          out.add('🎁 Traccia vecchia di ${t['symbol']}: qualcuno è passato di qui prima che iniziasse tutto');
-        }
-        continue;
-      }
+      if (t['old'] == true) continue; // partite vecchie: tracce degli indizi, non ci sono più
       if (t['uid'] == uid) continue;
       final str = _i(t['strength'], kTraceBaseStrength);
       if (!traceVisible(t, round)) continue;
@@ -1995,7 +1963,7 @@ class TableService {
       ..sort((a, b) => _i(b['round']).compareTo(_i(a['round'])));
     if (fights.isNotEmpty) out.insert(0, searchFightLine(fights.first, round));
     await clearSectorSign(uid);
-    // Quadrifoglio: si trova solo cercando indizi e tracce
+    // Quadrifoglio: si trova solo con Cerca e Cerca tracce
     final clover = await ItemService.tryClover(uid, rnd: _rnd);
     if (clover != null) out.add('🍀 Tra le tracce hai trovato: $clover');
     if (tracksXp != null) out.add('✨ $tracksXp');
@@ -2165,21 +2133,9 @@ class TableService {
     return null;
   }
 
-  /// Il capopalestra fa da sensore (pilot-2.md 7): quanti dei tuoi indizi sono nascosti nella sua regione.
-  static Future<String> gymSensorText(String party, String uid, String zone) async {
-    final n = await ClueService.myHiddenIn(party, uid, zone);
-    final name = zoneSpec(zone).name;
-    final what = n == 0
-        ? 'in $name non c’è nessun tuo indizio.'
-        : n == 1
-            ? 'in $name c’è 1 tuo indizio nascosto.'
-            : 'in $name ci sono $n tuoi indizi nascosti.';
-    return '🏅 Il capopalestra: $what';
-  }
-
   /// Sfida il capopalestra della tua zona: battaglia contro un NPC (vittoria: monete e medaglia).
   /// La palestra della zona è chiusa per un evento? Bufera (Nevalta): chiusa finché dura, a meno di una passiva
-  /// che protegge dalla zona. (Frana e marea chiudono la palestra bloccando il suo settore: serve la passiva o una Chiave.)
+  /// che protegge dalla zona. (Frana e marea chiudono la palestra bloccando il suo settore: serve la passiva.)
   static String? gymClosedReason(List<Map<String, dynamic>> events, String zone, {Mobility mob = Mobility.none}) {
     if (mob.shielded(zone)) return null;
     final storm = events.any((e) => e['zone'] == zone && e['status'] == 'active' && e['defId'] == 'neve_bufera');
@@ -2196,9 +2152,9 @@ class TableService {
   static bool gymInElement(List<Map<String, dynamic>> events, String zone, {Mobility mob = Mobility.none}) =>
       !mob.shielded(zone) && events.any((e) => e['zone'] == zone && e['status'] == 'active');
 
-  /// Sfida al capopalestra di zona. Se la palestra è chiusa per un evento serve una Chiave
-  /// (o una passiva che protegge dalla zona) ([useKey]: la consuma e apre la palestra per questa sfida).
-  static Future<String> challengeZoneGym({required String party, required String uid, required String pk, bool useKey = false}) async {
+  /// Sfida al capopalestra di zona. Se la palestra è chiusa per un evento bisogna aspettare che finisca (o avere una
+  /// passiva che protegge dalla zona).
+  static Future<String> challengeZoneGym({required String party, required String uid, required String pk}) async {
     await loadLayout(party);
     final st = (await stateRef(party).get()).data();
     final me = (await ItemService.userRef(uid).get()).data();
@@ -2211,15 +2167,7 @@ class TableService {
     final events = await activeEvents(party);
     final mob = await AbilityService.mobility(party, uid, me);
     final closed = gymClosedReason(events, zone, mob: mob);
-    if (closed != null) {
-      if (!useKey) throw GymClosed(closed);
-      await ItemService.consume(uid, ItemId.chiave); // la Chiave apre la palestra chiusa
-      // frana o marea sul settore della palestra: la Chiave lo sblocca anche per gli altri, come dalla Borsa
-      final sector = TableLayout.gymSector(zone);
-      for (final e in events.where((e) => e['zone'] == zone && ((e['blocked'] as List?) ?? const []).contains(sector))) {
-        await eventsCol(party).doc('${e['id']}').update({'blocked': FieldValue.arrayRemove([sector])});
-      }
-    }
+    if (closed != null) throw Exception('$closed. Riapre quando finisce l’evento');
     return BattleService.createGymBattle(
         party: party, gymId: 'zona-$zone', gym: gym, uid: uid, pk: pk, npcDice: gymInElement(events, zone, mob: mob) ? kGymEventDice : 0);
   }
@@ -2334,14 +2282,12 @@ class TableService {
     final round = TableClock.round;
     return [
       for (final t in all)
-        if (t['old'] == true
-            // traccia vecchia (Babbo Natale): la vede solo il destinatario, forza 1, non scade
-            ? t['to'] == uid && t['zone'] == zone && _i(t['sector']) == sector
-            : t['uid'] != uid &&
-                t['zone'] == zone &&
-                _i(t['sector']) == sector &&
-                traceVisible(t, round))
-          {...t, 'strength': t['old'] == true ? 1 : t['strength']},
+        if (t['old'] != true &&
+            t['uid'] != uid &&
+            t['zone'] == zone &&
+            _i(t['sector']) == sector &&
+            traceVisible(t, round))
+          t,
     ];
   }
 
@@ -2362,7 +2308,7 @@ class TableService {
       // Riposare: nessuna prova
       final pk = await activePokemon(uid, me);
       if (pk == null) throw Exception('Nessun Pokémon');
-      if (ItemService.isActive(me?['koUntil'])) throw Exception('Il tuo Pokémon è esausto: serve il recupero o un Fiore della rinascita');
+      if (ItemService.isActive(me?['koUntil'])) throw Exception('Il tuo Pokémon è esausto: aspetta il recupero');
       await _spend(party, uid, kSectorActionCost, kind: id);
       final pref = ItemService.userRef(uid).collection('Pokemon').doc(pk);
       final p = (await pref.get()).data() ?? {};
@@ -2587,7 +2533,7 @@ class TableService {
     ];
   }
 
-  static Future<List<String>> _localsLines(String party, String uid, {bool great = false}) async {
+  static Future<List<String>> _localsLines(String party, String uid) async {
     final pos = (await ItemService.userRef(uid).get()).data()?['pos'] as Map?;
     final zone = '${pos?['zone']}';
     final zoneName = zoneSpec(zone).name;
@@ -2620,25 +2566,6 @@ class TableService {
       final start = _i(e['startRound']);
       if (start >= kManualStart || start - round > kWeatherLookahead + 1) continue;
       lines.add('Si dice che presto in $zoneName ci sarà: ${e['name']}');
-    }
-    // indizi: nascosti prima dell'inizio della partita, i locali ricordano chi è passato (il Babbo Natale)
-    final hidden = [
-      for (final d in (await PartyService.party(party).collection('clues').where('status', isEqualTo: 'hidden').get()).docs)
-        d.data(),
-    ].where((c) => c['ownerUid'] != uid && (((c['origPlace'] ?? c['place']) as Map?)?['zone']) == zone);
-    final mine = hidden.where((c) => c['targetUid'] == uid).toList();
-    for (final c in mine) {
-      final at = (c['origPlace'] ?? c['place']) as Map;
-      final type = TableLayout.typeOf(zone, _i(at['sector']));
-      var line = 'Qualche giorno fa ho visto qualcuno con il simbolo ${c['symbol']} da queste parti';
-      if (great && type != null) line += ': si è fermato vicino a un settore ${type.label.toLowerCase()}';
-      if (c['moved'] == true) line += '… e poi ho visto ${c['movedBySymbol'] ?? 'qualcuno'} portarlo via';
-      lines.add(line);
-    }
-    if (mine.isEmpty) lines.add('Non ho visto nessuno di strano');
-    final others = hidden.length - mine.length;
-    if (others > 0) {
-      lines.add(others == 1 ? 'Anche un’altra persona è passata di qui' : 'Anche altre $others persone sono passate di qui');
     }
     return lines;
   }
@@ -2764,18 +2691,6 @@ class TableService {
     await uref.set({'wildEncounter': FieldValue.delete()}, SetOptions(merge: true));
     if (ambush) await BattleService.ambushOpening(id);
     return id;
-  }
-
-  static Future<void> _checkAlarms(String party, String uid, String zone, int sector) async {
-    final q = await PartyService.party(party)
-        .collection('alarms')
-        .where('active', isEqualTo: true)
-        .where('zone', isEqualTo: zone)
-        .where('sector', isEqualTo: sector)
-        .get();
-    for (final a in q.docs) {
-      await ItemService.triggerAlarm(party, a.id, uid);
-    }
   }
 
   /// Controlla (senza modificare nulla) che sia il turno del giocatore (fasi del giorno: che la partita sia iniziata).
@@ -2951,9 +2866,10 @@ class TableService {
       // Fortuna: 25% di prenderne due
       final twice = lucky && ItemService.addItem(inv, id, 1, limit);
       tx.update(ref, {'claimedBy': [...claimed, uid]});
-      tx.set(uref, {'inventory': inv}, SetOptions(merge: true));
+      tx.set(uref, {'inventory': inv, ...ItemService.foundFields(twice ? 2 : 1)}, SetOptions(merge: true));
       got = '${itemDef(ItemId.values.firstWhere((i) => i.name == id)).name}${twice ? ' (×2, Fortuna)' : ''}';
     });
+    await ItemService.checkFound(uid, party); // Cacciatore di tesori
     return got;
   }
 
@@ -2996,22 +2912,18 @@ class TableService {
       if (e == null || e['defeatedBy'] != null) return;
       final inv = ItemService.readInventory(u);
       final names = <String>[];
+      var got = 0;
       for (final id in drops) {
-        names.add(ItemService.addItem(inv, id.name, 1, limit) ? itemDef(id).name : '${itemDef(id).name} (borsa piena: perso)');
+        final ok = ItemService.addItem(inv, id.name, 1, limit);
+        if (ok) got++;
+        names.add(ok ? itemDef(id).name : '${itemDef(id).name} (borsa piena: perso)');
       }
       tx.update(ref, {'defeatedBy': uid, 'status': 'ended'});
-      tx.set(uref, {'inventory': inv, 'coins': ItemService.coinsOf(u) + kCoinsLegendary}, SetOptions(merge: true));
+      // (Cacciatore di tesori: il controllo lo fa chi chiama, con VictoryService.check)
+      tx.set(uref, {'inventory': inv, 'coins': ItemService.coinsOf(u) + kCoinsLegendary, ...ItemService.foundFields(got)},
+          SetOptions(merge: true));
       text = 'Leggendario sconfitto! Ricompensa: ${names.join(' e ')} e +$kCoinsLegendary 🪙';
     });
     return text;
   }
-}
-
-
-/// La palestra è chiusa per un evento: si apre con una Chiave.
-class GymClosed implements Exception {
-  final String reason;
-  const GymClosed(this.reason);
-  @override
-  String toString() => 'Exception: $reason: serve una Chiave';
 }

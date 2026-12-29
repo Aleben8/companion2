@@ -67,7 +67,7 @@ Entrambe le modalità usano lo stesso progetto Firebase (`lib/firebase_options.d
 - **Azioni perse.** Trappola 2, eruzione 1, Spavento 1, sconfitta (le azioni che ti restano), eludere o fuggire dal
   selvatico senza azioni (1): contano come usate. Prima si perdono quelle rimaste nella fase, poi quelle della fase dopo, e
   **al massimo `kMaxLostPerPhase` (2) per fase**: quelle in più si scartano, non passano oltre. Il Cristallo di fumo contro la
-  Trappola (e il Fiore della rinascita dopo una sconfitta) te le restituisce. Stato: `lost` (questa fase) e `lostNext` (la prossima).
+  Trappola te le restituisce. Stato: `lost` (questa fase) e `lostNext` (la prossima).
 - **"Riposati" (era "Stai fermo") e "Ho concluso la fase".** Riposarsi è un'azione: recuperi `kWaitHp` (3) PS e `kWaitEnergy` (2) energie. Entrambi i bottoni chiedono conferma.
   **Ho concluso la fase** (sotto le schede delle azioni) chiude la tua fase: le azioni che ti restano diventano "stare fermo", con il
   recupero per ognuna. Chi ha usato tutte le azioni ha finito da solo; chi ne ha **perse** (è fermo: sconfitta, Trappola…)
@@ -83,9 +83,7 @@ Entrambe le modalità usano lo stesso progetto Firebase (`lib/firebase_options.d
   senza pagare azioni né lasciare tracce, e **resti fermo per una fase**: perdi le azioni che ti restano, o se non ne hai
   quelle della fase dopo (con il limite di 2). Da fermo puoi usare la Borsa (strumenti che non costano azioni) e scambiare;
   non puoi muoverti, cercare, usare attive né lottare. Poi riparti con PS pieni e senza status.
-  **Tenacia**: vai al rifugio ma senza la fase da fermo, con metà PS. **Fiore della rinascita**: annulla la fase da fermo e il rifugio:
-  torni nel settore dove hai lottato (`Users/{uid}.defeatFrom`, scritto da `onDefeat`). Si può usare subito dal popup
-  della sconfitta ("Usa Fiore della rinascita"). `TableService.onDefeat`, `Users/{uid}.koUntil` = ultima fase da fermo.
+  **Tenacia**: vai al rifugio ma senza la fase da fermo, con metà PS. `TableService.onDefeat`, `Users/{uid}.koUntil` = ultima fase da fermo.
 - La scheda in cima alla tab Tavolo dice giorno, fase, le tue azioni (in rosso quelle perse, e quelle che perderai nella
   prossima), chi deve ancora finire, chi è in lotta e se puoi agire (e perché no).
   Stato: `state.actionsPerPlayer`, `used`, `lost`, `lostNext`, `done`, `fighting`, `fightCarry`, `priorityPairs`
@@ -101,7 +99,7 @@ Entrambe le modalità usano lo stesso progetto Firebase (`lib/firebase_options.d
 - **Minuti -> giri.** Cristallo di fumo 2 giri, divieto di riaffrontarsi dopo una fuga 2 giri, Trappola = 2 azioni perse (con i
   turni: si salta il turno successivo), sconfitta = rifugio e una fase da fermo (vedi sopra; con i turni: recupero 1 giro)
   (valori in `lib/items.dart`).
-- **Strumenti.** Cristallo risonatore mostra zona e settore degli altri, Cristallo del richiamo rivela la tua zona, Trappola si piazza nel tuo settore e scatta
+- **Strumenti.** Cristallo risonatore mostra zona e settore degli altri, Trappola si piazza nel tuo settore e scatta
   quando qualcuno ci entra, Cristallo di fumo la annulla.
 - **Eventi di zona** (`lib/table/events.dart`). All'avvio ne vengono estratti 5 più un leggendario e sono pianificati dal giro 3, uno ogni
   2 giri, in ordine casuale. Ogni evento è **annunciato un giro prima**, poi è **in corso** per qualche giro e infine termina. La app dice
@@ -117,7 +115,7 @@ Entrambe le modalità usano lo stesso progetto Firebase (`lib/firebase_options.d
 
 Nel riquadro Master della tab Tavolo c'è l'interruttore **Eventi di zona manuali** (si sceglie prima dell'avvio e si può cambiare durante la partita).
 - **Automatici**: la app pianifica e fa partire gli eventi (come prima). Passando ad automatico a partita in corso, i nuovi eventi vengono pianificati dal giro corrente.
-- **Manuali**: la app non pianifica nulla. Dopo aver pescato la carta, il Master tocca *Inserisci evento*, sceglie l'evento (e la zona per il leggendario) e decide se **annunciarlo** (poi lo fa partire con *Attiva*) o **attivarlo subito**. *Termina* chiude un evento in corso, *Annulla* ritira uno annunciato. Effetti e durata in giri restano quelli di `lib/table/events.dart`; il Cristallo del cielo in manuale vede solo gli eventi già annunciati con una data.
+- **Manuali**: la app non pianifica nulla. Dopo aver pescato la carta, il Master tocca *Inserisci evento*, sceglie l'evento (e la zona per il leggendario) e decide se **annunciarlo** (poi lo fa partire con *Attiva*) o **attivarlo subito**. *Termina* chiude un evento in corso, *Annulla* ritira uno annunciato. Effetti e durata in giri restano quelli di `lib/table/events.dart`; Preveggenza in manuale vede solo gli eventi già annunciati con una data.
 
 ### Mappa a esagoni, collegamenti e viaggi speciali
 
@@ -137,11 +135,11 @@ Per andare in una zona **non collegata** (es. Neve → Canyon) non si va a piedi
 
 ### Biomi in gioco
 
-A **Nuova partita** il Master vede i biomi estratti: l'Hub c'è sempre, poi **giocatori + 1** biomi a caso tra gli altri 7 (al massimo tutti). Può cambiarli con le spunte (o "Riestrai") prima di avviare. Se sulla mappa a esagoni l'Hub non raggiunge a piedi uno dei biomi scelti, la app lo avvisa (si può avviare lo stesso). La scelta sta in `state.biomes`: mappa, collegamenti, Biglietto, eventi (anche il leggendario), indizi ed emporio usano solo i biomi in gioco. Dal vivo i biomi non ci sono.
+A **Nuova partita** il Master vede i biomi estratti: l'Hub c'è sempre, poi **giocatori + 1** biomi a caso tra gli altri 7 (al massimo tutti). Può cambiarli con le spunte (o "Riestrai") prima di avviare. Se sulla mappa a esagoni l'Hub non raggiunge a piedi uno dei biomi scelti, la app lo avvisa (si può avviare lo stesso). La scelta sta in `state.biomes`: mappa, collegamenti, Biglietto, eventi (anche il leggendario) ed emporio usano solo i biomi in gioco. Dal vivo i biomi non ci sono.
 
 ### Settori e loro tipo
 
-Ogni settore ha un tipo (`SectorType` in `lib/table/zones.dart`, regole e costanti in `lib/table/sectors.dart`). Il Master cambia tipo e numero dei settori dal riquadro Master, bottone **Settori delle zone** ("Proposta" torna alla disposizione di partenza); si salva in `Party/{codice}.sectorTypes` e viene copiato in `state.sectors` all'avvio. Se a partita in corso una zona perde settori, giocatori, tracce, indizi nascosti, trappole, allarmi e settori bloccati che stavano nei settori spariti finiscono nell'ultimo rimasto.
+Ogni settore ha un tipo (`SectorType` in `lib/table/zones.dart`, regole e costanti in `lib/table/sectors.dart`). Il Master cambia tipo e numero dei settori dal riquadro Master, bottone **Settori delle zone** ("Proposta" torna alla disposizione di partenza); si salva in `Party/{codice}.sectorTypes` e viene copiato in `state.sectors` all'avvio. Se a partita in corso una zona perde settori, giocatori, tracce, trappole, allarmi e settori bloccati che stavano nei settori spariti finiscono nell'ultimo rimasto.
 
 Distribuzione di partenza (30 settori):
 
@@ -197,8 +195,7 @@ Il bottone "Sfida il capopalestra" sta nella scheda "La tua posizione". Vittoria
 **Eventi e palestre** (vie della vittoria, punto 4). Durante un evento attivo nella sua zona il capopalestra è **nel suo
 elemento: +`kGymEventDice` (2) al dado** per tutta la lotta. Con la **bufera** (Nevalta) la palestra è **chiusa**
 finché dura; è chiusa anche se una **frana** o la **marea** blocca il suo settore. Le passive che proteggono dalla zona
-(Pelle spessa a Nevalta...) annullano il bonus e aprono la palestra; la **Chiave** apre la palestra chiusa (si consuma; se il settore era bloccato lo sblocca
-per tutti). `TableService.gymClosedReason`, `gymInElement`; il capopalestra ha `eventDice` nel combattente.
+(Pelle spessa a Nevalta...) annullano il bonus e aprono la palestra; per gli altri riapre quando finisce l'evento. `TableService.gymClosedReason`, `gymInElement`; il capopalestra ha `eventDice` nel combattente.
 
 **Il Campione** (finale della via delle Palestre) sta alla **Gilda** (dal vivo in tutto l'Hub centrale): **36 punti statistica**
 (`kChampionStatPoints`), 30 PS, 3 mosse forti (Dmg 3–5), tipo a caso, allenatore **Rosso** (`kChampionTrainer` in
@@ -267,18 +264,9 @@ Tavolo): non puoi muoverti né cercare finché non decidi. **Decidi tu per primo
   - **Parla con i locali** (`kind: 'locals'`, in `TableService.requestLocals`): traccia di forza 1 ("💬 X ha parlato con i locali qui").
   - **Striscia della posizione** in alto (`PositionStrip`, sotto quella degli eventi, solo al tavolo e a partita iniziata): zona, settore (Gilda / punto del capopalestra / tipo) e le tracce che stai lasciando, qui (forza) e nel resto della zona (in quanti settori).
   - **Riquadro "Le tue tracce"** nella scheda "La tua posizione" (`MyTracesHere`): la tua traccia nel settore in cui sei (forza, cosa l'ha lasciata, per quante fasi si vede) e la più forte nel resto della zona.
-  - **Impatto in tracce delle azioni** (`TraceImpact`): nella scheda Esplorazione sotto ogni azione (Cerca indizi: forza del settore; Parla con i locali: debole; Cerca tracce e azioni di settore: nessuna) e all'emporio ("comprare lascia una traccia debole").
+  - **Impatto in tracce delle azioni** (`TraceImpact`): nella scheda Esplorazione sotto ogni azione (Cerca: forza del settore; Parla con i locali: debole; Cerca tracce e azioni di settore: nessuna) e all'emporio ("comprare lascia una traccia debole").
   - **Le tue tracce si vedono** anche nella lista dei settori di "Movimento" (`HereSectors`): in alto la traccia più forte che hai ancora in questa zona (tre orme: debole verde, chiara arancio, evidente rossa; `TraceMeter`) e in quanti settori; in ogni settore la tua traccia più forte, cosa l'ha lasciata (👣 🔍 ⚔️ 🛒 💬) e per quante fasi si vede ancora; scegliendo dove andare, l'anteprima della traccia che lascerai entrando (cambia con "Lascia una traccia ben visibile").
   - Emporio e locali seguono le regole normali (Piuma del silenzio e Svanire non le lasciano). Tutte e tre contano per la CD di *Seguire le tracce* e compaiono ai locali.
-- **Tracce vecchie (indizi).** Quando il Babbo Natale nasconde un indizio lascia nel settore una **traccia vecchia**, il segno del
-  suo passaggio prima dell'inizio della partita. **La vede solo il destinatario** dell'indizio: per tutti gli altri non esiste.
-  *Cerca tracce*: "Traccia vecchia di ▲: qualcuno è passato di qui prima che iniziasse tutto". *Lente di ricerca* e *Fiuto*: in più se
-  l'indizio è ancora in questo settore o se "la traccia vecchia di ▲ prosegue: qualcuno ha portato via qualcosa" (non dove).
-  *Seguire le tracce* e i locali la contano come una traccia di forza 1. **Non si cancella** (Pioggia, Cancellare le tracce,
-  Svanire, Piuma del silenzio, il passare dei giri) e sparisce solo quando il destinatario ha in mano quell'indizio. Se l'indizio
-  viene spostato resta nel settore di partenza (nel nuovo resta la traccia normale di chi l'ha spostato); se un altro lo prende,
-  resta e la Lente di ricerca dice che l'indizio non c'è più. Dati: `Party/{codice}/traces` con `old: true`, `clueId`, `to`, `symbol`,
-  zona e settore; si creano alla chiusura del piazzamento e si cancellano a ogni nuova partita.
 - **Segni nel settore** (`segni-settore.md`, `lib/table/signs.dart`, solo al tavolo). Entrando in un settore
   (`TableService.sectorSign`, alla fine di `moveTo`) può comparire **una riga nella scheda "La tua posizione"**, sotto il
   nome del settore, con icona, frase e bottone (`SectorSignRow`, dissolvenza breve; non è un popup). Una sola frase per
@@ -288,7 +276,7 @@ Tavolo): non puoi muoverti né cercare finché non decidi. **Decidi tu per primo
     chiara con Percezione **6**, debole con **10** (`kSignPerClear`, `kSignPerFaint`; la Lente di ricerca +3 vale) → **Cerca tracce**;
   - **Voci**: una lotta in un altro settore della stessa regione → **Parla con i locali**.
   Contano i fatti della fase in corso e delle 3 prima (`kSignRounds` = 4, un giorno); le lotte con rumore **2 o più**
-  (selvatici, capipalestra, leggendario e fughe compresi); mai i propri fatti né le tracce vecchie degli indizi; chi
+  (selvatici, capipalestra, leggendario e fughe compresi); mai i propri fatti; chi
   non lascia tracce (Piuma del silenzio, Correnti ascensionali) non lascia impronte. La frase non ha mai nomi, luoghi
   o numeri; la vede solo chi entra, resta finché non lasci il settore o usi il bottone (Cerca tracce o Parla con i
   locali la tolgono). Lo stesso fatto non si ripete: `Users/{uid}.signsSeen` (id `m:`/`t:`/`v:` + documento). Dati:
@@ -301,11 +289,7 @@ Tavolo): non puoi muoverti né cercare finché non decidi. **Decidi tu per primo
   **No**, **Sì** o **Sì, di 5 o più**. Il racconto dei locali lo vede **solo il giocatore**, in una scheda nella sua tab
   Tavolo: l'ultima battaglia della regione nell'ultimo giorno (`_localsFight`: con la prova fallita "Sì, c'è stata una
   battaglia, ma non so dirti dove"; riuscita anche settore e fase; di 5 o più anche il tipo di uno dei Pokémon; mai i
-  nomi, a chiunque chieda), chi è passato nella zona di recente con la forza della traccia, gli eventi in arrivo e, sugli indizi (nascosti prima
-  dell'inizio, quindi i locali ricordano chi è passato): per ogni indizio **destinato a te** nascosto nella zona "Qualche giorno
-  fa ho visto qualcuno con il simbolo ▲ da queste parti" (con **5 o più** sopra la CD anche il tipo di settore: "si è fermato
-  vicino a un settore rifugio"; se è stato spostato, "… e poi ho visto ■ portarlo via"), altrimenti "Non ho visto nessuno di
-  strano"; degli indizi destinati ad altri solo quanti sono ("anche altre due persone sono passate di qui").
+  nomi, a chiunque chieda), chi è passato nella zona di recente con la forza della traccia e gli eventi in arrivo.
 - **Approvatore delle prove a rotazione** (locali e azioni di settore). Non approva il Master: la prova va al **successivo
   nell'ordine del party** dopo l'ultimo approvatore, saltando chi l'ha chiesta e chi è in lotta o fermo
   (`TableService._pickApprover`, `state.approverIdx`). All'approvatore si apre il popup "Prova da approvare" (e la scheda in
@@ -343,8 +327,8 @@ Tutti gli eventi di zona ora durano 2 giri.
 
 ## Il tavolo dal vivo
 
-Tutto quello che c'è al tavolo (zone, settori, eventi di zona, empori di zona, Cristallo del cielo,
-Chiave, leggendario, fascia eventi in cima alla home) funziona anche dal vivo. Cambia solo come si traducono
+Tutto quello che c'è al tavolo (zone, settori, eventi di zona, empori di zona,
+leggendario, fascia eventi in cima alla home) funziona anche dal vivo. Cambia solo come si traducono
 posizione, tempo e azioni. Codice: `lib/services/live_service.dart`, regole in fondo a `lib/mode.dart`.
 
 - **Zone = cerchi sulla mappa.** Il Master le posiziona dalla tab **Mappa**: tiene premuto sulla mappa e sceglie
@@ -356,7 +340,7 @@ posizione, tempo e azioni. Codice: `lib/services/live_service.dart`, regole in f
   Lo fa avanzare il primo telefono aperto che si accorge della scadenza (transazione: uno solo). Se nessuno ha la app
   aperta l'orologio si ferma e alla riapertura recupera i giri persi. Gli effetti "in giri" valgono in entrambe le modalità.
 - **Niente turni, le azioni diventano attese** (`busyUntil`, `searchReadyAt` su `Users/{uid}`):
-  - *Cerca indizi*: una volta ogni `kLiveSearchCooldownMinutes` (2) minuti; non si cerca in un settore bloccato.
+  - *Cerca*: una volta ogni `kLiveSearchCooldownMinutes` (2) minuti; non si cerca in un settore bloccato.
   - *Entrare* in una zona con bufera/eruzione: `kLiveEnterWaitMinutes` (1) minuto di attesa per ogni azione extra.
   - *Azioni perse* (eruzione con te nella zona): `kLivePenaltyMinutes` (2) minuti per azione.
   - Durante un'attesa non si cerca, non si compra e non si prendono gli strumenti degli eventi. La **Cristallo del tempo** le azzera.
@@ -418,14 +402,21 @@ nei testi sono **magiche** (`MoveTypo` resta `Speciale`). I capipalestra hanno s
   vigore, Caramella Rara → Cristallo del potere, Revitalizzante → Fiore della rinascita, Pozione → Pozione di cura, Super
   Pozione → Pozione di cura maggiore, Radar → Cristallo risonatore, Elisir → Cristallo dell’energia, Antidoto → Fiore
   purificante, Amuleto → Cristallo di guardia, Allarme → Campanella, Calmanella → Cristallo del richiamo, Lente → Lente di
-  ricerca, Sensore → Cristallo cercatore, Radar meteo → Cristallo del cielo, Passo felpato → Piuma del silenzio, Clessidra
+  ricerca, Radar meteo → Cristallo del cielo, Passo felpato → Piuma del silenzio, Clessidra
   → Cristallo del tempo, Poké Ball → **Prisma**, MT → Pergamena. Ogni cristallo ha un colore diverso.
+- **Pulizia del 29 dicembre 2026**: tolti Cristallo del richiamo, Fiore della rinascita, Campanella, Cristallo del cielo,
+  Chiave, Cristallo di guardia e Cristallo del vigore (più il Cristallo cercatore, uscito con gli indizi). Restano: lotta
+  (Pozione di cura, Pozione di cura maggiore, Cristallo dell’energia, Fiore purificante, Cristallo del potere), mappa
+  (Cristallo di fumo, Trappola, Cristallo risonatore, Lente di ricerca, Piuma del silenzio, Cristallo del tempo,
+  Biglietto), cattura (Prisma) e i rari che non si comprano (Pergamena, Anima Zenit, Quadrifoglio). Nelle borse vecchie
+  spariscono alla lettura (`kRemovedItems`). Cercatore, vigore e Fiore della rinascita restano definiti solo per il gioco
+  di carta (`kPaperFindable`).
 - **Cristallo di fumo** (chiave `repellente`): Repellente e Fune di fuga in uno. Fuori dalla lotta nasconde per 2 giri e
   nessuno ti sfida; in lotta, in una Trappola o quando ti notano fai fuggire. `ItemService.readInventory` somma le vecchie
   `fune` nel Cristallo di fumo (la chiave `fune` resta, non si compra, non si trova, non si scambia). Dotazione: 2.
 - **Riga "quando usarlo"** (`ItemDef.when`) sotto il nome di ogni strumento nella Borsa e nella sua scheda.
 - **Via il crafting**: niente ricette, niente Forgia (`kRecipes`, `ItemService.craft/forgeBlock` tolti). Pozione di cura
-  maggiore, Cristallo del vigore e Fiore della rinascita si comprano al Mercato centrale della Gilda.
+  maggiore si compra al Mercato centrale della Gilda.
 - **Rinforzo** prende il posto dell'abilità Forgia nella famiglia Acciaio; chi aveva Forgia ha Rinforzo
   (`currentAbilityKey`).
 - **Emporio**: bottone grande in "La tua posizione" quando sei in un settore con l'emporio, altrimenti "Emporio più
@@ -476,22 +467,21 @@ nei testi sono **magiche** (`MoveTypo` resta `Speciale`). I capipalestra hanno s
   tavolo) scrive `appello` = regione di ogni giocatore ("Nascosto" con il Cristallo di fumo attivo); popup a tutti e la
   spilla lampeggia (`Party.appelloEvent`).
 
-## Percezione, strumenti lasciati, capopalestra sensore (pilot-2.md 4.1, 7, 8)
+## Cerca, Percezione, strumenti lasciati (pilot-2.md 4.1, 8)
 
-- **Strumenti lasciati** (`Party/{code}/dropped`: owner, item, zone, sector): `ClueService.dropItem` dalla scheda
+- **Cerca** (`SearchService.search` in `lib/services/search_service.dart`, bottone in `lib/widgets/search_button.dart`): al
+  tavolo 1 azione nel tuo settore, dal vivo ogni `kLiveSearchCooldownMinutes` minuti. Si tirano in ordine: Anima Zenit (solo
+  impervi al tavolo), uno strumento lasciato da altri, il Quadrifoglio, uno strumento a caso (`kSearchItemChance`, 15%; negli
+  impervi `kImperviousSearchItemChance`, 30%). Basta che la partita sia avviata: vale anche in solitario.
+- **Strumenti lasciati** (`Party/{code}/dropped`: owner, item, zone, sector): `SearchService.dropItem` dalla scheda
   dello strumento in Borsa (gratis, solo tavolo), `retakeDropped` dal pulsante "Lasciati qui" sotto le azioni del Tavolo (scheda come l'emporio, `lib/screens/dropped_sheet.dart`; non più nella Borsa) (solo chi l'ha
   lasciato e solo se è nel settore). Cerca e Scavo li trovano al `kDroppedFindChance` (50%) prima del tiro normale
   (`takeDropped`, uno a caso tra quelli degli altri). La collezione si svuota a `startGame`.
-- **Ricerca passiva** (`ClueService.passiveFind`, chiamata in fondo a `moveTo`): probabilità = Percezione ×
-  `kPassiveFindPerPoint` (2%) di trovare uno strumento (prima un lasciato, altrimenti `randomDrop`, senza Fortuna);
-  la metà di prendere un proprio indizio nascosto nel settore (solo con gli indizi in gioco).
+- **Ricerca passiva** (`SearchService.passiveFind`, chiamata in fondo a `moveTo`): probabilità = Percezione ×
+  `kPassiveFindPerPoint` (2%) di trovare uno strumento (prima un lasciato, altrimenti `randomDrop`, senza Fortuna).
   `TableService.perception` = Percezione del Pokémon attivo con i livelli + `kLensPerception` se `lensUntil` è attivo;
   la usa anche la furtività.
 - **Lente di ricerca**: oltre alle tracce, al tavolo scrive `lensUntil` = +3 Percezione per `kLensRounds` (2) giri.
-- **Capopalestra sensore** (`TableService.gymSensorText`): alla vittoria su un capopalestra di zona (`gymId` `zona-X`)
-  il testo del premio dice quanti indizi *tuoi* (`targetUid`) sono ancora nascosti nella regione; lo ripete gratis in
-  `moveTo` quando entri nel settore della palestra con la medaglia della partita (`gameBadges`). Gli strumenti
-  lasciati non vengono contati (scelta dell'utente).
 
 ## Punti esperienza e livelli
 
@@ -585,7 +575,7 @@ stesso contatore (`state.round`) degli eventi di zona. Definizioni e regole in `
   in PvP contro un giocatore di livello più alto. Si usa dalla borsa (`useAnima`: 1 azione, dal vivo un'attesa); con il kit
   completo dà "Kit completo".
 - **Quadrifoglio** (`ItemId.quadrifoglio`): ritira un dado dopo un fallimento. Non si compra, non si scambia, non esce nei
-  premi casuali: si trova solo con `ItemService.tryClover` (`kCloverFindChance`, 8%) nella Cerca senza indizi e in Cerca
+  premi casuali: si trova solo con `ItemService.tryClover` (`kCloverFindChance`, 8%) nella Cerca e in Cerca
   tracce. In lotta: chi ne ha uno tira il dado dell'attacco già in `chooseAction` (`playerX.preDice`); sotto
   `kCloverBelow` (10) scrive `cloverAsk` e `processTurn` aspetta la risposta (`answerClover`: ritira e consuma, oppure
   tieni il tiro); `rollAttack(forcedRaw:)` usa quel dado. Fuori dalla lotta: se l'approvatore dice "No" a una prova
@@ -621,10 +611,10 @@ Al tavolo "+1 azione" si paga nello spostamento, dal vivo diventa `kLiveEnterWai
 | Dove | Abilità |
 |---|---|
 | **Spostamenti e ingressi** (`moveCost`, `blockedSectors`, `canReach`, `moveTo`, `updateLivePos`; regole in `Mobility`, `lib/abilities.dart`; cosa succede entrando in `AbilityService.onEnter`) | **Fiammata** (zona rovente: +1 azione entrando), **Gelata** (+1 azione nel settore e avviso segreto al proprietario), **Barricata** e **Sismo** (settore bloccato per 1 giro; dal vivo lì non si cerca), **Rovi** (−2 PS, minimo 1, e traccia evidente), **Esca tossica** (il primo che entra è avvelenato: `currentStatus`), **Passo sicuro** (niente costo extra degli impervi), **Nuotatore** (settori sommersi), **Corazza** (frana e Sismo). Le passive **Sangue caldo** (Vulcano), **Nuotatore** (Isola), **Pelle spessa** (Neve), **Statico** e **Correnti ascensionali** (Colline), **Corazza** (Canyon) e **Fotosintesi** (nebbia della Giungla) proteggono per sempre dall'evento di quella zona (`kPassiveImmuneZone`): costo di ingresso, settori bloccati, azioni perse, bonus di tipo, nebbia per il tuo Cristallo risonatore. |
-| **Cristallo risonatore, Cristallo del richiamo, Lente di ricerca, Cristallo cercatore** (`ItemService.radarScan`, `useBell`, `useLens`, `useSensor`, `weatherRows`) | **Impulso** (Cristallo risonatore sulla tua zona, senza strumento), **Svanire** (invisibile al Cristallo risonatore), **Depistaggio** (chi ti trova vede una zona a caso; dal vivo un punto falso a 100–400 m), **Sciame** (nella zona nessun altro usa Cristallo risonatore, Lente di ricerca, Cristallo cercatore, Impulso, Fiuto), **Ombra** (gli altri vedono solo la tua zona), **Mente lucida** (avviso segreto quando un Cristallo risonatore ti vede), **Fiuto** (Lente di ricerca sul tuo settore, senza strumento), **Preveggenza** (Cristallo del cielo senza strumento), **Ricognizione** (eventi e numero di giocatori per zona, senza nomi), **Vedetta** (avviso con il nome quando qualcuno entra nella tua zona). |
+| **Cristallo risonatore, Lente di ricerca** (`ItemService.radarScan`, `useLens`, `weatherRows`) | **Impulso** (Cristallo risonatore sulla tua zona, senza strumento), **Svanire** (invisibile al Cristallo risonatore), **Depistaggio** (chi ti trova vede una zona a caso; dal vivo un punto falso a 100–400 m), **Sciame** (nella zona nessun altro usa Cristallo risonatore, Lente di ricerca, Impulso, Fiuto), **Ombra** (gli altri vedono solo la tua zona), **Mente lucida** (avviso segreto quando un Cristallo risonatore ti vede), **Fiuto** (Lente di ricerca sul tuo settore, senza strumento), **Preveggenza** (eventi di zona dei prossimi 2 giri), **Ricognizione** (eventi e numero di giocatori per zona, senza nomi), **Vedetta** (avviso con il nome quando qualcuno entra nella tua zona). |
 | **Tracce** (`ItemService.addTrace`, `moveTo`) | **Pioggia** (tracce della zona a forza 1 e per 1 giro niente bonus Fuoco degli eventi; dal vivo le tracce di ricerca ora hanno anche la zona), **Svanire** (nessuna traccia), **Correnti ascensionali** (il primo ingresso in una zona a ogni giro non lascia traccia: `Users/{uid}.updraftRound`), **Rovi** (traccia di forza 3, anche con la Piuma del silenzio). |
-| **Ricerca, strumenti, emporio, monete** | **Racimolare** (+3 monete), **Scavo** (50% di uno strumento, non è un "Cerca"), **Distrazione** (per 1 giro nel tuo settore gli altri non cercano indizi), **Fortuna** (25% di un secondo strumento uguale: Cerca, Scavo, indizio dichiarato, PvP, selvatici, eventi, leggendario, palestre; mai la Pergamena; `ItemService.luckyDrops`), **Cliente abituale** (−1 moneta a ogni acquisto, si somma a Contrattare, minimo 1: `priceFor`), **Lega** (borsa da 14: `ItemService.bagLimit`), **Borseggio** (uno strumento a caso, Pergamena esclusa, oppure 3 monete, a scelta, da un giocatore a caso nel tuo settore), **Benedizione** (+8 PS e niente status a te e a chi è nel tuo settore), **Idratazione**, **Sintesi**, **Fotosintesi** (+2 PS a ogni nuovo giro, tavolo e dal vivo). |
-| **Trappole e Campanelle** | **Attraversamuri** (non scattano su di te, tavolo e dal vivo), **Sonda** (disattiva nel tuo settore Trappole, Campanelle, Gelata ed Esca tossica degli altri e dice di chi erano; dal vivo usa il settore GPS di ogni trappola). |
+| **Ricerca, strumenti, emporio, monete** | **Racimolare** (+3 monete), **Scavo** (50% di uno strumento, non è un "Cerca"), **Distrazione** (per 1 giro nel tuo settore gli altri non possono usare Cerca), **Fortuna** (25% di un secondo strumento uguale: Cerca, Scavo, PvP, selvatici, eventi, leggendario, palestre; mai la Pergamena; `ItemService.luckyDrops`), **Cliente abituale** (−1 moneta a ogni acquisto, si somma a Contrattare, minimo 1: `priceFor`), **Lega** (borsa da 14: `ItemService.bagLimit`), **Borseggio** (uno strumento a caso, Pergamena esclusa, oppure 3 monete, a scelta, da un giocatore a caso nel tuo settore), **Benedizione** (+8 PS e niente status a te e a chi è nel tuo settore), **Idratazione**, **Sintesi**, **Fotosintesi** (+2 PS a ogni nuovo giro, tavolo e dal vivo). |
+| **Trappole** | **Attraversamuri** (non scattano su di te, tavolo e dal vivo), **Sonda** (disattiva nel tuo settore Trappole, Gelata ed Esca tossica degli altri e dice di chi erano; dal vivo usa il settore GPS di ogni trappola). |
 | **Sfide tra giocatori** | **Sfida** (lotta obbligata con un giocatore del tuo settore: `BattleService.createForcedBattle`, al bersaglio si apre il popup "Sei stato sfidato!"), **Imboscata** (chi entra nel tuo settore fa aprire il popup **Imboscata** con il bottone *Sfida*: non costa azioni, +2 al dado nel primo turno; `Users/{uid}.ambush`), **Ibernazione** (per 1 giro nessuna lotta tra giocatori per te, +5 PS), **Spavento** (il bersaglio perde 1 azione; dal vivo 2 minuti). |
 | **Selvatici** | **Nido** (fuga gratis, 50% di strumento vincendo). |
 
@@ -665,9 +655,9 @@ Gli effetti "la prima volta" segnano sul combattente `used_pugno`, `used_rifless
 
 Dove `abilita.md` lasciava spazio a interpretazioni:
 - chi usa un'abilità di settore o di zona non ne subisce gli effetti (Gelata, Fiammata, Barricata, Sismo, Rovi, Esca, Distrazione, Sciame);
-- **Corazza** passa anche il **Sismo** ("bloccato come per la frana"); la **Chiave** non sblocca Barricata e Sismo;
+- **Corazza** passa anche il **Sismo** ("bloccato come per la frana");
 - **Sciame** blocca anche **Impulso** e **Fiuto** (sono un Cristallo risonatore e una Lente di ricerca senza strumento);
-- **Distrazione** blocca solo "Cerca indizi": lo **Scavo** non è un "Cerca" e resta permesso;
+- **Distrazione** blocca solo "Cerca": lo **Scavo** non è un "Cerca" e resta permesso;
 - **Rovi** lascia la traccia evidente anche a chi ha la Piuma del silenzio e non porta mai sotto 1 PS;
 - **Esca tossica** non scatta su chi ha **Immunità** (resta per il prossimo);
 - **Spavento** al tavolo fa perdere 1 azione al bersaglio (conta nel limite di 2 azioni perse per fase; con i turni: un'azione in meno al prossimo);
@@ -699,13 +689,18 @@ scheda "I tuoi titoli" in `lib/widgets/titles_card.dart` (in cima alla Home).
 - Contatori su `Users/{uid}` (azzerati a ogni partita, `TitleService.resetUserFields`): `catchFamilies` (catture, al
   tavolo), `legendaryBeaten`, `zonesVisited` (`moveTo`), `localsZones` (`requestLocals`, anche se la prova fallisce),
   `betNet` (`ResonanceService.settle`: vincite meno puntata), `stealthWins` (`_checkSpotted` riuscito con altri nel
-  settore). Medaglie (`gameBadges`), `pvpBeaten`, monete, `gameLevel` e indizi in mano esistevano già.
+  settore), `itemsFound` (sotto). Medaglie (`gameBadges`), `pvpBeaten`, monete e `gameLevel` esistevano già.
+- **Cacciatore di tesori** (dal 29 dicembre 2026): trova o vinci `kTitleItems` (**4**) strumenti. Contano quelli entrati in
+  borsa da Cerca, Cerca tracce, Percezione, Scavo, lotte (PvP, rivali, capipalestra, leggendario, Nido) ed eventi; non
+  contano quelli comprati, scambiati, presi con Borseggio o ripresi dopo averli lasciati. Il contatore si scrive con la
+  borsa (`ItemService.grant`, `foundFields`), poi `checkFound` controlla il titolo.
 - `TitleService.check(party, uid)` (anche via `VictoryService.check`, e dalla scheda "I tuoi titoli" quando vede un titolo
   completato): segna `titlesDone` in transazione, avvisa ("ha completato un titolo", senza dire quale) e scrive
   `Party.titleEvent`, che fa lampeggiare la spilla della Gilda di tutti. Con entrambi completati la partita è vinta.
 - Vittoria in PvP: `TitleService.revealOnPvp` svela un titolo a caso dell'avversario.
 - Fine partita (`TitleService.endGame`): titoli completati, poi percentuale nel migliore dei titoli che mancano, poi
-  livello; si svelano tutti i titoli (popup di fine partita) e il Babbo Natale segreto.
+  livello; si svelano tutti i titoli (popup di fine partita). Il Master la chiude con **Fine partita** negli strumenti
+  del Master (tab Tavolo); una nuova partita cancella `Party/{codice}.gameOver`.
 - Escono al tavolo (`activeWays` vuoto con `titleMode`): Corsa al titolo, Campione alla Gilda, leggendario personale,
   Titolo da comprare. Le catture restano sempre possibili (servono al Domatore). Il leggendario degli eventi compare
   `kTitleLegendaries` (2) volte; con gli eventi manuali la scheda del Master avvisa finché non è comparso 2 volte.
@@ -789,21 +784,21 @@ diventa **Partita in solitario** (`state.solo`, `state.rivals`). Regole pure in 
   strumento del PvP, PE di `pvpWinXp` con il livello del rivale, `pvpBeaten` (Duellante, missione); perdendo vale la
   sconfitta del PvP (rifugio con metà PS). Niente scommesse. Il rivale sconfitto va al rifugio della sua regione e per
   `kRivalRestPhases` fase non si sfida.
-- **Obiettivi**: 2 titoli senza Cacciatore di tesori, Scommettitore e Fantasma (`kSoloExcludedTitles`); Duellante = 3 rivali
+- **Obiettivi**: 2 titoli senza Scommettitore e Fantasma (il Cacciatore di tesori c'è) (`kSoloExcludedTitles`); Duellante = 3 rivali
   diversi; la missione "Trova e sconfiggi" ha per bersagli dei rivali (`assignSoloHunt`, con 3 rivali uno).
 - **Prove**: non c'è chi approva, il d20 lo tira la app (`TableService._soloRoll`) e la scheda dell'esito mostra il tiro; il
-  Quadrifoglio ritira subito. Niente indizi, voto del tavolo e scommesse.
+  Quadrifoglio ritira subito. Niente voto del tavolo e scommesse.
 
 ## Le vie della vittoria
 
-Dopo il primo pilot (`vie-della-vittoria.md`) si vince in uno di cinque modi; ognuno può cambiare via durante la partita e
+Dopo il primo pilot (`vie-della-vittoria.md`) si vince in uno di quattro modi (la via del Tesoro è uscita con gli
+indizi il 29 dicembre 2026); ognuno può cambiare via durante la partita e
 **vince con la prima via che completa** (la partita finisce lì). Regole pure in `lib/table/victory.dart`, servizio in
 `lib/services/victory_service.dart`.
 
 | Via | Titolo | Condizione | Sfida finale | Stato |
 |---|---|---|---|---|
 | Cattura | Maestro Pokémon | catture in `winCatches` zone diverse (`Users/{uid}.catches`) | il suo leggendario | pronta (solo al tavolo) |
-| Tesoro | Cacciatore di tesori | i propri 3 indizi in mano | nessuna | pronta |
 | Palestre | Campione | `winBadges` medaglie della partita (`gameBadges`) | il Campione alla Gilda | pronta |
 | Monete | Magnate | comprare il Titolo alla Gilda (`kTitlePrice`, proposta 40) | nessuna (paga) | pronta |
 | Lotta | Il più temuto | battere in PvP `kWinBeatenPlayers` (3) giocatori diversi, o tutti gli altri se siete meno (`Users/{uid}.pvpBeaten`) | nessuna | pronta |
@@ -812,8 +807,8 @@ Dopo il primo pilot (`vie-della-vittoria.md`) si vince in uno di cinque modi; og
   la proposta è **zone in gioco − 2, al massimo 4** (Hub compreso; si ricalcola se cambia i biomi) e la può cambiare con + e −.
   Dal vivo per ora valgono le scelte di base (tutte le vie, soglia proposta su 8 zone = 4). Stato: `state.winWays`,
   `winBadges`, `winCatches`; a ogni nuova partita si azzerano `catches`, `pvpBeaten` e `finalUnlocked`.
-- **Corsa al titolo**: in cima alla tab Tavolo (sotto "I tuoi indizi") una scheda da aprire mostra per ogni giocatore
-  l'avanzamento in ogni via ("Medaglie 1/4 · Indizi 2/3 · Titolo 50% · Vittorie 1/3"; il Titolo è la percentuale del prezzo,
+- **Corsa al titolo**: in cima alla tab Tavolo una scheda da aprire mostra per ogni giocatore
+  l'avanzamento in ogni via ("Medaglie 1/4 · Titolo 50% · Vittorie 1/3"; il Titolo è la percentuale del prezzo,
   per difetto al 25%), in verde le vie completate, e in testa chi è più avanti. Non dice dove si trova nessuno
   (`lib/widgets/race_card.dart`).
 - **Sfida finale sbloccata**: quando qualcuno completa Cattura o Palestre arriva a tutti l'avviso "Marco può sfidare il
@@ -845,64 +840,14 @@ Dopo il primo pilot (`vie-della-vittoria.md`) si vince in uno di cinque modi; og
     vince circa l'82% delle volte perdendo in media circa 12 PS su 30. Contro un selvatico senza tipo superefficace vince
     circa il 95% delle volte, e in circa 7 casi su 10 perde al massimo metà dei PS; con un tipo superefficace (circa 1
     selvatico su 4) vince molto meno spesso.
-- Il **Babbo Natale segreto** resta per tutti: gli indizi danno anche strumenti e monete, quindi servono a ogni via.
 
-## Indizi sulla mappa (live e tavolo): il Babbo Natale segreto
+## Indizi e Babbo Natale segreto: tolti
 
-Il gioco nasce come un **Babbo Natale segreto**: chi nasconde i tuoi indizi è il tuo Babbo Natale, e chi sia resta segreto
-fino alla fine. Tab **Party**, scheda "Indizi sulla mappa" (piazzamento, i tuoi indizi, chi è vicino a vincere). La **ricerca**
-sta nella sezione dei movimenti: tab **Tavolo > Mappa** (tavolo) oppure tab **Mappa** (dal vivo).
-
-1. **Apertura (Master).** "Apri il piazzamento degli indizi" (servono almeno 3 giocatori): a ognuno un **simbolo**
-   (▲ ● ■ ◆ ★ ✚ ☾ ❖ ♥ ♣), indizi e destinatari azzerati. Lo stesso succede da solo quando il Master **riavvia la partita**.
-   Al primo avvio al tavolo deve rifarli solo chi li aveva messi in un bioma rimasto fuori.
-2. **Piazzamento.** Ognuno **sceglie a chi sono destinati** i suoi indizi: ne diventa il Babbo Natale segreto. Ognuno riceve
-   da una sola persona: nella lista chi è già stato scelto da un altro non si può scegliere (non si vede da chi), e la app
-   blocca la scelta che lascerebbe l'ultimo giocatore a poter scegliere solo se stesso (`ClueService.chooseBlock`). Poi nasconde i
-   **3 indizi** (il testo, max 90 caratteri, è **facoltativo** dal 27 dicembre 2026: basta il posto): al tavolo scegliendo zona e settore sotto ogni indizio, come nella versione offline (i bottoni delle regioni nel loro colore, i settori con nome e tipo; dal 28 dicembre 2026 i 3 indizi vanno in **settori diversi** e **mai alla Gilda**, `clueSectorBlock`), dal vivo con "Piazza qui (GPS)". Hanno tutti il suo simbolo (▲1, ▲2, ▲3) e formano una **catena**: ogni testo
-   aiuta a trovare il successivo, ▲1 → ▲2 → ▲3 → ▲1. Finché il piazzamento è aperto si possono modificare. Nella scheda Party ognuno vede **solo il proprio simbolo** accanto al nome: quelli degli altri
-   direbbero chi ha nascosto quali indizi.
-3. **Chiusura (Master).** "Chiudi il piazzamento e inizia" (tab Party) o **"Avvia la partita"** in cima alla tab Tavolo
-   (se non tutti sono pronti chiede conferma). Quando tutti hanno `cluesReady = true` al Master si apre il popup **"Tutti hanno
-   nascosto i loro indizi"** con lo stesso bottone; agli altri, finché il piazzamento è aperto, la tab Tavolo dice "In attesa
-   che il Master avvii la partita (pronti: 3/5)" (`PlacementBanner` in `lib/widgets/clues_card.dart`). Al tavolo la app aggiunge a ogni indizio il **tipo di settore**
-   dell'indizio successivo ("Il prossimo è in un settore impervio", `nextHint`), preso da dove il Babbo Natale l'ha davvero
-   nascosto (se poi qualcuno lo sposta, l'informazione diventa vecchia; dal vivo questa riga non c'è), e lascia una **traccia
-   vecchia** dove è nascosto ogni indizio (vedi "Tracce e informazioni dai locali").
-4. **Ricerca.** "Cerca indizi qui": al tavolo nel tuo settore, **1 azione**; dal vivo entro **10 m** (`kClueRadiusMeters`).
-   - **Un tuo indizio** lo prendi e lo leggi (testo e suggerimento), +`kCoinsDeclare` monete.
-   - **Un indizio non tuo**: vedi solo simbolo e numero, **mai il testo**, e scegli:
-     1. **Lascialo e cerca ancora**: resta dov'era e hai un tentativo gratis di uno strumento (`kLeaveClueItemChance`, 30%);
-     2. **Spostalo** (solo al tavolo, 1 azione, anche subito dopo la ricerca): lo nascondi in un altro settore della **stessa
-        zona**, una sola volta per indizio (poi resta "spostato");
-     3. **Prendilo**: viene **dichiarato a tutti** ("Marco · ▲2") e ricevi lo strumento bonus e le monete. Non si può tenere un
-        indizio di nascosto.
-   - Gli indizi che hai nascosto tu non li trovi.
-5. **Recuperare un tuo indizio** preso da un altro: con uno **scambio** ("Proponi uno scambio" nella scheda: offri uno
-   strumento, o niente; `ItemService.offerClueTrade`) oppure **battendolo in PvP** (chi vince prende un indizio destinato a lui,
-   se l'avversario ne ha).
-6. **Progressi pubblici.** Tutti vedono quanti dei propri indizi ha in mano ognuno ("Marco · 2/3"), così si può rallentare chi
-   è vicino a vincere (spostando o prendendo i suoi indizi, sfidandolo).
-   In cima alla tab Tavolo, sopra Movimento / Strumenti / Esplorazione, la scheda **I tuoi indizi** mostra i tuoi ▲1 ▲2 ▲3
-   (pieni quelli che hai in mano, in arancione quelli che ha un altro) e in grande quanti ne hai trovati; testi e dettagli
-   stanno nella tab Party (`MyCluesStrip` in `lib/screens/table_tab.dart`).
-7. **Vittoria.** Avere per primo in mano tutti e 3 i propri indizi è la via del **Tesoro** (Cacciatore di tesori), una delle
-   cinque vie della vittoria (vedi "Le vie della vittoria"). Se nessuno completa una via, la partita finisce quando lo decide
-   il tavolo: il Master preme **Fine partita**. A fine partita si apre a tutti il popup con la classifica e a ognuno lo
-   **svelamento del suo Babbo Natale segreto**.
-
-**Segreto.** Nessuna schermata collega un simbolo a un giocatore: vedi il tuo simbolo e quello dei tuoi indizi da trovare; gli
-indizi presi compaiono come "chi l'ha preso · ▲2", non chi l'ha nascosto. Il Babbo Natale vede i suoi indizi (testo, dove,
-per chi, se sono nascosti, spostati, trovati o presi). Capipalestra e badge non danno informazioni sugli indizi; il Cristallo cercatore
-dice quanti indizi ci sono nel settore. Nessun premio in monete per il Babbo Natale.
-
-Limite: i dati stanno nel database e la app li nasconde, ma un giocatore esperto potrebbe leggerli dalla console.
-Per un gioco tra amici va bene.
-
-Dati: `Party/{codice}.cluePhase` e `.gameOver` ({winner, ranking, santas}), `Party/{codice}/clues/{id}` (`ownerUid` = Babbo
-Natale, `targetUid`, `holder`, `nextHint`, `origPlace`, `moved`, `movedBy`, `movedBySymbol`),
-`Party/{codice}/players/{uid}.symbol`, `.cluesReady`, `.santaFor`. Codice: `lib/services/clue_service.dart`,
-`lib/widgets/clues_card.dart`, `lib/widgets/clue_search.dart`.
+Il 29 dicembre 2026, dopo il terzo pilot, sono usciti da tutte le modalità (`via-indizi.md`): piazzamento, ricerca, scambi e
+PvP degli indizi, tracce vecchie, capopalestra sensore, Cristallo cercatore. Restano solo nella versione di carta (pagina
+offline, scheda PDF, Estrazione), in pausa. Nessuna migrazione: `Party/{codice}/clues`, `cluePhase`, `players/{uid}.symbol`,
+`.cluesReady`, `.santaFor`, gli scambi con `wantClue`, le tracce con `old: true` e la via `tesoro` in `winWays` delle partite
+vecchie si ignorano. Il Cristallo cercatore nelle borse vecchie sparisce alla lettura (`kRemovedItems`).
 
 ## Pubblicazione su GitHub Pages (come l'originale)
 
@@ -923,9 +868,9 @@ lib/
   constants.dart                  costanti di gioco, colori dei tipi, costi energia
   services/
     session.dart                  utente + Pokémon attivo
-    party_service.dart            party, numeri, indizi, ricompensa
+    party_service.dart            party, giocatori, Master
     battle_service.dart           creazione/ingresso battaglia + motore dei turni
-    item_service.dart             inventario, effetti, trappole, Cristallo risonatore, Cristallo del richiamo
+    item_service.dart             inventario, effetti, trappole, Cristallo risonatore
     location_service.dart         posizione GPS
     gym_service.dart              generazione capipalestra, avvio, calibrazione, badge
   screens/
@@ -933,7 +878,7 @@ lib/
     create_character_screen.dart  crea giocatore e Pokémon (30 punti stat)
     moves_screen.dart             configurazione delle 2 mosse
     home_screen.dart              arco con le 3 tab + statistiche
-    party_tab.dart                numero, assegna numero & indizio, indizi del party
+    party_tab.dart                codice del party, giocatori, lotte con codice
     battle_tab.dart               lobby, attesa, arena
     settings_screen.dart          Gestione Party (Master), cambio party, colore
     inventory_screen.dart         zaino con gli 8 strumenti
@@ -941,7 +886,7 @@ lib/
   widgets/common.dart             icone tipo, immagini Pokémon, snackbar
   widgets/drop.dart               componenti grafici a goccia (DropCard, DropButton, HpBar...)
   theme.dart                      palette e tema chiaro
-  widgets/game_status.dart        effetti attivi, osservatore trappole/Cristallo del richiamo
+  widgets/game_status.dart        effetti attivi, osservatore delle trappole e degli avvisi
   items.dart                      definizione e regole degli strumenti
   gyms.dart                       palestre, profili dei tipi, parametri
   widgets/badge_row.dart          badge delle palestre
@@ -951,12 +896,12 @@ lib/
   table/                          zone, settori e loro tipi (sectors.dart), eventi di zona, tabella dei tipi
   screens/table_map.dart          mappa a pulsanti del Tavolo e pannello dei settori
   services/table_service.dart     turni, spostamenti, eventi, leggendario
-  services/clue_service.dart      indizi: piazzamento, ricerca, dichiarazione
+  services/search_service.dart    Cerca, ricerca passiva, strumenti lasciati nei settori
   abilities.dart                  abilità dei Pokémon: le 54 definizioni e le regole (riserva, sblocco, ricariche)
   services/ability_service.dart   abilità: sblocco con i badge, scelta, uso, effetti di settore
   widgets/abilities_card.dart     finestra "Nuova abilità" e bottoni delle abilità
   widgets/game_popups.dart        popup di gioco (avvistamenti, priorità, sfide, cambio di fase, esito della lotta), fissabili
-  widgets/clues_card.dart         scheda "Indizi sulla mappa" (tab Party)
+  widgets/search_button.dart      bottone "Cerca"
   screens/table_tab.dart          tab Tavolo, barra dei turni, osservatore
   geo.dart                        distanza e direzione
 assets/images/...                 sprite e icone originali
@@ -976,7 +921,7 @@ assets/images/...                 sprite e icone originali
 - PS: massimo **30** (`kBaseHp`; erano 40, ridotti dopo il pilot per lotte più brevi: vale anche per capipalestra,
   leggendari e selvatici). **I PS restano tra uno scontro e l'altro** (`currentHp` sul documento del Pokémon): si entra in
   battaglia con i PS con cui si è finito lo scontro precedente (anche dopo una fuga). Dopo una sconfitta il Pokémon è
-  esausto a 0 PS e, finita la fase da fermo al tavolo o il recupero dal vivo (o con un Fiore della rinascita), riparte pieno. Pozione di cura e Pozione di cura maggiore curano anche
+  esausto a 0 PS e, finita la fase da fermo al tavolo o il recupero dal vivo, riparte pieno. Pozione di cura e Pozione di cura maggiore curano anche
   fuori dalla battaglia, dalla Borsa. La home mostra i PS attuali. Capipalestra e leggendari partono sempre pieni.
 - Partenza: 15 energie. Tiro d20 per ogni attacco; la statistica (Atk o AtkSpec) × 0,3
   abbassa le soglie: 1 = Nullo, poi Debole (+0), Medio (+2), Forte (+3), Forte e Imbloccabile (+3, ignora difesa/schivata).
@@ -985,10 +930,17 @@ assets/images/...                 sprite e icone originali
   le soglie sono quelle di prima; i massimi passano a 12 / 17 / 19 (erano 9 / 14 / 18), così la difesa alta conta anche contro
   un attacco basso.
 - Danno = Dmg mossa + bonus categoria + modificatore elementale (+categoria se debolezza, −categoria se resistenza).
+- **Dettaglio della mossa** (`MoveCard` e scheda in orizzontale): dice quante energie servono e il danno con un colpo
+  debole, medio e forte, con il bonus o malus di tipo già contato (`moveEnergyLine`, `moveDamageLine` in `constants.dart`,
+  `BattleService.ownTypeModifier`). Debolezze e resistenze dell'avversario, eventi e abilità non sono contati.
+- **Effetto della mossa in parole** (`BattleService.effectText`, `effectOdds`): cosa fa all'avversario, con i nomi nuovi delle
+  statistiche, e "Scatta circa 1 volta su 3 quando colpisci" al posto della percentuale. Le regole non cambiano.
+- **Messaggio sulle debolezze**: al primo turno, se un tipo dell'avversario è tra le tue debolezze
+  (`BattleService.weakAgainst`), un popup lo dice e propone Strumenti o Abilità (`showWeaknessPopup`, una volta per lotta).
 - Costo energia per Dmg 1..7: 1, 2, 4, 7, 9, 10, 11. Difesa: danno dimezzato e +3 energie. Schiva: evita i colpi non imbloccabili.
 - **Boost** (al posto della terza mossa proposta in `vie-della-vittoria.md` 7): **una volta per lotta**, scegliendo una mossa
   puoi attivare l'interruttore "Boost": paghi il **doppio delle energie** (`kBoostCostFactor`) e il **danno finale** del colpo
-  (dopo categoria, tipo, bonus di zona, Ardore, Cristallo del vigore) **raddoppia** (`kBoostDamageFactor`); la Difesa avversaria poi lo
+  (dopo categoria, tipo, bonus di zona, Ardore) **raddoppia** (`kBoostDamageFactor`); la Difesa avversaria poi lo
   dimezza come sempre, un colpo Nullo o schivato spreca il boost. Se al momento del colpo non hai più energie per il boost,
   parte il colpo normale. Per ora solo i giocatori (capipalestra, leggendari e selvatici no). Campi `boost` / `used_boost` del
   combattente; regola in `BattleService.computeTurn`.
@@ -1060,43 +1012,41 @@ Tutte le durate e i valori sono costanti in `lib/items.dart`.
 | Cristallo di fumo | battaglia / quando sei in trappola | in battaglia: scontro chiuso subito, direzione casuale, le due squadre non possono riaffrontarsi per 10 min. In trappola: annulla il blocco |
 | Trappola | zaino | piazzata nella tua posizione GPS; il primo altro giocatore entro 30 m viene bloccato 5 min (salvo Cristallo di fumo) |
 | Pozione di cura | battaglia | cura 8 PS al posto della mossa di quel turno (cura prima dei danni) |
-| Cristallo del richiamo | zaino | avvisa tutti i giocatori del party con distanza e direzione |
-| Fiore della rinascita | zaino o popup della sconfitta | dopo una sconfitta: al tavolo annulla la fase da fermo e il rifugio (torni dove hai lottato), dal vivo i 5 min di recupero |
 | Cristallo risonatore | zaino | elenca gli altri giocatori con distanza, direzione e "aggiornato X fa" (esclusi quelli con Cristallo di fumo) |
 | Pergamena | borsa, fuori dalla lotta | sovrascrive una delle 2 mosse con una nuova (qualsiasi tipo, stesse regole della creazione); costa 1 azione al tavolo, dal vivo 1 minuto di attesa; si consuma solo al salvataggio. Solo come premio della prima vittoria su un capopalestra, massimo 1 in borsa, non si compra né si scambia |
 
 Nuove regole introdotte per far funzionare gli strumenti:
 - **Ogni giocatore è un "party"** (la squadra della scheda coincide con l'account).
-- **Sconfitta = Pokémon esausto per 5 minuti** dal vivo (non può combattere); al tavolo rifugio e una fase da fermo. Il Fiore della rinascita lo annulla.
+- **Sconfitta = Pokémon esausto per 5 minuti** dal vivo (non può combattere); al tavolo rifugio e una fase da fermo.
 - Il Cristallo risonatore mostra la posizione **al momento dell'uso**, non in tempo reale.
 
 ## Strumenti, monete ed Emporio (v8)
 
 Tutte le regole numeriche sono in `lib/items.dart` (costanti `k...`).
 
-**Borsa**: massimo `kBagLimit` (12) oggetti. Si parte con i primi 8 strumenti e `kStartingCoins` (5) monete. Se la borsa è piena un premio va perso (la app lo segnala).
+**Borsa**: massimo `kBagLimit` (12) oggetti. Si parte con la dotazione `kStartingInventory` e `kStartingCoins` (5) monete. Se la borsa è piena un premio va perso (la app lo segnala).
+
+Borsa ed emporio sono divisi in questi gruppi (`kItemGroups`, `groupItems`).
 
 | Categoria | Strumenti |
 |---|---|
-| Base | Cristallo di fumo, Cristallo del potere, Cristallo di fumo, Trappola, Pozione di cura, Cristallo del richiamo, Fiore della rinascita, Cristallo risonatore |
-| Esplorazione | **Lente di ricerca** (tracce: zone già battute e direzioni degli altri), **Cristallo cercatore** (quanti indizi nascosti qui; prezzo 6, raddoppiato dopo il pilot; al massimo **zone in gioco − 3** usi per partita, almeno 1: con 5 zone 2, con 6 zone 3, con 8 zone 5; contati in `Users/{uid}.sensorUses`, azzerati a ogni nuova partita; nella Borsa la scheda dice "ancora N di M usi"; `ItemService.sensorMaxUses`), **Campanella** (come la Trappola ma avvisa in segreto, non blocca), **Cristallo del cielo** (eventi dei prossimi 2 giri), **Piuma del silenzio** (ignora Trappole/Campanelle, nessuna traccia, invisibile al Cristallo risonatore), **Cristallo del tempo** (al tavolo agisci subito una volta, anche di fila; dal vivo azzera le attese), **Chiave** (sblocca un settore chiuso da frana/marea) |
-| Battaglia | **Cristallo dell’energia** (+5 energie), **Pozione di cura maggiore** (+15 PS), **Fiore purificante** (toglie DOT e malus), **Cristallo di guardia** (blocca il primo status, da dichiarare prima del 1º turno), **Cristallo del vigore** (+2 danno per uno scontro, da dichiarare prima del 1º turno) |
-| Mosse | **Pergamena** (sovrascrive una mossa; solo premio dei capipalestra, vedi sotto) |
-| ~~Protezioni di bioma~~ | **Tolte il 27 dicembre 2026** (Corda da scalata, Bussola, Tuta da neve, Tuta ignifuga, Zattera, Parafulmine), al tavolo e dal vivo: gli eventi di zona li evitano solo le passive (`kPassiveImmuneZone`) e la Chiave per settori e palestre. Nelle borse vecchie spariscono alla lettura (`kRemovedItems`, come la Fune) |
-
-Il Cristallo del cielo sostituisce il Telescopio.
+| Lotta | **Pozione di cura** (+8 PS), **Pozione di cura maggiore** (+15 PS), **Cristallo dell’energia** (+5 energie), **Fiore purificante** (toglie veleno, rallentamento e indebolimento), **Cristallo del potere** (+4 ai tiri di uno scontro, da dichiarare prima del 1º turno) |
+| Mappa | **Cristallo di fumo**, **Trappola**, **Cristallo risonatore**, **Lente di ricerca** (tracce: zone già battute e direzioni degli altri), **Piuma del silenzio** (ignora le Trappole, nessuna traccia, invisibile al Cristallo risonatore), **Cristallo del tempo** (al tavolo agisci subito una volta, anche di fila; dal vivo azzera le attese), **Biglietto** (zone non collegate, solo al tavolo) |
+| Cattura | **Prisma** |
+| Rari (non si comprano) | **Pergamena** (sovrascrive una mossa; solo premio dei capipalestra, vedi sotto), **Anima Zenit** (una nuova abilità), **Quadrifoglio** (ritira un dado) |
+| ~~Cristallo cercatore, del richiamo, del cielo, di guardia, del vigore, Fiore della rinascita, Campanella, Chiave~~ | **Tolti il 29 dicembre 2026** (`kRemovedItems`) |
+| ~~Protezioni di bioma~~ | **Tolte il 27 dicembre 2026** (Corda da scalata, Bussola, Tuta da neve, Tuta ignifuga, Zattera, Parafulmine), al tavolo e dal vivo: gli eventi di zona li evitano solo le passive (`kPassiveImmuneZone`). Nelle borse vecchie spariscono alla lettura (`kRemovedItems`, come la Fune) |
 
 **Emporio** (al tavolo: bottone nella scheda "La tua posizione" della tab Tavolo; dal vivo: bottone nella Borsa)
 - **Scambio all'emporio** (`ItemService.buy(tradeIn:)`): si può dare in cambio uno strumento della borsa, che vale metà
   del suo prezzo per difetto (`tradeInValue`); il valore si scala dal prezzo dell'acquisto (minimo 0, niente resto) e
   libera il suo posto in borsa. Non si danno in cambio gli strumenti senza prezzo (Pergamena, Anima Zenit).
-- Tavolo: ogni zona ha il suo emporio (Pozione di cura, Cristallo di fumo, Fiore purificante, Cristallo dell’energia, Cristallo cercatore, **Biglietto**); il **Mercato centrale** con tutti gli strumenti è nella **Gilda** (gli altri settori cittadini dell'Hub hanno l'emporio normale). È aperto solo in un **settore cittadino**: fuori il bottone è grigio e dice in quale settore andare. In "La tua posizione" c'è il bottone grande **Emporio** quando sei in un settore con l'emporio; altrimenti la riga "Emporio più vicino: Settore N (zona)" (`nearestTableShop`).
+- Tavolo: ogni zona ha il suo emporio (Pozione di cura, Cristallo di fumo, Fiore purificante, Cristallo dell’energia, **Biglietto**); il **Mercato centrale** con tutti gli strumenti è nella **Gilda** (gli altri settori cittadini dell'Hub hanno l'emporio normale). È aperto solo in un **settore cittadino**: fuori il bottone è grigio e dice in quale settore andare. In "La tua posizione" c'è il bottone grande **Emporio** quando sei in un settore con l'emporio; altrimenti la riga "Emporio più vicino: Settore N (zona)" (`nearestTableShop`).
 - Dal vivo: dentro una zona come al tavolo; fuori dalle zone si compra entro `kGymRadiusMeters` da una palestra (tutti gli strumenti tranne il Biglietto).
 - Prezzi: `price` di ogni `ItemDef`.
 
 **Come si ottengono**
-- *Cerca* senza indizi: `kSearchItemChance` (15%) di trovare uno strumento.
-- Dichiarare un indizio non tuo: strumento bonus + monete (`kCoinsDeclare`).
+- *Cerca*: `kSearchItemChance` (15%) di trovare uno strumento.
 - Vittoria PvP: `kCoinsPvpWin` monete e `kPvpDropChance` di uno strumento. Primo badge di una palestra (capopalestra di zona o palestra GPS): `kCoinsGymWin` monete + la **Pergamena** (se ne hai già una, uno strumento a caso come prima). Leggendario: 2 strumenti + `kCoinsLegendary`.
 - Eventi Mercato/Raccolto (già presenti).
 - **Pergamena** (`ItemId.mt`, sprite `assets/images/items/mt.png`, icona Material finché manca): `ItemDef` senza prezzo con i flag
@@ -1107,12 +1057,12 @@ Il Cristallo del cielo sostituisce il Telescopio.
 - **Scambi** tra giocatori dalla Borsa ("Scambia"): proposta con o senza richiesta in cambio; al tavolo bisogna essere nella stessa zona.
 - Nuove partite al tavolo azzerano monete e tracce.
 
-**Tracce (per la Lente di ricerca)**: ogni spostamento e ogni ricerca scrive un documento in `Party/{codice}/traces` (non lo fa chi ha la Piuma del silenzio). Le Campanelle stanno in `Party/{codice}/alarms`, gli scambi in `Party/{codice}/trades`.
-Gli strumenti nuovi usano le icone Material finché non aggiungi gli sprite in `assets/images/items/<chiave>.png` (chiavi: lente, sensore, allarme, meteo, passoFelpato, clessidra, chiave, elisir, superPozione, antidoto, amuleto, guanto).
+**Tracce (per la Lente di ricerca)**: ogni spostamento e ogni ricerca scrive un documento in `Party/{codice}/traces` (non lo fa chi ha la Piuma del silenzio). Gli scambi stanno in `Party/{codice}/trades`.
+Gli strumenti nuovi usano le icone Material finché non aggiungi gli sprite in `assets/images/items/<chiave>.png` (chiavi: lente, passoFelpato, clessidra, elisir, superPozione, antidoto).
 
 ## Posizione (GPS)
 
-Usata da Cristallo risonatore, Cristallo del richiamo e Trappola. Funziona solo con l'app aperta in primo piano e viene salvata
+Usata da Cristallo risonatore e Trappola. Funziona solo con l'app aperta in primo piano e viene salvata
 su `Users/{uid}.location` ogni ~20 secondi.
 
 - **Web:** serve HTTPS (GitHub Pages lo è); il browser chiede il permesso.
@@ -1185,12 +1135,12 @@ Con la partita avviata la tab Tavolo (`TableTab._tableView`) mostra solo, dall'a
    toccandolo, chi si aspetta e perché (`_statusInfo`). Al centro le **azioni** della fase (piene quelle che hai, rosse
    quelle perse). A destra **Riposati**.
 4. **Sei schede** (`_actionGrid`): Movimento, Borsa (strumenti), Lotta (sfida nella regione, capopalestra se non sei nel
-   suo settore, Campione, leggendari), Cerca (indizi, tracce, azioni del settore), Locali, Abilità. Ognuna apre un pannello dal basso;
+   suo settore, Campione, leggendari), Cerca (strumenti, tracce, azioni del settore), Locali, Abilità. Ognuna apre un pannello dal basso;
    se da Lotta o Abilità parte una lotta, il pannello si chiude da solo (`_goBattle`). Icone provvisorie.
    Sotto le schede (`_placeButtons`): **Emporio** se nel settore c'è l'emporio e **Palestra** se c'è il capopalestra
    della zona; non stanno più nella Borsa e nella Lotta.
    Tutti i bottoni della tab hanno un solo colore (`kTableButtonColors`); solo lo stato è verde o grigio.
-5. **Ho concluso la fase**, poi gli eventi della tua zona, il Titolo alla Gilda, i tuoi indizi, la Corsa al titolo, il
+5. **Ho concluso la fase**, poi gli eventi della tua zona, il Titolo alla Gilda, la Corsa al titolo, il
    manuale e gli strumenti del Master.
 
 Le lotte che risuonano non sono più nella tab: le trovi nella spilla della Gilda in alto (con il numero).

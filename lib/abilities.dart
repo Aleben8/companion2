@@ -108,7 +108,7 @@ const List<AbilityDef> kAbilities = [
   // ---- Normale
   AbilityDef(Ab.racimolare, 'Normale', 'Racimolare', 'Ricevi subito 3 monete.', cooldown: 2),
   AbilityDef(Ab.distrazione, 'Normale', 'Distrazione',
-      'Per 1 giro gli altri giocatori nel tuo settore non possono Cercare (indizi o strumenti).',
+      'Per 1 giro gli altri giocatori nel tuo settore non possono usare Cerca.',
       cooldown: 4, duration: 1),
   AbilityDef.passive(Ab.clienteAbituale, 'Normale', 'Cliente abituale',
       'All’emporio ogni acquisto costa 1 moneta in meno (minimo 1).'),
@@ -144,7 +144,7 @@ const List<AbilityDef> kAbilities = [
       'Gli effetti della tempesta di Girovento non ti toccano; chi lotta contro di te parte con −2 energie.'),
   // ---- Ghiaccio
   AbilityDef(Ab.gelata, 'Ghiaccio', 'Gelata',
-      'Per 2 giri il tuo settore è ghiacciato: chi ci entra paga +1 azione e tu ricevi un avviso segreto (come la Campanella).',
+      'Per 2 giri il tuo settore è ghiacciato: chi ci entra paga +1 azione e tu ricevi un avviso segreto.',
       cooldown: 8, duration: 2),
   AbilityDef(Ab.ibernazione, 'Ghiaccio', 'Ibernazione',
       'Per 1 giro nessuno può sfidarti (né tu puoi sfidare) e recuperi $kHibernateHp PS, come in un rifugio.',
@@ -169,7 +169,7 @@ const List<AbilityDef> kAbilities = [
   AbilityDef.passive(Ab.immunita, 'Veleno', 'Immunità', 'Il Danno nel tempo non ti colpisce.'),
   // ---- Terra
   AbilityDef(Ab.scavo, 'Terra', 'Scavo',
-      'Cerchi uno strumento nel tuo settore con il 50% di trovarlo (non cerca indizi, non vale come "Cerca").',
+      'Cerchi uno strumento nel tuo settore con il 50% di trovarlo (non vale come "Cerca").',
       cooldown: 2),
   AbilityDef(Ab.sismo, 'Terra', 'Sismo',
       'Per 1 giro un altro settore della tua zona, a scelta, è bloccato come per la frana (non quello del leggendario).',
@@ -185,17 +185,17 @@ const List<AbilityDef> kAbilities = [
   AbilityDef.passive(Ab.correnti, 'Volante', 'Correnti ascensionali',
       'Gli effetti della tempesta di Girovento non ti toccano; il primo ingresso in una zona a ogni giro non lascia traccia.'),
   // ---- Psico
-  AbilityDef(Ab.preveggenza, 'Psico', 'Preveggenza', 'Come un Cristallo del cielo (eventi dei prossimi 2 giri), senza consumarlo.',
+  AbilityDef(Ab.preveggenza, 'Psico', 'Preveggenza', 'Vedi gli eventi di zona previsti nei prossimi 2 giri.',
       cooldown: 2),
   AbilityDef(Ab.depistaggio, 'Psico', 'Depistaggio',
-      'Per 2 giri chi ti trova con Cristallo risonatore o Cristallo del richiamo vede una zona a caso (dal vivo: distanza e direzione false).',
+      'Per 2 giri chi ti trova con il Cristallo risonatore vede una zona a caso (dal vivo: distanza e direzione false).',
       cooldown: 4, duration: 2),
   AbilityDef.passive(Ab.menteLucida, 'Psico', 'Mente lucida', 'Ricevi un avviso segreto quando qualcuno usa un Cristallo risonatore e ti vede.'),
   // ---- Coleottero
   AbilityDef(Ab.fiuto, 'Coleottero', 'Fiuto', 'Leggi tutte le tracce del tuo settore come con la Lente di ricerca, senza averla.',
       cooldown: 2),
   AbilityDef(Ab.sciame, 'Coleottero', 'Sciame',
-      'Per 1 giro nessuno nella tua zona (tranne te) può usare Cristallo risonatore, Lente di ricerca o Cristallo cercatore.',
+      'Per 1 giro nessuno nella tua zona (tranne te) può usare Cristallo risonatore o Lente di ricerca.',
       cooldown: 8, duration: 1),
   AbilityDef.passive(Ab.nido, 'Coleottero', 'Nido',
       'Dagli incontri selvatici fuggi senza costo; vincendo, la probabilità di uno strumento sale al 50%.'),
@@ -214,7 +214,7 @@ const List<AbilityDef> kAbilities = [
   AbilityDef(Ab.spavento, 'Spettro', 'Spavento',
       'Un giocatore nel tuo settore perde 1 azione (dal vivo: 2 minuti di attesa).',
       cooldown: 8),
-  AbilityDef.passive(Ab.attraversamuri, 'Spettro', 'Attraversamuri', 'Trappole e Campanelle non scattano su di te.'),
+  AbilityDef.passive(Ab.attraversamuri, 'Spettro', 'Attraversamuri', 'Le Trappole non scattano su di te.'),
   // ---- Drago
   AbilityDef(Ab.auraDrago, 'Drago', 'Aura del drago',
       'Nella prossima lotta contro un altro giocatore entro 2 giri l’avversario parte con −2 energie '
@@ -234,10 +234,10 @@ const List<AbilityDef> kAbilities = [
           'nel primo turno. Non vale nei rifugi né contro chi ha il Cristallo di fumo.',
       cooldown: 4, duration: 2),
   AbilityDef.passive(Ab.ombra, 'Buio', 'Ombra',
-      'Il Cristallo risonatore e il Cristallo del richiamo degli altri mostrano solo la tua zona, non il settore né la distanza precisa.'),
+      'Il Cristallo risonatore degli altri mostra solo la tua zona, non il settore né la distanza precisa.'),
   // ---- Acciaio
   AbilityDef(Ab.sonda, 'Acciaio', 'Sonda',
-      'Disattivi nel tuo settore Trappole, Campanelle ed effetti di settore degli altri (Gelata, Rovi, Barricata…) e scopri di '
+      'Disattivi nel tuo settore le Trappole e gli effetti di settore degli altri (Gelata, Rovi, Barricata…) e scopri di '
           'chi erano.',
       cooldown: 8),
   AbilityDef.passive(Ab.lega, 'Acciaio', 'Lega', 'La borsa contiene 2 oggetti in più (14); il Debuff non ti colpisce.'),

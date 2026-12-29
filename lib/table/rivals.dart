@@ -24,9 +24,9 @@ const List<String> kRivalNames = [
   'Lia', 'Teo', 'Nora', 'Ivo', 'Mira', 'Dario', 'Sole', 'Bruno', 'Greta', 'Elio', 'Vera', 'Ottavio',
 ];
 
-/// Titoli che in solitario non si possono fare: niente indizi (Cacciatore di tesori), niente scommesse (Scommettitore),
-/// i rivali ti notano sempre (Fantasma).
-const Set<String> kSoloExcludedTitles = {TitleKey.tesori, TitleKey.scommettitore, TitleKey.fantasma};
+/// Titoli che in solitario non si possono fare: niente scommesse (Scommettitore), i rivali ti notano sempre
+/// (Fantasma).
+const Set<String> kSoloExcludedTitles = {TitleKey.scommettitore, TitleKey.fantasma};
 
 /// È una partita in solitario?
 bool isSolo(Map<String, dynamic>? st) => st?['solo'] == true;

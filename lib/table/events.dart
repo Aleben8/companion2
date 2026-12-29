@@ -101,7 +101,7 @@ const List<ZoneEventDef> kZoneEventDefs = [
     active: 'Raccolto! Chi è a Spigadoro può prendere uno strumento (una volta sola).',
     table: 'Metti il segnalino raccolto su Spigadoro.',
     claimItem: true,
-    claimPool: ['pozione', 'caramella', 'revitalizzante'],
+    claimPool: ['pozione', 'caramella'],
   ),
   ZoneEventDef(
     id: 'isola_marea',

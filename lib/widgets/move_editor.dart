@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
 import '../constants.dart';
+import '../services/battle_service.dart';
 import '../table/type_chart.dart';
 import 'common.dart';
 
@@ -65,9 +66,10 @@ class MoveEditor extends StatefulWidget {
 class _MoveEditorState extends State<MoveEditor> {
   static const _effects = {
     'Rallentamento': 'Per 3 turni il bersaglio non può usare Schiva.',
-    'Danno': 'Infligge un piccolo danno bonus nel turno successivo.',
+    'Danno': 'Il bersaglio perde PS a fine turno, per 2 turni.',
     'Debuff': 'Per 3 turni toglie 3 a una statistica del bersaglio.',
   };
+  static const _effectNames = {'Rallentamento': 'Rallenta', 'Danno': 'Avvelena', 'Debuff': 'Indebolisce'};
   static const _debuffStats = {
     'Atk': 'Forza',
     'AtkSpec': 'Magia',
@@ -165,7 +167,7 @@ class _MoveEditorState extends State<MoveEditor> {
             ),
           ),
           const SizedBox(height: 12),
-          Text('Danno: $dmg   •   Energia: ${energyCostForDmg(dmg)}   •   Prob. effetto: ${altStatusChanceForDmg(dmg)}'),
+          Text('Danno: $dmg   •   Energia: ${energyCostForDmg(dmg)}'),
           Slider(
             value: dmg.toDouble(),
             min: 1,
@@ -182,7 +184,7 @@ class _MoveEditorState extends State<MoveEditor> {
             // nel campo chiuso solo il nome dell'effetto; la spiegazione sta nel menu e sotto
             selectedItemBuilder: (_) => [
               const Text('Nessuno'),
-              for (final e in _effects.keys) Text(e, overflow: TextOverflow.ellipsis),
+              for (final e in _effects.keys) Text(_effectNames[e] ?? e, overflow: TextOverflow.ellipsis),
             ],
             items: [
               const DropdownMenuItem(value: null, child: Text('Nessuno')),
@@ -192,7 +194,7 @@ class _MoveEditorState extends State<MoveEditor> {
                   child: Padding(
                     padding: const EdgeInsets.symmetric(vertical: 6),
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                      Text(e.key, style: const TextStyle(fontWeight: FontWeight.w700)),
+                      Text(_effectNames[e.key] ?? e.key, style: const TextStyle(fontWeight: FontWeight.w700)),
                       Text(e.value, style: const TextStyle(fontSize: 12)),
                     ]),
                   ),
@@ -206,7 +208,10 @@ class _MoveEditorState extends State<MoveEditor> {
           if (effect != null)
             Padding(
               padding: const EdgeInsets.only(top: 6),
-              child: Text(_effects[effect] ?? '', style: const TextStyle(fontSize: 12)),
+              child: Text(
+                  '${effect == 'Debuff' && m['targetStat'] == null ? _effects[effect] : BattleService.effectText(effect, dmg: dmg, stat: m['targetStat'] as String?)}\n'
+                  '${BattleService.effectOdds(altStatusChanceForDmg(dmg))}',
+                  style: const TextStyle(fontSize: 12)),
             ),
           if (effect == 'Debuff') ...[
             const SizedBox(height: 12),

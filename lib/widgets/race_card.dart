@@ -1,14 +1,13 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
-import '../services/clue_service.dart';
 import '../services/party_service.dart';
 import '../services/table_service.dart';
 import '../services/victory_service.dart';
 import '../table/victory.dart';
 import '../theme.dart';
 
-/// "Corsa al titolo": per ogni giocatore l'avanzamento in ogni via in gioco ("Marco · Medaglie 1/4 · Indizi 2/3 ·
+/// "Corsa al titolo": per ogni giocatore l'avanzamento in ogni via in gioco ("Marco · Medaglie 1/4 ·
 /// Titolo 50%..."). Tutti vedono chi è vicino a vincere e possono rallentarlo, senza sapere dove si trova.
 class RaceCard extends StatelessWidget {
   final String party, me;
@@ -27,22 +26,17 @@ class RaceCard extends StatelessWidget {
             stream: PartyService.watchPlayers(party),
             builder: (context, pSnap) => StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
               stream: VictoryService.watchPartyUsers(party),
-              builder: (context, uSnap) => StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-                stream: ClueService.watchClues(party),
-                builder: (context, cSnap) {
+              builder: (context, uSnap) {
                   final players = [for (final d in pSnap.data?.docs ?? const []) d.id];
                   if (players.isEmpty) return const SizedBox.shrink();
                   final users = <String, Map<String, dynamic>>{
                     for (final d in uSnap.data?.docs ?? const <QueryDocumentSnapshot<Map<String, dynamic>>>[]) d.id: d.data(),
                   };
-                  final clues = <Map<String, dynamic>>[
-                    for (final d in cSnap.data?.docs ?? const <QueryDocumentSnapshot<Map<String, dynamic>>>[]) d.data(),
-                  ];
                   final rows = [
                     for (final p in players)
                       (
                         uid: p,
-                        prog: progressOf(st, users[p], cluesInHand: ClueService.progress(clues, p), players: players.length),
+                        prog: progressOf(st, users[p], players: players.length),
                       ),
                   ]..sort((a, b) => (bestWay(b.prog)?.ratio ?? 0).compareTo(bestWay(a.prog)?.ratio ?? 0));
                   final lead = rows.first;
@@ -90,7 +84,6 @@ class RaceCard extends StatelessWidget {
                     ),
                   );
                 },
-              ),
             ),
           );
         },

@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../mode.dart';
-import '../services/clue_service.dart';
 import '../services/item_service.dart';
 import '../services/party_service.dart';
 import '../services/session.dart';
@@ -54,10 +53,7 @@ class _TitlesCardState extends State<TitlesCard> {
               stream: PartyService.watchPlayers(party),
               builder: (context, pSnap) => StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
                 stream: VictoryService.watchPartyUsers(party),
-                builder: (context, uSnap) => StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-                  stream: ClueService.watchClues(party),
-                  builder: (context, cSnap) => _card(party, me, st!, pSnap.data, uSnap.data, cSnap.data),
-                ),
+                builder: (context, uSnap) => _card(party, me, st!, pSnap.data, uSnap.data),
               ),
             );
           },
@@ -67,14 +63,13 @@ class _TitlesCardState extends State<TitlesCard> {
   }
 
   Widget _card(String party, String me, Map<String, dynamic> st, QuerySnapshot<Map<String, dynamic>>? ps,
-      QuerySnapshot<Map<String, dynamic>>? us, QuerySnapshot<Map<String, dynamic>>? cs) {
+      QuerySnapshot<Map<String, dynamic>>? us) {
     final players = {for (final d in ps?.docs ?? const <QueryDocumentSnapshot<Map<String, dynamic>>>[]) d.id: d.data()};
     final users = {for (final d in us?.docs ?? const <QueryDocumentSnapshot<Map<String, dynamic>>>[]) d.id: d.data()};
-    final clues = [for (final d in cs?.docs ?? const <QueryDocumentSnapshot<Map<String, dynamic>>>[]) d.data()];
     final mine = players[me];
     if (mine == null || TitleService.keysOf(mine).isEmpty) return const SizedBox.shrink();
     final ctx = TitleService.contextOf(st, players.length);
-    final prog = TitleService.progressOf(mine, users[me], cluesInHand: ClueService.progress(clues, me), ctx: ctx);
+    final prog = TitleService.progressOf(mine, users[me], ctx: ctx);
     final done = TitleService.keysOf(mine, 'titlesDone').toSet();
     final revealed = TitleService.keysOf(mine, 'titlesRevealed').toSet();
     // un titolo completato ma non ancora registrato: lo registra (una volta per titolo)
@@ -91,7 +86,7 @@ class _TitlesCardState extends State<TitlesCard> {
     final others = [for (final p in players.keys) if (p != me) p]..sort();
     if (widget.pin) {
       // solo con tutti i dati arrivati (altrimenti l'avanzamento sembra salire da 0)
-      if (ps != null && us != null && cs != null) _track('$party/$me/${st['startedAt']}', prog);
+      if (ps != null && us != null) _track('$party/$me/${st['startedAt']}', prog);
       return _pinIcon(done.length, prog.length);
     }
     return DropCard(

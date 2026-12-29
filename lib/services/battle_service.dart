@@ -16,7 +16,6 @@ import '../table/sectors.dart';
 import '../table/type_chart.dart';
 import '../table/victory.dart';
 import 'ability_service.dart';
-import 'clue_service.dart';
 import 'companion_service.dart';
 import 'gym_service.dart';
 import 'item_service.dart';
@@ -78,7 +77,7 @@ class BattleService {
 
   /// PS con cui il Pokémon entra in battaglia: quelli con cui è finito lo scontro precedente
   /// (`currentHp` sul documento del Pokémon). Se era stato sconfitto (0 PS) ed è qui, il recupero
-  /// è finito o ha usato un Fiore della rinascita: riparte con tutti i PS. Il capopalestra e il leggendario
+  /// è finito: riparte con tutti i PS. Il capopalestra e il leggendario
   /// non hanno `currentHp` e partono sempre pieni.
   static int startHp(Map<String, dynamic> pokemon) {
     final hp = (pokemon['currentHp'] as num?)?.toInt();
@@ -153,6 +152,48 @@ class BattleService {
         _ => '${s?['type']}',
       };
 
+  /// PS persi a ogni fine turno per il veleno di una mossa con danno [dmg].
+  static int dotDamage(int dmg) => (0.15 * exp(0.35 * dmg)).round().clamp(1, 10);
+
+  /// Cosa fa l'effetto alterato di una mossa ([effect]: Rallentamento, Danno, Debuff), in parole. [stat]: la statistica
+  /// colpita dal Debuff (chiave Firestore, qui con il nome nuovo). null se la mossa non ha effetti.
+  static String? effectText(String? effect, {required int dmg, String? stat}) {
+    switch ((effect ?? '').trim().toLowerCase()) {
+      case '':
+        return null;
+      case 'rallentamento' || 'slow':
+        return 'Rallenta: dal turno dopo l’avversario non può usare Schiva, per $kStatusTurns turni.';
+      case 'danno' || 'dot':
+        return 'Avvelena: l’avversario perde ${dotDamage(dmg)} PS a fine turno, per 2 turni.';
+      case 'debuff':
+        final what = switch (stat ?? 'Atk') {
+          'Atk' => 'le sue mosse fisiche colpiscono più piano',
+          'AtkSpec' => 'le sue mosse magiche colpiscono più piano',
+          'Def' => 'le mosse fisiche lo colpiscono più forte',
+          'DefSpec' => 'le mosse magiche lo colpiscono più forte',
+          _ => '',
+        };
+        return 'Indebolisce: dal turno dopo l’avversario ha −${-kDebuffValue} ${kStatLabels[stat ?? 'Atk'] ?? stat} '
+            'per $kStatusTurns turni${what.isEmpty ? '' : ' ($what)'}.';
+      default:
+        return effect;
+    }
+  }
+
+  /// Ogni quanto scatta l'effetto, senza percentuali: "Scatta circa 1 volta su 3 quando colpisci".
+  static String effectOdds(double chance) {
+    if (chance <= 0) return 'Non scatta mai: la mossa è troppo forte per avere anche un effetto.';
+    if (chance >= 1) return 'Scatta sempre quando colpisci. Chi usa Schiva lo evita.';
+    var n = 1, of = 2;
+    var best = 2.0;
+    for (var d = 2; d <= 10; d++) {
+      final k = (chance * d).round().clamp(1, d - 1);
+      final err = (k / d - chance).abs();
+      if (err < best - 0.02) (n, of, best) = (k, d, err);
+    }
+    return 'Scatta ${best < 0.001 ? '' : 'circa '}$n ${n == 1 ? 'volta' : 'volte'} su $of quando colpisci. Chi usa Schiva lo evita.';
+  }
+
   /// PS attuali fuori dalla battaglia. Con [ko] (sconfitto e ancora in recupero) sono 0.
   static int currentHp(Map<String, dynamic>? pokemon, {bool ko = false}) =>
       ko && ((pokemon?['currentHp'] as num?)?.toInt() ?? 1) <= 0 ? 0 : startHp(pokemon ?? const {});
@@ -172,7 +213,7 @@ class BattleService {
       final p = (await tx.get(pref)).data() ?? {};
       final ko = ItemService.isActive(u['koUntil']);
       final hp = currentHp(p, ko: ko);
-      if (ko && hp <= 0) throw Exception('Il tuo Pokémon è esausto: serve un Fiore della rinascita');
+      if (ko && hp <= 0) throw Exception('Il tuo Pokémon è esausto: aspetta il recupero');
       if (hp >= maxHpOf(p)) throw Exception('Il tuo Pokémon ha già tutti i PS');
       final inv = ItemService.readInventory(u);
       if ((inv[item.name] ?? 0) <= 0) throw Exception('Non hai più ${itemDef(item).name}');
@@ -193,7 +234,7 @@ class BattleService {
     return _db.runTransaction<String>((tx) async {
       final u = (await tx.get(uref)).data() ?? {};
       final p = (await tx.get(pref)).data() ?? {};
-      if (ItemService.isActive(u['koUntil'])) throw Exception('Il tuo Pokémon è esausto: serve un Fiore della rinascita');
+      if (ItemService.isActive(u['koUntil'])) throw Exception('Il tuo Pokémon è esausto: aspetta il recupero');
       final inv = ItemService.readInventory(u);
       if ((inv[item.name] ?? 0) <= 0) throw Exception('Non hai più ${itemDef(item).name}');
       final update = <String, dynamic>{};
@@ -702,8 +743,6 @@ class BattleService {
   /// Oggetti da dichiarare prima del primo turno -> campo sul combattente.
   static const _prefight = {
     ItemId.caramella: 'candy',
-    ItemId.amuleto: 'amulet',
-    ItemId.guanto: 'glove',
   };
 
   static Future<void> declarePrefight({
@@ -794,6 +833,22 @@ class BattleService {
 
   // ------------------------------------------------------------ regole
 
+  /// I tipi dell'avversario ([opp]) a cui [me] è debole: le sue mosse di quei tipi fanno più male (non se sei anche
+  /// resistente: si annullano). Per il messaggio a inizio lotta.
+  static List<String> weakAgainst(Map me, Map opp) {
+    final weak = _lowerList(me['debolezze']), res = _lowerList(me['resistenze']);
+    return {
+      for (final t in [opp['type'], opp['type2']])
+        if (weak.contains('${t ?? ''}'.trim().toLowerCase()) && !res.contains('${t ?? ''}'.trim().toLowerCase())) '$t'.trim(),
+    }.toList();
+  }
+
+  /// Bonus o malus al danno per il tipo della mossa rispetto a chi la usa ([p]: combattente). I capipalestra e i
+  /// selvatici ("gym:") non lo hanno.
+  static int ownTypeModifier(Map p, String moveType) => p['uid'] == null || '${p['uid']}'.startsWith('gym:')
+      ? 0
+      : moveTypeModifier('${p['type'] ?? ''}', _lowerList(p['debolezze']), moveType, second: '${p['type2'] ?? ''}');
+
   /// Tiro d20 + categoria + modificatore elementale + eventuale stato alterato.
   static AttackRoll rollAttack({
     required String? altEffect,
@@ -834,15 +889,15 @@ class BattleService {
     } else if (dice <= tMed) {
       category = 'Medio';
       idx = 2;
-      bonus = 2;
+      bonus = kMediumBonus;
     } else if (dice <= tStrong) {
       category = 'Forte';
       idx = 3;
-      bonus = 3;
+      bonus = kStrongBonus;
     } else {
       category = 'Forte e Imbloccabile';
       idx = 4;
-      bonus = 3;
+      bonus = kStrongBonus;
       unblockable = true;
     }
 
@@ -856,7 +911,7 @@ class BattleService {
         if (e == 'danno' || e == 'dot') {
           status = {
             'type': 'dot',
-            'damage_per_turn': (0.15 * exp(0.35 * dmg)).round().clamp(1, 10),
+            'damage_per_turn': dotDamage(dmg),
             'remaining_turns': 2,
           };
         } else if (e == 'rallentamento' || e == 'slow') {
@@ -1084,7 +1139,6 @@ class BattleService {
         var txt = await ItemService.grant(result.winnerUid!,
             coins: kCoinsPvpWin + arena,
             items: await ItemService.luckyDrops(result.winnerUid!, drop, rnd: _rnd)); // Fortuna
-        // indizi: chi vince prende un indizio destinato a lui, se l'avversario ne ha
         // Magnate: chi vince prende anche il 25% delle monete dell'avversario (per difetto, al massimo 5)
         if (loserUid != null && !loserUid.startsWith('gym:')) {
           final taken = await ItemService.takeCoins(
@@ -1096,10 +1150,6 @@ class BattleService {
           if (taken > 0) txt = '$txt · +$taken 🪙 prese a $loserUid';
         }
         final cParty = data['party'] as String? ?? await PartyService.actualParty(result.winnerUid!);
-        if (loserUid != null && cParty != null) {
-          final got = await ClueService.onPvpWin(cParty, result.winnerUid!, loserUid);
-          if (got != null) txt = '$txt · recuperi il tuo indizio $got';
-        }
         // Anima Zenit: 25% se hai battuto un giocatore di livello più alto
         if (loserUid != null && !loserUid.startsWith('gym:')) {
           final higher =
@@ -1277,12 +1327,6 @@ class BattleService {
                 // Fortuna vale per lo strumento a caso, mai per la Pergamena
                 items: await ItemService.luckyDrops(result.winnerUid!, [ItemService.gymPrize(winner, rnd: _rnd)],
                     rnd: _rnd)));
-          }
-          // il capopalestra fa da sensore: quanti tuoi indizi sono nascosti nella sua regione (pilot-2.md 7)
-          final gymId = '${data['gymId']}';
-          final gParty = data['party'] as String? ?? await PartyService.actualParty(result.winnerUid!);
-          if (kTableMode && gymId.startsWith('zona-') && gParty != null) {
-            parts.add(await TableService.gymSensorText(gParty, result.winnerUid!, gymId.substring(5)));
           }
           // Sangue antico: +2 monete a ogni vittoria su un capopalestra
           final winnerKey = (data['playerA'] as Map?)?['uid'] == result.winnerUid ? 'playerA' : 'playerB';
@@ -1551,17 +1595,12 @@ class BattleService {
       if (n > noise || noiseType.isEmpty) noiseType = moveType;
       noise = max(noise, n);
       // tipo della mossa (solo i giocatori): +1 se è del tuo tipo, −1 se è un tipo a cui sei debole (minimo 1)
-      final typeMod = '${atk['uid'] ?? ''}'.startsWith('gym:') || atk['uid'] == null
-          ? 0
-          : moveTypeModifier('${atk['type'] ?? ''}', _lowerList(atk['debolezze']), moveType,
-              second: '${atk['type2'] ?? ''}');
+      final typeMod = ownTypeModifier(atk, moveType);
       if (total > 0 && typeMod != 0) total = max(1, total + typeMod);
       final zb = zoneBonus[moveType] ?? 0;
       if (total > 0 && zb > 0) total += zb; // bonus di zona (evento attivo)
       final ardor = total > 0 && moveType == 'fuoco' && _has(atk, Ab.ardore);
       if (ardor) total += kArdorFireBonus; // Ardore
-      final glove = total > 0 && atk['glove'] == true;
-      if (glove) total += kGloveDamage; // Cristallo del vigore
       if (boost && total > 0) total *= kBoostDamageFactor; // Boost: danno finale raddoppiato (la Difesa poi lo dimezza)
 
       log.write('${atk['pokemon_name']} lancia $moveName '
@@ -1570,7 +1609,6 @@ class BattleService {
       if (typeMod < 0 && total > 0) log.write('Mossa di un tipo a cui è debole: $typeMod.\n');
       if (zb > 0 && total > 0) log.write('Bonus di zona: +$zb.\n');
       if (ardor) log.write('Ardore: +$kArdorFireBonus al danno Fuoco.\n');
-      if (glove) log.write('Il Cristallo del vigore aggiunge +$kGloveDamage al danno.\n');
       if (boost) log.write(total > 0 ? 'BOOST! Il danno raddoppia.\n' : 'Boost sprecato: il colpo è Nullo.\n');
       if (elem > 0) {
         log.write('È super efficace! (+$elem)\n');
@@ -1613,7 +1651,7 @@ class BattleService {
         atk['used_secrezione'] = true;
         status = {
           'type': 'dot',
-          'damage_per_turn': (0.15 * exp(0.35 * dmg)).round().clamp(1, 10),
+          'damage_per_turn': dotDamage(dmg),
           'remaining_turns': 2
         };
         log.write('Secrezione: ${atk['pokemon_name']} avvelena il bersaglio!\n');
@@ -1632,9 +1670,6 @@ class BattleService {
         }
         if (_immuneTo(target, '${status['type']}')) {
           log.write('${target['pokemon_name']} è immune a ${statusLabel(status).toLowerCase()}.\n');
-        } else if (target['amulet'] == true) {
-          target['amulet'] = false; // il Cristallo di guardia blocca il primo status
-          log.write("Il Cristallo di guardia di ${target['pokemon_name']} blocca lo status alterato!\n");
         } else {
           final old = target['stato'];
           final same = old is Map &&
@@ -1647,7 +1682,8 @@ class BattleService {
             if (status['type'] == 'debuff') status['value'] = kDebuffValue;
           }
           target['stato'] = status;
-          log.write('${target['pokemon_name']} è ${statusLabel(status).toLowerCase()}'
+          final lost = status['type'] == 'debuff' ? ' (−${-kDebuffValue} ${kStatLabels[status['stat']] ?? status['stat']})' : '';
+          log.write('${target['pokemon_name']} è ${statusLabel(status).toLowerCase()}$lost'
               '${same ? ' (di nuovo: la durata riparte)' : ''}.\n');
         }
       }
@@ -1698,7 +1734,7 @@ class BattleService {
         case 'dot':
           final d = _i(s['damage_per_turn'], 2);
           p['current_hp'] = _i(p['current_hp']) - d;
-          log.write('${p['pokemon_name']} subisce $d danni DOT.\n');
+          log.write('${p['pokemon_name']} perde $d PS per il veleno.\n');
           break;
         case 'slow' || 'debuff':
           // le statistiche non si toccano: il malus si legge dallo status (battleStat, isSlowed). Il turno in cui
@@ -1755,7 +1791,6 @@ class BattleService {
         updates['$k.$s'] = _i(p[s]);
       }
       updates['$k.stato'] = p['stato'] ?? FieldValue.delete();
-      if (p['amulet'] == false) updates['$k.amulet'] = false;
       // abilità "la prima volta" già usate in questa lotta
       for (final f in const [
         'used_pugno',

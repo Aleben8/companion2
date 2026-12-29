@@ -78,7 +78,7 @@ SectorSign? pickSectorSign({
   final mess = latest(fights.where((m) => here(m) && !seen.contains('m:${m['id']}')));
   if (mess != null) return SectorSign(SignKind.scompiglio, 'm:${mess['id']}');
   // 2. impronte: la traccia più forte di un altro giocatore in questo settore (le lotte sono già scompiglio; le
-  // tracce vecchie degli indizi mai, altrimenti si scoprirebbe dove sono nascosti)
+  // tracce `old` delle partite vecchie mai)
   Map<String, dynamic>? best;
   for (final t in traces) {
     if (t['old'] == true || t['uid'] == uid || t['kind'] == 'fight' || !here(t)) continue;

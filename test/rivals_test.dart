@@ -41,12 +41,15 @@ void main() {
     expect('${b.zone}#${b.sector}', isNot('${a.zone}#${a.sector}'));
   });
 
-  test('in solitario niente Cacciatore di tesori, Scommettitore, Fantasma', () {
+  test('in solitario niente Scommettitore e Fantasma, il Cacciatore di tesori può uscire', () {
+    final seen = <String>{};
     for (var i = 0; i < 200; i++) {
       final t = assignTitles(['me'], rnd: Random(i), exclude: kSoloExcludedTitles)['me']!;
       expect(t.toSet().intersection(kSoloExcludedTitles), isEmpty);
+      seen.addAll(t);
       expect(t.length, 2);
     }
+    expect(seen, contains(TitleKey.tesori));
   });
 
   test('missione in solitario: con 3 rivali un bersaglio, tra i rivali', () {
@@ -57,7 +60,7 @@ void main() {
 
   test('Duellante in solitario: rivali battuti, al massimo quanti sono', () {
     const ctx = TitleContext(zonesInPlay: ['hub'], gymsInPlay: 1, players: 4, solo: true);
-    final p = titleProgress(TitleKey.duellante, {'pvpBeaten': ['Lia', 'Teo']}, cluesInHand: 0, ctx: ctx);
+    final p = titleProgress(TitleKey.duellante, {'pvpBeaten': ['Lia', 'Teo']}, ctx: ctx);
     expect(p.label, '2/3 rivali battuti');
     expect(p.done, isFalse);
     expect(p.howTo, kSoloDuelHowTo);

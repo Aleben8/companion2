@@ -19,7 +19,7 @@ import '../services/session.dart';
 import '../table/zones.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
-import '../widgets/clue_search.dart';
+import '../widgets/search_button.dart';
 import '../widgets/drop.dart';
 
 /// Mappa e lista delle palestre (tab della home). Se il giocatore sfida un
@@ -401,7 +401,7 @@ class _GymsTabState extends State<GymsTab> {
                           style: TextStyle(color: Pal.sub, fontSize: 12)),
                     ),
                   const SizedBox(height: 8),
-                  ClueSearchButton(party: _party!, uid: _s.userName!),
+                  if (started) SearchButton(party: _party!, uid: _s.userName!),
                   const SizedBox(height: 8),
                   if (_master) _masterTools(started, docs),
                   if (!started)

@@ -11,11 +11,11 @@ import '../table/council.dart';
 import '../table/phases.dart';
 import '../table/zones.dart';
 import 'battle_service.dart';
-import 'clue_service.dart';
 import 'item_service.dart';
 import 'progress_service.dart';
 import 'live_service.dart';
 import 'party_service.dart';
+import 'search_service.dart';
 import 'shared_stream.dart';
 import 'table_service.dart';
 
@@ -347,7 +347,7 @@ class AbilityService {
     }
     const heal = {Ab.idratazione, Ab.sintesi, Ab.ibernazione, Ab.benedizione};
     if (heal.contains(def.key) && ItemService.isActive(me['koUntil'])) {
-      throw Exception('Il tuo Pokémon è esausto: serve il recupero o un Fiore della rinascita');
+      throw Exception('Il tuo Pokémon è esausto: aspetta il recupero');
     }
     switch (def.key) {
       case Ab.sfida:
@@ -448,7 +448,7 @@ class AbilityService {
         }
         // strumenti lasciati da altri nel settore: 50% prima del tiro normale (pilot-2.md 4.1)
         if (kTableMode && zone != null && here != null) {
-          final left = await ClueService.takeDropped(party, uid, zone, here, kDroppedFindChance);
+          final left = await SearchService.takeDropped(party, uid, zone, here, kDroppedFindChance);
           if (left != null) return AbilityResult('Scavando hai trovato: $left');
         }
         if (_rnd.nextDouble() >= kDigChance) return const AbilityResult('Hai scavato, ma non hai trovato niente');
@@ -467,14 +467,14 @@ class AbilityService {
         return AbilityResult('Preveggenza', lines: rows.isEmpty ? ['Nessun evento previsto nei prossimi 2 giri.'] : rows);
       case Ab.depistaggio:
         await addEffect(party, kind: Ab.depistaggio, owner: uid, rounds: def.duration);
-        return const AbilityResult('Depistaggio per 2 giri: chi ti cerca con Cristallo risonatore o Cristallo del richiamo vede una zona a caso');
+        return const AbilityResult('Depistaggio per 2 giri: chi ti cerca con il Cristallo risonatore vede una zona a caso');
       case Ab.fiuto:
         final rep = await ItemService.useLens(uid, party, null, consume: false, sectorOnly: true);
         final lines = [...rep.searched, ...rep.moves];
         return AbilityResult('Fiuto', lines: lines.isEmpty ? ['Nessuna traccia recente nel tuo settore.'] : lines);
       case Ab.sciame:
         await map(Ab.sciame, wholeZone: true);
-        return AbilityResult('Sciame su ${zoneSpec(zone!).name}: per 1 giro nessun altro può usare Cristallo risonatore, Lente di ricerca o Cristallo cercatore');
+        return AbilityResult('Sciame su ${zoneSpec(zone!).name}: per 1 giro nessun altro può usare Cristallo risonatore o Lente di ricerca');
       case Ab.barricata:
         await map(Ab.barricata);
         return AbilityResult('Barricata: $place è chiuso agli altri per 1 giro');
@@ -631,7 +631,7 @@ class AbilityService {
     ];
   }
 
-  /// Sonda: disattiva nel tuo settore Trappole, Campanelle, Gelata ed Esca tossica e dice di chi erano.
+  /// Sonda: disattiva nel tuo settore Trappole, Gelata ed Esca tossica e dice di chi erano.
   static Future<List<String>> _probe(String party, String uid, String zone, int sector) async {
     final out = <String>[];
     final live = kTableMode ? null : await LiveService.zones(party);
@@ -642,12 +642,10 @@ class AbilityService {
       return at?['zone'] == zone && _i(at?['sector']) == sector;
     }
 
-    for (final (col, label) in [('traps', 'Trappola'), ('alarms', 'Campanella')]) {
-      for (final d in (await PartyService.party(party).collection(col).where('active', isEqualTo: true).get()).docs) {
-        if (d.data()['ownerUid'] == uid || !here(d.data())) continue;
-        await d.reference.update({'active': false, 'disabledBy': uid});
-        out.add('$label di ${d.data()['ownerUid']} disattivata');
-      }
+    for (final d in (await PartyService.party(party).collection('traps').where('active', isEqualTo: true).get()).docs) {
+      if (d.data()['ownerUid'] == uid || !here(d.data())) continue;
+      await d.reference.update({'active': false, 'disabledBy': uid});
+      out.add('Trappola di ${d.data()['ownerUid']} disattivata');
     }
     for (final e in await activeEffects(party)) {
       // tutti gli effetti di settore degli altri (Gelata, Rovi, Barricata, Esca tossica, Sismo…)

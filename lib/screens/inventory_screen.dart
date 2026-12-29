@@ -10,12 +10,11 @@ import '../mode.dart';
 import '../items.dart';
 import '../services/ability_service.dart';
 import '../services/battle_service.dart';
-import '../services/clue_service.dart';
 import '../services/item_service.dart';
 import '../services/location_service.dart';
 import '../services/party_service.dart';
+import '../services/search_service.dart';
 import '../services/session.dart';
-import '../services/table_service.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/drop.dart';
@@ -95,7 +94,7 @@ class _InventoryTabState extends State<InventoryTab> {
     );
     if (ok != true || !mounted) return;
     try {
-      await ClueService.dropItem(await _party(), _uid, item.id);
+      await SearchService.dropItem(await _party(), _uid, item.id);
       if (mounted) snack(context, '${item.name} lasciato qui');
     } catch (e) {
       if (mounted) snack(context, '$e'.replaceFirst('Exception: ', ''));
@@ -114,30 +113,11 @@ class _InventoryTabState extends State<InventoryTab> {
           }
           await ItemService.useRepellent(_uid);
           if (mounted) snack(context, 'Cristallo di fumo attivato!');
-        case ItemId.revitalizzante:
-          if (!await _confirm('Fiore della rinascita', 'Il tuo Pokémon recupera subito tutti i PS.')) break;
-          await ItemService.useRevive(_uid);
-          if (mounted) snack(context, 'Pokémon rivitalizzato!');
-        case ItemId.calmanella:
-          if (!await _confirm('Cristallo del richiamo', 'Gli altri giocatori sapranno dove sei in questo momento.')) {
-            break;
-          }
-          final partyB = await _party();
-          await ItemService.useBell(_uid, partyB, await _maybePos());
-          if (mounted) snack(context, '🔔 Hai rivelato la tua posizione');
         case ItemId.trappola:
           if (!await _confirm('Trappola', 'Verrà piazzata qui, nella tua posizione attuale.')) break;
           final partyT = await _party();
           await ItemService.placeTrap(_uid, partyT, await _maybePos());
           if (mounted) snack(context, 'Trappola piazzata!');
-        case ItemId.allarme:
-          if (!await _confirm(
-              'Campanella', 'Verrà piazzata qui. Non blocca nessuno: ti avvisa in segreto quando qualcuno passa.')) {
-            break;
-          }
-          final partyA = await _party();
-          await ItemService.placeAlarm(_uid, partyA, await _maybePos());
-          if (mounted) snack(context, 'Campanella piazzata!');
         case ItemId.radar:
           final partyR = await _party();
           final contacts = await ItemService.useRadar(_uid, partyR, await _maybePos());
@@ -156,25 +136,13 @@ class _InventoryTabState extends State<InventoryTab> {
                 ...rep.moves,
               ],
               empty: 'Nessuna traccia recente da queste parti.');
-        case ItemId.sensore:
-          final partyS = await _party();
-          final n = await ItemService.useSensor(_uid, partyS, await _maybePos());
-          if (!mounted) break;
-          await _info('Cristallo cercatore', [
-            n == 0
-                ? 'Nessun indizio nascosto qui.'
-                : (n == 1 ? 'C’è 1 indizio nascosto qui.' : 'Ci sono $n indizi nascosti qui.'),
-          ]);
-        case ItemId.meteo:
-          final partyM = await _party();
-          final rows = await ItemService.useWeather(_uid, partyM);
-          if (mounted) {
-            await _info('Cristallo del cielo', rows,
-                empty: 'Nessun evento previsto nei prossimi $kWeatherLookahead giri.');
-          }
+        case ItemId.sensore: // tolti dal gioco (kRemovedItems): in borsa non ci sono mai
+        case ItemId.revitalizzante:
+        case ItemId.guanto:
+          break;
         case ItemId.passoFelpato:
           if (!await _confirm('Piuma del silenzio',
-              'Ignori Trappole e Campanelle, non lasci tracce e sei invisibile al Cristallo risonatore finché dura.')) {
+              'Ignori le Trappole, non lasci tracce e sei invisibile al Cristallo risonatore finché dura.')) {
             break;
           }
           await ItemService.useStealth(_uid);
@@ -187,27 +155,6 @@ class _InventoryTabState extends State<InventoryTab> {
           final partyC = await _party();
           await ItemService.useHourglass(_uid, partyC);
           if (mounted) snack(context, kTableMode ? '⏳ Azioni aggiunte al turno' : '⏳ Attese azzerate');
-        case ItemId.chiave:
-          final partyK = await _party();
-          final pos = (await ItemService.userRef(_uid).get()).data()?['pos'] as Map?;
-          final events = await TableService.activeEvents(partyK);
-          final blocked = <int>{
-            for (final e in events)
-              if (e['zone'] == pos?['zone']) ...[for (final b in (e['blocked'] as List? ?? [])) (b as num).toInt()],
-          }.toList()
-            ..sort();
-          if (blocked.isEmpty) throw Exception('Nella tua zona non ci sono settori bloccati');
-          if (!mounted) break;
-          final pick = await showDialog<int>(
-            context: context,
-            builder: (ctx) => SimpleDialog(title: const Text('Quale settore sblocchi?'), children: [
-              for (final b in blocked)
-                SimpleDialogOption(onPressed: () => Navigator.pop(ctx, b), child: Text('Settore $b')),
-            ]),
-          );
-          if (pick == null) break;
-          await ItemService.useKey(_uid, partyK, pick);
-          if (mounted) snack(context, 'Settore $pick sbloccato!');
         case ItemId.pozione:
         case ItemId.superPozione:
           // fuori dalla battaglia: cura il Pokémon (i PS restano tra uno scontro e l'altro)
@@ -249,8 +196,6 @@ class _InventoryTabState extends State<InventoryTab> {
         case ItemId.quadrifoglio:
         case ItemId.fune: // vecchia chiave: si legge come Cristallo di fumo
         case ItemId.caramella:
-        case ItemId.amuleto:
-        case ItemId.guanto:
           if (mounted) snack(context, item.usage);
       }
     } catch (e) {
@@ -372,7 +317,11 @@ class _InventoryTabState extends State<InventoryTab> {
         return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
           stream: ItemService.watchIncomingTrades(party, _uid),
           builder: (context, snap) {
-            final docs = snap.data?.docs ?? [];
+            // (`wantClue`: scambi per un indizio delle partite vecchie, si ignorano)
+            final docs = [
+              for (final d in snap.data?.docs ?? const <QueryDocumentSnapshot<Map<String, dynamic>>>[])
+                if (d.data()['wantClue'] == null) d,
+            ];
             return Column(children: [
               for (final d in docs)
                 Builder(builder: (_) {
@@ -381,7 +330,6 @@ class _InventoryTabState extends State<InventoryTab> {
                   String? nameOf(Object? k) => k == null ? null : (itemIdOf('$k') == null ? '$k' : itemDef(itemIdOf('$k')!).name);
                   final give = nameOf(t['give']);
                   final want = nameOf(t['want']);
-                  final clue = t['wantClue'] == null ? null : '${t['wantClueLabel'] ?? 'un indizio'}';
                   Future<void> answer(bool accept) async {
                     try {
                       await ItemService.answerTrade(party, d.id, _uid, accept: accept);
@@ -396,13 +344,9 @@ class _InventoryTabState extends State<InventoryTab> {
                     label: 'Proposta di scambio',
                     labelOnTop: true,
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(clue != null
-                          ? (give == null
-                              ? '${t['from']} ti chiede l’indizio $clue (è suo)'
-                              : '${t['from']} ti offre $give in cambio dell’indizio $clue (è suo)')
-                          : want == null
-                              ? '${t['from']} ti regala: $give'
-                              : '${t['from']} ti offre $give in cambio di $want'),
+                      Text(want == null
+                          ? '${t['from']} ti regala: $give'
+                          : '${t['from']} ti offre $give in cambio di $want'),
                       const SizedBox(height: 8),
                       Row(children: [
                         Expanded(
@@ -490,20 +434,6 @@ class _InventoryTabState extends State<InventoryTab> {
               Text(item.description, style: const TextStyle(fontStyle: FontStyle.italic, fontSize: 15, height: 1.35)),
               const SizedBox(height: 8),
               Text(item.usage, style: TextStyle(fontSize: 13, color: Pal.sub)),
-              if (item.id == ItemId.sensore)
-                FutureBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-                  future: ItemService.userRef(_uid).get(),
-                  builder: (context, u) => u.data == null
-                      ? const SizedBox.shrink()
-                      : Padding(
-                          padding: const EdgeInsets.only(top: 6),
-                          child: Text(
-                            'Cristallo cercatore: ancora ${ItemService.sensorUsesLeft(u.data!.data())} '
-                            'di ${ItemService.sensorMaxUses()} usi in questa partita',
-                            style: TextStyle(color: item.colors.first, fontWeight: FontWeight.w800),
-                          ),
-                        ),
-                ),
               const SizedBox(height: 16),
               DropButton(
                 label: _battleOnly(item) ? 'Si usa in battaglia' : 'Usa',
@@ -588,17 +518,15 @@ class _InventoryTabState extends State<InventoryTab> {
             if (visible.isEmpty)
               Padding(
                 padding: EdgeInsets.all(24),
-                child: Text('La borsa è vuota: passa all’Emporio, cerca indizi o sfida una palestra.',
+                child: Text('La borsa è vuota: passa all’Emporio, usa Cerca o sfida una palestra.',
                     textAlign: TextAlign.center, style: TextStyle(color: Pal.sub)),
               ),
             // righe come all'emporio: immagine, nome e quantità, descrizione e "Usa"; toccando la riga si apre la scheda
             // (con "Lascialo in questo settore")
-            for (final cat in ItemCategory.values)
-              if (visible.any((i) => i.category == cat)) ...[
-                SectionTitle(cat.label),
-                for (final item in visible.where((i) => i.category == cat))
-                  _row(item, inv[item.key] ?? 0),
-              ],
+            for (final (cat, items) in groupItems(visible)) ...[
+              SectionTitle(cat.label),
+              for (final item in items) _row(item, inv[item.key] ?? 0),
+            ],
           ]);
         },
       ),
@@ -698,7 +626,5 @@ class ItemTile extends StatelessWidget {
 /// Strumenti che si usano solo in battaglia (Pozione di cura e Pozione di cura maggiore curano anche fuori).
 bool _battleOnly(ItemDef i) => const {
       ItemId.caramella,
-      ItemId.amuleto,
-      ItemId.guanto,
       ItemId.pokeball,
     }.contains(i.id);

@@ -22,7 +22,7 @@ void main() {
     expect(pick(marks: [mark('m2', sector: 3, uids: ['ale'])]), isNull);
   });
 
-  test('le tracce vecchie degli indizi non fanno mai comparire una frase', () {
+  test('le tracce `old` delle partite vecchie non fanno mai comparire una frase', () {
     expect(pick(traces: [trace('t1', old: true, strength: 3)], per: 20), isNull);
   });
 
