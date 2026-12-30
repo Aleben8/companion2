@@ -4,6 +4,7 @@ import '../table/victory.dart';
 import 'ability_service.dart';
 import 'item_service.dart';
 import 'party_service.dart';
+import 'pause_service.dart';
 import 'shared_stream.dart';
 import 'table_service.dart';
 import 'title_service.dart';
@@ -72,6 +73,7 @@ class VictoryService {
 
   /// Magnate: compri il Titolo alla Gilda (non costa azioni) e vinci la partita.
   static Future<void> buyTitle(String party, String uid) async {
+    await PauseService.check(party, uid);
     final st = (await TableService.stateRef(party).get()).data();
     final uref = ItemService.userRef(uid);
     final why = titleBlock(st: st, user: (await uref.get()).data());

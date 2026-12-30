@@ -136,14 +136,14 @@ void main() {
   test('manuale: solo le regole del livello scelto', () {
     TableClock.state = game(GameLevel.base);
     final base = manualText(GameLevel.base).toLowerCase();
-    for (final w in ['titoli', 'trova e sconfiggi', 'fantasma', 'cerca tracce', 'orme', 'appello', 'eludere', 'priorità', 'lente di ricerca', 'missione']) {
+    for (final w in ['titoli', 'trova e sconfiggi', 'fantasma', 'cerca tracce', 'locali', 'orme', 'appello', 'eludere', 'priorità', 'lente di ricerca', 'missione']) {
       expect(base, isNot(contains(w)), reason: w);
     }
     expect(base, contains('$kBaseMedals medaglie'));
     TableClock.state = game(GameLevel.avanzato);
     final adv = manualText(GameLevel.avanzato).toLowerCase();
     expect(adv, contains('trova e sconfiggi'));
-    for (final w in ['fantasma', 'cerca tracce', 'appello', 'eludere', 'piuma del silenzio']) {
+    for (final w in ['fantasma', 'cerca tracce', 'locali', 'appello', 'eludere', 'piuma del silenzio']) {
       expect(adv, isNot(contains(w)), reason: w);
     }
     TableClock.state = game(GameLevel.completo);
@@ -151,6 +151,24 @@ void main() {
     expect(full, contains('fantasma'));
     expect(full, contains('cerca tracce'));
     expect(full, isNot(contains('le posizioni si vedono')));
+  });
+
+  test('manuale: Contrattare sta nell’emporio; Indaga solo nel Completo', () {
+    for (final l in GameLevel.values) {
+      TableClock.state = game(l);
+      expect(manualText(l), contains('Contrattare (1 azione, prova con CD $kBargainCd): si fa nell’emporio'));
+      expect(manualText(l).contains('Indaga'), l == GameLevel.completo);
+    }
+  });
+
+  test('Esploratore: senza locali bastano le regioni; nel Completo servono anche loro', () {
+    const user = {'zonesVisited': ['hub', 'neve']};
+    TitleProgress p(GameLevel l) => titleProgress(TitleKey.esploratore, user,
+        ctx: TitleService.contextOf({...game(l), 'biomes': ['hub', 'neve']}, 3));
+    expect(p(GameLevel.avanzato).done, isTrue);
+    expect(p(GameLevel.avanzato).howTo, isNot(contains('locali')));
+    expect(p(GameLevel.completo).done, isFalse);
+    expect(p(GameLevel.completo).howTo, contains('locali'));
   });
 
   test('pedine: ordine della partita, colori diversi, assenti grigi, medaglie solo in Base', () {

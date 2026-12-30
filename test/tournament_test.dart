@@ -310,6 +310,92 @@ void main() {
     }
   });
 
+  Future<Map<String, Map<String, dynamic>>> rivals(Random rnd) async {
+    final types = kTypeProfiles.keys.toList()..shuffle(rnd);
+    return {
+      for (var i = 0; i < kTourSoloRivals; i++)
+        'R$i': (await GymService.generateLeader(types[i], statPoints: kStatPointsTotal))..['trainer'] = 'R$i',
+    };
+  }
+
+  test('in solitario: 8 in gara, la app gioca le lotte tra rivali, tu lotti a ogni incontro contro rivali diversi', () async {
+    var cpuFinals = 0, wins = 0, fights = 0;
+    for (var seed = 0; seed < 40; seed++) {
+      final rnd = Random(seed);
+      var t = TournamentService.playCpuMatches(
+          newTournament(['io'], id: 1, gymTypes: _types, rnd: rnd, cpus: await rivals(rnd)), rnd: rnd);
+      expect(tourActive(t).length, 8);
+      expect(isSoloTour(t), isTrue);
+      final met = <String>{};
+      for (var r = 1; r <= kTourRounds; r++) {
+        final ms = currentMatches(t);
+        expect(ms.length, 4);
+        expect(ms.where((m) => m['npc'] != null), isEmpty);
+        final i = myMatchIndex(t, 'io');
+        final m = tourMatches(t)[i];
+        expect(m['a'], 'io'); // il motore vuole la persona in playerA
+        expect(met.add(m['b'] as String), isTrue);
+        expect(ms.where((x) => !matchDone(x)).length, 1); // manca solo la mia
+        expect(allReady(m), isFalse);
+        expect(matchResult(m, 'io'), 'Da cominciare');
+        expect(allReady({...m, 'ready': {'io': true}}), isTrue); // il rivale è sempre pronto
+        expect(nextTourRound(t, gymTypes: _types), isNull);
+        // la lotta, giocata come i capipalestra
+        final pk = await _pk(_types[rnd.nextInt(3)]);
+        final b = TournamentService.tourBattle(t, m, {'io': pk}, leader: tourCpu(t, m['b'] as String));
+        expect(b['npc'], isTrue);
+        expect(b['gymName'], m['b']);
+        expect(((b['playerB'] as Map)['uid'] as String).startsWith('gym:'), isTrue);
+        final (won, pct) = TournamentService.cpuFight(pk.$2, tourCpu(t, m['b'] as String)!, rnd: rnd);
+        expect(pct, inInclusiveRange(0, 100));
+        fights++;
+        if (won) wins++;
+        t = recordTourResult(t, i, winner: won ? 'io' : m['b'] as String, hpPct: pct)!;
+        t = nextTourRound(t, arrivals: ['tardi'], gymTypes: _types, rnd: rnd)!;
+        expect((t['players'] as Map).containsKey('tardi'), isFalse);
+        t = TournamentService.playCpuMatches(t, rnd: rnd);
+      }
+      expect(t['status'], 'final');
+      final f = currentMatches(t).single;
+      if (cpuOnly(f)) {
+        cpuFinals++;
+        expect(matchDone(f), isFalse); // prima c'è il pronostico
+        t = TournamentService.playCpuMatches(t, last: true, rnd: rnd);
+      } else {
+        expect(f['a'], 'io');
+        t = recordTourResult(t, myMatchIndex(t, 'io'), winner: 'io', hpPct: 40)!;
+      }
+      expect(t['status'], 'done');
+      expect((t['podium'] as List).toSet().length, 8);
+    }
+    expect(cpuFinals, inExclusiveRange(0, 40));
+    // ignore: avoid_print
+    print('Solitario: $wins vittorie su $fights scegliendo le mosse a caso, senza strumenti né abilità');
+  });
+
+  test('in solitario: se la persona va via il rivale vince e il torneo può finire lo stesso', () async {
+    final rnd = Random(3);
+    var t = TournamentService.playCpuMatches(
+        newTournament(['io'], id: 1, gymTypes: _types, rnd: rnd, cpus: await rivals(rnd)), rnd: rnd);
+    final opp = tourMatches(t)[myMatchIndex(t, 'io')]['b'] as String;
+    t = leaveTour(t, 'io');
+    expect(tourPlayer(t, opp)['wins'], 1);
+    while (t['status'] != 'done') {
+      expect(currentMatches(t).where((m) => m['npc'] != null), isEmpty);
+      t = TournamentService.playCpuMatches(t, last: true, rnd: rnd);
+      if (t['status'] != 'done') t = nextTourRound(t, gymTypes: _types, rnd: rnd)!;
+    }
+    expect((t['podium'] as List).last, 'io');
+    // finalista che va via prima della finale: il suo posto lo prende un rivale
+    var u = newTournament(['io'], id: 1, gymTypes: _types, rnd: rnd, cpus: await rivals(rnd));
+    for (var r = 1; r <= kTourRounds; r++) {
+      u = recordTourResult(u, myMatchIndex(u, 'io'), winner: 'io', hpPct: 100)!;
+      u = nextTourRound(TournamentService.playCpuMatches(u, rnd: rnd), gymTypes: _types, rnd: rnd)!;
+    }
+    expect(humansOf(currentMatches(u).single), ['io']);
+    expect(cpuOnly(currentMatches(leaveTour(u, 'io')).single), isTrue);
+  });
+
   test('simulazione: durata delle lotte e lotte che arrivano al limite', () async {
     final rnd = Random(5);
     final types = kTypeProfiles.keys.toList();

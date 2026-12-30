@@ -79,7 +79,7 @@ class _TableTabState extends State<TableTab> {
   bool _manualNext = false; // modalità eventi scelta prima dell'avvio
   bool _masterOpen = false; // scheda Master aperta o chiusa
   // abilità: passive del tuo Pokémon ed effetti in corso sulla mappa (per i settori bloccati delle zone)
-  StreamSubscription? _fxSub, _pkSub;
+  StreamSubscription? _fxSub, _pkSub, _masterSub;
   List<Map<String, dynamic>> _effects = const [];
   Set<String> _passives = const {};
 
@@ -94,7 +94,13 @@ class _TableTabState extends State<TableTab> {
   Future<void> _load() async {
     try {
       _party = await PartyService.actualParty(_s.userName!);
-      if (_party != null) _master = await PartyService.isMaster(_party!, _s.userName!);
+      if (_party != null) {
+        // il Master può cambiare a partita in corso
+        _masterSub = PartyService.watchPlayer(_party!, _s.userName!).listen((d) {
+          final m = d.data()?['isMaster'] == true;
+          if (mounted && m != _master) setState(() => _master = m);
+        });
+      }
       if (_party != null) {
         _fxSub = AbilityService.watchEffects(_party!).listen((q) {
           if (mounted) setState(() => _effects = [for (final d in q.docs) {...d.data(), 'id': d.id}]);
@@ -113,6 +119,7 @@ class _TableTabState extends State<TableTab> {
   void dispose() {
     _fxSub?.cancel();
     _pkSub?.cancel();
+    _masterSub?.cancel();
     super.dispose();
   }
 
@@ -189,7 +196,8 @@ class _TableTabState extends State<TableTab> {
   Future<String?> _pickGame(int players, bool started) => showDialog<String>(
         context: context,
         builder: (ctx) {
-          final few = players < kTourMinPlayers, many = players > kTourMaxPlayers;
+          final alone = players == 1;
+          final few = !alone && players < kTourMinPlayers, many = players > kTourMaxPlayers;
           Widget option(String title, String text, String value, {String? off}) => Opacity(
                 opacity: off == null ? 1 : 0.45,
                 child: ListTile(
@@ -206,9 +214,14 @@ class _TableTabState extends State<TableTab> {
             content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               option('Avventura', 'Si esplora la mappa di Zenitia, si lotta e si seguono i propri obiettivi', kGameAdventure,
                   off: players > kMaxTablePlayers ? 'Si gioca al massimo in $kMaxTablePlayers' : null),
-              option('Torneo', 'Solo lotte: $kTourRounds incontri per tutti e una finale', kGameTournament,
+              option(
+                  'Torneo',
+                  alone
+                      ? 'In solitario, contro $kTourSoloRivals rivali guidati dalla app: $kTourRounds incontri e una finale'
+                      : 'Solo lotte: $kTourRounds incontri per tutti e una finale',
+                  kGameTournament,
                   off: few
-                      ? 'Servono almeno $kTourMinPlayers giocatori'
+                      ? 'Servono almeno $kTourMinPlayers giocatori, oppure uno solo contro i rivali'
                       : many
                           ? 'Si gioca al massimo in $kTourMaxPlayers'
                           : null),
@@ -1538,8 +1551,8 @@ class _TableTabState extends State<TableTab> {
       ]),
       const SizedBox(height: 18),
       Row(children: [
-        tile('Cerca', kOpenPositions ? 'strumenti e settore' : 'strumenti, tracce, settore', ic(Icons.travel_explore), () => sheet(TableSheet.explore)),
-        tile('Locali', 'parla con chi vive qui', ic(Icons.record_voice_over), () => sheet(TableSheet.locals)),
+        tile('Cerca', 'strumenti in giro', ic(Icons.travel_explore), () => sheet(TableSheet.explore)),
+        if (!kOpenPositions) tile('Indaga', 'tracce e locali', ic(Icons.record_voice_over), () => sheet(TableSheet.locals)),
         tile('Abilità', 'del tuo Pokémon', ic(Icons.auto_awesome), () => _openAbilities()),
       ]),
     ]);
@@ -1609,7 +1622,7 @@ class _TableTabState extends State<TableTab> {
     return sector != null && _i(pos['sector']) == sector;
   }
 
-  /// Sotto le azioni: Emporio e Palestra, se sono nel tuo settore (non stanno più nella Borsa e nella Lotta).
+  /// Sotto le azioni: Emporio, Palestra, Riposare (rifugio) e Scalare (impervio), se sono nel tuo settore (non stanno più nella Borsa e nella Lotta).
   Widget _placeButtons(Map? pos, String me) => StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
         // i tuoi strumenti lasciati in questo settore: il pulsante "Lasciati qui" (come l'emporio)
         stream: watchMyDropped(_party!, me),
@@ -1621,7 +1634,9 @@ class _TableTabState extends State<TableTab> {
     final shop = pos != null && tableShopClosedReason(pos) == null;
     final gym = _gymHere(pos);
     final dropped = pos != null && droppedHereCount > 0;
-    if (!shop && !gym && !dropped) return const SizedBox.shrink();
+    final type = pos == null ? null : TableLayout.typeOf('${pos['zone']}', _i(pos['sector']));
+    final acts = [for (final id in const [SectorAction.rest, SectorAction.climb]) if (SectorAction.allowed(id, type)) id];
+    if (!shop && !gym && !dropped && acts.isEmpty) return const SizedBox.shrink();
     Widget btn(String label, IconData icon, VoidCallback onTap) => Expanded(
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 9),
@@ -1633,6 +1648,8 @@ class _TableTabState extends State<TableTab> {
       child: Row(children: [
         if (shop) btn('Emporio', Icons.storefront, () => showShop(context, me)),
         if (gym) btn('Palestra', Icons.military_tech, () => _openGym(me)),
+        for (final id in acts)
+          btn(SectorAction.label(id), SectorAction.icon(id), () => showSectorAction(context, id, party: _party!, me: me)),
         if (dropped)
           btn('Lasciati qui ($droppedHereCount)', Icons.inventory_2_outlined,
               () => showDroppedSheet(context, party: _party!, uid: me, pos: pos)),

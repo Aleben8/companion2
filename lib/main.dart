@@ -11,6 +11,7 @@ import 'services/mode_service.dart';
 import 'services/session.dart';
 import 'services/theme_settings.dart';
 import 'theme.dart';
+import 'widgets/pause_view.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -41,12 +42,15 @@ class CompanionApp extends StatelessWidget {
       title: 'Companion',
       debugShowCheckedModeBanner: false,
       theme: buildTheme(dark: dark),
+      navigatorKey: rootNavigator,
+      // pausa e cambio giocatore coprono tutto, anche i popup aperti
+      builder: (context, child) => PauseLayer(child: child ?? const SizedBox.shrink()),
       // cambiando tema la Home si ricostruisce da capo: i colori (Pal) si rileggono ovunque
       home: KeyedSubtree(
         key: ValueKey(dark),
         child: Consumer<Session>(
           builder: (_, s, __) => s.isLoggedIn
-              ? const HomeScreen()
+              ? HomeScreen(key: ValueKey(s.userName)) // cambiando giocatore la Home riparte da capo
               : s.restoring
                   ? const Scaffold(body: Center(child: CircularProgressIndicator()))
                   : const LoginScreen(),

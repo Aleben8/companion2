@@ -17,6 +17,7 @@ import '../services/resonance_service.dart';
 import '../services/session.dart';
 import '../services/table_service.dart';
 import '../table/levels.dart';
+import '../table/pause.dart';
 import '../table/phases.dart';
 import '../table/sectors.dart';
 import '../table/votes.dart';
@@ -52,7 +53,17 @@ class PinnedPopup {
 class PopupCenter extends ChangeNotifier {
   static final instance = PopupCenter();
   final Map<String, PinnedPopup> _pinned = {};
-  final Set<String> _shown = {};
+  final Map<String, Set<String>> _shownBy = {}; // già aperti, per giocatore (due sullo stesso telefono)
+  String _user = '';
+  Set<String> get _shown => _shownBy.putIfAbsent(_user, () => {});
+
+  /// Cambia il giocatore del telefono: le schede fissate dell'altro spariscono.
+  void useFor(String uid) {
+    if (_user == uid) return;
+    _user = uid;
+    _pinned.clear();
+    notifyListeners();
+  }
 
   Iterable<MapEntry<String, PinnedPopup>> get pinned => _pinned.entries;
   bool isPinned(String key) => _pinned.containsKey(key);
@@ -357,9 +368,12 @@ class _GamePopupsWatcherState extends State<GamePopupsWatcher> {
 
   /// Il voto di una prova si chiude allo scadere del tempo: ogni telefono lo prova (la chiusura è una transazione).
   final Map<String, Timer> _voteTimers = {};
+  final Map<String, DateTime> _voteEnds = {};
   void _scheduleVoteClose(String party, String id, Map<String, dynamic> r) {
-    if (_voteTimers.containsKey(id)) return;
     final until = voteUntilOf(r) ?? DateTime.now();
+    if (_voteEnds[id] == until) return;
+    _voteEnds[id] = until; // dopo una pausa la scadenza si sposta
+    _voteTimers[id]?.cancel();
     final wait = until.difference(DateTime.now()) + const Duration(milliseconds: 600);
     _voteTimers[id] = Timer(wait.isNegative ? Duration.zero : wait, () {
       TableService.closeVote(party, id).catchError((Object e) => debugPrint('closeVote: $e'));
@@ -382,6 +396,7 @@ class _GamePopupsWatcherState extends State<GamePopupsWatcher> {
       _wildTimer?.cancel();
       _wildTimer = null;
       _wildDeadline = null;
+      _wildLeft = null;
       kWildDeadline.value = null;
       _wildShownFor = null;
       closeWildPopup(_wildPopupCtx);
@@ -410,12 +425,39 @@ class _GamePopupsWatcherState extends State<GamePopupsWatcher> {
 
   /// Parte il tempo per scegliere: allo scadere la lotta comincia da sola e il selvatico attacca per primo.
   void _startWildClock(String party) {
-    if (_wildDeadline != null) return;
-    final deadline = DateTime.now().add(const Duration(seconds: kWildDecideSeconds));
+    if (_wildDeadline != null || _wildLeft != null) return;
+    if (_paused) {
+      _wildLeft = const Duration(seconds: kWildDecideSeconds);
+      return;
+    }
+    _runWildClock(party, const Duration(seconds: kWildDecideSeconds));
+  }
+
+  /// Pausa: il conto alla rovescia si ferma e riparte dal tempo che mancava.
+  bool _paused = false;
+  Duration? _wildLeft;
+  void _onPause(bool paused) {
+    if (paused == _paused) return;
+    _paused = paused;
+    final d = _wildDeadline, party = _party;
+    if (paused && d != null) {
+      final left = d.difference(DateTime.now());
+      _wildLeft = left.isNegative ? Duration.zero : left;
+      _wildTimer?.cancel();
+      _wildDeadline = null;
+    } else if (!paused && _wildLeft != null && party != null) {
+      final left = _wildLeft!;
+      _wildLeft = null;
+      if (_wildShownFor != null) _runWildClock(party, left);
+    }
+  }
+
+  void _runWildClock(String party, Duration left) {
+    final deadline = DateTime.now().add(left);
     _wildDeadline = deadline;
     kWildDeadline.value = deadline;
     _wildTimer?.cancel();
-    _wildTimer = Timer(const Duration(seconds: kWildDecideSeconds), () => _wildFight(party, ambush: true));
+    _wildTimer = Timer(left, () => _wildFight(party, ambush: true));
   }
 
   Future<void> _wildFight(String party, {bool ambush = false}) async {
@@ -587,6 +629,7 @@ class _GamePopupsWatcherState extends State<GamePopupsWatcher> {
   }
 
   void _onState(Map<String, dynamic>? st) {
+    _onPause(isPaused(st));
     if (!kTableMode || kTableTurns || st?['started'] != true) return;
     TableClock.state = st; // per i prezzi (Consiglio della Gilda: Giorno di mercato) anche fuori dalla tab Tavolo
     // Appello della Gilda (pilot-2.md 5): la regione di ogni giocatore

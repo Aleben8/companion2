@@ -27,6 +27,7 @@ import 'title_service.dart';
 import 'tournament_service.dart';
 import 'victory_service.dart';
 import 'party_service.dart';
+import 'pause_service.dart';
 import 'progress_service.dart';
 import 'gazette_service.dart';
 import 'resonance_service.dart';
@@ -203,7 +204,8 @@ class BattleService {
 
   /// Pozione di cura / Pozione di cura maggiore dalla Borsa: cura il Pokémon fuori dalla battaglia.
   /// Restituisce i PS recuperati.
-  static Future<int> healOutsideBattle({required String uid, required String pk, required ItemId item}) {
+  static Future<int> healOutsideBattle({required String uid, required String pk, required ItemId item}) async {
+    await PauseService.checkUser(uid);
     final heal = switch (item) {
       ItemId.pozione => kPotionHeal,
       ItemId.superPozione => kSuperPotionHeal,
@@ -230,7 +232,8 @@ class BattleService {
 
   /// Cristallo dell’energia (energie) e Fiore purificante (status alterato) dalla Borsa, fuori dalla battaglia.
   /// Restituisce un breve testo con l'effetto.
-  static Future<String> useOutsideBattle({required String uid, required String pk, required ItemId item}) {
+  static Future<String> useOutsideBattle({required String uid, required String pk, required ItemId item}) async {
+    await PauseService.checkUser(uid);
     if (item != ItemId.elisir && item != ItemId.antidoto) throw Exception('Questo strumento si usa in battaglia');
     final uref = ItemService.userRef(uid);
     final pref = uref.collection('Pokemon').doc(pk);
@@ -397,6 +400,7 @@ class BattleService {
 
   /// Crea una battaglia in attesa. Codice: `{utente}-{3 caratteri}-{HHmm}`.
   static Future<String> createBattle(String uid, String pk) async {
+    await PauseService.checkUser(uid);
     await ItemService.assertCanFight(uid);
     await TableService.assertNotInRefuge(uid); // nei rifugi non si combatte tra giocatori
     await _assertNotHibernating(uid);
@@ -437,6 +441,8 @@ class BattleService {
     int firstTurnDice = 0,
     String distance = kNear, // sfida dalla stessa regione: Lontano
   }) async {
+    await PauseService.check(party, uid);
+    await PauseService.assertHere(party, target);
     final pkA = await TableService.activePokemon(uid);
     final pkB = await TableService.activePokemon(target);
     if (pkA == null || pkB == null) throw Exception('Pokémon non trovato');
@@ -464,6 +470,7 @@ class BattleService {
   }
 
   static Future<void> joinBattle(String id, String uid, String pk) async {
+    await PauseService.checkUser(uid);
     final moves = await loadMoves(uid, pk);
     final d = await _pokemonData(uid, pk);
     final ref = battleRef(id);
@@ -497,6 +504,73 @@ class BattleService {
     await ResonanceService.start(id); // le spille del party risuonano
   }
 
+  /// Perché questa scelta non vale (null = vale): lotta finita, turno già scelto o strumento già in uso, da questo o da
+  /// un altro telefono.
+  static String? choiceBlock(Map<String, dynamic>? d, String playerKey, {bool claimed = false, DateTime? now}) {
+    if (d == null || d['status'] != 'in_progress') return 'La lotta non è in corso';
+    final p = d[playerKey] as Map?;
+    if (p?['turn_ready'] == true) return 'Hai già scelto per questo turno';
+    if (!claimed && d['catchPending'] is Map) return 'Aspetta l’approvazione della cattura';
+    if (!claimed && _claimLive(d, p, now ?? DateTime.now())) return 'Stai già usando uno strumento';
+    return null;
+  }
+
+  static bool _claimLive(Map<String, dynamic> d, Map? p, DateTime now) {
+    final c = p?['claim'];
+    return c is Map &&
+        _i(c['turn'], -1) == _i(d['turn_number']) &&
+        now.millisecondsSinceEpoch - _i(c['at']) < kStaleClaim.inMilliseconds;
+  }
+
+  static const Duration kStaleClaim = Duration(seconds: 10); // chi ha prenotato si è chiuso: si può riprovare
+
+  /// Prenota il turno prima di consumare uno strumento, così due telefoni non ne consumano due.
+  static Future<void> _claimTurn(String battleId, String playerKey) async {
+    final ref = battleRef(battleId);
+    final err = await _db.runTransaction<String?>((tx) async {
+      final d = (await tx.get(ref)).data();
+      final why = choiceBlock(d, playerKey);
+      if (why != null) return why;
+      tx.update(ref, {
+        '$playerKey.claim': {'turn': _i(d!['turn_number']), 'at': DateTime.now().millisecondsSinceEpoch}
+      });
+      return null;
+    });
+    if (err != null) throw Exception(err);
+  }
+
+  static Future<void> _unclaim(String battleId, String playerKey) =>
+      battleRef(battleId).update({'$playerKey.claim': FieldValue.delete()}).catchError((_) {});
+
+  /// Annulla una lotta senza vincitore: niente premi né sconfitta, PS ed energie come prima della lotta, scommesse
+  /// rimborsate (un giocatore è assente).
+  static Future<void> cancelBattle(String battleId, String text) async {
+    final ref = battleRef(battleId);
+    for (var i = 0; i < 6; i++) {
+      final done = await _db.runTransaction<bool>((tx) async {
+        final d = (await tx.get(ref)).data();
+        if (d == null || (d['status'] != 'in_progress' && d['status'] != 'pending')) return true;
+        final at = d['processingAt'];
+        // un turno si sta risolvendo: si aspetta che finisca
+        if (d['processing'] == true && at is Timestamp && DateTime.now().difference(at.toDate()) < kStaleProcessing && i < 5) {
+          return false;
+        }
+        tx.update(ref, {
+          'status': 'draw',
+          'cancelled': true,
+          'processing': FieldValue.delete(),
+          'catchPending': FieldValue.delete(),
+          'last_turn_log': text,
+        });
+        return true;
+      });
+      if (done) break;
+      await Future<void>.delayed(const Duration(seconds: 1));
+    }
+    final d = (await ref.get()).data();
+    if (d?['cancelled'] == true) await _fightOver(battleId, d);
+  }
+
   /// Registra la scelta del turno. `action`: attack | attackSpec | defense | dodge.
   static Future<void> chooseAction({
     required String battleId,
@@ -507,10 +581,15 @@ class BattleService {
     bool boost = false,
     String? dodgeMove, // con la Schiva: away | closer | stay
     String? abilityKey, // con action 'ability': quale abilità
+    bool claimed = false, // il turno è già prenotato da [_claimTurn] (strumenti)
   }) async {
     final ref = battleRef(battleId);
     final attacking = action == 'attack' || action == 'attackSpec';
     final d0 = (await ref.get()).data();
+    // [claimed]: chi ha prenotato il turno ha già controllato la pausa
+    if (!claimed && d0?[playerKey] is Map) await PauseService.checkUser('${(d0![playerKey] as Map)['uid']}');
+    final early = choiceBlock(d0, playerKey, claimed: claimed);
+    if (early != null) throw Exception(early);
     final Map? mine = (attacking || action == 'dodge') ? (d0?[playerKey] as Map?) : null;
     if (d0?['tournament'] == true && action == 'ability') {
       // Torneo: l'abilità si usa una volta in tutto il torneo
@@ -522,7 +601,14 @@ class BattleService {
     final String? me = attacking ? (mine?['uid'] as String?) : null;
     final clover = me != null && d0?['tournament'] != true && !me.startsWith('gym:') && await ItemService.hasClover(me);
     final int? pre = clover ? _rnd.nextInt(20) + 1 : null;
-    await ref.update({
+    // in transazione: lo stesso giocatore su due telefoni sceglie una volta sola per turno
+    final err = await _db.runTransaction<String?>((tx) async {
+      final cur = (await tx.get(ref)).data();
+      final why = choiceBlock(cur, playerKey, claimed: claimed) ??
+          (_i(cur?['turn_number']) != _i(d0?['turn_number']) ? 'Il turno è già passato: scegli di nuovo' : null);
+      if (why != null) return why;
+      tx.update(ref, {
+      '$playerKey.claim': FieldValue.delete(),
       '$playerKey.preDice': pre ?? FieldValue.delete(),
       '$playerKey.cloverAsk': pre != null && pre < kCloverBelow ? pre : FieldValue.delete(),
       '$playerKey.cloverUsed': FieldValue.delete(),
@@ -533,7 +619,10 @@ class BattleService {
       '$playerKey.dodge_move': action == 'dodge' ? (dodgeMove ?? 'stay') : FieldValue.delete(),
       '$playerKey.last_move_used': (action == 'attack' || action == 'attackSpec') ? moveName : null,
       '$playerKey.turn_ready': true,
+      });
+      return null;
     });
+    if (err != null) throw Exception(err);
     // Contro un capopalestra l'avversario risponde subito, in modo casuale ma coerente col tipo.
     final d = (await ref.get()).data();
     if (d == null || d['npc'] != true || d['status'] != 'in_progress') return;
@@ -554,6 +643,7 @@ class BattleService {
   /// Risposta al Quadrifoglio ([use]: ritira il dado e lo consuma; altrimenti tieni il tiro). Poi il turno si risolve.
   static Future<void> answerClover(
       {required String battleId, required String playerKey, required String uid, required bool use}) async {
+    await PauseService.checkUser(uid);
     final ref = battleRef(battleId);
     final p = (await ref.get()).data()?[playerKey] as Map?;
     final old = p?['cloverAsk'];
@@ -662,6 +752,7 @@ class BattleService {
     int npcDice = 0, // capopalestra nel suo elemento (evento nella sua zona): bonus al dado per tutta la lotta
     int? npcHp, // PS dell'avversario se diversi da quelli di un giocatore (selvatici)
   }) async {
+    await PauseService.check(party, uid);
     await ItemService.assertCanFight(uid);
     final moves = await loadMoves(uid, pk);
     final d = await _pokemonData(uid, pk);
@@ -722,21 +813,35 @@ class BattleService {
     required String uid,
     required ItemId item,
   }) async {
+    await PauseService.checkUser(uid);
     if (!kBattleConsumables.contains(item)) throw Exception('Questo strumento non si usa così');
-    if (!await TournamentService.consumeInBattle(battleId, playerKey, uid, item)) await ItemService.consume(uid, item);
-    await chooseAction(battleId: battleId, playerKey: playerKey, action: 'item', itemKey: item.name);
+    await _claimTurn(battleId, playerKey);
+    try {
+      if (!await TournamentService.consumeInBattle(battleId, playerKey, uid, item)) await ItemService.consume(uid, item);
+    } catch (_) {
+      await _unclaim(battleId, playerKey);
+      rethrow;
+    }
+    await chooseAction(battleId: battleId, playerKey: playerKey, action: 'item', itemKey: item.name, claimed: true);
   }
 
   /// Lancia un Prisma contro il selvatico (solo selvatici, in qualsiasi momento): si consuma subito; la cattura
   /// (d20 ≥ PS attuali del selvatico, [catchCd]) si risolve con il turno, al posto della mossa.
   static Future<void> throwBall({required String battleId, required String playerKey, required String uid}) async {
+    await PauseService.checkUser(uid);
     final d = (await battleRef(battleId).get()).data();
     final opp = d?[playerKey == 'playerA' ? 'playerB' : 'playerA'] as Map?;
     if (d == null || d['wild'] != true) throw Exception('Si cattura solo un Pokémon selvatico');
     if (_i(opp?['current_hp']) <= 0) throw Exception('Il selvatico è a terra: non si cattura più');
     if (d['catchPending'] is Map) throw Exception('C’è già una cattura in attesa di approvazione');
     final party = d['party'] as String?;
-    await ItemService.consume(uid, ItemId.pokeball);
+    await _claimTurn(battleId, playerKey);
+    try {
+      await ItemService.consume(uid, ItemId.pokeball);
+    } catch (_) {
+      await _unclaim(battleId, playerKey);
+      rethrow;
+    }
     if (kTableMode && party != null) {
       // Consiglio della Gilda, Caccia aperta: +kCouncilCatchBonus al lancio, cioè una difficoltà più bassa (minimo 1)
       final hunt = councilIs((await TableService.stateRef(party).get()).data(), Council.caccia);
@@ -755,13 +860,13 @@ class BattleService {
         return;
       }
     }
-    await chooseAction(battleId: battleId, playerKey: playerKey, action: 'item', itemKey: ItemId.pokeball.name);
+    await chooseAction(battleId: battleId, playerKey: playerKey, action: 'item', itemKey: ItemId.pokeball.name, claimed: true);
   }
 
   /// Risposta dell'approvatore alla cattura: il turno si risolve con la cattura già decisa ([success]).
   static Future<void> resolveCatch({required String battleId, required String playerKey, required bool success}) async {
     await battleRef(battleId).update({'catchPending': FieldValue.delete(), '$playerKey.catch_ok': success});
-    await chooseAction(battleId: battleId, playerKey: playerKey, action: 'item', itemKey: ItemId.pokeball.name);
+    await chooseAction(battleId: battleId, playerKey: playerKey, action: 'item', itemKey: ItemId.pokeball.name, claimed: true);
   }
 
   /// Compatibilità: Pozione di cura.
@@ -779,6 +884,7 @@ class BattleService {
     required String uid,
     required ItemId item,
   }) async {
+    await PauseService.checkUser(uid);
     final field = _prefight[item];
     if (field == null) throw Exception('Questo strumento non si dichiara');
     final ref = battleRef(battleId);
@@ -794,6 +900,7 @@ class BattleService {
 
   /// Cristallo del potere: va dichiarata prima del primo turno; +[kCandyBonus] ai tiri del giocatore.
   static Future<void> declareCandy({required String battleId, required String playerKey, required String uid}) async {
+    await PauseService.checkUser(uid);
     final ref = battleRef(battleId);
     final snap = await ref.get();
     final d = snap.data();
@@ -811,6 +918,7 @@ class BattleService {
   /// Cristallo di fumo: la battaglia termina all'istante; direzione casuale e
   /// blocco temporaneo dello scontro tra le due squadre. Restituisce la direzione.
   static Future<String> flee({required String battleId, required String playerKey}) async {
+    await PauseService.checkUser('${((await battleRef(battleId).get()).data()?[playerKey] as Map?)?['uid']}');
     const dirs = ['nord', 'nord-est', 'est', 'sud-est', 'sud', 'sud-ovest', 'ovest', 'nord-ovest'];
     final dir = dirs[_rnd.nextInt(dirs.length)];
     final ref = battleRef(battleId);
@@ -984,6 +1092,7 @@ class BattleService {
     // risonanza: il totalizzatore paga (senza vincitore, cioè Cristallo di fumo o pareggio, rimborsa tutti)
     if (party != null) await ResonanceService.settle(party, battleId, data['winnerUid'] as String?);
     if (party != null) await NoiseService.endBattle(party, battleId); // il segno ⚔ sulla mappa si spegne
+    if (data['cancelled'] == true) return; // annullata: nessun segno
     // al tavolo una lotta lascia una traccia (anche con la Piuma del silenzio o Svanire): forte quanto l'attacco più
     // forte lanciato, visibile almeno un giorno. Contro un altro giocatore si legge anche contro chi.
     if (!kTableMode || party == null || kOpenPositions) return; // posizioni visibili: né segni né tracce
@@ -1700,6 +1809,7 @@ class BattleService {
       // Sangue caldo: il tuo Danno nel tempo dura 1 turno in più
       if (status != null && status['type'] == 'dot' && _has(atk, Ab.sangueCaldo)) {
         status['remaining_turns'] = _i(status['remaining_turns'], 2) + 1;
+        status['total_turns'] = status['remaining_turns']; // per i blocchetti dei turni nella scheda
       }
       if (status != null) {
         var target = def;

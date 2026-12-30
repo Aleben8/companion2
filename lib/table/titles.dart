@@ -76,6 +76,9 @@ const List<TitleDef> kTitles = [
 /// `Party/{codice}/players/{uid}.huntTargets`.
 const TitleDef kHuntTitle = TitleDef(TitleKey.caccia, 'Trova e sconfiggi', TitleGroup.lotta, 'Batti in PvP i giocatori che ti sono stati assegnati');
 
+/// Esploratore con le posizioni visibili: lì i locali non ci sono.
+const String kOpenExplorerHowTo = 'Metti piede in tutte le regioni in gioco';
+
 /// Duellante in solitario: si battono i rivali NPC.
 const String kSoloDuelHowTo = 'Batti $kTitlePvp rivali diversi';
 
@@ -91,6 +94,20 @@ Map<String, List<String>> assignHunts(List<String> uids, {Random? rnd}) {
   return {
     for (var i = 0; i < order.length; i++) order[i]: [for (var j = 1; j <= k; j++) order[(i + j) % order.length]],
   };
+}
+
+/// [absent] va via: chi lo cercava ([hunter]) riceve al suo posto un giocatore presente, tra quelli che non cerca già e
+/// non ha già battuto. Se l'aveva già battuto, o se non c'è nessun altro, i bersagli restano questi.
+List<String> replaceHuntTarget(List<String> targets, String absent,
+    {required String hunter, required List<String> present, Iterable<String> beaten = const [], Random? rnd}) {
+  if (!targets.contains(absent) || beaten.contains(absent)) return targets;
+  final pool = [
+    for (final p in present)
+      if (p != hunter && p != absent && !targets.contains(p) && !beaten.contains(p)) p,
+  ];
+  if (pool.isEmpty) return targets;
+  final next = pool[(rnd ?? Random()).nextInt(pool.length)];
+  return [for (final t in targets) t == absent ? next : t];
 }
 
 /// In solitario la missione caccia i rivali NPC: [huntTargetsCount] contando il giocatore e i rivali, scelti a caso.
@@ -113,7 +130,9 @@ class TitleContext {
   final int gymsInPlay; // capipalestra in gioco
   final int players; // giocatori del party (in solitario contano anche i rivali NPC)
   final bool solo; // partita in solitario: gli avversari sono i rivali NPC
-  const TitleContext({required this.zonesInPlay, required this.gymsInPlay, required this.players, this.solo = false});
+  final bool locals; // si può parlare con i locali (solo nel Completo)
+  const TitleContext(
+      {required this.zonesInPlay, required this.gymsInPlay, required this.players, this.solo = false, this.locals = true});
 }
 
 class TitleProgress {
@@ -168,6 +187,10 @@ TitleProgress titleProgress(String key, Map<String, dynamic>? user,
     case TitleKey.esploratore:
       final zones = ctx.zonesInPlay.toSet();
       final visited = _set(user?['zonesVisited']).intersection(zones).length;
+      if (!ctx.locals) {
+        final p = _count(d, visited, zones.length, 'regioni');
+        return TitleProgress(d, p.ratio, p.done, p.label, detail: kOpenExplorerHowTo);
+      }
       final locals = _set(user?['localsZones']).intersection(zones).length;
       final needL = min(kTitleLocalsZones, max(1, zones.length));
       final ratio = (visited + min(locals, needL)) / max(1, zones.length + needL);

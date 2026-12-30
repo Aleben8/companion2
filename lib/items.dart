@@ -40,7 +40,7 @@ const Map<ItemId, (String, String)> _openText = {
   ),
   ItemId.quadrifoglio: (
     'Porta fortuna: ritiri un dado dopo un fallimento. In lotta, se il dado del tuo attacco esce sotto il $kCloverBelow, '
-        'la app ti chiede se usarlo e tira di nuovo. Fuori dalla lotta, quando una prova al tavolo (locali, azioni di '
+        'la app ti chiede se usarlo e tira di nuovo. Fuori dalla lotta, quando una prova al tavolo (azioni di '
         'settore, Prisma) non riesce, puoi ritirare il d20 e chi approva giudica il nuovo tiro. Si trova solo con '
         'Cerca ($kCloverFindPct%). Non si compra e non si scambia.',
     'Si usa da solo: te lo propone la app dopo un tiro fallito. Si consuma.',

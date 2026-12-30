@@ -9,6 +9,7 @@ import '../table/phases.dart';
 import '../table/zones.dart';
 import 'council_service.dart';
 import 'party_service.dart';
+import 'pause_service.dart';
 import 'search_service.dart';
 import 'shared_stream.dart';
 import 'table_service.dart';
@@ -182,6 +183,7 @@ class GazetteService {
 
   /// Edizione completa: [kGazetteFullPrice] monete, una volta al giorno.
   static Future<void> buy(String party, String uid, int day) async {
+    await PauseService.check(party, uid);
     final ref = col(party).doc('$day');
     final uRef = _db.collection('Users').doc(uid);
     await _db.runTransaction((tx) async {

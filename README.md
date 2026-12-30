@@ -216,6 +216,10 @@ giocatore, in una scheda con il titolo dell'azione. Se la prova fallisce si perd
 | **Scalare** | impervio | 13 | Il prossimo spostamento costa 1 azione in meno (anche 0): `Users/{uid}.moveDiscount`, consumato da `moveTo`. |
 | **Riposare** | rifugio | nessuna prova | Subito: +8 PS, +3 energie e via gli status alterati. |
 
+Dove stanno (30 dicembre 2026): **Contrattare** nell'emporio, **Riposare** e **Scalare** in un bottone sotto le schede quando sei
+in un rifugio o in un impervio, quelle sulle tracce in **Indaga** (solo Completo). *Cerca* serve solo a trovare strumenti.
+Il bottone è sempre `SectorActions` in `lib/screens/table_sheets.dart`.
+
 Costanti e testi in `lib/table/sectors.dart` (`SectorAction`, `kMinDc`, `followCd`…); codice in
 `TableService.sectorAction` e `answerCheck` (richieste in `Party/{codice}/localsRequests` con `kind` e `cd`).
 
@@ -693,8 +697,9 @@ si cambia e le posizioni dipendono solo dal livello. Dal vivo i livelli non ci s
     Appello (anche come proposta del Consiglio), notizia sul Traffico, Cristallo risonatore, Lente di ricerca, Piuma del silenzio.
   - **Cristallo di fumo**: per 2 fasi nessuno ti può sfidare, ma si vede dove sei. **Sfida nella regione**: elenco di chi si
     può sfidare davvero, gli altri in grigio con il motivo; l'azione si paga solo se la sfida parte. Chi perde contro un
-    giocatore non si può sfidare fino alla fine della fase dopo (`pvpRestUntil`). **Locali**: eventi in arrivo e
-    `kOpenLocalsCoins` (2) monete. **Fuga dal selvatico**: d20 + Destrezza, da `kOpenFleeCd` (15) gratis, sotto 1 azione.
+    giocatore non si può sfidare fino alla fine della fase dopo (`pvpRestUntil`). **Cerca tracce e Parla con
+    i locali non ci sono** (30 dicembre 2026): il titolo Esploratore chiede solo tutte le regioni in gioco
+    (`TitleContext.locals`). **Fuga dal selvatico**: d20 + Destrezza, da `kOpenFleeCd` (15) gratis, sotto 1 azione.
   - **Abilità** (`kOpenAbilitySwap`, sostituite in lettura: sul personaggio resta l'originale): Fiuto → Sintesi, Ricognizione →
     Riflessi, Depistaggio → Incanto, Mente lucida → Attraversamuri; fuori dal documento anche Sciame → Sintesi, Vedetta →
     Riflessi, Svanire → Incanto, Ombra → Immunità. Impulso: prossimo spostamento −1 azione. Pioggia: anche +4 energie. Prima
@@ -704,7 +709,7 @@ si cambia e le posizioni dipendono solo dal livello. Dal vivo i livelli non ci s
 ## Torneo (29 dicembre 2026)
 
 Documento: `torneo-app.md`. A "Nuova partita" il Master sceglie **Avventura** o **Torneo** (`state.gameType`, manca = avventura).
-Il Torneo è una partita di sole lotte per 4-16 giocatori: `kTourRounds` (3) incontri in cui lottano tutti e una finale tra i
+Il Torneo è una partita di sole lotte per 4-16 giocatori (o uno solo, vedi sotto): `kTourRounds` (3) incontri in cui lottano tutti e una finale tra i
 primi due. Regole pure e valori da tarare in `lib/table/tournament.dart`, Firestore in `lib/services/tournament_service.dart`,
 schermata in `lib/widgets/tournament_view.dart`.
 
@@ -720,7 +725,45 @@ schermata in `lib/widgets/tournament_view.dart`.
 - **Chi va via**: `leaveTour`. Un finalista è sostituito dal terzo solo se la finale non è cominciata (i pronostici ripartono);
   altrimenti vince l'altro finalista.
 - Niente dell'Avventura cambia: monete, PE, medaglie, borsa, abilità, PS, energie e status restano com'erano.
+- **In solitario** (30 dicembre 2026): con un solo giocatore nel party si gioca contro `kTourSoloRivals` (7) rivali guidati
+  dalla app, creati come quelli dell'Avventura in solitario (`players.{nome}.cpu`), senza strumenti né abilità. La lotta
+  contro un rivale funziona come quella contro un capopalestra; quelle tra rivali si giocano in memoria con lo stesso motore
+  (`TournamentService.playCpuMatches`) appena si abbina l'incontro. Finale tra due rivali: prima il pronostico, poi "Fai
+  giocare la finale". Chi entra nel party a torneo iniziato guarda soltanto.
 - Test e simulazioni: `test/tournament_test.dart` (stampa la durata delle lotte e le vittorie per famiglia).
+
+## Schede della lotta in orizzontale (30 dicembre 2026)
+
+Disegno di Ale. Nella lotta in orizzontale la parte sinistra ha due schede (`BattleCard` in `lib/widgets/battle_card.dart`) con la
+distanza in mezzo (`BattleDistance`). A sinistra l'arco dei PS (lime, giallo da metà, rosso da un quarto), a destra quello delle
+energie, anche dell'avversario; si svuotano dall'alto. In basso lo status alterato, un blocchetto per ogni turno che dura (`BattleCard.statusTurns`): si
+colorano uno alla volta, con scritto "Turno 1", "Turno 2"… (toccandoli, il testo intero). Al centro il nome del Pokémon (in alto l'avversario, in basso tu), con sopra i buff attivi. La scheda di chi ha già scelto si illumina. Le misure sono quelle del
+disegno (691×313) scalate sull'altezza: sugli schermi bassi le schede si abbassano per starci tutte e due. In verticale e in cima
+alla Home restano le strisce (`CombatantStrip`).
+
+## Pausa, cambio giocatore, Master e assenti (30 dicembre 2026)
+
+Documento: `pausa-cambio-giocatore.md`. Solo al tavolo, in Avventura e nel Torneo. Regole pure in `lib/table/pause.dart`,
+Firestore in `lib/services/pause_service.dart`, schermate in `lib/widgets/pause_view.dart` (`PauseLayer` sta sopra tutta la app,
+anche sopra i popup).
+
+- **Pausa**: `state.paused` = {by, at}. Ogni azione di gioco comincia con `PauseService.check` (o `checkUser`): **una nuova azione
+  deve farlo anche lei** (l'elenco è controllato da `test/pause_test.dart`). In più `actBlock`, `concludeBlock` e `settle`
+  guardano la pausa. Alla ripresa `voteUntil` si sposta del tempo passato e il conto del selvatico riparte da dov'era. Un turno
+  con tutte e due le scelte già inviate si risolve anche in pausa.
+- **Presenza**: `players/{uid}.lastSeen` (ora del server) ogni 30 secondi, per tutti i giocatori del telefono. "Collegato" =
+  visto da meno di 90 secondi, confrontando con la propria `lastSeen`: gli orologi dei telefoni non contano. Costa letture:
+  con 9 telefoni circa 10.000 all'ora.
+- **Cambia giocatore**: `Session.switchTo`, schermata coperta `PassPhoneScreen`, giocatori del telefono in
+  `phone.players.{party}` (sul browser). A ogni cambio la Home riparte da capo e si puliscono popup, coda e avvisi
+  (`clearPlayerMemory`). "Tocca a Marco": `needsAttention`.
+- **Stesso giocatore su due telefoni**: la scelta del turno è una transazione (`choiceBlock`); uno strumento in lotta prenota
+  prima il turno (`_claimTurn`); risposte alle sfide e alle prove valgono una volta sola.
+- **Master**: `becomeMaster` (dopo 3 minuti) e `cedeMaster`; `Party.masterChanges` fa da serratura, il Master è uno solo.
+- **Assenti**: `players/{uid}.absent` e `state.absent` {uid: true | 'back'}. `phasePlayers` li esclude: niente attesa, voto,
+  approvazione. La lotta in corso si annulla (`cancelBattle`: PS ed energie come prima, scommesse rimborsate, gli strumenti
+  usati restano usati). Chi riprende rientra dalla fase dopo (`settle`), subito se non c'è più nessuno in gioco. Una partita
+  nuova comincia con tutti.
 
 ## I titoli segreti (al tavolo)
 
@@ -1188,10 +1231,10 @@ Con la partita avviata la tab Tavolo (`TableTab._tableView`) mostra solo, dall'a
    toccandolo, chi si aspetta e perché (`_statusInfo`). Al centro le **azioni** della fase (piene quelle che hai, rosse
    quelle perse). A destra **Riposati**.
 4. **Sei schede** (`_actionGrid`): Movimento, Borsa (strumenti), Lotta (sfida nella regione, capopalestra se non sei nel
-   suo settore, Campione, leggendari), Cerca (strumenti, tracce, azioni del settore), Locali, Abilità. Ognuna apre un pannello dal basso;
+   suo settore, Campione, leggendari), Cerca (solo strumenti), Indaga (tracce e locali, solo nel Completo), Abilità. Ognuna apre un pannello dal basso;
    se da Lotta o Abilità parte una lotta, il pannello si chiude da solo (`_goBattle`). Icone provvisorie.
    Sotto le schede (`_placeButtons`): **Emporio** se nel settore c'è l'emporio e **Palestra** se c'è il capopalestra
-   della zona; non stanno più nella Borsa e nella Lotta.
+   della zona, **Riposare** nei rifugi, **Scalare** negli impervi; non stanno più nella Borsa e nella Lotta.
    Tutti i bottoni della tab hanno un solo colore (`kTableButtonColors`); solo lo stato è verde o grigio.
 5. **Ho concluso la fase**, poi gli eventi della tua zona, il Titolo alla Gilda, la Corsa al titolo, il
    manuale e gli strumenti del Master.

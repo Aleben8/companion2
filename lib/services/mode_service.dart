@@ -12,13 +12,15 @@ import 'party_service.dart';
 class ModeService extends ChangeNotifier {
   StreamSubscription? _userSub, _partySub;
   String? _uid, _party;
+  Object? _owner; // la home che la segue: quella vecchia non spegne quella nuova
 
   String get mode => AppMode.current;
   String? get party => _party;
 
-  void bind(String uid) {
+  void bind(String uid, [Object? owner]) {
+    _owner = owner;
     if (_uid == uid) return;
-    unbind();
+    _stop();
     _uid = uid;
     _userSub = ItemService.watchUser(uid).listen((u) {
       final p = u?['actualParty'];
@@ -28,8 +30,10 @@ class ModeService extends ChangeNotifier {
       _partySub?.cancel();
       if (party == null) {
         _set(kDefaultMode);
+        notifyListeners();
         return;
       }
+      notifyListeners(); // la pausa e la presenza seguono il party
       _partySub = PartyService.watchParty(party).listen((d) {
         final m = d?['mode'];
         _set(m == kModeLive || m == kModeTable ? m as String : kDefaultMode);
@@ -37,7 +41,11 @@ class ModeService extends ChangeNotifier {
     });
   }
 
-  void unbind() {
+  void unbind([Object? owner]) {
+    if (owner == null || owner == _owner) _stop();
+  }
+
+  void _stop() {
     _userSub?.cancel();
     _partySub?.cancel();
     _userSub = _partySub = null;

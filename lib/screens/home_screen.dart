@@ -12,6 +12,7 @@ import '../services/battle_service.dart';
 import '../services/item_service.dart';
 import '../services/mode_service.dart';
 import '../services/party_service.dart';
+import '../services/pause_service.dart';
 import '../services/table_service.dart';
 import '../services/session.dart';
 import '../table/phases.dart';
@@ -37,6 +38,7 @@ import 'battle_tab.dart';
 import 'gyms_screen.dart';
 import 'inventory_screen.dart';
 import 'party_tab.dart';
+import '../widgets/pause_view.dart';
 import '../widgets/tournament_view.dart';
 import 'restat_screen.dart';
 import 'settings_screen.dart';
@@ -59,7 +61,9 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
-    _modes = context.read<ModeService>()..bind(context.read<Session>().userName!);
+    _modes = context.read<ModeService>()..bind(context.read<Session>().userName!, this);
+    PopupCenter.instance.useFor(context.read<Session>().userName!);
+    _reopenFight();
     // personaggi creati prima del secondo pilot: si ridistribuiscono le statistiche (c'è la Percezione)
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && RestatScreen.needed(context.read<Session>().pokemon)) {
@@ -68,9 +72,34 @@ class _HomeScreenState extends State<HomeScreen> {
     });
   }
 
+  /// App riaperta o giocatore cambiato a lotta in corso: si torna subito nella lotta (il Torneo lo fa TournamentWatcher).
+  Future<void> _reopenFight() async {
+    final uid = context.read<Session>().userName!;
+    try {
+      final party = await PartyService.actualParty(uid);
+      if (party == null || !kTableMode) return;
+      final id = ((await TableService.stateRef(party).get()).data()?['fighting'] as Map?)?[uid];
+      if (id is! String || (await BattleService.battleRef(id).get()).data()?['status'] != 'in_progress') return;
+      if (mounted && _openBattleId == null) _openBattle(id);
+    } catch (e) {
+      debugPrint('lotta in corso: $e');
+    }
+  }
+
+  Future<void> _pause() async {
+    final uid = context.read<Session>().userName!;
+    try {
+      final party = await PartyService.actualParty(uid);
+      if (party == null) throw Exception('Entra prima in un party');
+      await PauseService.pause(party, uid);
+    } catch (e) {
+      if (mounted) snack(context, '$e'.replaceFirst('Exception: ', ''), error: true);
+    }
+  }
+
   @override
   void dispose() {
-    _modes.unbind();
+    _modes.unbind(this);
     super.dispose();
   }
 
@@ -79,6 +108,8 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _pick(_Quick q) async {
     setState(() => _menu = false);
     switch (q) {
+      case _Quick.pause:
+        await _pause();
       case _Quick.explore:
         setState(() => _tab = HomeTab.map);
       case _Quick.party:
@@ -157,6 +188,14 @@ class _HomeScreenState extends State<HomeScreen> {
               ]),
             ),
             Padding(padding: const EdgeInsets.fromLTRB(14, 6, 14, 8), child: battleTab),
+            // qui non c'è il menu: la pausa si mette da questo bottone (icona provvisoria)
+            if (kTableMode)
+              Positioned(
+                left: 0,
+                bottom: 0,
+                child: IconButton(
+                    tooltip: 'Metti in pausa', onPressed: _pause, icon: Icon(Icons.pause_circle_outline, color: Pal.sub)),
+              ),
           ]),
         ),
       );
@@ -242,6 +281,7 @@ class _HomeScreenState extends State<HomeScreen> {
               padding: EdgeInsets.fromLTRB(16, 8, 16, 24 + MediaQuery.of(inner).padding.bottom),
               child: Column(children: [
                 const GameWatcher(),
+                AwayCards(me: s.userName!), // assente, Master non collegato
                 const TableWatcher(), // turni al tavolo; orologio dei giri e zona GPS dal vivo
                 const TurnBar(),
                 const AdventureOnly(child: StatusBanner()),
@@ -630,7 +670,7 @@ class _Tabs extends StatelessWidget {
       ]);
 }
 
-enum _Quick { explore, party, bag, pin, manual, gazette, draw }
+enum _Quick { pause, explore, party, bag, pin, manual, gazette, draw }
 
 /// Le pills di accesso rapido sopra il bottone Tavolo.
 class _QuickPills extends StatelessWidget {
@@ -666,6 +706,7 @@ class _QuickPills extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.end, mainAxisSize: MainAxisSize.min, children: [
+        if (kTableMode) _pill(_Quick.pause, 'Metti in pausa', Icon(Icons.pause_circle_outline, color: color)), // icona provvisoria
         _pill(_Quick.manual, 'Come si gioca', Icon(Icons.menu_book, color: color)), // icona provvisoria
         if (kTableMode) _pill(_Quick.draw, 'Estrazione', Icon(Icons.shuffle, color: color)), // icona provvisoria
         if (kTableMode)

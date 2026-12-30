@@ -34,7 +34,6 @@ const int kBaseMedals = 3; // Base: medaglie per vincere (da tarare: se una part
 
 // ---- posizioni visibili (da tarare) ----
 const int kOpenRestPhases = 1; // chi perde contro un giocatore non si sfida fino alla fine della fase dopo
-const int kOpenLocalsCoins = 2; // Parla con i locali riuscito: monete
 const int kOpenFleeCd = 15; // fuga dal selvatico: d20 + Destrezza, da qui in su è gratis
 const int kOpenRainEnergy = 4; // Pioggia: energie recuperate
 

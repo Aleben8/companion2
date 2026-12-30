@@ -12,12 +12,15 @@ import '../services/ability_service.dart';
 import '../services/item_service.dart';
 import '../services/session.dart';
 import '../services/location_service.dart';
+import '../services/mode_service.dart';
 import '../table/levels.dart';
+import '../table/sectors.dart';
 import '../table/zones.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/drop.dart';
 import 'inventory_screen.dart' show ItemImage;
+import 'table_sheets.dart' show SectorActions;
 
 /// Emporio. Al tavolo si apre dalla tab Tavolo (bottone "Emporio" in "La tua posizione"); dal vivo anche dalla Borsa.
 /// Il crafting è uscito dal gioco (pilot-2.md 4.2).
@@ -177,6 +180,10 @@ class _ShopBodyState extends State<_ShopBody> {
                   child: Text('Al tavolo comprare lascia una traccia debole nel settore (non si vede cosa compri).',
                       style: TextStyle(color: Pal.sub, fontSize: 12)),
                 ),
+              // Contrattare: solo dove l'emporio è aperto, finché lo sconto non c'è già
+              if (kTableMode && shop.closed == null && !ItemService.bargainActive(user))
+                if (context.watch<ModeService>().party case final String party)
+                  SectorActions(party: party, me: widget.uid, ids: const [SectorAction.bargain]),
               const SizedBox(height: 12),
               if (waiting)
                 const Center(child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator()))

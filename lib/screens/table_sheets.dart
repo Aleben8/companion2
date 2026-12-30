@@ -10,7 +10,6 @@ import '../services/session.dart';
 import '../services/table_service.dart';
 import '../table/council.dart';
 import '../table/hexmap.dart';
-import '../table/levels.dart';
 import '../table/phases.dart';
 import '../table/sectors.dart';
 import '../table/zones.dart';
@@ -46,7 +45,7 @@ String? tableBlock(Map<String, dynamic>? st, Map<String, dynamic>? user, String 
   return actBlock(state: st, user: user, uid: me, kind: kind);
 }
 
-/// I pannelli del Tavolo: Movimento, Borsa (strumenti), Cerca (strumenti, tracce, azioni del settore), Locali.
+/// I pannelli del Tavolo: Movimento, Borsa (strumenti), Cerca (solo strumenti), Indaga (solo Completo: tracce e locali).
 enum TableSheet { movement, tools, explore, locals }
 
 Future<void> showTableSheet(BuildContext context, TableSheet which, {required String party, required String me}) =>
@@ -55,7 +54,7 @@ Future<void> showTableSheet(BuildContext context, TableSheet which, {required St
       isScrollControlled: true,
       showDragHandle: true,
       builder: (_) => FractionallySizedBox(
-        heightFactor: 0.9,
+        heightFactor: which == TableSheet.explore ? 0.45 : 0.9, // Cerca ha un bottone solo
         child: switch (which) {
           TableSheet.movement => _MovementSheet(party: party, me: me),
           TableSheet.tools => _ToolsSheet(party: party, me: me),
@@ -525,7 +524,112 @@ class _ToolsSheet extends StatelessWidget {
 
 // -------------------------------------------------------------------- Esplorazione
 
-/// Cerca (strumenti, tracce, azioni del settore) oppure, con [locals], solo Parla con i locali.
+/// Bottone di un'azione con il motivo per cui non si può fare (se non si può) e cosa fa.
+Widget _actionButton(String label, IconData icon, List<Color> colors, String? block, VoidCallback onTap, String help,
+        {required bool busy, Widget? trace}) =>
+    Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        DropButton(
+          label: block == null ? label : '$label · ${block.toLowerCase()}',
+          icon: icon,
+          colors: colors,
+          height: 48,
+          busy: busy,
+          onTap: block == null ? onTap : null,
+        ),
+        Padding(
+          padding: const EdgeInsets.only(top: 4, left: 4),
+          child: Text(help, style: TextStyle(color: Pal.sub, fontSize: 12)),
+        ),
+        if (trace != null) trace,
+      ]),
+    );
+
+/// Il motivo per cui [me] non può fare un'azione [kind] adesso (null = può).
+String? _exploreBlock(Map<String, dynamic> st, Map<String, dynamic> user, String me, String kind) =>
+    user['wildEncounter'] != null || user['spotted'] != null
+        ? 'Prima risolvi quello che ti è successo'
+        : tableBlock(st, user, me, kind);
+
+const String _waitCheck = 'in attesa della risposta';
+
+/// Una prova alla volta: finché chi approva non risponde le altre aspettano.
+bool _checkPending(QuerySnapshot<Map<String, dynamic>>? q, String me) =>
+    (q?.docs ?? const []).any((d) => d.data()['uid'] == me);
+
+/// Le azioni di settore [ids], solo quelle che si possono fare nel settore in cui sei. Ognuna sta dove serve: Contrattare
+/// nell'emporio, Riposare e Scalare nel loro bottone sotto le schede, quelle sulle tracce in Indaga.
+class SectorActions extends StatefulWidget {
+  final String party, me;
+  final List<String> ids;
+  const SectorActions({super.key, required this.party, required this.me, required this.ids});
+  @override
+  State<SectorActions> createState() => _SectorActionsState();
+}
+
+class _SectorActionsState extends State<SectorActions> {
+  bool _busy = false;
+
+  Future<void> _do(String id) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      final msg = await TableService.sectorAction(widget.party, widget.me, id);
+      if (mounted) snack(context, msg);
+    } catch (e) {
+      if (mounted) snack(context, _err(e), error: true);
+    }
+    if (mounted) setState(() => _busy = false);
+  }
+
+  @override
+  Widget build(BuildContext context) => _TableLive(
+        party: widget.party,
+        me: widget.me,
+        builder: (context, st, events, user, mob) => StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+          stream: TableService.watchLocalsRequests(widget.party),
+          builder: (context, snap) {
+            final waiting = _checkPending(snap.data, widget.me);
+            final pos = user['pos'] as Map?;
+            final type = pos == null ? null : TableLayout.typeOf('${pos['zone']}', _i(pos['sector']));
+            return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              for (final id in widget.ids)
+                if (SectorAction.allowed(id, type))
+                  _actionButton(
+                    SectorAction.needsCheck(id)
+                        ? '${SectorAction.label(id)} · ${SectorAction.fixedCd(id) == null ? 'CD dalle tracce' : 'CD ${SectorAction.fixedCd(id)}'}'
+                        : SectorAction.label(id),
+                    SectorAction.icon(id),
+                    const [Color(0xFF3F9F72), Color(0xFF8CD0A8)],
+                    SectorAction.needsCheck(id) && waiting ? _waitCheck : _exploreBlock(st, user, widget.me, id),
+                    () => _do(id),
+                    '1 azione. ${SectorAction.help(id)}',
+                    busy: _busy,
+                    trace: const TraceImpact(null),
+                  ),
+            ]);
+          },
+        ),
+      );
+}
+
+/// Il pannello di un'azione del posto (Riposare al rifugio, Scalare negli impervi).
+Future<void> showSectorAction(BuildContext context, String id, {required String party, required String me}) =>
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (_) => FractionallySizedBox(
+        heightFactor: 0.4,
+        child: ListView(padding: const EdgeInsets.fromLTRB(16, 0, 16, 24), children: [
+          _title(SectorAction.label(id), 'Si può fare solo in un settore come questo.'),
+          SectorActions(party: party, me: me, ids: [id]),
+        ]),
+      ),
+    );
+
+/// Cerca (strumenti e basta) oppure, con [locals], Indaga: tracce e locali (solo nel Completo).
 class _ExploreSheet extends StatefulWidget {
   final String party, me;
   final bool locals;
@@ -565,109 +669,53 @@ class _ExploreSheetState extends State<_ExploreSheet> {
         );
       });
 
-  Future<void> _sectorAction(String id) => _run(() async {
-        final msg = await TableService.sectorAction(widget.party, widget.me, id);
-        if (mounted) snack(context, msg);
-      });
-
   Future<void> _locals() => _run(() async {
         final msg = await TableService.requestLocals(widget.party, widget.me);
         if (mounted) snack(context, msg);
       });
-
-  /// Bottone di un'azione con il motivo per cui non si può fare (se non si può).
-  Widget _action(String label, IconData icon, List<Color> colors, String? block, VoidCallback onTap, String help,
-          {Widget? trace}) =>
-      Padding(
-        padding: const EdgeInsets.only(top: 8),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          DropButton(
-            label: block == null ? label : '$label · ${block.toLowerCase()}',
-            icon: icon,
-            colors: colors,
-            height: 48,
-            busy: _busy,
-            onTap: block == null ? onTap : null,
-          ),
-          Padding(
-            padding: const EdgeInsets.only(top: 4, left: 4),
-            child: Text(help, style: TextStyle(color: Pal.sub, fontSize: 12)),
-          ),
-          if (trace != null) trace,
-        ]),
-      );
 
   @override
   Widget build(BuildContext context) => _TableLive(
         party: widget.party,
         me: widget.me,
         builder: (context, st, events, user, mob) {
-          final pending = user['wildEncounter'] != null || user['spotted'] != null;
-          String? block(String kind) =>
-              pending ? 'Prima risolvi quello che ti è successo' : tableBlock(st, user, widget.me, kind);
-          final searchBlock = block(ActKind.search);
-          final pos0 = user['pos'] as Map?;
-          final type0 = pos0 == null ? null : TableLayout.typeOf('${pos0['zone']}', _i(pos0['sector']));
+          String? block(String kind) => _exploreBlock(st, user, widget.me, kind);
           const hidden = 'niente con Piuma del silenzio o Svanire';
-          final locals = widget.locals;
-          return ListView(padding: const EdgeInsets.fromLTRB(16, 0, 16, 24), children: [
-            if (locals)
-              _title('Parla con i locali', 'Chiedi a chi vive nel settore in cui ti trovi.')
-            else ...[
-              _title('Cerca', 'Strumenti${kOpenPositions ? '' : ', tracce'} e le azioni del settore in cui ti trovi.'),
-              SearchButton(party: widget.party, uid: widget.me, disabledReason: searchBlock),
+          if (!widget.locals) {
+            final pos = user['pos'] as Map?;
+            return ListView(padding: const EdgeInsets.fromLTRB(16, 0, 16, 24), children: [
+              _title('Cerca', 'Fruga nel settore in cui ti trovi.'),
+              SearchButton(party: widget.party, uid: widget.me, disabledReason: block(ActKind.search)),
               Padding(
-                padding: EdgeInsets.only(left: 4),
-                child: Text('1 azione: frughi nel settore e a volte trovi uno strumento.',
+                padding: const EdgeInsets.only(left: 4),
+                child: Text('1 azione: a volte trovi uno strumento, più spesso nei settori impervi.',
                     style: TextStyle(color: Pal.sub, fontSize: 12)),
               ),
-              TraceImpact(traceStrength(type0), note: hidden),
-              if (!kOpenPositions) _action('Cerca tracce', Icons.pets, const [Color(0xFF6B7A8F), Color(0xFFADB9C9)], block(ActKind.tracks), _tracks,
-                  '1 azione: chi è passato da questo settore di recente, da dove è arrivato e dove è andato.',
-                  trace: const TraceImpact(null, note: 'guardare non si nota')),
-            ],
-            StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-              stream: TableService.watchLocalsRequests(widget.party),
-              builder: (context, snap) {
-                // una prova alla volta: finché l'approvatore non risponde le altre aspettano
-                final waiting = (snap.data?.docs ?? const []).any((d) => d.data()['uid'] == widget.me);
-                const waitText = 'in attesa della risposta';
-                final pos = user['pos'] as Map?;
-                final type = pos == null ? null : TableLayout.typeOf('${pos['zone']}', _i(pos['sector']));
-                final here = [for (final id in SectorAction.all) if (SectorAction.allowed(id, type)) id];
-                return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  if (locals)
-                  _action(
-                    'Parla con i locali',
-                    Icons.record_voice_over,
-                    Pal.gold,
-                    waiting ? waitText : block(ActKind.locals),
-                    _locals,
-                    '1 azione: tiri il dado al tavolo e un altro giocatore ti dice se hai superato la CD; se sì i locali ti raccontano '
-                    '${kOpenPositions ? 'gli eventi in arrivo e ti danno $kOpenLocalsCoins monete.' : 'chi è passato e gli eventi in arrivo.'}',
-                    trace: const TraceImpact(kTraceBaseStrength, note: hidden),
-                  ),
-                  if (!locals && here.isNotEmpty) ...[
-                    const SizedBox(height: 18),
-                    Text('Azioni di questo settore${type == null ? '' : ' (${type.label.toLowerCase()})'}',
-                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
-                    for (final id in here)
-                      _action(
-                        SectorAction.needsCheck(id)
-                            ? '${SectorAction.label(id)} · ${SectorAction.fixedCd(id) == null ? 'CD dalle tracce' : 'CD ${SectorAction.fixedCd(id)}'}'
-                            : SectorAction.label(id),
-                        SectorAction.icon(id),
-                        const [Color(0xFF3F9F72), Color(0xFF8CD0A8)],
-                        SectorAction.needsCheck(id) && waiting ? waitText : block(id),
-                        () => _sectorAction(id),
-                        '1 azione. ${SectorAction.help(id)}',
-                        trace: const TraceImpact(null),
-                      ),
-                  ],
-                ]);
-              },
-            ),
-          ]);
+              TraceImpact(traceStrength(pos == null ? null : TableLayout.typeOf('${pos['zone']}', _i(pos['sector']))),
+                  note: hidden),
+            ]);
+          }
+          return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+            stream: TableService.watchLocalsRequests(widget.party),
+            builder: (context, snap) => ListView(padding: const EdgeInsets.fromLTRB(16, 0, 16, 24), children: [
+              _title('Indaga', 'Scopri chi è passato e cosa succede nel settore in cui ti trovi.'),
+              _actionButton('Cerca tracce', Icons.pets, const [Color(0xFF6B7A8F), Color(0xFFADB9C9)], block(ActKind.tracks),
+                  _tracks, '1 azione: chi è passato da questo settore di recente, da dove è arrivato e dove è andato.',
+                  busy: _busy, trace: const TraceImpact(null, note: 'guardare non si nota')),
+              _actionButton(
+                'Parla con i locali',
+                Icons.record_voice_over,
+                Pal.gold,
+                _checkPending(snap.data, widget.me) ? _waitCheck : block(ActKind.locals),
+                _locals,
+                '1 azione: tiri il dado al tavolo e un altro giocatore ti dice se hai superato la CD; se sì i locali ti raccontano '
+                'chi è passato e gli eventi in arrivo.',
+                busy: _busy,
+                trace: const TraceImpact(kTraceBaseStrength, note: hidden),
+              ),
+              SectorActions(party: widget.party, me: widget.me, ids: const [SectorAction.follow, SectorAction.erase]),
+            ]),
+          );
         },
       );
 }

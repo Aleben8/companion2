@@ -16,6 +16,7 @@ import 'item_service.dart';
 import 'progress_service.dart';
 import 'live_service.dart';
 import 'party_service.dart';
+import 'pause_service.dart';
 import 'search_service.dart';
 import 'shared_stream.dart';
 import 'table_service.dart';
@@ -125,7 +126,7 @@ class AbilityService {
     if (pos == null) return const [];
     final out = <String>[];
     for (final p in (await PartyService.players(party).get()).docs) {
-      if (p.id == uid) continue;
+      if (p.id == uid || p.data()['absent'] == true) continue;
       final o = (await ItemService.userRef(p.id).get()).data()?['pos'] as Map?;
       if (o == null || o['zone'] != pos['zone']) continue;
       if (sameSector && _i(o['sector']) != _i(pos['sector'])) continue;
@@ -280,6 +281,7 @@ class AbilityService {
     int? sector,
     int? recipe,
   }) async {
+    await PauseService.check(party, uid);
     final def = abilityDef(key);
     if (def == null || !def.active) throw Exception('Abilità sconosciuta');
     final pref = await pokemonRef(uid);
@@ -811,6 +813,7 @@ class AbilityService {
 
   /// Sfida e Imboscata: niente rifugi, Cristallo di fumo, Ibernazione o giocatori non disponibili.
   static Future<void> assertCanChallenge(String party, String uid, String target) async {
+    await PauseService.assertHere(party, target);
     await ItemService.assertCanFight(uid, opponentUid: target);
     await TableService.assertNotInRefuge(uid);
     await TableService.assertNotInRefuge(target, me: false);
@@ -825,6 +828,7 @@ class AbilityService {
 
   /// Lotta obbligata tra [uid] e [target] (Sfida, Imboscata): parte subito e il bersaglio non può rifiutare.
   static Future<String> challenge({required String party, required String uid, required String target, int firstTurnDice = 0}) async {
+    await PauseService.check(party, uid);
     await assertCanChallenge(party, uid, target);
     final id = await BattleService.createForcedBattle(party: party, uid: uid, target: target, firstTurnDice: firstTurnDice);
     await ItemService.userRef(target).set({'forcedBattle': {'id': id, 'by': uid}}, SetOptions(merge: true));
@@ -835,6 +839,7 @@ class AbilityService {
   /// Imboscata scattata: [uid] sfida chi è entrato nel suo settore (reazione: non costa azioni),
   /// con +[kAmbushDice] al dado nel primo turno.
   static Future<String> ambushChallenge(String party, String uid) async {
+    await PauseService.check(party, uid);
     final u = (await ItemService.userRef(uid).get()).data();
     final a = u?['ambush'];
     if (a is! Map) throw Exception('Nessuno è caduto nella tua imboscata');

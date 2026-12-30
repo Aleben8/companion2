@@ -12,6 +12,7 @@ import '../services/item_service.dart';
 import '../services/session.dart';
 import '../services/table_service.dart';
 import '../services/tournament_service.dart';
+import '../table/pause.dart';
 import '../table/tournament.dart';
 import '../theme.dart';
 import 'common.dart';
@@ -59,7 +60,7 @@ String matchResult(Map m, String me) {
     return 'Vince ${w == kTourNpc ? 'il capopalestra' : w} $pct';
   }
   if (m['battleId'] != null) return 'In corso';
-  final ready = fightersOf(m).where((u) => (m['ready'] as Map?)?[u] == true).length;
+  final ready = humansOf(m).where((u) => (m['ready'] as Map?)?[u] == true).length;
   return ready == 0 ? 'Da cominciare' : 'In attesa';
 }
 
@@ -114,14 +115,12 @@ class _TournamentViewState extends State<TournamentView> {
   void initState() {
     super.initState();
     // il Master rimette sul tabellone le lotte finite con l'app chiusa a metà: altrimenti l'incontro non si chiude
-    if (widget.master) {
-      _heal = Timer.periodic(const Duration(seconds: 20), (_) {
+    _heal = Timer.periodic(const Duration(seconds: 20), (_) {
         final t = _last;
-        if (t != null && t['status'] != 'done') {
+        if (widget.master && t != null && t['status'] != 'done') {
           TournamentService.heal(widget.party, t).catchError((Object e) => debugPrint('torneo: $e'));
         }
       });
-    }
   }
 
   @override
@@ -197,6 +196,8 @@ class _TournamentViewState extends State<TournamentView> {
           ? 'Hai lasciato il torneo. Il Master può farti rientrare dal prossimo incontro.'
           : t['status'] == 'final'
               ? 'Non sei in finale: guarda il tabellone.'
+              : !joined && isSoloTour(t)
+                  ? 'È un torneo in solitario: puoi guardare il tabellone.'
               : joined || _i(t['round']) < kTourRounds
                   ? 'Entri dal prossimo incontro.'
                   : 'Gli incontri sono finiti: guarda il tabellone.'));
@@ -204,10 +205,13 @@ class _TournamentViewState extends State<TournamentView> {
     } else {
       final opp = m['a'] == me ? tourSide(m, 'b', me) : tourSide(m, 'a', me);
       children.add(Text('Contro $opp', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)));
+      if (tourCpu(t, opponentIn(m, me)) case final c?) children.add(sub('${c['pokemon']}, tipo ${c['typePrim']}'));
       if (matchDone(m)) {
         children.add(Text(matchResult(m, me)));
         children.add(sub(missing.isEmpty
-            ? 'Tutte le lotte sono finite: il Master fa partire ${_i(t['round']) >= kTourRounds ? 'la finale' : 'il prossimo incontro'}.'
+            ? isSoloTour(t)
+                ? 'Quando vuoi premi "${_i(t['round']) >= kTourRounds ? 'Vai alla finale' : 'Prossimo incontro'}" qui sotto.'
+                : 'Tutte le lotte sono finite: il Master fa partire ${_i(t['round']) >= kTourRounds ? 'la finale' : 'il prossimo incontro'}.'
             : missing));
       } else if (m['battleId'] != null) {
         children.add(const SizedBox(height: 10));
@@ -410,6 +414,16 @@ class _TournamentViewState extends State<TournamentView> {
               ),
             const SizedBox(height: 10),
           ],
+          if (t['status'] == 'final' && currentMatches(t).any((m) => cpuOnly(m) && !matchDone(m))) ...[
+            DropButton(
+              label: 'Fai giocare la finale',
+              icon: Icons.sports_mma,
+              busy: _busy,
+              onTap: () => _run(() => TournamentService.playCpuFinal(widget.party)),
+            ),
+            const SizedBox(height: 10),
+          ],
+          if (!isSoloTour(t)) ...[
           DropButton(
               label: 'Togli un giocatore',
               icon: Icons.person_remove_outlined,
@@ -417,6 +431,7 @@ class _TournamentViewState extends State<TournamentView> {
               height: 44,
               onTap: _busy ? null : () => _players(t)),
           const SizedBox(height: 10),
+          ],
           DropButton(
             label: 'Fine partita',
             icon: Icons.emoji_events,
@@ -500,7 +515,9 @@ class TournamentWatcher extends StatefulWidget {
 
 class _TournamentWatcherState extends State<TournamentWatcher> {
   StreamSubscription? _user, _state, _tour;
+  final Set<String> _opened = {}; // lotte già aperte da sole
   String? _party;
+  bool _wasPaused = false; // finita la pausa parte la lotta di chi era già pronto
 
   @override
   void initState() {
@@ -528,6 +545,10 @@ class _TournamentWatcherState extends State<TournamentWatcher> {
   void _onState(Map<String, dynamic>? st) {
     final party = _party;
     if (party == null || !isTournament(st)) return _stopTour();
+    if (_wasPaused && !isPaused(st)) {
+      TournamentService.startReady(party, widget.me).then<void>((_) {}, onError: (Object e) => debugPrint('torneo: $e'));
+    }
+    _wasPaused = isPaused(st);
     TableClock.state = st; // il manuale e gli altri controlli sanno che è un Torneo anche fuori dalla scheda Tavolo
     _set(true);
     _tour ??= TournamentService.watch(party).listen((t) => _onTour(party, t));
@@ -552,7 +573,7 @@ class _TournamentWatcherState extends State<TournamentWatcher> {
     if (matchDone(m)) return;
     final id = m['battleId'];
     if (id is String) {
-      if (PopupCenter.instance.firstTime('torneo:$id')) {
+      if (_opened.add(id)) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted) widget.onBattle(id);
         });

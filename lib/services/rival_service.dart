@@ -16,6 +16,7 @@ import 'gazette_service.dart';
 import 'gym_service.dart';
 import 'item_service.dart';
 import 'party_service.dart';
+import 'pause_service.dart';
 import 'shared_stream.dart';
 import 'table_service.dart';
 
@@ -167,6 +168,7 @@ class RivalService {
   /// da Lontano. Restituisce l'id della lotta (o null) e il messaggio.
   static Future<({String? battleId, String msg})> challenge(String party, String uid, String name,
       {bool region = false}) async {
+    await PauseService.check(party, uid);
     final st = (await TableService.stateRef(party).get()).data();
     final me = (await ItemService.userRef(uid).get()).data();
     if (me?['wildEncounter'] is Map || me?['spotted'] is Map) throw Exception('Prima risolvi quello che ti è successo');

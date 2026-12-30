@@ -7,6 +7,7 @@
 ///    capopalestra), lot (spareggio, tirato una volta sola)}};
 ///  - `matches` [{round, final, a, b (null = capopalestra), npc (tipo del capopalestra), ready {uid: true},
 ///    pre {uid: true} (abilità "prima della lotta"), battleId, winner (uid | [kTourNpc]), hpPct, void}];
+///  - in solitario `players.{nome}.cpu` = il rivale (come un capopalestra) e `matches[].cpu` = chi dei due è un rivale;
 ///  - `predictions` {uid: finalista}, `podium` [uid, ...].
 library;
 
@@ -19,6 +20,7 @@ import '../items.dart';
 // ---- valori da tarare ----
 const int kTourMinPlayers = 4;
 const int kTourMaxPlayers = 16;
+const int kTourSoloRivals = 7; // in solitario: rivali guidati dalla app (in tutto 8, così nessuno resta fuori)
 const int kTourRounds = 3; // incontri prima della finale
 const int kTourTurnLimit = 20; // dopo questo turno vince chi ha la % di PS più alta
 const int kTourWalkoverPct = 50; // % di PS di chi vince perché l'avversario va via
@@ -150,7 +152,40 @@ String? opponentIn(Map m, String uid) => m['a'] == uid ? m['b'] as String? : m['
 
 /// Le persone della lotta che devono dire "Sono pronto".
 List<String> fightersOf(Map m) => [for (final k in ['a', 'b']) if (m[k] is String) m[k] as String];
-bool allReady(Map m) => fightersOf(m).every((u) => (m['ready'] as Map?)?[u] == true);
+bool allReady(Map m) => humansOf(m).every((u) => (m['ready'] as Map?)?[u] == true);
+
+// ---- in solitario: i rivali guidati dalla app
+
+/// Il rivale [uid] (Pokémon, statistiche e mosse, come un capopalestra), null se è una persona.
+Map<String, dynamic>? tourCpu(Map<String, dynamic> t, String? uid) {
+  final c = uid == null ? null : tourPlayer(t, uid)['cpu'];
+  return c is Map ? Map<String, dynamic>.from(c) : null;
+}
+
+/// È un torneo in solitario?
+bool isSoloTour(Map<String, dynamic> t) => _map(t['players']).keys.any((u) => tourCpu(t, u) != null);
+
+/// Le persone della lotta (senza i rivali).
+List<String> humansOf(Map m) => [for (final u in fightersOf(m)) if ((m['cpu'] as List?)?.contains(u) != true) u];
+
+/// Una lotta tra due rivali: la gioca la app da sola.
+bool cpuOnly(Map m) => m['b'] is String && humansOf(m).isEmpty;
+
+/// Una lotta nuova. Contro un rivale la persona sta sempre in `a`.
+Map<String, dynamic> _newMatch(Map<String, dynamic> t, int round, String a, String? b, {String? npc, bool last = false}) {
+  if (b != null && tourCpu(t, a) != null && tourCpu(t, b) == null) (a, b) = (b, a);
+  final cpu = [for (final u in [a, if (b != null) b]) if (tourCpu(t, u) != null) u];
+  return {
+    'round': round,
+    if (last) 'final': true,
+    'a': a,
+    'b': b,
+    if (npc != null) 'npc': npc,
+    if (cpu.isNotEmpty) 'cpu': cpu,
+    'ready': <String, bool>{},
+    'pre': <String, bool>{},
+  };
+}
 
 Set<String> _met(List<Map<String, dynamic>> matches) => {
       for (final m in matches)
@@ -209,15 +244,9 @@ List<Map<String, dynamic>> drawRound(Map<String, dynamic> t, int round, {require
   final active = tourActive(t)..shuffle(r);
   int wins(String u) => _n(tourPlayer(t, u)['wins']);
   final met = _met(tourMatches(t));
-  Map<String, dynamic> match(String a, String? b, [String? npc]) => {
-        'round': round,
-        'a': a,
-        'b': b,
-        if (npc != null) 'npc': npc,
-        'ready': <String, bool>{},
-        'pre': <String, bool>{},
-      };
-  List<Map<String, dynamic>> pairs(List<(String, String)> l) => [for (final p in l) match(p.$1, p.$2)];
+  List<Map<String, dynamic>> pairs(List<(String, String)> l) => [for (final p in l) _newMatch(t, round, p.$1, p.$2)];
+  // in solitario, se la persona è andata via: i rivali dispari, uno salta l'incontro
+  if (active.length.isOdd && isSoloTour(t)) active.removeAt(active.lastIndexWhere((u) => tourCpu(t, u) != null));
   if (active.length.isEven) return pairs(_bestPairs(active, wins, met, r).pairs);
   final fresh = [for (final u in active) if (tourPlayer(t, u)['npc'] != true) u];
   final pool = (fresh.isEmpty ? [...active] : fresh)..sort((a, b) => wins(a).compareTo(wins(b)));
@@ -230,17 +259,21 @@ List<Map<String, dynamic>> drawRound(Map<String, dynamic> t, int round, {require
     if (p.rematches < fewest) (solo, rest, fewest) = (u, p.pairs, p.rematches);
     if (fewest == 0) break;
   }
-  return [...pairs(rest!), match(solo!, null, gymTypes[r.nextInt(gymTypes.length)])];
+  return [...pairs(rest!), _newMatch(t, round, solo!, null, npc: gymTypes[r.nextInt(gymTypes.length)])];
 }
 
-/// Avvia il torneo: il primo incontro è a caso.
-Map<String, dynamic> newTournament(List<String> uids, {required int id, required List<String> gymTypes, Random? rnd}) {
+/// Avvia il torneo: il primo incontro è a caso. [cpus]: in solitario i rivali, nome → dati.
+Map<String, dynamic> newTournament(List<String> uids,
+    {required int id, required List<String> gymTypes, Random? rnd, Map<String, Map<String, dynamic>> cpus = const {}}) {
   final r = rnd ?? Random();
   final t = <String, dynamic>{
     'id': id,
     'status': 'round',
     'round': 1,
-    'players': {for (final u in uids) u: newTourPlayer(1, r)},
+    'players': {
+      for (final u in uids) u: newTourPlayer(1, r),
+      for (final c in cpus.entries) c.key: {...newTourPlayer(1, r), 'cpu': c.value},
+    },
     'matches': <Map<String, dynamic>>[],
     'predictions': <String, String>{},
   };
@@ -270,11 +303,12 @@ Map<String, dynamic>? nextTourRound(Map<String, dynamic> t0,
     t['round'] = round;
     t['matches'] = [
       ...tourMatches(t),
-      {'round': round, 'final': true, 'a': top[0], 'b': top[1], 'ready': <String, bool>{}, 'pre': <String, bool>{}},
+      _newMatch(t, round, top[0], top[1], last: true),
     ];
     return t;
   }
   for (final u in arrivals) {
+    if (isSoloTour(t)) break; // in solitario non entra nessuno
     if (!(t['players'] as Map).containsKey(u) && tourActive(t).length < kTourMaxPlayers) {
       (t['players'] as Map)[u] = newTourPlayer(round, r);
     }
@@ -348,6 +382,8 @@ Map<String, dynamic> leaveTour(Map<String, dynamic> t0, String uid) {
     final next = [for (final u in tourRanking(t)) if (u != other && (t['players'] as Map)[u]['left'] != true) u].firstOrNull;
     if (next != null) {
       m[m['a'] == uid ? 'a' : 'b'] = next;
+      final cpu = [for (final u in fightersOf(m)) if (tourCpu(t, u) != null) u];
+      if (cpu.isNotEmpty) m['cpu'] = cpu;
       m['ready'] = <String, bool>{};
       m['pre'] = <String, bool>{};
       t['predictions'] = <String, String>{};

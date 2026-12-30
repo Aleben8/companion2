@@ -34,6 +34,7 @@ class TitleService {
       gymsInPlay: zones.where((z) => kZoneGyms.containsKey(z)).length,
       players: players,
       solo: isSolo(st),
+      locals: !openPositions(st),
     );
   }
 

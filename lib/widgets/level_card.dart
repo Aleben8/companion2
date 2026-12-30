@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../constants.dart';
 import '../abilities.dart';
 import '../mode.dart';
+import '../table/levels.dart' show kOpenPositions;
 import '../progress.dart';
 import '../services/ability_service.dart';
 import '../services/progress_service.dart';
@@ -188,7 +189,7 @@ class ExperienceCard extends StatelessWidget {
         ),
         Text(
             kTableMode
-                ? 'PE: lotte vinte o perse, locali, tracce e cambi di zona. Si azzerano a ogni nuova partita.'
+                ? 'PE: lotte vinte o perse${kOpenPositions ? '' : ', locali, tracce'} e cambi di zona. Si azzerano a ogni nuova partita.'
                 : 'PE: lotte vinte o perse e zone nuove. Si azzerano a ogni nuova partita.',
             style: TextStyle(color: Pal.sub, fontSize: 11)),
       ]),
@@ -234,8 +235,8 @@ Future<void> showXpTable(BuildContext context) {
           row('Fuga', '0'),
           title('Esplorazione (anche se non trovi nulla)'),
           if (kTableMode) ...[
-            row('Parla con i locali', q(kXpExploreQ), 'una volta per zona al giorno, anche se la prova fallisce'),
-            row('Cerca tracce', q(kXpExploreQ), 'una volta per settore al giorno'),
+            if (!kOpenPositions) row('Parla con i locali', q(kXpExploreQ), 'una volta per zona al giorno, anche se la prova fallisce'),
+            if (!kOpenPositions) row('Cerca tracce', q(kXpExploreQ), 'una volta per settore al giorno'),
             row('Cambio di zona', q(kXpExploreQ), 'al massimo 2 cambi di zona al giorno'),
           ] else
             row('Entrare in un’altra zona', q(kXpExploreQ), 'una volta per zona al giorno'),

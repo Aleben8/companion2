@@ -29,6 +29,7 @@ class PopupQueue {
   bool _busy = false;
   Timer? _timer;
   int _seq = 0;
+  int _gen = 0; // cambia a ogni [reset]: un popup aperto prima non sblocca la coda nuova
 
   /// Mette in fila [show] (che deve finire quando il popup si chiude). [valid]: se al suo turno risponde false il
   /// popup si salta (es. il selvatico se n'è già andato); [ready]: se risponde false resta in fila e si riprova (es.
@@ -67,19 +68,23 @@ class PopupQueue {
     final item = ready.first;
     _pending.remove(item);
     _busy = true;
+    final gen = _gen;
     try {
       await item.show();
     } catch (_) {
       // un popup che non si apre non deve bloccare gli altri
     }
     if (!item.done.isCompleted) item.done.complete();
+    if (gen != _gen) return;
     await Future<void>.delayed(gap);
+    if (gen != _gen) return;
     _busy = false;
     if (_pending.isNotEmpty) _schedule(Duration.zero);
   }
 
-  /// Solo per i test: svuota la coda.
+  /// Svuota la coda (cambio di giocatore sullo stesso telefono, test).
   void reset() {
+    _gen++;
     _timer?.cancel();
     for (final i in _pending) {
       if (!i.done.isCompleted) i.done.complete();

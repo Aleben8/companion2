@@ -13,6 +13,7 @@ import '../table/council.dart';
 import '../table/events.dart';
 import '../table/hexmap.dart';
 import '../table/levels.dart';
+import '../table/pause.dart';
 import '../table/phases.dart';
 import '../table/rivals.dart';
 import '../table/sectors.dart';
@@ -33,6 +34,7 @@ import 'item_service.dart';
 import 'live_service.dart';
 import 'noise_service.dart';
 import 'party_service.dart';
+import 'pause_service.dart';
 import 'progress_service.dart';
 import 'rival_service.dart';
 import 'shared_stream.dart';
@@ -329,7 +331,15 @@ class TableService {
     }
     // voti delle prove (prove-voto-timer.md 1.3): 6 👍 e 3 👎 a testa
     for (final d in players.docs) {
-      batch.set(d.reference, {'votesUp': kVotesStartUp, 'votesDown': kVotesStartDown, 'votesRefill': 0}, SetOptions(merge: true));
+      batch.set(
+          d.reference,
+          {
+            'votesUp': kVotesStartUp,
+            'votesDown': kVotesStartDown,
+            'votesRefill': 0,
+            'absent': FieldValue.delete(), // una partita nuova comincia con tutti
+          },
+          SetOptions(merge: true));
     }
     if (!manualEvents) {
       // con i titoli il leggendario compare almeno 2 volte (Cacciatore di leggende)
@@ -761,6 +771,7 @@ class TableService {
   /// Con [activateNow] l'evento parte subito, altrimenti viene solo annunciato.
   static Future<void> createManualEvent(String party, String defId,
       {String? zone, required bool activateNow}) async {
+    await PauseService.check(party);
     final st = (await stateRef(party).get()).data();
     if (st == null || st['started'] != true) throw Exception('La partita non è iniziata');
     final def = eventDef(defId);
@@ -787,6 +798,7 @@ class TableService {
 
   /// Manuale: fa partire un evento annunciato (applica subito i suoi effetti).
   static Future<void> activateEvent(String party, String eventId) async {
+    await PauseService.check(party);
     final st = (await stateRef(party).get()).data();
     final round = _i(st?['round'], 1);
     final ref = eventsCol(party).doc(eventId);
@@ -893,6 +905,7 @@ class TableService {
   /// ha il Cristallo di fumo attivo non si trova). Non nei rifugi. [target] può accettare (la lotta parte da Lontano)
   /// o evitarla perdendo [kDuelDeclineCost] azione. Restituisce il messaggio per chi sfida.
   static Future<String> challengeInRegion(String party, String uid, String target) async {
+    await PauseService.check(party, uid);
     if (target == uid) throw Exception('Non puoi sfidare te stesso');
     final st = (await stateRef(party).get()).data();
     final me = (await ItemService.userRef(uid).get()).data();
@@ -976,10 +989,15 @@ class TableService {
   /// Risposta alla sfida nella regione. [accept]: la lotta parte subito, da Lontano (restituisce l'id della lotta);
   /// altrimenti chi è sfidato perde [kDuelDeclineCost] azione.
   static Future<String?> answerDuel(String party, String uid, {required bool accept}) async {
+    await PauseService.check(party, uid);
     final ref = ItemService.userRef(uid);
-    final r = (await ref.get()).data()?['duelRequest'];
-    if (r is! Map) throw Exception('La sfida non c’è più');
-    await ref.set({'duelRequest': FieldValue.delete()}, SetOptions(merge: true));
+    // in transazione: con due telefoni la risposta vale una volta sola
+    final r = await _db.runTransaction<Map?>((tx) async {
+      final d = (await tx.get(ref)).data()?['duelRequest'];
+      if (d is Map) tx.update(ref, {'duelRequest': FieldValue.delete()});
+      return d is Map ? d : null;
+    });
+    if (r == null) throw Exception('La sfida non c’è più');
     if (r['npc'] == true) return RivalService.answer(party, uid, r, accept: accept); // un rivale NPC (solitario)
     final from = '${r['from']}';
     if (!accept) {
@@ -1040,6 +1058,11 @@ class TableService {
       await _refugeRest(party, p.id);
       await AbilityService.photosynthesis(p.id);
     }
+    // assenti: le azioni di questa fase diventano "Riposati"
+    final ast = (await stateRef(party).get()).data();
+    for (final u in restingAway(ast)) {
+      await _restFor(u, actionsLeft(ast, u), round);
+    }
     await RivalService.onNewPhase(party, round); // solitario: i rivali si spostano, crescono e ti sfidano
     // Consiglio della Gilda: Guaritori in viaggio (a ogni nuova fase) e Appello generale (nel pomeriggio). All'alba
     // l'effetto di ieri non vale più (councilEffect guarda il giorno).
@@ -1060,6 +1083,7 @@ class TableService {
   static Future<void> loseActions(String party, String uid, int n) async {
     if (n <= 0) return;
     await _phaseTx(party, (s) {
+      if (isAway(s, uid)) return null; // assente: Trappole ed effetti non lo toccano
       final l = loseIn(s, uid, n);
       return {'lost': l.lost, 'lostNext': l.lostNext};
     });
@@ -1083,6 +1107,74 @@ class TableService {
     for (var r = from + 1; r <= to; r++) {
       await _newPhase(party, r);
     }
+  }
+
+  /// Guarda se la fase può passare (dopo una pausa).
+  static Future<void> settlePhase(String party) => _phaseTx(party, (_) => const {});
+
+  /// [uid] è assente: le azioni che gli restano in questa fase diventano "Riposati".
+  static Future<void> putAbsent(String party, String uid) async {
+    var rest = 0, round = 1;
+    await _phaseTx(party, (s) {
+      final was = isAway(s, uid);
+      rest = was || hasConcluded(s, uid) ? 0 : actionsLeft(s, uid);
+      round = _i(s['round'], 1);
+      return {
+        'absent': {...((s['absent'] as Map?) ?? const {}), uid: true},
+      };
+    });
+    await _restFor(uid, rest, round);
+  }
+
+  /// [uid] riprende: rientra dalla fase dopo.
+  static Future<void> takeBack(String party, String uid) =>
+      _phaseTx(party, (s) => isAway(s, uid) ? {'absent': absentAfterReturn(s, uid)} : null);
+
+  /// [uid] è assente: la sua prova in sospeso si annulla, i suoi voti non si aspettano, un altro approva al suo posto.
+  static Future<void> dropFromChecks(String party, String uid) async {
+    for (final d in (await localsRequests(party).get()).docs) {
+      final r0 = d.data();
+      if (r0['uid'] == uid) {
+        await d.reference.delete();
+        continue;
+      }
+      final approver = r0['approver'] == uid ? await _pickApprover(party, '${r0['uid']}') : null;
+      await _db.runTransaction<void>((tx) async {
+        final r = (await tx.get(d.reference)).data();
+        if (r == null) return;
+        final voters = [for (final v in (r['voters'] as List? ?? const [])) if (v != uid) '$v'];
+        final votes = r['votes'] as Map? ?? const {};
+        tx.update(d.reference, {
+          if (r['approver'] == uid) 'approver': approver,
+          if (r['voters'] is List) 'voters': voters,
+          if (r['voters'] is List && r['voteClosed'] != true && voters.every(votes.containsKey)) ..._closeFields(r, votes),
+        });
+      });
+      if (r0['kind'] == 'capture' && r0['approver'] == uid && r0['battleId'] is String) {
+        await BattleService.battleRef('${r0['battleId']}').update({'catchPending.approver': approver}).catchError((_) {});
+      }
+      // nessun altro può approvare: il dado lo tira la app
+      if (r0['approver'] == uid && approver == null) {
+        final r = (await d.reference.get()).data();
+        if (r == null) continue;
+        final cd = _i(r['cd'], 10), roll = 1 + _rnd.nextInt(20);
+        await _finishCheck(party, d.id, {...r, 'roll': roll}, success: roll >= cd, great: roll >= cd + 5);
+      }
+    }
+  }
+
+  /// Il recupero di [n] azioni passate a riposare (non da sconfitto).
+  static Future<({int hp, int energy})> _restFor(String uid, int n, int round, {Map<String, dynamic>? user}) async {
+    if (n <= 0) return (hp: 0, energy: 0);
+    final me = user ?? (await ItemService.userRef(uid).get()).data();
+    final pk = defeatedUntil(me, round) ? null : await activePokemon(uid, me);
+    if (pk == null) return (hp: 0, energy: 0);
+    final pref = ItemService.userRef(uid).collection('Pokemon').doc(pk);
+    final p = (await pref.get()).data() ?? {};
+    final hp = BattleService.currentHp(p), en = BattleService.startEnergy(p);
+    final nh = min(maxHpOf(p), hp + kWaitHp * n), ne = min(kBaseEnergy, en + kWaitEnergy * n);
+    await pref.set({'currentHp': nh, 'currentEnergy': ne}, SetOptions(merge: true));
+    return (hp: nh - hp, energy: ne - en);
   }
 
   /// Cristallo di fumo contro la Trappola (fasi del giorno): ti restituisce le azioni perse.
@@ -1109,15 +1201,9 @@ class TableService {
       };
     });
     if (rest <= 0) return 'Hai concluso la tua fase';
-    final ko = defeatedUntil(me, _i(s0?['round'], 1));
-    final pk = ko ? null : await activePokemon(uid, me);
-    if (pk == null) return 'Hai concluso la tua fase';
-    final pref = ItemService.userRef(uid).collection('Pokemon').doc(pk);
-    final p = (await pref.get()).data() ?? {};
-    final hp = BattleService.currentHp(p), en = BattleService.startEnergy(p);
-    final nh = min(maxHpOf(p), hp + kWaitHp * rest), ne = min(kBaseEnergy, en + kWaitEnergy * rest);
-    await pref.set({'currentHp': nh, 'currentEnergy': ne}, SetOptions(merge: true));
-    return 'Hai concluso la tua fase: sei rimasto fermo ($rest ${rest == 1 ? 'azione' : 'azioni'}), +${nh - hp} PS, +${ne - en} energie';
+    final got = await _restFor(uid, rest, _i(s0?['round'], 1), user: me);
+    if (got.hp == 0 && got.energy == 0) return 'Hai concluso la tua fase';
+    return 'Hai concluso la tua fase: sei rimasto fermo ($rest ${rest == 1 ? 'azione' : 'azioni'}), +${got.hp} PS, +${got.energy} energie';
   }
 
   static Map<String, int> _intMap(dynamic m) => {for (final e in ((m as Map?) ?? const {}).entries) '${e.key}': _i(e.value)};
@@ -1185,6 +1271,7 @@ class TableService {
 
   /// "Stai fermo" (1 azione): non fai nulla, ma recuperi [kWaitHp] PS e [kWaitEnergy] energie.
   static Future<String> waitInPlace(String party, String uid) async {
+    await PauseService.check(party, uid);
     final me = (await ItemService.userRef(uid).get()).data();
     if (me?['wildEncounter'] is Map) throw Exception('Prima affronta o sfuggi al Pokémon selvatico');
     if (me?['spotted'] is Map) throw Exception('Ti hanno notato: prima decidi cosa fare');
@@ -1502,6 +1589,7 @@ class TableService {
     bool useTicket = false,
     bool visibleTrace = false,
   }) async {
+    await PauseService.check(party, uid);
     final spec = zoneSpec(zone);
     final st = await loadLayout(party);
     if (!TableLayout.inPlay(zone)) throw Exception('${spec.name} non è in gioco in questa partita');
@@ -1710,7 +1798,7 @@ class TableService {
   /// Gli altri giocatori nel settore [zone]/[sector].
   static Future<List<String>> _playersIn(String party, String uid, String zone, int sector) async => [
         for (final p in (await PartyService.players(party).get()).docs)
-          if (p.id != uid)
+          if (p.id != uid && p.data()['absent'] != true)
             if ((await ItemService.userRef(p.id).get()).data()?['pos'] case final Map pos
                 when pos['zone'] == zone && _i(pos['sector']) == sector)
               p.id,
@@ -1801,6 +1889,7 @@ class TableService {
   ///  - Cristallo di fumo ([rope]): scappa in un altro settore della zona ([toSector]); nessuno vede dove;
   ///  - affrontarlo ([face]): resta allo scoperto e chi l'ha notato ottiene la priorità.
   static Future<void> elude(String party, String uid, {bool rope = false, int? toSector}) async {
+    await PauseService.check(party, uid);
     final uref = ItemService.userRef(uid);
     final me = (await uref.get()).data();
     final sp = me?['spotted'];
@@ -1840,6 +1929,7 @@ class TableService {
 
   /// Chi è stato notato resta allo scoperto: chi l'ha notato ottiene adesso la priorità per reagire.
   static Future<void> face(String party, String uid) async {
+    await PauseService.check(party, uid);
     final uref = ItemService.userRef(uid);
     if ((await uref.get()).data()?['spotted'] is! Map) throw Exception('Nessuno ti ha notato');
     await uref.set({'spotted': FieldValue.delete()}, SetOptions(merge: true));
@@ -1898,6 +1988,7 @@ class TableService {
   /// Con la priorità: ingaggi in una sfida chi hai notato entrare (non può rifiutare; rifugi, Cristallo di fumo e
   /// Ibernazione valgono sempre). Costa [kPriorityChallengeCost] azione, che ignora le regole di turno.
   static Future<String> priorityChallenge(String party, String uid) async {
+    await PauseService.check(party, uid);
     final me = (await ItemService.userRef(uid).get()).data();
     if (!priorityValid(me, state: (await stateRef(party).get()).data())) throw Exception('Non hai più la priorità');
     final p = me!['priority'] as Map;
@@ -1941,14 +2032,11 @@ class TableService {
   static Future<void> sendLocals(String party, String uid,
       {required bool success, bool great = false, Map<String, int>? roll}) async {
     final check = await localsCheck(party, uid);
-    final open = kOpenPositions; // i locali non parlano di chi passa o lotta: notizie sugli eventi e qualche moneta
     final lines = [
-      if (!open) ...await _localsFight(party, uid, check.zone, success: success, great: great),
+      ...await _localsFight(party, uid, check.zone, success: success, great: great),
       if (success) ...await _localsLines(party, uid),
-      if (success && open) 'Ti danno $kOpenLocalsCoins monete per il disturbo',
     ];
     await ItemService.userRef(uid).set({
-      if (success && open) 'coins': FieldValue.increment(kOpenLocalsCoins),
       // al giocatore si parla di zone, non di settori numerati
       'localsInfo': {
         'place': zoneSpec(check.zone).name,
@@ -1994,6 +2082,8 @@ class TableService {
   /// andato e chi ci ha cercato. Una traccia si vede per (forza × [kTraceRoundsPerStrength]) giri/fasi.
   /// La Lente di ricerca vede di più (tutta la zona e le direzioni).
   static Future<List<String>> searchTracks(String party, String uid) async {
+    if (kOpenPositions) throw Exception('A questo livello di gioco non c’è');
+    await PauseService.check(party, uid);
     final me = (await ItemService.userRef(uid).get()).data();
     final pos = me?['pos'] as Map?;
     if (pos == null) throw Exception('Non sei ancora sulla mappa');
@@ -2051,6 +2141,8 @@ class TableService {
   /// "Parla con i locali" (1 azione): la richiesta arriva a un giocatore a rotazione ([_pickApprover]), che vede solo
   /// "Marco: serve 12 o più?", guarda il tiro al tavolo e risponde con [answerCheck]. Il racconto lo vede solo chi ha chiesto.
   static Future<String> requestLocals(String party, String uid) async {
+    if (kOpenPositions) throw Exception('A questo livello di gioco non c’è');
+    await PauseService.check(party, uid);
     final me = (await ItemService.userRef(uid).get()).data();
     if (me?['pos'] == null) throw Exception('Non sei ancora sulla mappa');
     if (me?['wildEncounter'] is Map) throw Exception('Prima affronta o sfuggi al Pokémon selvatico');
@@ -2101,6 +2193,7 @@ class TableService {
   /// [voter] vota la prova [requestId]: [v] = 1 (👍), −1 (👎) o 0 (passa). Il gettone si scala subito; finiti 👍 e 👎
   /// arriva la ricarica. Quando hanno votato tutti il voto si chiude.
   static Future<void> castVote(String party, String requestId, String voter, int v) async {
+    await PauseService.check(party, voter);
     final ref = localsRequests(party).doc(requestId);
     final pref = PartyService.players(party).doc(voter);
     await _db.runTransaction((tx) async {
@@ -2139,6 +2232,10 @@ class TableService {
     await _db.runTransaction((tx) async {
       final r = (await tx.get(ref)).data();
       if (r == null || r['voteClosed'] == true || r['voters'] is! List) return;
+      // in pausa il tempo è fermo, e dopo una pausa la scadenza si è spostata: chi arriva prima non chiude
+      if (isPaused((await tx.get(stateRef(party))).data())) return;
+      final until = voteUntilOf(r);
+      if (until != null && until.difference(DateTime.now()).inMilliseconds > 1500) return;
       tx.update(ref, _closeFields(r, r['votes'] as Map? ?? const {}));
     });
   }
@@ -2227,6 +2324,7 @@ class TableService {
   /// Sfida al capopalestra di zona. Se la palestra è chiusa per un evento bisogna aspettare che finisca (o avere una
   /// passiva che protegge dalla zona).
   static Future<String> challengeZoneGym({required String party, required String uid, required String pk}) async {
+    await PauseService.check(party, uid);
     await loadLayout(party);
     final st = (await stateRef(party).get()).data();
     final me = (await ItemService.userRef(uid).get()).data();
@@ -2366,6 +2464,7 @@ class TableService {
   /// Azione di settore (Esplorazione). Con prova: spende l'azione e manda la richiesta all'approvatore di turno
   /// (che risponde con [answerCheck]). Riposare: effetto subito. Restituisce un messaggio per il giocatore.
   static Future<String> sectorAction(String party, String uid, String id) async {
+    await PauseService.check(party, uid);
     final me = (await ItemService.userRef(uid).get()).data();
     final pos = me?['pos'] as Map?;
     if (pos == null) throw Exception('Non sei ancora sulla mappa');
@@ -2444,6 +2543,7 @@ class TableService {
       r['roll'] is num ? {'d20': _i(r['roll']), 'cd': _i(r['cd'], 10)} : null;
 
   static Future<void> answerCheck(String party, String requestId, {required bool success, bool great = false, String? by}) async {
+    await PauseService.check(party, by);
     final ref = localsRequests(party).doc(requestId);
     final r = (await ref.get()).data();
     if (r == null) return;
@@ -2464,6 +2564,7 @@ class TableService {
   /// Risposta al Quadrifoglio dopo una prova fallita: [use] = ritiri il d20 (si consuma) e chi approva giudica il nuovo
   /// tiro; altrimenti la prova resta fallita.
   static Future<void> answerCheckClover(String party, String requestId, String uid, {required bool use}) async {
+    await PauseService.check(party, uid);
     final ref = localsRequests(party).doc(requestId);
     final r = (await ref.get()).data();
     if (r == null || r['failed'] != true || r['uid'] != uid) return;
@@ -2479,6 +2580,15 @@ class TableService {
   static Future<void> _finishCheck(String party, String requestId, Map<String, dynamic> r,
       {required bool success, bool great = false}) async {
     final ref = localsRequests(party).doc(requestId);
+    // una risposta sola, anche se arriva da due telefoni (dopo 10 secondi si può riprovare, se il primo si è chiuso)
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final mine = await _db.runTransaction<bool>((tx) async {
+      final d = (await tx.get(ref)).data();
+      if (d == null || now - _i(d['finishing']) < 10000) return false;
+      tx.update(ref, {'finishing': now});
+      return true;
+    });
+    if (!mine) return;
     final uid = '${r['uid']}';
     final kind = r['kind'] as String?;
     if (kind == null || kind == 'locals') {
@@ -2699,6 +2809,7 @@ class TableService {
   /// Con le posizioni visibili si tira d20 + Destrezza: da [kOpenFleeCd] in su la fuga è gratis. Restituisce il tiro da
   /// mostrare (null = niente da dire).
   static Future<String?> fleeWild(String party, String uid) async {
+    await PauseService.check(party, uid);
     final msg = await _fleeWild(party, uid);
     await trainerSeenNotice(party, uid);
     return msg;
@@ -2748,6 +2859,7 @@ class TableService {
   /// Affronta il Pokémon selvatico: battaglia contro un NPC, come con i capipalestra.
   /// Con [ambush] (non hai scelto in tempo) il selvatico attacca per primo: nel primo turno subisci il suo colpo senza agire.
   static Future<String> fightWild({required String party, required String uid, required String pk, bool ambush = false}) async {
+    await PauseService.check(party, uid);
     final uref = ItemService.userRef(uid);
     final w = (await uref.get()).data()?['wildEncounter'];
     if (w is! Map) throw Exception('Non c’è nessun Pokémon selvatico');
@@ -2936,6 +3048,7 @@ class TableService {
 
   /// Mercato / raccolto: una volta sola, chi è nella zona prende uno strumento a caso.
   static Future<String> claimEventItem(String party, String eventId, String uid) async {
+    await PauseService.check(party, uid);
     final ref = eventsCol(party).doc(eventId);
     final uref = ItemService.userRef(uid);
     final limit = await ItemService.bagLimit(uid);
@@ -2976,6 +3089,7 @@ class TableService {
     required String pk,
     required Future<String> Function(Map<String, dynamic> gym, Map<String, dynamic> extra) createBattle,
   }) async {
+    await PauseService.check(party, uid);
     final e = (await eventsCol(party).doc(eventId).get()).data();
     if (e == null || e['status'] != 'active' || e['legendary'] != true) {
       throw Exception('Il leggendario non è più qui');

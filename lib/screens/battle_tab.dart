@@ -16,6 +16,7 @@ import '../services/item_service.dart';
 import '../services/session.dart';
 import '../table/tournament.dart';
 import '../theme.dart';
+import '../widgets/battle_card.dart';
 import '../widgets/common.dart';
 import '../widgets/drop.dart';
 import '../widgets/resonance.dart';
@@ -649,7 +650,7 @@ class _BattleTabState extends State<BattleTab> {
           final readyAbilities = myAbilities.where((k) => inBattleAbilityBlock(k, mine, pvp: pvp) == null).length;
           // inizio della lotta: se sei debole al tipo dell'avversario lo dice, una volta per lotta
           final weakTo = BattleService.weakAgainst(mine, opp);
-          if (turn == 0 && weakTo.isNotEmpty && snap.hasData && !locked && _weakSeen.add(_battleId!)) {
+          if (turn == 0 && weakTo.isNotEmpty && snap.hasData && !locked && _weakSeen.add('$_battleId:$me')) {
             final id = _battleId;
             WidgetsBinding.instance.addPostFrameCallback((_) async {
               if (!mounted) return;
@@ -925,29 +926,52 @@ class _BattleTabState extends State<BattleTab> {
       // in orizzontale, tutto in una schermata: a sinistra turno, distanza, i due combattenti (la scheda si illumina
       // quando ha scelto) e il racconto del turno (si apre toccandolo); a destra le azioni
       final special = over || mine['cloverAsk'] != null || d['catchPending'] is Map;
+      final sideW = min(380.0, MediaQuery.sizeOf(context).width * 0.4);
+      Widget card(Map<String, dynamic> p, bool glow) => BattleCard(
+          player: p,
+          glow: glow,
+          statusText: p['stato'] is Map ? Combatant._statoText(p['stato'] as Map) : null,
+          buffs: _buffs(p));
       return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         SizedBox(
-          width: min(380.0, MediaQuery.sizeOf(context).width * 0.4),
-          // di solito ci sta tutto; scorre solo sugli schermi più bassi (o se la lavagna va a capo)
-          child: SingleChildScrollView(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Row(children: [
-              if (widget.onHide != null)
-                IconButton(
-                  tooltip: 'Torna al Tavolo (la lotta resta aperta)',
-                  visualDensity: VisualDensity.compact,
-                  icon: const Icon(Icons.arrow_back),
-                  onPressed: widget.onHide,
+          width: sideW,
+          child: LayoutBuilder(builder: (context, box) {
+            // le schede hanno le proporzioni del disegno; se lo schermo è basso si abbassano per starci tutte e due
+            const headH = 40.0, pad = 10.0;
+            final boardH = board == null ? 0.0 : 44.0;
+            final free = (box.maxHeight - headH - boardH - BattleDistance.height - 3 * pad) / 2;
+            final cardW = sideW - 2 * pad;
+            final cardH = max(96.0, min(free, BattleCard.heightFor(cardW)));
+            // scorre solo sugli schermi più bassi (o se la lavagna va a capo)
+            return SingleChildScrollView(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                SizedBox(
+                  height: headH,
+                  child: Row(children: [
+                    if (widget.onHide != null)
+                      IconButton(
+                        tooltip: 'Torna al Tavolo (la lotta resta aperta)',
+                        visualDensity: VisualDensity.compact,
+                        icon: const Icon(Icons.arrow_back),
+                        onPressed: widget.onHide,
+                      ),
+                    Text(over ? 'Lotta finita' : 'Turno ${turn + 1}',
+                        style: TextStyle(color: Pal.ink, fontSize: 16, fontWeight: FontWeight.w800)),
+                  ]),
                 ),
-              Text(over ? 'Lotta finita' : 'Turno ${turn + 1}',
-                  style: TextStyle(color: Pal.ink, fontSize: 16, fontWeight: FontWeight.w800)),
-              if (!over) Expanded(child: _DistanceBar(distance: distance)) else const Spacer(),
-            ]),
-            if (board != null) board,
-            CombatantStrip(player: opp, colors: oppColors, tag: oppLabel, glow: !over && oppReady),
-            CombatantStrip(player: mine, colors: myColors, tag: 'Tu', showEnergy: true, glow: !over && (mineReady || _sending)),
-            ]),
-          ),
+                if (board != null) board,
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(pad, 4, pad, pad),
+                  child: SizedBox(height: cardH, child: card(opp, !over && oppReady)),
+                ),
+                over ? const SizedBox(height: BattleDistance.height) : BattleDistance(near: distance == kNear),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(pad, 6, pad, pad),
+                  child: SizedBox(height: cardH, child: card(mine, !over && (mineReady || _sending))),
+                ),
+              ]),
+            );
+          }),
         ),
         const SizedBox(width: 14),
         Expanded(child: special ? SingleChildScrollView(child: choices) : choices),
@@ -2385,6 +2409,9 @@ Future<void> showBattleResultPopup(BuildContext context, String battleId, String
             const SizedBox(height: 8),
             const Text('Il risultato è sul tabellone. Prima della prossima lotta PS ed energie tornano al massimo.',
                 style: TextStyle(fontSize: 12)),
+          ] else if (data['cancelled'] == true) ...[
+            const SizedBox(height: 8),
+            Text('${data['last_turn_log']} PS ed energie tornano come prima della lotta.', style: const TextStyle(fontSize: 12)),
           ] else if (r.title == 'Sconfitta') ...[
             const SizedBox(height: 8),
             Text(
@@ -2410,6 +2437,7 @@ Future<void> showBattleResultPopup(BuildContext context, String battleId, String
       colors: const [Color(0xFFB5694F), Color(0xFFD9A07A)],
     );
   }
+  if (data['cancelled'] == true) return (title: 'Lotta annullata', emoji: '🤝', colors: Pal.neutral);
   if (status == 'draw') return (title: 'Pareggio!', emoji: '🤝', colors: Pal.neutral);
   if (data['winnerUid'] == me) return (title: 'Vittoria!', emoji: '🏆', colors: Pal.gold);
   return (title: 'Sconfitta', emoji: '💤', colors: const [Color(0xFF6B6B80), Color(0xFFB0B0C0)]);
@@ -2424,28 +2452,7 @@ class _ResultCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final status = data['status'] as String;
-    String title;
-    String emoji;
-    List<Color> colors;
-    if (status == 'fled') {
-      final mine = data['fledBy'] == me;
-      title = mine ? 'Sei fuggito!' : "L'avversario è fuggito!";
-      emoji = '🏃';
-      colors = const [Color(0xFFB5694F), Color(0xFFD9A07A)];
-    } else if (status == 'draw') {
-      title = 'Pareggio!';
-      emoji = '🤝';
-      colors = Pal.neutral;
-    } else if (data['winnerUid'] == me) {
-      title = 'Vittoria!';
-      emoji = '🏆';
-      colors = Pal.gold;
-    } else {
-      title = 'Sconfitta';
-      emoji = '💤';
-      colors = const [Color(0xFF6B6B80), Color(0xFFB0B0C0)];
-    }
+    final (:title, :emoji, :colors) = _resultLook(data, me);
     return DropCard(
       colors: colors,
       margin: const EdgeInsets.only(top: 14, bottom: 6),

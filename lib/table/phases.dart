@@ -18,6 +18,8 @@
 /// Le reazioni obbligate (eludere, fuggire dal selvatico) si fanno sempre: senza azioni, si perdono nella fase dopo.
 library;
 
+import 'pause.dart';
+
 /// `true` = si torna ai turni (ordine, azioni a turno, "Fine turno"). Il codice dei turni è rimasto.
 const bool kTableTurns = false;
 
@@ -55,8 +57,10 @@ const int kWaitEnergy = 2; // "Stai fermo": energie recuperate
 int actionsPerPlayer(Map<String, dynamic>? st) =>
     _n(st?['actionsPerPlayer'], kDefaultActionsPerPlayer).clamp(kMinActionsPerPlayer, kMaxActionsPerPlayer);
 
-/// Giocatori della partita (l'ordine sorteggiato all'avvio).
-List<String> phasePlayers(Map<String, dynamic>? st) => [for (final p in (st?['order'] as List? ?? const [])) '$p'];
+/// Giocatori della partita (l'ordine sorteggiato all'avvio), senza chi è segnato come assente: la fase non lo aspetta,
+/// non vota e non approva.
+List<String> phasePlayers(Map<String, dynamic>? st) =>
+    [for (final p in (st?['order'] as List? ?? const [])) if (!isAway(st, '$p')) '$p'];
 
 int _of(Map<String, dynamic>? st, String field, String uid) => _n((st?[field] as Map?)?[uid]);
 Map<String, int> _ints(dynamic m) => {for (final e in ((m as Map?) ?? const {}).entries) '${e.key}': _n(e.value)};
@@ -124,11 +128,13 @@ List<String> fightHold(Map<String, dynamic>? st) => [
 /// Restituisce i campi dello stato da scrivere (`round`, `used`, `lost`, `lostNext`, `done`, `fightCarry`,
 /// `priorityPairs`) e quante fasi sono passate.
 ({Map<String, dynamic> patch, int advanced}) settle(Map<String, dynamic> st) {
-  final players = phasePlayers(st);
+  if (isPaused(st)) return (patch: const {}, advanced: 0); // in pausa la fase non passa
   final per = actionsPerPlayer(st);
   var cur = Map<String, dynamic>.from(st);
   var advanced = 0;
-  for (var guard = 0; guard < 4 && players.isNotEmpty; guard++) {
+  for (var guard = 0; guard < 4; guard++) {
+    final players = phasePlayers(cur);
+    if (players.isEmpty) break;
     if (fightHold(cur).isNotEmpty || waitingFor(cur).isNotEmpty) break;
     // se lottano tutti si aspetta: la fase passa senza chi lotta solo se gli altri l'hanno finita
     if (players.every((p) => isFighting(cur, p))) break;
@@ -142,12 +148,15 @@ List<String> fightHold(Map<String, dynamic>? st) => [
       'lostNext': <String, int>{},
       'fightCarry': [for (final p in players) if (isFighting(cur, p)) p],
       'priorityPairs': <String>[],
+      // chi ha detto che riprende rientra adesso
+      if (cur['absent'] is Map)
+        'absent': {for (final e in (cur['absent'] as Map).entries) if (e.value != kBack) '${e.key}': e.value},
     };
     advanced++;
   }
   return (
     patch: {
-      for (final k in ['round', 'used', 'lost', 'lostNext', 'done', 'fightCarry', 'priorityPairs'])
+      for (final k in ['round', 'used', 'lost', 'lostNext', 'done', 'fightCarry', 'priorityPairs', 'absent'])
         if (cur.containsKey(k)) k: cur[k],
     },
     advanced: advanced,
@@ -238,6 +247,8 @@ String? actBlock({
   required String kind,
 }) {
   if (state == null || state['started'] != true) return 'La partita non è ancora iniziata';
+  final away = awayBlock(state, uid); // pausa o assente: neanche le reazioni obbligate
+  if (away != null) return away;
   final actions = _n(state['actions']);
   final round = _n(state['round'], 1);
   final wait = _n(user?['waitUntilAction']) - actions; // vecchie partite (prima delle azioni a testa)
@@ -280,6 +291,8 @@ bool defeatedUntil(Map<String, dynamic>? user, int round) {
 String? concludeBlock(Map<String, dynamic>? state, String uid) {
   if (state == null || state['started'] != true) return 'La partita non è ancora iniziata';
   if (state['order'] is! List) return 'Si gioca a turni';
+  final away = awayBlock(state, uid);
+  if (away != null) return away;
   if (hasConcluded(state, uid)) return 'Hai già concluso questa fase';
   if (isFighting(state, uid)) return 'Sei in lotta';
   final hold = fightHold(state).where((p) => p != uid).toList();

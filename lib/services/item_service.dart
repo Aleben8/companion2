@@ -17,6 +17,7 @@ import '../table/zones.dart';
 import 'ability_service.dart';
 import 'live_service.dart';
 import 'party_service.dart';
+import 'pause_service.dart';
 import 'shared_stream.dart';
 import 'table_service.dart';
 import 'title_service.dart';
@@ -154,6 +155,12 @@ class ItemService {
 
   static Future<void> consume(String uid, ItemId id) => _consume(uid, id);
 
+  /// Uso scelto dal giocatore: non in pausa.
+  static Future<void> _guarded(String uid, ItemId id, {Map<String, dynamic> Function(Map<String, dynamic> user)? effect}) async {
+    await PauseService.checkUser(uid);
+    await _consume(uid, id, effect: effect);
+  }
+
   // ------------------------------------------------------------ Anima Zenit
 
   /// Tiro per l'Anima Zenit: con probabilità [chance] la ricevi, se non ne hai già una. Restituisce il testo del premio.
@@ -175,6 +182,7 @@ class ItemService {
 
   /// Usa l'Anima Zenit: 1 azione al tavolo (dal vivo un'attesa breve), poi una "Nuova abilità".
   static Future<String> useAnima(String uid, String party) async {
+    await PauseService.check(party, uid);
     final u = (await userRef(uid).get()).data();
     if ((readInventory(u)[ItemId.anima.name] ?? 0) <= 0) throw Exception('Non hai un’Anima Zenit');
     if (u?['wildEncounter'] is Map) throw Exception('Prima affronta o sfuggi al Pokémon selvatico');
@@ -236,7 +244,7 @@ class ItemService {
 
   // -------------------------------------------------------------- oggetti
 
-  static Future<void> useRepellent(String uid) => _consume(uid, ItemId.repellente, effect: (u) {
+  static Future<void> useRepellent(String uid) => _guarded(uid, ItemId.repellente, effect: (u) {
         if (isActive(u['repellentUntil'])) throw Exception('Il Cristallo di fumo è già attivo');
         return {'repellentUntil': until(minutes: kRepellentMinutes, rounds: kRepellentRounds)};
       });
@@ -244,6 +252,7 @@ class ItemService {
   /// Cristallo di fumo contro la Trappola: annulla il blocco.
   /// Al tavolo con le fasi del giorno la Trappola ti fa perdere azioni: il Cristallo di fumo te le restituisce.
   static Future<void> useRopeOnTrap(String uid) async {
+    await PauseService.checkUser(uid);
     if (kTableMode && !kTableTurns) {
       final party = await PartyService.actualParty(uid);
       if (party == null) throw Exception('Entra prima in un party');
@@ -271,8 +280,10 @@ class ItemService {
       (await userRef(uid).get()).data()?['pos'] as Map?;
 
   /// Cristallo risonatore: posizione degli altri party (esclusi quelli con Cristallo di fumo o nascosti da un evento).
-  static Future<List<RadarContact>> useRadar(String uid, String party, Position? pos) =>
-      radarScan(uid, party, pos);
+  static Future<List<RadarContact>> useRadar(String uid, String party, Position? pos) async {
+    await PauseService.check(party, uid);
+    return radarScan(uid, party, pos);
+  }
 
   /// Cristallo risonatore (e Impulso: [zoneOnly], senza consumare strumenti).
   /// Non vede: Cristallo di fumo, Piuma del silenzio, Svanire, nebbia (salvo Fotosintesi). Depistaggio: zona a caso
@@ -364,6 +375,7 @@ class ItemService {
 
   /// Trappola: piazzata nella tua posizione (GPS) o nel tuo settore (tavolo).
   static Future<void> placeTrap(String uid, String party, Position? pos) async {
+    await PauseService.check(party, uid);
     Map<String, dynamic> where;
     if (kTableMode) {
       final p = await _pos(uid);
@@ -521,6 +533,7 @@ class ItemService {
 
   /// Acquisto all'emporio; con [tradeIn] dai in cambio uno strumento della borsa (vale metà del suo prezzo).
   static Future<void> buy(String uid, ItemId id, {ItemId? tradeIn}) async {
+    await PauseService.checkUser(uid);
     final ref = userRef(uid);
     final pk = await AbilityService.pokemonOf(uid);
     final passives = passivesOf(pk);
@@ -583,7 +596,9 @@ class ItemService {
     required ItemId give,
     ItemId? want,
   }) async {
+    await PauseService.check(party, from);
     if (from == to) throw Exception('Scegli un altro giocatore');
+    await PauseService.assertHere(party, to);
     if (!itemDef(give).tradable || (want != null && !itemDef(want).tradable)) {
       throw Exception('${itemDef(!itemDef(give).tradable ? give : want!).name} non si può scambiare');
     }
@@ -607,6 +622,7 @@ class ItemService {
   }
 
   static Future<void> answerTrade(String party, String tradeId, String uid, {required bool accept}) async {
+    await PauseService.check(party, uid);
     final tref = trades(party).doc(tradeId);
     final pending = (await tref.get()).data();
     final fromLimit = pending == null ? kBagLimit : await bagLimit('${pending['from']}');
@@ -668,6 +684,7 @@ class ItemService {
   /// Lente di ricerca: zone/settori già battuti e direzioni prese dagli altri.
   /// Fiuto: [consume] false e solo il tuo settore ([sectorOnly]). Dal vivo senza posizione GPS usa l'ultima nota.
   static Future<LensReport> useLens(String uid, String party, Position? pos, {bool consume = true, bool sectorOnly = false}) async {
+    await PauseService.check(party, uid);
     Map? me;
     await assertNoSwarm(party, uid);
     if (kTableMode) {
@@ -757,13 +774,14 @@ class ItemService {
     return rows.map((r) => r.value).toList();
   }
 
-  static Future<void> useStealth(String uid) => _consume(uid, ItemId.passoFelpato, effect: (u) {
+  static Future<void> useStealth(String uid) => _guarded(uid, ItemId.passoFelpato, effect: (u) {
         if (isActive(u['stealthUntil'])) throw Exception('Piuma del silenzio già attiva');
         return {'stealthUntil': until(minutes: kStealthMinutes, rounds: kStealthRounds)};
       });
 
   /// Cristallo del tempo: al tavolo altre azioni subito (solo nel tuo turno), dal vivo azzera le attese.
   static Future<void> useHourglass(String uid, String party) async {
+    await PauseService.check(party, uid);
     if (!kTableMode) {
       final u = (await userRef(uid).get()).data();
       if (LiveService.left(u?['busyUntil']) == null && LiveService.left(u?['searchReadyAt']) == null) {
@@ -813,6 +831,7 @@ class ItemService {
     required String oldMove,
     required Map<String, dynamic> newMove,
   }) async {
+    await PauseService.check(party, uid);
     await assertCanUseTm(uid, party);
     final st = (await TableService.stateRef(party).get()).data();
     if (kTableMode && st?['started'] == true) {

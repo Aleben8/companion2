@@ -11,6 +11,7 @@ import 'ability_service.dart';
 import 'item_service.dart';
 import 'live_service.dart';
 import 'party_service.dart';
+import 'pause_service.dart';
 import 'table_service.dart';
 
 /// Cercare strumenti: "Cerca" (al tavolo 1 azione, dal vivo un'attesa), la ricerca passiva con la Percezione e gli
@@ -28,6 +29,7 @@ class SearchService {
     required String uid,
     Position? pos,
   }) async {
+    await PauseService.check(party, uid);
     if ((await TableService.stateRef(party).get()).data()?['started'] != true) {
       throw Exception('La partita non è ancora iniziata');
     }
@@ -103,6 +105,7 @@ class SearchService {
 
   /// Lascia 1 [id] dalla Borsa nel tuo settore (solo al tavolo, non costa azioni).
   static Future<void> dropItem(String party, String uid, ItemId id) async {
+    await PauseService.check(party, uid);
     if (!kTableMode) throw Exception('Gli strumenti si lasciano solo al tavolo');
     final me = (await ItemService.userRef(uid).get()).data();
     final pos = me?['pos'] as Map?;
@@ -142,6 +145,7 @@ class SearchService {
 
   /// Chi ha lasciato uno strumento lo riprende (gratis, se è nello stesso settore). Non conta come trovato.
   static Future<String> retakeDropped(String party, String uid, String dropId) async {
+    await PauseService.check(party, uid);
     final ref = dropped(party).doc(dropId);
     final d = (await ref.get()).data();
     if (d == null) throw Exception('Lo strumento non è più qui: qualcuno l’ha trovato');

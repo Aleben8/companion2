@@ -15,6 +15,7 @@ import '../services/table_service.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/companion_image.dart';
+import '../widgets/pause_view.dart';
 
 /// "Gestione Party": cambio/ingresso party e colore del Pokémon.
 class SettingsScreen extends StatefulWidget {
@@ -306,6 +307,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                 ),
                 if (_party != null) _modeCard(),
+                if (_party != null && kTableMode) SettingsPlayersCard(party: _party!, me: _s.userName!),
                 const SizedBox(height: 24),
                 Text('Personalizzazione Colore per: $name', style: white.copyWith(fontSize: 24, fontWeight: FontWeight.w500)),
                 const SizedBox(height: 14),

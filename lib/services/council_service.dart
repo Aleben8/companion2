@@ -7,6 +7,7 @@ import '../table/council.dart';
 import '../table/levels.dart';
 import '../table/phases.dart';
 import 'party_service.dart';
+import 'pause_service.dart';
 import 'shared_stream.dart';
 import 'table_service.dart';
 
@@ -32,7 +33,7 @@ class CouncilService {
     try {
       if (day > 1) await _finish(party, day - 1, dawn: true);
       await TableService.stateRef(party).set({'councilEffect': FieldValue.delete()}, SetOptions(merge: true));
-      final voters = [for (final d in (await PartyService.players(party).get()).docs) d.id];
+      final voters = [for (final d in (await PartyService.players(party).get()).docs) if (d.data()['absent'] != true) d.id];
       if (voters.length < kCouncilMinPlayers) return;
       final ref = col(party).doc('$day');
       final last = day > 1 ? (await col(party).doc('${day - 1}').get()).data() : null;
@@ -66,6 +67,7 @@ class CouncilService {
 
   /// [uid] vota la proposta [index] (si può cambiare finché il voto è aperto). Se hanno votato tutti, si chiude.
   static Future<void> vote(String party, String uid, int day, int index) async {
+    await PauseService.check(party, uid);
     final ref = col(party).doc('$day');
     final all = await _db.runTransaction<bool>((tx) async {
       final c = (await tx.get(ref)).data();
@@ -80,8 +82,25 @@ class CouncilService {
     if (all) await _finish(party, day);
   }
 
+  /// [uid] è assente: il Consiglio aperto non lo aspetta e il suo voto non conta.
+  static Future<void> dropVoter(String party, String uid) async {
+    final day = (await PartyService.party(party).get()).data()?['councilOpen'];
+    if (day is! num) return;
+    final ref = col(party).doc('${day.toInt()}');
+    final all = await _db.runTransaction<bool>((tx) async {
+      final c = (await tx.get(ref)).data();
+      if (c == null || c['closed'] == true) return false;
+      final voters = [for (final v in (c['voters'] as List? ?? const [])) if (v != uid) '$v'];
+      final votes = {...(c['votes'] as Map? ?? const {})}..remove(uid);
+      tx.update(ref, {'voters': voters, 'votes': votes});
+      return voters.isNotEmpty && councilAllVoted(votes, voters);
+    });
+    if (all) await _finish(party, day.toInt());
+  }
+
   /// Chiude il voto a mano: si può quando ha votato almeno la metà.
   static Future<void> close(String party, int day) async {
+    await PauseService.check(party);
     final c = (await col(party).doc('$day').get()).data();
     if (c == null || c['closed'] == true) return;
     if (!councilCanClose(c['votes'] as Map? ?? const {}, (c['voters'] as List? ?? const []).length)) {

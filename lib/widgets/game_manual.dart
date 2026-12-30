@@ -12,6 +12,7 @@ import '../mode.dart';
 import '../table/council.dart';
 import '../table/gazette.dart' show kGazetteFullPrice;
 import '../table/levels.dart';
+import '../table/pause.dart';
 import '../table/phases.dart';
 import '../table/sectors.dart';
 import '../table/titles.dart';
@@ -146,11 +147,33 @@ List<(String, List<String>)> manualFor(Map<String, dynamic>? st) => isTournament
           'Avventura o Torneo',
           [
             'A "Nuova partita" il Master sceglie il tipo di partita. Avventura: si esplora la mappa di Zenitia. Torneo: solo '
-                'lotte, da $kTourMinPlayers a $kTourMaxPlayers giocatori, senza mappa.',
+                'lotte, da $kTourMinPlayers a $kTourMaxPlayers giocatori oppure in solitario, senza mappa.',
           ],
         ),
         ...tableManual(GameLevel.completo),
       ];
+
+/// Pausa, cambio giocatore, Master e assenti: valgono in Avventura e nel Torneo.
+(String, List<String>) _pauseSection({required bool tournament}) => (
+      'Pausa e giocatori assenti',
+      [
+        'Dal menu del Tavolo chiunque può premere "Metti in pausa", anche durante una lotta. In pausa nessuno agisce e i conti '
+            'alla rovescia si fermano. "Riprendi" lo preme chiunque.',
+        'Cambia giocatore: nella pausa o nelle impostazioni. Serve a continuare da un altro telefono o a giocare in due sullo '
+            'stesso. Compare "Tocca a…" quando l’altro deve fare qualcosa: toccalo e passagli il telefono.',
+        'Se due persone sullo stesso telefono lottano tra loro, ognuno sceglie e poi passa il telefono: la mossa scelta non si '
+            'vede.',
+        'Se il Master non è collegato da più di $kMasterGoneMinutes minuti, un altro può premere "Diventa Master". Il Master '
+            'può anche cedere il ruolo dalle impostazioni.',
+        tournament
+            ? 'Chi va via si segna come assente (lo fa il Master): il suo avversario vince. Con "Riprendi a giocare" rientra dal '
+                'prossimo incontro con le vittorie che aveva.'
+            : 'Chi va via si segna come assente (lo fa il Master): la partita non lo aspetta, le sue azioni diventano riposo, '
+                'nessuno può sfidarlo e conserva tutto. Se stava lottando la lotta si annulla. Con "Riprendi a giocare" rientra '
+                'dalla fase dopo.',
+        if (!tournament) 'Se l’assente era il bersaglio di qualcuno, chi lo cercava ne riceve un altro e lo tiene.',
+      ],
+    );
 
 /// Le regole del Torneo.
 List<(String, List<String>)> tournamentManual() => [
@@ -200,6 +223,15 @@ List<(String, List<String>)> tournamentManual() => [
         ],
       ),
       (
+        'Il torneo in solitario',
+        [
+          'Se nel party ci sei solo tu giochi contro $kTourSoloRivals rivali guidati dalla app, ognuno con il suo Pokémon. '
+              'Incontri, classifica e finale sono gli stessi.',
+          'I rivali non hanno strumenti né abilità. Le lotte tra di loro le gioca la app: i risultati sono sul tabellone.',
+          'Se in finale vanno due rivali fai il pronostico e poi premi "Fai giocare la finale".',
+        ],
+      ),
+      (
         'Chi arriva e chi va via',
         [
           'Chi entra nel party a torneo iniziato gioca dal prossimo incontro, con 0 vittorie.',
@@ -208,6 +240,7 @@ List<(String, List<String>)> tournamentManual() => [
           'Chi torna rientra dal prossimo incontro con le vittorie che aveva.',
         ],
       ),
+      _pauseSection(tournament: true),
     ];
 
 /// Le regole del tavolo per un livello di gioco.
@@ -253,8 +286,8 @@ List<(String, List<String>)> tableManual(GameLevel level) {
           '(batti un leggendario: compare almeno $kTitleLegendaries volte a partita).',
       'Esplorazione: Domatore (catture di $kTitleFamilies famiglie diverse, almeno una rara: Arcano, Acciaio, Notte o '
           'Spirito), Cacciatore di tesori ($kTitleItems strumenti trovati o vinti: '
-          'non contano quelli comprati, scambiati o rubati), Esploratore (tutte le regioni in gioco e i locali in '
-          'almeno $kTitleLocalsZones; conta anche se la prova fallisce).',
+          'non contano quelli comprati, scambiati o rubati), Esploratore (tutte le regioni in gioco'
+          '${open ? '' : ' e i locali in almeno $kTitleLocalsZones; conta anche se la prova fallisce'}).',
       'Astuzia: Magnate ($kTitleCoins monete in tasca nello stesso momento), Scommettitore ($kTitleBetNet monete vinte con '
           'le scommesse, al netto delle puntate perse), '
           '${open ? '' : 'Fantasma (entra $kTitleStealth volte senza farti notare in un settore con un altro giocatore; con la '
@@ -322,7 +355,7 @@ List<(String, List<String>)> tableManual(GameLevel level) {
   (
     'Zone e settori',
     [
-      'Cittadino: c’è l’emporio, i locali parlano più volentieri.',
+      'Cittadino: c’è l’emporio${open ? '' : ', i locali parlano più volentieri'}.',
       'Selvaggio: entrando, ${(kWildEncounterChance * 100).round()}% di incontrare un Pokémon selvatico. Lo affronti o '
           '${open ? 'provi a fuggire: d20 + Destrezza, con $kOpenFleeCd o più è gratis, sotto costa $kWildFleeCost azione (tira la app)' : 'fuggi ($kWildFleeCost azione)'}.',
       'Con la via della Cattura in gioco i selvatici si incontrano quasi ovunque: cittadino '
@@ -349,10 +382,14 @@ List<(String, List<String>)> tableManual(GameLevel level) {
     'Esplorare e cercare',
     [
       'Cerca (1 azione): frughi nel tuo settore e a volte trovi uno strumento (più spesso negli impervi).',
-      if (open) 'Parla con i locali (1 azione): tiri il dado al tavolo; se superi la CD ti raccontano gli eventi in arrivo e ti '
-          'danno $kOpenLocalsCoins monete.',
-      if (!open) 'Cerca tracce (1 azione): chi è passato di qui.',
-      if (!open) 'Parla con i locali (1 azione): tiri il dado al tavolo; se superi la CD ti raccontano chi è passato e gli eventi in '
+      'Contrattare (1 azione, prova con CD $kBargainCd): si fa nell’emporio. Se riesci, per il resto della fase ogni acquisto costa '
+          '$kBargainDiscount moneta in meno (minimo 1).',
+      'Riposare (1 azione, senza prova): bottone sotto le schede quando sei in un rifugio. +$kRestHp PS, +$kRestEnergy energie e via gli '
+          'status alterati.',
+      'Scalare (1 azione, prova con CD $kClimbCd): bottone sotto le schede quando sei in un settore impervio. Se riesci, il '
+          'prossimo spostamento costa 1 azione in meno.',
+      if (!open) 'Cerca tracce (1 azione, in Indaga): chi è passato di qui.',
+      if (!open) 'Parla con i locali (1 azione, in Indaga): tiri il dado al tavolo; se superi la CD ti raccontano chi è passato e gli eventi in '
           'arrivo. Parlano anche dell’ultima battaglia della '
           'regione: se fallisci confermano solo che c’è stata, se riesci dicono dove e quando, di 5 o più anche il tipo di '
           'uno dei Pokémon. Mai chi ha combattuto.',
@@ -364,7 +401,7 @@ List<(String, List<String>)> tableManual(GameLevel level) {
       'Lasciare uno strumento: dalla Borsa (scheda dello strumento) lo lasci nel settore dove sei, senza spendere azioni. '
           'Chi ci cerca o scava lo trova al 50% (prima del tiro normale), o lo nota entrando con la Percezione. Tu lo '
           'riprendi dalla Borsa quando sei lì. Sparisce a "Nuova partita".',
-      'Le prove (locali e azioni di settore) le approva un altro giocatore a rotazione: vede solo "Marco: serve 12 o più?".',
+      'Le prove (${open ? '' : 'locali e '}azioni di settore) le approva un altro giocatore a rotazione: vede solo "Marco: serve 12 o più?".',
       'Prima del tiro racconti ad alta voce, in una frase, cosa fai${open ? '' : ' (senza dire dove sei)'} e gli altri votano entro $kVoteSeconds '
           'secondi: ogni 👍 vale +1 al dado, ogni 👎 −1 (in tutto da −$kVoteModMax a +$kVoteModMax). Chi è in lotta non vota. '
           'I voti sono pubblici e pochi: $kVotesStartUp 👍 e $kVotesStartDown 👎 a inizio partita; finiti tutti, la Gilda ne dà '
@@ -482,8 +519,8 @@ List<(String, List<String>)> tableManual(GameLevel level) {
     [
       'Ogni lotta, vinta o persa, dà punti esperienza (PE): selvatico 1, giocatore 3 (1 se già battuto o più debole, +1 se '
           'più forte), capopalestra 3 la prima volta poi 1, leggendario o Campione 4, sconfitta 1. La fuga non dà niente.',
-      'Anche esplorare dà PE: 0,25 per Parla con i locali${open ? '' : ', Cerca tracce'} e cambio di zona (una volta al giorno per zona o '
-          'settore).',
+      'Anche esplorare dà PE: 0,25 per ${open ? 'ogni cambio di zona' : 'Parla con i locali, Cerca tracce e cambio di zona (una volta al giorno per zona o '
+          'settore)'}.',
       'Livelli: 2 a 5 PE, 3 a 12, 4 a 21, 5 a 32, 6 a 45. A ogni livello scegli: +2 a una statistica (al massimo +4 sulla '
           'stessa) oppure una nuova abilità.',
       'La scheda Esperienza nella tab Statistiche mostra livello e PE. Tutto si azzera a ogni nuova partita.',
@@ -518,7 +555,7 @@ List<(String, List<String>)> tableManual(GameLevel level) {
       'Anima Zenit: vale una Nuova abilità. Si trova di rado cercando o scavando nei settori impervi ($kAnimaSearchPct%) '
           'e vincendo in PvP contro un giocatore di livello più alto ($kAnimaPvpPct%). Si usa dalla borsa (1 azione).',
       'Quadrifoglio: ritiri un dado dopo un fallimento. In lotta, se il dado del tuo attacco esce sotto il $kCloverBelow, '
-          'la app ti chiede se usarlo. Fuori dalla lotta, quando chi approva dice che la prova (locali, azioni di settore, '
+          'la app ti chiede se usarlo. Fuori dalla lotta, quando chi approva dice che la prova (${open ? '' : 'locali, '}azioni di settore, '
           'Prisma) non è riuscita, puoi ritirare il d20 e lui giudica il nuovo tiro. Si trova solo con Cerca${open ? '' : ' e Cerca tracce'} '
           '($kCloverFindPct%); non si compra e non si scambia.',
     ],
@@ -558,6 +595,7 @@ List<(String, List<String>)> tableManual(GameLevel level) {
       '"Fissa sullo schermo" lascia il popup come scheda in cima alla Home finché non lo togli; "Chiudi" lo chiude.',
     ],
   ),
+  _pauseSection(tournament: false),
   ];
 }
 

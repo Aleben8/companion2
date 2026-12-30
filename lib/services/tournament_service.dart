@@ -7,10 +7,12 @@ import '../gyms.dart';
 import '../items.dart';
 import '../mode.dart';
 import '../constants.dart';
+import '../table/rivals.dart' show kRivalNames;
 import '../table/tournament.dart';
 import 'battle_service.dart';
 import 'gym_service.dart';
 import 'party_service.dart';
+import 'pause_service.dart';
 import 'shared_stream.dart';
 import 'table_service.dart';
 
@@ -41,13 +43,19 @@ class TournamentService {
   /// Il Master avvia un Torneo al posto dell'Avventura.
   static Future<void> start(String party) async {
     if (!kTableMode) throw Exception('Il Torneo si gioca solo al tavolo');
-    final uids = [for (final d in (await PartyService.players(party).get()).docs) if (d.data()['absent'] != true) d.id];
-    if (uids.length < kTourMinPlayers) throw Exception('Servono almeno $kTourMinPlayers giocatori');
+    final docs = (await PartyService.players(party).get()).docs;
+    final uids = [for (final d in docs) if (d.data()['absent'] != true) d.id];
+    final solo = docs.length == 1 && uids.length == 1; // da solo nel party: gli altri sono rivali guidati dalla app
+    if (!solo && uids.length < kTourMinPlayers) throw Exception('Servono almeno $kTourMinPlayers giocatori');
     if (uids.length > kTourMaxPlayers) throw Exception('Al Torneo si gioca al massimo in $kTourMaxPlayers');
     for (final u in uids) {
       if (await TableService.activePokemon(u) == null) throw Exception('$u non ha ancora un personaggio');
     }
-    final t = newTournament(uids, id: DateTime.now().millisecondsSinceEpoch, gymTypes: _gymTypes, rnd: _rnd);
+    final t = playCpuMatches(newTournament(uids,
+        id: DateTime.now().millisecondsSinceEpoch,
+        gymTypes: _gymTypes,
+        rnd: _rnd,
+        cpus: solo ? await _newRivals(uids.single) : const {}));
     final batch = _db.batch();
     // della partita prima restano solo i dati dei giocatori: via eventi di zona, prove in attesa, scommesse e rumori
     for (final c in [
@@ -79,15 +87,75 @@ class TournamentService {
     await batch.commit();
   }
 
+  /// I rivali del torneo in solitario: come quelli dell'Avventura, con i punti statistica di un giocatore.
+  static Future<Map<String, Map<String, dynamic>>> _newRivals(String me) async {
+    final names = ([for (final n in kRivalNames) if (n.toLowerCase() != me.toLowerCase()) n]..shuffle(_rnd)).take(kTourSoloRivals);
+    final types = _gymTypes..shuffle(_rnd); // tipi diversi finché bastano
+    return {
+      for (final (i, n) in names.indexed)
+        n: (await GymService.generateLeader(types[i % types.length], statPoints: kStatPointsTotal))..['trainer'] = n,
+    };
+  }
+
+  /// Gioca le lotte tra rivali dell'incontro in corso, con lo stesso motore delle altre. La finale solo se [last]: prima
+  /// c'è il pronostico.
+  static Map<String, dynamic> playCpuMatches(Map<String, dynamic> t, {bool last = false, Random? rnd}) {
+    for (final (i, m) in tourMatches(t).indexed) {
+      if (matchDone(m) || !cpuOnly(m) || (m['final'] == true && !last)) continue;
+      final (aWins, pct) = cpuFight(tourCpu(t, '${m['a']}')!, tourCpu(t, '${m['b']}')!, rnd: rnd);
+      t = recordTourResult(t, i, winner: '${m[aWins ? 'a' : 'b']}', hpPct: pct) ?? t;
+    }
+    return t;
+  }
+
+  /// Una lotta tra due rivali, giocata tutta in memoria: vince [a]? e con quale % di PS.
+  static (bool, int) cpuFight(Map<String, dynamic> a, Map<String, dynamic> b, {Random? rnd}) {
+    final r = rnd ?? _rnd;
+    final d = <String, dynamic>{
+      'tournament': true,
+      'distance': kFar,
+      'playerA': BattleService.tourGym(a)..['uid'] = 'gym:a',
+      'playerB': BattleService.tourGym(b)..['uid'] = 'gym:b',
+    };
+    for (var turn = 0;; turn++) {
+      d['turn_number'] = turn;
+      for (final k in ['playerA', 'playerB']) {
+        final p = d[k] as Map<String, dynamic>;
+        final dec = BattleService.npcDecision(p, rnd: r, distance: battleDistance(d));
+        p['last_action'] = dec.action;
+        p['last_move_used'] = dec.move;
+        p['dodge_move'] = dec.dodgeMove;
+      }
+      final res = BattleService.computeTurn(d, rnd: r);
+      for (final e in res.updates.entries) {
+        final dot = e.key.indexOf('.');
+        final to = dot < 0 ? d : d[e.key.substring(0, dot)] as Map<String, dynamic>;
+        final field = e.key.substring(dot + 1);
+        e.value is FieldValue ? to.remove(field) : to[field] = e.value;
+      }
+      if (res.status != 'in_progress') {
+        final aWins = res.winnerUid == 'gym:a';
+        return (aWins, hpPctOf(d[aWins ? 'playerA' : 'playerB'] as Map));
+      }
+    }
+  }
+
+  /// In solitario, se in finale ci sono due rivali: la app la gioca.
+  static Future<void> playCpuFinal(String party) async {
+    await PauseService.check(party);
+    await _change(party, (t) => t['status'] == 'final' ? playCpuMatches(copyTour(t), last: true) : null);
+  }
+
   /// Il Master passa all'incontro dopo (o alla finale). Chi è arrivato tardi entra adesso.
   static Future<void> nextRound(String party) async {
+    await PauseService.check(party);
     final here = [for (final d in (await PartyService.players(party).get()).docs) if (d.data()['absent'] != true) d.id]..sort();
     final able = [for (final u in here) if (await TableService.activePokemon(u) != null) u];
     var blocked = false;
     await _change(party, (t) {
       final n = nextTourRound(t, arrivals: able, gymTypes: _gymTypes, rnd: _rnd);
       blocked = n == null;
-      return n;
+      return n == null ? null : playCpuMatches(n);
     });
     if (blocked) throw Exception('Prima devono finire tutte le lotte');
   }
@@ -121,6 +189,7 @@ class TournamentService {
 
   /// Pronostico prima della finale: chi vincerà (non i finalisti). Si cambia finché la finale non comincia.
   static Future<void> predict(String party, String uid, String who) async {
+    await PauseService.check(party, uid);
     String? why;
     await _change(party, (t0) {
       final t = copyTour(t0);
@@ -139,6 +208,7 @@ class TournamentService {
   /// "Sono pronto". [ability]: attiva adesso l'abilità che si usa prima della lotta. Quando sono pronti tutti e due la
   /// lotta parte. Restituisce l'id della lotta, se è partita.
   static Future<String?> ready(String party, String uid, {bool ability = false}) async {
+    await PauseService.check(party, uid);
     final when = await _abilityWhen(uid);
     String? why;
     final t = await _change(party, (t0) {
@@ -172,19 +242,20 @@ class TournamentService {
   /// Fa partire la lotta di [uid] se tutti e due sono pronti (anche se il telefono che doveva farlo si è chiuso).
   /// L'id è deciso dal torneo e la lotta si crea nella transazione: due telefoni insieme ne creano una sola.
   static Future<String?> startReady(String party, String uid) async {
+    if (await PauseService.paused(party)) return null; // riparte da sola quando si riprende
     final t = (await ref(party).get()).data();
     if (t == null) return null;
     final i = myMatchIndex(t, uid);
     if (i < 0) return null;
     final m0 = tourMatches(t)[i];
     if (m0['battleId'] != null) return m0['battleId'] as String;
-    if (matchDone(m0) || !allReady(m0)) return null;
+    if (matchDone(m0) || cpuOnly(m0) || !allReady(m0)) return null;
     final data = <String, (String, Map<String, dynamic>, Map<String, Map<String, dynamic>>)>{};
-    for (final u in fightersOf(m0)) {
+    for (final u in humansOf(m0)) {
       final (pk, d) = await _pokemon(u);
       data[u] = (pk, d, await BattleService.loadMoves(u, pk));
     }
-    final leader = m0['npc'] == null ? null : await GymService.generateLeader('${m0['npc']}');
+    final leader = m0['npc'] == null ? tourCpu(t, m0['b'] as String?) : await GymService.generateLeader('${m0['npc']}');
     final id = 'torneo-$party-${t['id']}-$i';
     return _db.runTransaction<String?>((tx) async {
       final cur = (await tx.get(ref(party))).data();
@@ -192,10 +263,10 @@ class TournamentService {
       final next = copyTour(cur);
       final m = (next['matches'] as List)[i] as Map<String, dynamic>;
       if (m['battleId'] != null) return m['battleId'] as String;
-      if (matchDone(m) || !allReady(m) || !fightersOf(m).every(data.containsKey)) return null;
+      if (matchDone(m) || !allReady(m) || !humansOf(m).every(data.containsKey)) return null;
       final battle = tourBattle(next, m, data, leader: leader)..['party'] = party;
       m['battleId'] = id;
-      for (final u in fightersOf(m)) {
+      for (final u in humansOf(m)) {
         if ((m['pre'] as Map)[u] == true) (next['players'] as Map)[u]['abilityUsed'] = true;
       }
       tx.set(BattleService.battleRef(id), battle);
@@ -221,7 +292,8 @@ class TournamentService {
     }
 
     final a = side('${m['a']}');
-    final b = m['b'] is String ? side('${m['b']}') : (BattleService.tourGym(leader!), const <String>[]);
+    // in solitario [leader] è il rivale
+    final b = leader == null ? side('${m['b']}') : (BattleService.tourGym(leader), const <String>[]);
     final start = BattleService.applyStartMods(a.$1, b.$1, a.$2, b.$2);
     final fin = m['final'] == true;
     return {
@@ -232,6 +304,10 @@ class TournamentService {
         'npc': true,
         'gymName': 'Capopalestra di tipo ${m['npc']}',
         'gymType': m['npc'],
+      } else if (leader != null) ...{
+        'npc': true,
+        'gymName': m['b'],
+        'gymType': leader['typePrim'],
       },
       'distance': kFar,
       'playerA': a.$1,
@@ -293,7 +369,8 @@ class TournamentService {
     await _change(party, (t) {
       final i = tourMatches(t).indexWhere((m) => m['battleId'] == battleId);
       return recordTourResult(t, i,
-          winner: w.startsWith('gym:') ? kTourNpc : w, hpPct: hpPctOf(b[winKey] as Map?), status: status);
+          // un rivale in solitario ha un nome, il capopalestra no
+          winner: w.startsWith('gym:') ? (i < 0 ? null : tourMatches(t)[i]['b'] as String?) ?? kTourNpc : w, hpPct: hpPctOf(b[winKey] as Map?), status: status);
     });
   }
 

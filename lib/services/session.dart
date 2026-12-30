@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../constants.dart';
 import 'item_service.dart';
+import 'table_service.dart';
 
 /// Stato di sessione: giocatore (documento `Users/{UserName}`) e
 /// Pokémon attivo (documento `Users/{UserName}/Pokemon/{PokemonDocumentID}`).
@@ -97,6 +98,35 @@ class Session extends ChangeNotifier {
     await _saveActive();
     await _remember();
     await reload();
+  }
+
+  // ---- giocatori di questo telefono (pausa-cambio-giocatore.md 2)
+
+  static String _phoneKey(String party) => 'phone.players.$party';
+
+  /// I giocatori usati su questo telefono in [party]: si passa dall'uno all'altro senza rifare l'accesso.
+  static Future<List<String>> phonePlayers(String party) async =>
+      (await SharedPreferences.getInstance()).getStringList(_phoneKey(party)) ?? const [];
+
+  static Future<List<String>> rememberOnPhone(String party, String uid) async {
+    final l = await phonePlayers(party);
+    if (l.contains(uid)) return l;
+    final next = [...l, uid];
+    await (await SharedPreferences.getInstance()).setStringList(_phoneKey(party), next);
+    return next;
+  }
+
+  static Future<List<String>> forgetOnPhone(String party, String uid) async {
+    final next = [for (final u in await phonePlayers(party)) if (u != uid) u];
+    await (await SharedPreferences.getInstance()).setStringList(_phoneKey(party), next);
+    return next;
+  }
+
+  /// "Cambia giocatore": entra con [uid] e il personaggio con cui sta giocando.
+  Future<void> switchTo(String uid) async {
+    final pk = await TableService.activePokemon(uid);
+    if (pk == null) throw Exception('$uid non ha ancora un personaggio');
+    await enter(uid, pk);
   }
 
   /// Il Pokémon con cui si gioca (serve al rifugio e agli incontri selvatici del tavolo).

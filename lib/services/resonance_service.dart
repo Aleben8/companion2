@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import '../table/bets.dart';
 import 'gazette_service.dart';
 import 'party_service.dart';
+import 'pause_service.dart';
 import 'shared_stream.dart';
 
 int _i(dynamic v, [int d = 0]) => v is num ? v.toInt() : d;
@@ -90,6 +91,7 @@ class ResonanceService {
   /// Una puntata: [side] 'A' o 'B', da [kBetMin] a [kBetMax] monete, una sola per lotta, solo per chi non combatte,
   /// fino alla fine del primo turno. Le monete si tolgono subito.
   static Future<void> bet(String party, String battleId, String uid, String side, int amount) async {
+    await PauseService.check(party, uid);
     if (amount < kBetMin || amount > kBetMax) throw Exception('Si puntano da $kBetMin a $kBetMax monete');
     final ref = col(party).doc(battleId);
     final bRef = _db.collection('Battles').doc(battleId);
